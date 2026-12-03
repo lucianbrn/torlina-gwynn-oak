@@ -2955,6 +2955,53 @@ loadGLB('assets/models/lilac/lilac.glb',function(scene){
   window.__LILACS=anchors.length;
   console.log('TORLINA MODEL: lilac bushes placed at '+anchors.length+' landscape anchors');
 });
+/* ===== REAL NPC MODELS — SA-style residents replace the placeholder bodies =====
+   The 9 downloaded residents (Sketchfab; see models/ATTRIBUTION.md) plus palette
+   colourways take over 12 ambient spots. The articulated kit rig stays in place
+   (invisible) so every system that drives it — poses, dialogue targeting,
+   passenger rides, Gate-2 articulation checks — keeps working untouched; the
+   GLB figure is what you see. All figures are baked standing, so 'sit' NPCs
+   stand at their spot on the ground (the wrapper drops them by seatY) instead
+   of floating at seat height. Walkers (Andre, Chris) keep the kit rig — a
+   static figure would ice-skate — and the named three (Unc, Larry, Josiah)
+   keep theirs for their scripted beats. The rigged young man is placed
+   standing: the game's walk system drives its own kit skeleton, not foreign
+   rigs, so he loiters with Tee's partner spot instead of walking a route. */
+window.__NPC_MODELS={placed:[],failed:[]};
+var NPC_MODEL_MAP={
+ 'Denise':{f:'female-03b-hispanic',h:1.66},
+ 'Marquis':{f:'male-01a-black-bearded',h:1.80},
+ 'Tee':{f:'young-black-man-rigged',h:1.84,noClone:true},
+ 'Mr. Freeman':{f:'male-03a-black-heavy',h:1.76},
+ 'Ms. Pearl':{f:'female-01b-black-woman',h:1.66},
+ 'Keisha':{f:'female-01a-v1',h:1.68},
+ 'Rob':{f:'male-03b-black-bearded',h:1.82},
+ 'Dee':{f:'african-girl',h:1.45},
+ 'Ms. Carter':{f:'female-03a-hispanic',h:1.68},
+ 'Jasmine':{f:'female-01a-black-woman',h:1.68},
+ 'Lil Tone':{f:'male-01a-v1',h:1.74},
+ 'Grace':{f:'female-01b-v1',h:1.64}
+};
+function attachNPCModel(n,template,cfg){
+  var src=cfg.noClone?template:template.clone(true);
+  var w=fitH(src,cfg.h);
+  if(n.beh==='sit')w.position.y=-(n.seatY||0.3);
+  w.traverse(function(o){if(o.isMesh){o.castShadow=true;o.receiveShadow=false;}});
+  n.g.add(w); n.modelG=w;
+  n.g.children.forEach(function(ch){if(ch!==w&&ch!==n.marker)ch.visible=false;});
+  return true;
+}
+Object.keys(NPC_MODEL_MAP).forEach(function(nm){
+  var cfg=NPC_MODEL_MAP[nm];
+  var n=npcs.find(function(x){return x.name===nm;});
+  if(!n)return;
+  queueGLTF('assets/models/npcs/'+cfg.f+'.glb','NPC '+nm+' ('+cfg.f+')',function(gltf){
+    var ok=false;
+    try{ ok=attachNPCModel(n,gltf.scene,cfg); }catch(e){ modelLoadError('NPC '+nm,'assets/models/npcs/'+cfg.f+'.glb',e); }
+    if(ok){ window.__NPC_MODELS.placed.push(nm); console.log('TORLINA MODEL: NPC '+nm+' now uses the real '+cfg.f+' model'); }
+    else { window.__NPC_MODELS.failed.push(nm); console.error('TORLINA MODEL FAILED: NPC '+nm+' scene failed to attach — placeholder body remains visible'); }
+  });
+});
 /* ===== NF VERIFICATION GATE — loader-mimicking validator + headless-probe hooks ===== */
 function validateWorld(){var checks=0,fails=[]; function ck(cond,msg){checks++; if(!cond)fails.push(msg);}
  ck(!!scene&&!!renderer,'renderer+scene live'); ck(colliders.length>40,'colliders present: '+colliders.length);
