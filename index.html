@@ -386,7 +386,7 @@ body.tsz-l #dlgText{font-size:19px} body.tsz-l #subLine{font-size:18px} body.tsz
     <button id="btnNewGame">New Game</button>
     <button id="btnSwitchProfile">Switch Profile</button>
   </div>
-  <p style="color:#8a8a8a;font-size:11.5px;line-height:1.55;margin-top:14px">Credits — 2015 Chevrolet Camaro model by OUTPISTON, used under CC BY-NC-SA; the in-game car is Camaro (Lucian's), with black paint and badges removed. 1994 Lexus LS400 optimized model via the Sketchfab pool. Torlina Court, its residents and 46's interiors are drawn from life and from Lucian's own sketches of the house.</p></div>
+  <p style="color:#8a8a8a;font-size:11.5px;line-height:1.55;margin-top:14px">Credits — 2015 Chevrolet Camaro model by OUTPISTON, used under CC BY-NC-SA; the in-game car is Camaro (Lucian's), with gloss-black paint and its badges kept. 1994 Lexus LS400 optimized model via the Sketchfab pool. Torlina Court, its residents and 46's interiors are drawn from life and from Lucian's own sketches of the house.</p></div>
   <div id="pauseFoot"><span id="pauseStatus">TUE / 06:35 / $247</span><span id="pauseHints">P / Esc — Resume</span></div>
 </div>
 
@@ -470,12 +470,18 @@ var DRS={pr:Math.min(window.devicePixelRatio,1.35),ema:16.7,frames:0};
 function drsTick(dt){
   DRS.ema=DRS.ema*0.95+Math.min(dt*1000,50)*0.05; DRS.frames++;
   if(DRS.frames<30)return; DRS.frames=0;
-  var maxPR=Math.min(window.devicePixelRatio,1.35), np=DRS.pr;
-  if(DRS.ema>19.5)np=Math.max(0.6,DRS.pr-0.15);
+  var maxPR=Math.min(window.devicePixelRatio,SOFTWARE_GL?0.5:1.35), np=DRS.pr;
+  if(DRS.ema>19.5)np=Math.max(SOFTWARE_GL?0.35:0.6,DRS.pr-0.15);
   else if(DRS.ema<13)np=Math.min(maxPR,DRS.pr+0.1);
   if(np!==DRS.pr){DRS.pr=np; renderer.setPixelRatio(np);}
 }
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFShadowMap;
+/* Shadow maps are near-static here (the sun crawls; the court does not move), so the
+   shadow pass is NOT re-rendered every frame — it refreshes on a slow cadence from
+   frame(). Re-rendering ~4,900 casters into the shadow map on every frame roughly
+   doubles the cost of every frame on weak renderers. */
+renderer.shadowMap.autoUpdate=false; renderer.shadowMap.needsUpdate=true;
+var lastShadowAt=-10;
 renderer.outputEncoding=THREE.sRGBEncoding; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.12;
 var scene=new THREE.Scene();
 scene.background=new THREE.Color(0xf7b98a); scene.fog=new THREE.FogExp2(0xe8b48f,0.007);
@@ -484,6 +490,15 @@ var camera=new THREE.PerspectiveCamera(62,1,0.1,600);
 var hemi=new THREE.HemisphereLight(0xffe0b8,0x4a4238,0.5); scene.add(hemi);
 var sun=new THREE.DirectionalLight(0xffb36b,1.15); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024); sun.shadow.bias=-0.0004; sun.shadow.normalBias=0.02; sun.shadow.camera.left=-90; sun.shadow.camera.right=90; sun.shadow.camera.top=90; sun.shadow.camera.bottom=-90; sun.shadow.mapSize.set(512,512); scene.add(sun); scene.add(sun.target);
 var amb=new THREE.AmbientLight(0xffffff,0.3); scene.add(amb);
+/* SOFTWARE-RENDERER FALLBACK TIER — SwiftShader/llvmpipe-class rasterisers (test VMs,
+   very weak devices) cannot shade this scene at full quality: single frames measured
+   over 60 s under SwiftShader, which reads as a total seize. On detection only: the
+   shadow pass is dropped and resolution is capped at half, so the loop still runs.
+   Hardware GPUs never take this branch and lose nothing. */
+var SOFTWARE_GL=false;
+try{ var glc=renderer.getContext(); var gd=glc.getExtension('WEBGL_debug_renderer_info'); var gr=gd?String(glc.getParameter(gd.UNMASKED_RENDERER_WEBGL)):''; SOFTWARE_GL=/swiftshader|llvmpipe|software rasterizer/i.test(gr); }catch(e){ SOFTWARE_GL=false; }
+if(SOFTWARE_GL){ sun.castShadow=false; renderer.shadowMap.enabled=false; DRS.pr=Math.min(DRS.pr,0.5); renderer.setPixelRatio(DRS.pr); }
+window.__SOFTWARE_GL=SOFTWARE_GL;
 function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
 addEventListener('resize',resize); resize();
 
@@ -538,7 +553,7 @@ var ground=new THREE.Mesh(groundGeo,grassMat); ground.receiveShadow=true; world.
    Plane extents are x[-102,118], z[-150,90], about 0.215 m per pixel on either axis.
    Full opacity albedo; detail textures + geometry linework ride on top. */
 var drapeTexReal=new THREE.TextureLoader().load('assets/satellite-drape.jpg',function(){window.__drapeReady=true;});
-if(drapeTexReal){drapeTexReal.anisotropy=renderer.capabilities.getMaxAnisotropy(); if(THREE.sRGBEncoding!==undefined)drapeTexReal.encoding=THREE.sRGBEncoding;}
+if(drapeTexReal){drapeTexReal.anisotropy=SOFTWARE_GL?1:renderer.capabilities.getMaxAnisotropy(); if(THREE.sRGBEncoding!==undefined)drapeTexReal.encoding=THREE.sRGBEncoding;}
 var drape=new THREE.Mesh(new THREE.PlaneGeometry(220,240),new THREE.MeshStandardMaterial({map:drapeTexReal,roughness:0.96,metalness:0.02,polygonOffset:true,polygonOffsetFactor:-1})); drape.rotation.x=-Math.PI/2; drape.position.set(8,0.014,-30); drape.receiveShadow=true; world.add(drape); window.__DRAPE=drape;
 /* === SITE ROAD DATA (46 Torlina Ct) ===
    Torlina Ct enters from the north at Eberhart Ave / Parallel Rd, bends down the west
@@ -1214,7 +1229,32 @@ var CS_LINES=['TORLINA COURT — GWYNN OAK, BALTIMORE','HAMLET WEST · TORLINA C
    {src:'assets/satellite-drape.jpg',caption:'Southwest resident parking',focus:'focus-parking'}
  ];
 var loadTimer=null;
-function finishLoad(){if(loadTimer){clearInterval(loadTimer);loadTimer=null;} $('loading').classList.remove('on'); $('boot').style.display='none'; $('hud').classList.add('on'); flashMoney(); locPopup('Torlina Ct, Gwynn Oak'); if(!SAVE.carId){openCarSelect();} else {csActive=true; csT=0; $('cutscene').style.display='block';}}
+/* WARM-UP — the first full render compiles every shader program and uploads every
+   texture/geometry; on a software renderer that single call can block for minutes,
+   which is exactly the seize seen at the loading→gameplay transition. Do that work
+   HERE, behind the loading artwork, from the viewpoints the player sees first (car
+   select, then the spawn street view, with the Camaro template in frame so its
+   materials compile too), and only finish loading once it has actually been done. */
+window.__warmed=false; window.__warmStarted=false;
+function warmScene(){
+  try{
+    camera.position.set(21.4,3.2,-24.1); camera.lookAt(14,0.9,-16);
+    renderer.render(scene,camera);
+    var camT=window.__CAMARO_GLB||null;
+    if(camT)world.add(camT);
+    camera.position.set(13.5,1.7,21.7); camera.lookAt(19.2,1.45,18.6);
+    renderer.render(scene,camera);
+    if(camT)world.remove(camT);
+  }catch(e){console.error('TORLINA WARM-UP failed: '+(e&&e.message||e));}
+  window.__warmed=true;
+}
+function finishLoad(){if(loadTimer){clearInterval(loadTimer);loadTimer=null;} $('boot').style.display='none'; $('hud').classList.add('on'); flashMoney(); locPopup('Torlina Ct, Gwynn Oak'); if(!SAVE.carId){openCarSelect();} else {csActive=true; csT=0; $('cutscene').style.display='block';}
+  /* OPENING WARM — the car-select proxies (and their materials) only exist from this
+     moment, so without this the first live frame pays their compile/upload cost and
+     seizes again (measured: 400 s for that frame under SwiftShader). Render the exact
+     opening view once here, while the loading artwork still covers the canvas. */
+  try{ if(!SAVE.carId){camera.position.set(21.4,3.2,-24.1); camera.lookAt(14,0.9,-16);} renderer.render(scene,camera); }catch(e){console.error('TORLINA WARM-UP (opening) failed: '+(e&&e.message||e));}
+  $('loading').classList.remove('on');}
 /* Loading cycles across the actual site landmarks and waits for the local scene/model queue. */
 function startLoad(){
   if(started){openPanel(null);return;} started=true; ensureAudio(); if(AC&&AC.resume)AC.resume();
@@ -1227,10 +1267,13 @@ function startLoad(){
     var ni=Math.min(LOAD_PANELS.length-1,Math.floor(el/(DUR/LOAD_PANELS.length)));
      if(ni!==idx){idx=ni; setTimeout(function(){showPanel(idx);},120);}
      var q=window.__MODEL_QUEUE_STATE||{pending:0};
-     if(el>=DUR&&window.__drapeReady&&q.pending===0)finishLoad();
-     else if(el>=HARD_LIMIT){if(!window.__drapeReady)modelLoadError('Satellite drape','assets/satellite-drape.jpg','image did not become ready before the loading timeout'); if(q.pending>0)modelLoadError('Model queue','assets/models/*',q.pending+' model loads were still pending after 60 seconds'); finishLoad();}
+     var assetsReady=!!window.__drapeReady&&q.pending===0;
+     if(assetsReady&&!window.__warmStarted){window.__warmStarted=true; setTimeout(warmScene,80);}
+     if(el>=DUR&&assetsReady&&window.__warmed)finishLoad();
+     else if(el>=HARD_LIMIT&&!window.__warmStarted){if(!window.__drapeReady)modelLoadError('Satellite drape','assets/satellite-drape.jpg','image did not become ready before the loading timeout'); if(q.pending>0)modelLoadError('Model queue','assets/models/*',q.pending+' model loads were still pending after 60 seconds'); finishLoad();}
+     else if(el>=600000&&window.__warmStarted&&!window.__warmed){console.error('TORLINA WARM-UP: exceeded 10 minutes — finishing load anyway'); finishLoad();}
   },120);
-   $('loading').onclick=function(){var q=window.__MODEL_QUEUE_STATE||{pending:0}; if(Date.now()-t0>1200&&window.__drapeReady&&q.pending===0)finishLoad();};
+   $('loading').onclick=function(){var q=window.__MODEL_QUEUE_STATE||{pending:0}; if(Date.now()-t0>1200&&window.__drapeReady&&q.pending===0&&window.__warmed)finishLoad();};
 }
 function startGame(){startLoad();} // probe/autostart entry point — skips the boot stages
 $('btnSkip').onclick=function(){csActive=false; $('cutscene').style.display='none'; toast('Welcome home — 46 Torlina Ct ★. Walk to a car, press F.');};
@@ -1779,7 +1822,7 @@ function frame(){
         drawMap(P.x,P.z,camYaw+Math.PI);
       }
     }
-    if(started&&!$('loading').classList.contains('on'))renderer.render(scene,camera); // loading artwork stays responsive while the scene prepares
+    if(started&&!$('loading').classList.contains('on')){ if(t-lastShadowAt>1.5){renderer.shadowMap.needsUpdate=true; lastShadowAt=t;} renderer.render(scene,camera); } // loading artwork stays responsive while the scene prepares
   }catch(err){errBox.style.display='block';errBox.textContent='Frame error: '+err.message;}
 }
 /* ===== MODEL REGISTRY — every GLB Lucian supplied, registered for the integration pass =====
@@ -2540,7 +2583,8 @@ function failMission(why){
 }
 /* ===== PULL UP — the arrival mission (story beat after the opening chain) =====
    Framing: for this one mission the player IS Lucian, arriving in Camaro (Lucian's).
-   The OUTPISTON model is loaded with its badges removed. Josiah is
+   The OUTPISTON model is loaded with its badges kept and its Paint
+   material recoloured gloss black. Josiah is
    the NPC at 46. After it, free roam continues as established — Josiah playable in the
    sandbox, Josiah-the-NPC holding court at 46 with Smoke Cartel work. */
 var CAMARO=null;
@@ -2813,26 +2857,29 @@ function attachGLB(carObj,template){
 (function(){
   queueGLTF('assets/models/1994_lexus_ls400_ucf10/1994_lexus_ls400_ucf10.gltf','1994 Lexus LS400',function(gltf){
       window.__LS400=gltf.scene;
-      if(!SAVE.carId||SAVE.carId==='lexus-ls400')attachGLB(homeCar,gltf.scene);
-      selState.proxies.forEach(function(p,i){var carsR=MODEL_REGISTRY.filter(function(r){return r.kind==='car';}); if(carsR[i]&&carsR[i].id==='lexus-ls400'&&attachGLB(p,gltf.scene))window.__CAR_MODEL_READY['lexus-ls400']=true;});
-      console.log('TORLINA MODEL: optimized 1994 Lexus LS400 loaded and attached (home car'+(selState.proxies.length?'+ showcase':'')+')');
+      var lsOk=true;
+      if(!SAVE.carId||SAVE.carId==='lexus-ls400'){if(!attachGLB(homeCar,gltf.scene))lsOk=false;}
+      selState.proxies.forEach(function(p,i){var carsR=MODEL_REGISTRY.filter(function(r){return r.kind==='car';}); if(carsR[i]&&carsR[i].id==='lexus-ls400'){if(attachGLB(p,gltf.scene))window.__CAR_MODEL_READY['lexus-ls400']=true; else lsOk=false;}});
+      if(lsOk)console.log('TORLINA MODEL: optimized 1994 Lexus LS400 loaded and attached (home car'+(selState.proxies.length?'+ showcase':'')+')');
+      else console.error('TORLINA MODEL FAILED: 1994 Lexus LS400 scene failed to attach — kit stand-in remains visible');
       if(selState.proxies.length)selUpdate();
   });
 })();
 /* ===== REAL CAMARO — Lucian's car (OUTPISTON model, CC BY-NC-SA) =====
    Optimized like the LS400 (gltf-transform: textures to 1024 + DRACO, 6.39 MB → 1.36 MB).
-   Badge meshes are stripped at load; the body, glass, wheels and interior stay separate.
+   Badges are kept; only the Paint material is recoloured gloss black.
+   The body, glass, wheels and interior stay separate.
    The model's own interior is what the first-person camera sits in for this car. */
 window.__CAMARO_GLB=null;
 (function(){
   queueGLTF('assets/models/camaro_2015/camaro_2015.glb',"Camaro (Lucian's)",function(gltf){
-      var strip=[]; gltf.scene.traverse(function(o){if(o.name&&o.name.indexOf('Badge')>=0)strip.push(o);});
-      strip.forEach(function(o){if(o.parent)o.parent.remove(o);});
   gltf.scene.traverse(function(o){if(!o.isMesh)return; var mats=Array.isArray(o.material)?o.material:[o.material]; mats.forEach(function(m){if(m&&m.name==='Paint'){m.color.set(0x08090b);m.metalness=0.72;m.roughness=0.12;m.needsUpdate=true;}});});
       window.__CAMARO_GLB=gltf.scene;
-      if(typeof CAMARO!=='undefined'&&CAMARO)attachGLB(CAMARO,gltf.scene);
-      console.info('TORLINA MODEL: Camaro (Lucian\'s) loaded with gloss-black body paint (badges stripped: '+strip.length+' mesh)');
-      selState.proxies.forEach(function(p,i){var carsR=MODEL_REGISTRY.filter(function(r){return r.kind==='car';}); if(carsR[i]&&carsR[i].id==='camaro-lucians'&&attachGLB(p,gltf.scene))window.__CAR_MODEL_READY['camaro-lucians']=true;});
+      var camOk=true, camAttempts=0;
+      if(typeof CAMARO!=='undefined'&&CAMARO){camAttempts++; if(!attachGLB(CAMARO,gltf.scene))camOk=false;}
+      selState.proxies.forEach(function(p,i){var carsR=MODEL_REGISTRY.filter(function(r){return r.kind==='car';}); if(carsR[i]&&carsR[i].id==='camaro-lucians'){camAttempts++; if(attachGLB(p,gltf.scene))window.__CAR_MODEL_READY['camaro-lucians']=true; else camOk=false;}});
+      if(camOk)console.info('TORLINA MODEL: Camaro (Lucian\'s) loaded with gloss-black body paint (badges kept)');
+      else console.error('TORLINA MODEL FAILED: Camaro (Lucian\'s) scene failed to attach ('+camAttempts+' attach attempt(s))');
       if(selState.proxies.length)selUpdate();
   });
 })();
@@ -2849,10 +2896,12 @@ function hideKit(arr){ if(arr)arr.forEach(function(m){ if(m.m)m.m.visible=false;
   var reg=MODEL_REGISTRY.find(function(r){return r.id===id;}); if(!reg||!reg.gltf)return;
   loadGLB(reg.gltf,function(scene){
     window.__GLB_CARS[id]=scene;
-    cars.forEach(function(c){ if(c.name==='Parked '+reg.name)attachGLB(c,scene); });
-    selState.proxies.forEach(function(p,i){ var carsR=MODEL_REGISTRY.filter(function(r){return r.kind==='car';}); if(carsR[i]&&carsR[i].id===id&&attachGLB(p,scene))window.__CAR_MODEL_READY[id]=true; });
-    if(SAVE.carId===id&&homeCar)attachGLB(homeCar,scene);
-    console.log('TORLINA MODEL: '+reg.name+' real model placed (parked + showcase)');
+    var glbOk=true, glbAttempts=0;
+    cars.forEach(function(c){ if(c.name==='Parked '+reg.name){glbAttempts++; if(!attachGLB(c,scene))glbOk=false;} });
+    selState.proxies.forEach(function(p,i){ var carsR=MODEL_REGISTRY.filter(function(r){return r.kind==='car';}); if(carsR[i]&&carsR[i].id===id){glbAttempts++; if(attachGLB(p,scene))window.__CAR_MODEL_READY[id]=true; else glbOk=false;} });
+    if(SAVE.carId===id&&homeCar){glbAttempts++; if(!attachGLB(homeCar,scene))glbOk=false;}
+    if(glbOk&&glbAttempts>0)console.log('TORLINA MODEL: '+reg.name+' real model placed (parked + showcase)');
+    else console.error('TORLINA MODEL FAILED: '+reg.name+' scene failed to attach ('+glbAttempts+' attach attempt(s)) — kit stand-in remains visible');
     if(selState.proxies.length)selUpdate();
   });
 });
@@ -2886,7 +2935,7 @@ loadGLB('assets/models/maple/maple.glb',function(scene){
   var kids=scene.children;
   anchors.forEach(function(p,i){
     var w;
-    if(i<4){ var g2=new THREE.Group(); g2.add(kids[1].clone(true)); g2.add(kids[2].clone(true)); w=fitH(g2,7.2); } // full LOD0 geometry at the hero anchors
+    if(i<4&&!SOFTWARE_GL){ var g2=new THREE.Group(); g2.add(kids[1].clone(true)); g2.add(kids[2].clone(true)); w=fitH(g2,7.2); } // full LOD0 geometry at the hero anchors
     else { var src=kids[5+(i%6)]; if(!src)return; w=fitH(src.clone(true),6.4+(i%3)); } // billboard LODs at distance anchors
     w.position.set(p[0],0,p[1]); w.rotation.y=i*2.39; world.add(w);
   });
@@ -2899,7 +2948,7 @@ loadGLB('assets/models/lilac/lilac.glb',function(scene){
   var kids=scene.children;
   anchors.forEach(function(p,i){
     var w;
-    if(i<3){ var g2=new THREE.Group(); g2.add(kids[0].clone(true)); g2.add(kids[1].clone(true)); w=fitH(g2,1.15); }
+    if(i<3&&!SOFTWARE_GL){ var g2=new THREE.Group(); g2.add(kids[0].clone(true)); g2.add(kids[1].clone(true)); w=fitH(g2,1.15); }
     else { var src=kids[11+(i%3)]; if(!src)return; w=fitH(src.clone(true),1.05); }
     w.position.set(p[0],0,p[1]); w.rotation.y=i*1.93; world.add(w);
   });
@@ -2990,7 +3039,7 @@ window.__TORLINA__={validate:validateWorld,gate2:validateGate2,spotChecks:spotCh
  poolShot:function(){P.x=ROAD_DATA.pool.x; P.z=ROAD_DATA.pool.z+24; P.y=0; camMode=3; camYaw=0; camPitch=0.32; player.position.set(P.x,0,P.z); return 'pool-ground-level';},
  front46Shot:function(){P.x=8; P.z=34; P.y=0; camMode=3; camYaw=-2.75; camPitch=0.3; player.position.set(8,0,34); return '46-front-with-dumpster-circle';},
  streetShot:function(){P.x=44; P.z=-30; P.y=0; camMode=3; camYaw=1.35; camPitch=0.3; player.position.set(44,0,-30); return 'parked-street-real-models';},
- pauseShot:function(){paused=true; openPanel('pausePanel'); switchTab('map'); return 'pause-map-from-data';},
+ pauseShot:function(){paused=true; openPanel('pausePanel'); pauseTab('map'); return 'pause-map-from-data';},
  census:function(){return {maples:window.__MAPLES||0,lilacs:window.__LILACS||0,glbCars:Object.keys(window.__GLB_CARS||{}),camaro:!!window.__CAMARO_GLB,ls400:!!window.__LS400};},
  profiles:function(){return npcs.map(function(n){var p=profileFor(n); return n.name+': f'+p.friend.toFixed(2)+' p'+p.patience.toFixed(2)+' aff'+affinityEff(n).toFixed(2);});},
  pullupShot:function(){SAVE.chainStep=3; if(!mission&&!SAVE.pullupDone){SAVE.pullupStarted=true; startPullup();} if(mission&&mission.stage==='togo'){P.x=0; P.z=-112; player.position.set(0,0,-112);} return 'pullup-togo';},
