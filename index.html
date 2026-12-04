@@ -1304,7 +1304,7 @@ function applyEnv(){
   sun.color.setHex(T.sun); if(cloudy)sun.color.lerp(new THREE.Color(0xb9bec0),0.72);
   sun.intensity=T.sunI*(W.id==='overcast'?0.32:W.id==='storm'?0.24:W.id==='rain'?0.44:W.id==='fog'?0.42:1);
   sun.position.set(T.sunPos[0],T.sunPos[1],T.sunPos[2]); hemi.intensity=T.hemi*(cloudy?0.72:0.9); amb.intensity=(cloudy?0.10:0.14)+T.amb*(cloudy?0.18:0.22);
-  renderer.toneMappingExposure=0.78+0.24*Math.min(1,T.sunI/2.2);
+  renderer.toneMappingExposure=0.70+0.20*Math.min(1,T.sunI/2.2);
   rain.visible=W.rain; rain.material.opacity=W.id==='drizzle'?0.22:0.55;
   roadMat.roughness=0.62-W.wet*0.45; roadMat.metalness=0.15+W.wet*0.55;
   var streetOn=T.street||W.id==='storm';
