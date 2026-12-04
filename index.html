@@ -464,13 +464,13 @@ var money=247, health=92;
 
 /* ============ THREE SETUP ============ */
 var canvas=$('c');
-var renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:false});
+var renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.0));
 /* Render at 30 Hz while simulation/input continue on requestAnimationFrame. Keep
    device-native pixels on normal GPUs; software WebGL starts lower. Resolution
    scaling follows presentation cadence, not CPU/GPU submit samples which can
    spike or lag without matching the displayed frame rate. */
-var TARGET_FPS=60,TARGET_FRAME_MS=1000/TARGET_FPS,lastRenderAt=0,renderAccumulatorMs=0;
+var TARGET_FPS=30,TARGET_FRAME_MS=1000/TARGET_FPS,lastRenderAt=0,renderAccumulatorMs=0;
 var DRS={pr:Math.min(window.devicePixelRatio,1.0),cpuEma:0,gpuEma:0,rafEma:0,frames:0,targetMs:TARGET_FRAME_MS};
 function drsGpuSample(ms){if(ms>0&&isFinite(ms))DRS.gpuEma=DRS.gpuEma?DRS.gpuEma*0.9+ms*0.1:ms;}
 function drsTick(renderCpuMs,renderIntervalMs){
@@ -504,7 +504,7 @@ var amb=new THREE.AmbientLight(0xd7d8d4,0.14); scene.add(amb);
 /* SOFTWARE-RENDERER FALLBACK TIER — SwiftShader/llvmpipe-class rasterisers (test VMs,
    very weak devices) still disable the expensive shadow pass, but begin at 82% native
    resolution and use measured render cost to scale down only as far as 62%. The render
-   schedule targets 60 Hz on every device; measured dynamic resolution scales the render
+   schedule targets 30 Hz on every device; measured dynamic resolution scales the render
    cost when needed, while hardware GPUs retain shadows. */
 var SOFTWARE_GL=false;
 try{ var glc=renderer.getContext(); var gd=glc.getExtension('WEBGL_debug_renderer_info'); var gr=gd?String(glc.getParameter(gd.UNMASKED_RENDERER_WEBGL)):''; SOFTWARE_GL=/swiftshader|llvmpipe|software rasterizer/i.test(gr); }catch(e){ SOFTWARE_GL=false; }
