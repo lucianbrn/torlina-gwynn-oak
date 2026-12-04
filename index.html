@@ -710,7 +710,7 @@ function makeBuilding(x,z,rotY,label,addr,isHome){
   var seed=0; for(var li=0;li<label.length;li++)seed=(seed*31+label.charCodeAt(li))%997;
   function srnd(){seed=(seed*16807)%2147483647; return seed/2147483647;}
   var W=26.4+srnd()*1.2,D=10.6+srnd()*0.8,GF=3.1,UF=2.9,TOP=GF+UF; // 27x11 m footprint (photo/spec), 2 storeys + mansard
-  var sideTint=[0xd0c5ac,0xc9bea7,0xd5ccb5,0xc5bea8,0xd0c4aa][(srnd()*5)|0];
+  var sideTint=[0xbeb39e,0xb8ad99,0xc2b8a3,0xb5ad98,0xbeb29b][(srnd()*5)|0];
   var bSid=new THREE.MeshStandardMaterial({color:sideTint,roughness:0.85});
   var bShingle=new THREE.MeshStandardMaterial({map:shingleTex(),color:[0xb6a38f,0xb09e8b,0xa99783,0xb9a58f][(srnd()*4)|0],roughness:0.98});
   // ground floor brick + upper cream siding body
@@ -1304,7 +1304,7 @@ function applyEnv(){
   sun.color.setHex(T.sun); if(cloudy)sun.color.lerp(new THREE.Color(0xb9bec0),0.72);
   sun.intensity=T.sunI*(W.id==='overcast'?0.32:W.id==='storm'?0.24:W.id==='rain'?0.44:W.id==='fog'?0.42:1);
   sun.position.set(T.sunPos[0],T.sunPos[1],T.sunPos[2]); hemi.intensity=T.hemi*(cloudy?0.72:0.9); amb.intensity=(cloudy?0.10:0.14)+T.amb*(cloudy?0.18:0.22);
-  renderer.toneMappingExposure=0.70+0.20*Math.min(1,T.sunI/2.2);
+  renderer.toneMappingExposure=0.78+0.24*Math.min(1,T.sunI/2.2);
   rain.visible=W.rain; rain.material.opacity=W.id==='drizzle'?0.22:0.55;
   roadMat.roughness=0.62-W.wet*0.45; roadMat.metalness=0.15+W.wet*0.55;
   var streetOn=T.street||W.id==='storm';
