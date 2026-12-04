@@ -420,7 +420,7 @@ var DAYS=['SUN','MON','TUE','WED','THU','FRI','SAT'];
 var dayIdx=2; // boots on a Tuesday
 var deadT=0; // IV death: grey slow-mo, no "WASTED" word (bible §14)
 var carLookYaw=0, carLookPitch=0;
-var timeIdx=0, wxIdx=1; // dawn, overcast default
+var timeIdx=0, wxIdx=0; // dawn, clear first boot; weather fronts still evolve during play
 var TIMES=[
  {id:'dawn',label:'Dawn',clock:'06:35 AM',sky:0x929897,fog:0x858b89,sun:0xc7bba8,sunI:0.92,amb:0.38,sunPos:[46,8.5,17],hemi:0.38,street:true,win:0.7}, // ESE az~105deg el~7deg (Council #6)
  {id:'morning',label:'Morning',clock:'09:24 AM',sky:0x9ba2a1,fog:0x8d9391,sun:0xd9d6cf,sunI:1.18,amb:0.48,sunPos:[-25,38,15],hemi:0.58,street:false,win:0.15},
@@ -570,10 +570,11 @@ var ground=new THREE.Mesh(groundGeo,grassMat); ground.receiveShadow=true; world.
    Darkened albedo; detail textures + geometry linework ride on top. */
 var drapeTexReal=new THREE.TextureLoader().load('assets/satellite-drape.jpg',function(){window.__drapeReady=true;});
 if(drapeTexReal){drapeTexReal.anisotropy=SOFTWARE_GL?1:renderer.capabilities.getMaxAnisotropy(); if(THREE.sRGBEncoding!==undefined)drapeTexReal.encoding=THREE.sRGBEncoding;}
+var SATELLITE_CENTER={x:6.23,z:-35.60};
 var drapeGeo=new THREE.PlaneGeometry(220,240,88,96); drapeGeo.rotateX(-Math.PI/2);
-var drapePos=drapeGeo.attributes.position; for(var dpi=0;dpi<drapePos.count;dpi++)drapePos.setY(dpi,demHeight(8+drapePos.getX(dpi),-30+drapePos.getZ(dpi))+0.005); drapePos.needsUpdate=true; drapeGeo.computeVertexNormals();
+var drapePos=drapeGeo.attributes.position; for(var dpi=0;dpi<drapePos.count;dpi++)drapePos.setY(dpi,demHeight(SATELLITE_CENTER.x+drapePos.getX(dpi),SATELLITE_CENTER.z+drapePos.getZ(dpi))+0.005); drapePos.needsUpdate=true; drapeGeo.computeVertexNormals();
 var drapeMat=new THREE.MeshStandardMaterial({map:drapeTexReal,color:0xa39f95,roughness:1,metalness:0,transparent:false,depthWrite:true});
-var drape=new THREE.Mesh(drapeGeo,drapeMat); drape.position.set(8,0,-30); drape.receiveShadow=true; world.add(drape); drape.updateMatrixWorld(true); drape.userData.noStaticBatch=true;
+var drape=new THREE.Mesh(drapeGeo,drapeMat); drape.position.set(SATELLITE_CENTER.x,0,SATELLITE_CENTER.z); drape.receiveShadow=true; world.add(drape); drape.updateMatrixWorld(true); drape.userData.noStaticBatch=true;
 var drapeMaxError=0,drapeSamples=0; for(var dsi=0;dsi<drapePos.count;dsi+=17){var worldDrapePoint=drape.localToWorld(new THREE.Vector3(drapePos.getX(dsi),drapePos.getY(dsi),drapePos.getZ(dsi))),expectedDrapeY=demHeight(worldDrapePoint.x,worldDrapePoint.z)+0.005;drapeMaxError=Math.max(drapeMaxError,Math.abs(worldDrapePoint.y-expectedDrapeY));drapeSamples++;}
 window.__DRAPE=drape; window.__DRAPE_CONFORMANCE={samples:drapeSamples,maxErrorM:+drapeMaxError.toFixed(6)}; window.__DRAPE_CONFORMED=drapeSamples>100&&drapeMaxError<0.00001;
 /* === SITE ROAD DATA (46 Torlina Ct) ===
@@ -582,9 +583,9 @@ window.__DRAPE=drape; window.__DRAPE_CONFORMANCE={samples:drapeSamples,maxErrorM
    the east. Court paths remain sidewalks and are never included in ROAD_DATA. */
 function roadPlane(w,d,x,z){var m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),roadMat);m.rotation.x=-Math.PI/2;m.position.set(x,0.02,z);m.receiveShadow=true;world.add(m);return m;}
 /* Satellite pixel-to-world registration. The 1024×1117 local raster is north-up and
-   is draped over the 220×240 m plane centered at (8,-30). Coordinates below are
+   is draped over the 220×240 m plane calibrated to put the real pool at (0,-40). Coordinates below are
    traced from that raster; they are intentionally kept in pixel space as the source. */
-var SATELLITE_REF={widthPx:1024,heightPx:1117,centerX:8,centerZ:-30,widthM:220,depthM:240,
+var SATELLITE_REF={widthPx:1024,heightPx:1117,centerX:SATELLITE_CENTER.x,centerZ:SATELLITE_CENTER.z,widthM:220,depthM:240,
   pixelToWorld:function(p){return{x:this.centerX+(p[0]/this.widthPx-0.5)*this.widthM,z:this.centerZ+(p[1]/this.heightPx-0.5)*this.depthM};},
   worldToPixel:function(p){return[(p.x-this.centerX)/this.widthM*this.widthPx+this.widthPx/2,(p.z-this.centerZ)/this.depthM*this.heightPx+this.heightPx/2];},
     landmarks:{northEntry:[380,214],westCurve:[106,610],culdesac:[478,763],parking46:[480,708],pool:[483,538],poolHouse:[484,592],southwestParking:[165,891],lafontaine:[848,550],northLinkEnd:[848,214]}};
@@ -610,7 +611,7 @@ var PARKIT_BAY={x:ROAD_DATA.parkingSW.x+ROAD_DATA.parkingSW.w/28,z:ROAD_DATA.par
 roadPlane(Math.abs(northLinkB.x-northLinkA.x),9,(northLinkA.x+northLinkB.x)/2,northLinkA.z); // north cross street; joins the entry to Lafontaine
 var ROUTE_PTS=ROAD_DATA.torlina.slice(1); // legacy mission variable; these are open-road checkpoints
 var BULB=ROAD_DATA.bulb;
-var POOL_HOUSE={x:poolHouseAnchor.x,z:poolHouseAnchor.z};
+var POOL_HOUSE={x:ROAD_DATA.pool.x+(poolHouseAnchor.x-poolAnchor.x),z:ROAD_DATA.pool.z+(poolHouseAnchor.z-poolAnchor.z)};
 (function(){var cps=ROAD_DATA.torlina.map(function(p){return new THREE.Vector3(p[0],0,p[1]);}); var curve=new THREE.CatmullRomCurve3(cps,false,'catmullrom',0.35); var pts=curve.getPoints(140).map(function(v){return [v.x,v.z];}); var N=pts.length-1;
  var posA=[],uvA=[],idxA=[],W2=5.75;
  for(var j=0;j<=N;j++){var q=pts[j], qn=pts[Math.min(j+1,N)]; var tx=qn[0]-q[0], tz=qn[1]-q[1]; var tl=Math.hypot(tx,tz)||1; tx/=tl; tz/=tl; var nx=-tz, nz=tx;
@@ -1488,7 +1489,7 @@ function renderProfiles(){
   PROFILES.forEach(function(p,i){var t=document.createElement('button'); t.className='profileTile'; t.innerHTML='<div class="avatar">'+p.name[0]+'</div><div class="pname">'+p.name+'</div><div class="psub">'+p.sub+'</div>'; t.onclick=function(){selectProfile(i,false);}; row.appendChild(t);});
   var nt=document.createElement('button'); nt.className='profileTile newTile'; nt.innerHTML='<div class="avatar">+</div><div class="pname">NEW PROFILE</div><div class="psub">Start fresh on the court</div>'; nt.onclick=function(){selectProfile(PROFILES.length,true);}; row.appendChild(nt);
 }
-function resetSave(){SAVE.cash=247; SAVE.missionsDone=[]; SAVE.talks={}; SAVE.supplyUnlocked=false; SAVE.smokeSupply=2; SAVE.chainStep=0; SAVE.poolIdx=0; SAVE.larryDone=false; SAVE.larryMissions=0; SAVE.driveTime=0; SAVE.breakdownArmed=false; SAVE.uncMet=false; SAVE.found={}; SAVE.borrowedCar=null; SAVE.playSec=0; SAVE.pullupDone=false; SAVE.pullupStarted=false; SAVE.carId=null; SAVE.npcMem={}; SAVE.typeHintSeen=false; health=100; armour=40; clockMin=395; dayIdx=2; timeIdx=0; wxIdx=1; if(window.__STASH_BEAM)window.__STASH_BEAM.visible=false; syncMoney(); refreshCloset();}
+function resetSave(){SAVE.cash=247; SAVE.missionsDone=[]; SAVE.talks={}; SAVE.supplyUnlocked=false; SAVE.smokeSupply=2; SAVE.chainStep=0; SAVE.poolIdx=0; SAVE.larryDone=false; SAVE.larryMissions=0; SAVE.driveTime=0; SAVE.breakdownArmed=false; SAVE.uncMet=false; SAVE.found={}; SAVE.borrowedCar=null; SAVE.playSec=0; SAVE.pullupDone=false; SAVE.pullupStarted=false; SAVE.carId=null; SAVE.npcMem={}; SAVE.typeHintSeen=false; health=100; armour=40; clockMin=395; dayIdx=2; timeIdx=0; wxIdx=0; if(window.__STASH_BEAM)window.__STASH_BEAM.visible=false; syncMoney(); refreshCloset();}
 function selectProfile(i,isNew){
   if(isNew){PROFILES.push({name:'RESIDENT '+(PROFILES.length),sub:'New to the court'}); SAVE.profile=PROFILES[PROFILES.length-1].name; resetSave();}
   else SAVE.profile=PROFILES[i].name;
@@ -3321,8 +3322,8 @@ function spotChecks(){
     westCurve:{pixel:L.westCurve,target:rw,distance:pathDistance(rw.x,rw.z,route),tol:3.0},
      culdesac:{pixel:L.culdesac,target:rb,actual:BULB,tol:0.1},
      parking46:{pixel:L.parking46,target:r46,actual:{x:ROAD_DATA.parking46.x,z:ROAD_DATA.parking46.z},tol:0.1},
-    pool:{pixel:L.pool,target:rp,actual:ROAD_DATA.pool,tol:0.1},
-    poolHouse:{pixel:L.poolHouse,target:rh,actual:POOL_HOUSE,tol:0.1},
+    pool:{pixel:L.pool,target:{x:0,z:-40},actual:ROAD_DATA.pool,tol:0.1},
+    poolHouse:{pixel:L.poolHouse,target:{x:rh.x-rp.x,z:-40+(rh.z-rp.z)},actual:POOL_HOUSE,tol:0.1},
     southwestParking:{pixel:L.southwestParking,target:rs,actual:{x:ROAD_DATA.parkingSW.x,z:ROAD_DATA.parkingSW.z},tol:0.1},
     lafontaine:{pixel:L.lafontaine,target:rl,distance:pathDistance(rl.x,rl.z,ROAD_DATA.lafontaine),tol:2.0}
   };
