@@ -1029,7 +1029,7 @@ function pbox(w,h,d,mat,x,y,z,parent){var m=new THREE.Mesh(new THREE.BoxGeometry
 function psph(r,mat,x,y,z,parent,sx,sy,sz){var m=new THREE.Mesh(new THREE.SphereGeometry(r,14,12),mat);m.position.set(x,y,z);m.scale.set(sx||1,sy||1,sz||1);m.castShadow=true;(parent||player).add(m);return m;}
 /* torso assembly */
 var torsoG=new THREE.Group(); torsoG.position.set(0,0.84,0); player.add(torsoG);
-var torso=pbox(0.60,0.70,0.32,mats.top,0,0.35,0,torsoG);
+var torso=new THREE.Mesh(new THREE.CylinderGeometry(0.30,0.22,0.70,14,1),mats.top); torso.scale.z=0.58; torso.position.set(0,0.35,0); torso.castShadow=true; torsoG.add(torso);
 pbox(0.62,0.10,0.34,mats.top,0,0.02,0,torsoG); // hem
 var fitParts={};
 fitParts.hood=pbox(0.4,0.26,0.16,mats.top,0,0.72,-0.2,torsoG);                       // Nike hood, resting behind neck
@@ -1072,9 +1072,9 @@ var cupR=cupL.clone(); cupR.position.x=0.25; phonesG.add(cupR);
 /* arms: shoulder > upper > elbow > forearm + hand */
 function buildArm(side){
   var sh=new THREE.Group(); sh.position.set(0.39*side,1.47,0); player.add(sh);
-  var up=pbox(0.17,0.36,0.19,mats.top,0,-0.16,0,sh);
+  var up=new THREE.Mesh(new THREE.CylinderGeometry(0.085,0.092,0.36,10,1),mats.top); up.position.y=-0.16; up.castShadow=true; sh.add(up);
   var el=new THREE.Group(); el.position.set(0,-0.34,0); sh.add(el);
-  var fo=pbox(0.15,0.32,0.16,mats.top,0,-0.14,0,el);
+  var fo=new THREE.Mesh(new THREE.CylinderGeometry(0.074,0.082,0.32,10,1),mats.top); fo.position.y=-0.14; fo.castShadow=true; el.add(fo);
   var hand=psph(0.075,mats.skin,0,-0.33,0.01,el,0.85,1.05,0.9);
   return {sh:sh,el:el,hand:hand};
 }
@@ -1086,9 +1086,9 @@ var watchFace=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.055,0.02,12),mat
 /* legs: hip > thigh > knee > shin + shoe (sole + upper + toe) */
 function buildLeg(side){
   var hip=new THREE.Group(); hip.position.set(0.16*side,0.84,0); player.add(hip);
-  var th=pbox(0.21,0.42,0.23,mats.pants,0,-0.2,0,hip);
+  var th=new THREE.Mesh(new THREE.CylinderGeometry(0.105,0.12,0.42,10,1),mats.pants); th.position.y=-0.2; th.castShadow=true; hip.add(th);
   var kn=new THREE.Group(); kn.position.set(0,-0.42,0); hip.add(kn);
-  var sn=pbox(0.18,0.38,0.19,mats.pants,0,-0.18,0,kn);
+  var sn=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.082,0.38,10,1),mats.pants); sn.position.y=-0.18; sn.castShadow=true; kn.add(sn);
   var shoe=new THREE.Group(); shoe.position.set(0,-0.4,0.02); kn.add(shoe);
   pbox(0.2,0.07,0.42,mats.white,0,-0.035,0.04,shoe);       // sole
   pbox(0.19,0.1,0.34,mats.shoes,0,0.03,0.02,shoe);         // upper
