@@ -526,7 +526,7 @@ var woodDarkMat=new THREE.MeshStandardMaterial({color:0x4e3620,roughness:0.9});
 var glassMat=new THREE.MeshStandardMaterial({color:0x9fc4d4,roughness:0.08,metalness:0.35});
 var roadMat=new THREE.MeshStandardMaterial({map:roadTex(),roughness:0.88,metalness:0.08,color:0x969791,side:THREE.DoubleSide});
 var concMat=new THREE.MeshStandardMaterial({map:concTex(),roughness:0.95});
-var grassMat=new THREE.MeshStandardMaterial({map:grassTex(),color:0x89897d,roughness:1});
+var grassMat=new THREE.MeshStandardMaterial({map:grassTex(),color:0x77766a,roughness:1});
 var roofMat=shingleMat;
 
 /* Colliders. Optional floor tags keep the two 46 levels from blocking one another. */
@@ -566,7 +566,7 @@ var drapeTexReal=new THREE.TextureLoader().load('assets/satellite-drape.jpg',fun
 if(drapeTexReal){drapeTexReal.anisotropy=SOFTWARE_GL?1:renderer.capabilities.getMaxAnisotropy(); if(THREE.sRGBEncoding!==undefined)drapeTexReal.encoding=THREE.sRGBEncoding;}
 var drapeGeo=new THREE.PlaneGeometry(220,240,88,96); drapeGeo.rotateX(-Math.PI/2);
 var drapePos=drapeGeo.attributes.position; for(var dpi=0;dpi<drapePos.count;dpi++)drapePos.setY(dpi,demHeight(8+drapePos.getX(dpi),-30+drapePos.getZ(dpi))+0.005); drapePos.needsUpdate=true; drapeGeo.computeVertexNormals();
-var drapeMat=new THREE.MeshStandardMaterial({map:drapeTexReal,color:0xe5e1d8,roughness:1,metalness:0,transparent:false,depthWrite:true});
+var drapeMat=new THREE.MeshStandardMaterial({map:drapeTexReal,color:0xc6c0b4,roughness:1,metalness:0,transparent:false,depthWrite:true});
 var drape=new THREE.Mesh(drapeGeo,drapeMat); drape.position.set(8,0,-30); drape.receiveShadow=true; world.add(drape); drape.updateMatrixWorld(true);
 var drapeMaxError=0,drapeSamples=0; for(var dsi=0;dsi<drapePos.count;dsi+=17){var worldDrapePoint=drape.localToWorld(new THREE.Vector3(drapePos.getX(dsi),drapePos.getY(dsi),drapePos.getZ(dsi))),expectedDrapeY=demHeight(worldDrapePoint.x,worldDrapePoint.z)+0.005;drapeMaxError=Math.max(drapeMaxError,Math.abs(worldDrapePoint.y-expectedDrapeY));drapeSamples++;}
 window.__DRAPE=drape; window.__DRAPE_CONFORMANCE={samples:drapeSamples,maxErrorM:+drapeMaxError.toFixed(6)}; window.__DRAPE_CONFORMED=drapeSamples>100&&drapeMaxError<0.00001;
