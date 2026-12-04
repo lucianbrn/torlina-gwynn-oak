@@ -2125,7 +2125,8 @@ function selTick(dt,t){if(selState.pad)selState.pad.visible=!!selState.on; if(!s
 /* Scattered registry variants across ALL real parking areas [sat bays] — recolors only;
    the player's exact car lives only at the home spot. Two carry dawn wear: flat + damage. */
 (function(){
-   var spots=[[51,-60,'lexus-ls400',0x707880],[63,64,'civic-typer',0x9e1f24],[-84,46,'explorer',0x5a6e5a],[-62,-6,'ram-trx',0x3a3f45],[51,20,'express-van',0x8a8f94],[63,-18,'lexus-ls400',0x9e8a2f],[-58,37,'civic-typer',0x2a2d33],[30,50,'explorer',0xd8d8d8],[57,36,'lexus-es300h',0x8a8f94],[-52,-30,'lexus-lbx',0xc7a23a],[57,-38,'lexus-nx350h',0x5a6e8a]];
+   var swDetailA=swCourtStall(10,1),swDetailB=swCourtStall(12,0);
+   var spots=[[51,-60,'lexus-ls400',0x707880],[63,64,'civic-typer',0x9e1f24],[swDetailA[0],swDetailA[1],'explorer',0x5a6e5a],[-62,-6,'ram-trx',0x3a3f45],[51,20,'express-van',0x8a8f94],[63,-18,'lexus-ls400',0x9e8a2f],[swDetailB[0],swDetailB[1],'civic-typer',0x2a2d33],[30,50,'explorer',0xd8d8d8],[57,36,'lexus-es300h',0x8a8f94],[-52,-30,'lexus-lbx',0xc7a23a],[57,-38,'lexus-nx350h',0x5a6e8a]];
   spots.forEach(function(s,i){var reg=MODEL_REGISTRY.find(function(r){return r.id===s[2];}); var vc=makeCar(reg.def,'Parked '+reg.name,s[3],s[0],s[1],s[0]<-40&&s[1]>30&&s[1]<50?0:(s[0]>40&&s[0]<70?Math.PI/2:0)); vc.locked=(i%3===0); vc.alarm=(i===1);
     if(i===2){vc.flatTire=1; vc.wheels[1].scale.y=0.6; vc.damage=24;}
     if(i===5){vc.damage=38; vc.bodyMesh.scale.y=0.96; vc.cabMesh.rotation.z=0.03;}
