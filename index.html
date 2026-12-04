@@ -420,7 +420,7 @@ var DAYS=['SUN','MON','TUE','WED','THU','FRI','SAT'];
 var dayIdx=2; // boots on a Tuesday
 var deadT=0; // IV death: grey slow-mo, no "WASTED" word (bible §14)
 var carLookYaw=0, carLookPitch=0;
-var timeIdx=0, wxIdx=0; // dawn, clear first boot; weather fronts still evolve during play
+var timeIdx=0, wxIdx=1; // dawn, overcast first boot; weather fronts still evolve during play
 var TIMES=[
  {id:'dawn',label:'Dawn',clock:'06:35 AM',sky:0x929897,fog:0x858b89,sun:0xc7bba8,sunI:0.92,amb:0.38,sunPos:[46,8.5,17],hemi:0.38,street:true,win:0.7}, // ESE az~105deg el~7deg (Council #6)
  {id:'morning',label:'Morning',clock:'09:24 AM',sky:0x9ba2a1,fog:0x8d9391,sun:0xd9d6cf,sunI:1.18,amb:0.48,sunPos:[-25,38,15],hemi:0.58,street:false,win:0.15},
@@ -468,8 +468,7 @@ var renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.0));
 /* Render at 30 Hz while simulation/input continue on requestAnimationFrame. Keep
    device-native pixels on normal GPUs; software WebGL starts lower. Resolution
-   scaling follows presentation cadence, not CPU/GPU submit samples which can
-   spike or lag without matching the displayed frame rate. */
+   scaling uses measured CPU/GPU render work, not the intentionally capped cadence. */
 var TARGET_FPS=30,TARGET_FRAME_MS=1000/TARGET_FPS,lastRenderAt=0,renderAccumulatorMs=0;
 var DRS={pr:Math.min(window.devicePixelRatio,1.0),cpuEma:0,gpuEma:0,rafEma:0,frames:0,targetMs:TARGET_FRAME_MS};
 function drsGpuSample(ms){if(ms>0&&isFinite(ms))DRS.gpuEma=DRS.gpuEma?DRS.gpuEma*0.9+ms*0.1:ms;}
@@ -478,10 +477,12 @@ function drsTick(renderCpuMs,renderIntervalMs){
   DRS.cpuEma=DRS.cpuEma?DRS.cpuEma*0.9+renderCpuMs*0.1:renderCpuMs;
   DRS.rafEma=DRS.rafEma?DRS.rafEma*0.9+renderIntervalMs*0.1:renderIntervalMs; DRS.frames++;
   if(DRS.frames<30)return; DRS.frames=0;
-  var measured=DRS.rafEma;
+  // Rendering is intentionally capped at 30 FPS, so presentation cadence is
+  // not GPU/CPU render cost. Scale from actual render work instead.
+  var measured=Math.max(DRS.cpuEma,DRS.gpuEma||0);
   var maxPR=Math.min(window.devicePixelRatio,1.0),minPR=SOFTWARE_GL?0.62:0.72,np=DRS.pr;
-  if(measured>DRS.targetMs*1.02)np=Math.max(minPR,DRS.pr*0.97);
-  else if(measured<DRS.targetMs*0.93)np=Math.min(maxPR,DRS.pr+0.01);
+  if(measured>DRS.targetMs*0.85)np=Math.max(minPR,DRS.pr*0.97);
+  else if(measured<DRS.targetMs*0.65)np=Math.min(maxPR,DRS.pr+0.025);
   if(Math.abs(np-DRS.pr)>0.005){DRS.pr=np;renderer.setPixelRatio(np);}
 }
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFShadowMap;
@@ -1385,7 +1386,7 @@ function applyEnv(){
   sun.color.setHex(T.sun); if(cloudy)sun.color.lerp(new THREE.Color(0xb9bec0),0.72);
   sun.intensity=T.sunI*(W.id==='overcast'?0.32:W.id==='storm'?0.24:W.id==='rain'?0.44:W.id==='fog'?0.42:1);
   sun.position.set(T.sunPos[0],T.sunPos[1],T.sunPos[2]); hemi.intensity=T.hemi*(cloudy?0.72:0.9); amb.intensity=(cloudy?0.10:0.14)+T.amb*(cloudy?0.18:0.22);
-  renderer.toneMappingExposure=0.68+0.18*Math.min(1,T.sunI/1.5);
+  renderer.toneMappingExposure=(0.68+0.18*Math.min(1,T.sunI/1.5))*(cloudy?0.9:1);
   gradePuddleSurface(W);
   rain.visible=W.rain; rain.material.opacity=W.id==='drizzle'?0.22:0.55;
   roadMat.roughness=0.62-W.wet*0.45; roadMat.metalness=0.15+W.wet*0.55;
@@ -1489,7 +1490,7 @@ function renderProfiles(){
   PROFILES.forEach(function(p,i){var t=document.createElement('button'); t.className='profileTile'; t.innerHTML='<div class="avatar">'+p.name[0]+'</div><div class="pname">'+p.name+'</div><div class="psub">'+p.sub+'</div>'; t.onclick=function(){selectProfile(i,false);}; row.appendChild(t);});
   var nt=document.createElement('button'); nt.className='profileTile newTile'; nt.innerHTML='<div class="avatar">+</div><div class="pname">NEW PROFILE</div><div class="psub">Start fresh on the court</div>'; nt.onclick=function(){selectProfile(PROFILES.length,true);}; row.appendChild(nt);
 }
-function resetSave(){SAVE.cash=247; SAVE.missionsDone=[]; SAVE.talks={}; SAVE.supplyUnlocked=false; SAVE.smokeSupply=2; SAVE.chainStep=0; SAVE.poolIdx=0; SAVE.larryDone=false; SAVE.larryMissions=0; SAVE.driveTime=0; SAVE.breakdownArmed=false; SAVE.uncMet=false; SAVE.found={}; SAVE.borrowedCar=null; SAVE.playSec=0; SAVE.pullupDone=false; SAVE.pullupStarted=false; SAVE.carId=null; SAVE.npcMem={}; SAVE.typeHintSeen=false; health=100; armour=40; clockMin=395; dayIdx=2; timeIdx=0; wxIdx=0; if(window.__STASH_BEAM)window.__STASH_BEAM.visible=false; syncMoney(); refreshCloset();}
+function resetSave(){SAVE.cash=247; SAVE.missionsDone=[]; SAVE.talks={}; SAVE.supplyUnlocked=false; SAVE.smokeSupply=2; SAVE.chainStep=0; SAVE.poolIdx=0; SAVE.larryDone=false; SAVE.larryMissions=0; SAVE.driveTime=0; SAVE.breakdownArmed=false; SAVE.uncMet=false; SAVE.found={}; SAVE.borrowedCar=null; SAVE.playSec=0; SAVE.pullupDone=false; SAVE.pullupStarted=false; SAVE.carId=null; SAVE.npcMem={}; SAVE.typeHintSeen=false; health=100; armour=40; clockMin=395; dayIdx=2; timeIdx=0; wxIdx=1; if(window.__STASH_BEAM)window.__STASH_BEAM.visible=false; syncMoney(); refreshCloset();}
 function selectProfile(i,isNew){
   if(isNew){PROFILES.push({name:'RESIDENT '+(PROFILES.length),sub:'New to the court'}); SAVE.profile=PROFILES[PROFILES.length-1].name; resetSave();}
   else SAVE.profile=PROFILES[i].name;
@@ -2142,7 +2143,7 @@ function envTick(dt){
   var cloudy=W.id==='overcast'||W.id==='storm'||W.id==='fog';
   if(cloudy)sun.color.lerp(_c2.setHex(0xb9bec0),0.72);
   sun.intensity=sI*(W.id==='overcast'?0.32:W.id==='storm'?0.24:W.id==='rain'?0.44:W.id==='fog'?0.42:1);
-  renderer.toneMappingExposure=0.68+0.18*Math.min(1,sI/1.5);
+  renderer.toneMappingExposure=(0.68+0.18*Math.min(1,sI/1.5))*(cloudy?0.9:1);
   gradePuddleSurface(W);
   if(typeof roadMat!=='undefined'&&roadMat)roadMat.envMapIntensity=0.25+W.wet*1.15; // wet asphalt: darker + reflective sheen (screen-space env response; no planar reflector in a browser budget)
   sun.position.set(A.sunPos[0]+(B.sunPos[0]-A.sunPos[0])*f,Math.max(2.5,A.sunPos[1]+(B.sunPos[1]-A.sunPos[1])*f),A.sunPos[2]+(B.sunPos[2]-A.sunPos[2])*f);
