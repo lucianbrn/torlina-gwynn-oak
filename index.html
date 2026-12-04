@@ -1363,7 +1363,7 @@ setInterval(musicStep,265);
 var lightning=0;
 function gradeSkyDome(sky,fog,W){
   var s=window.__SKY_DOME_STYLE; if(!s)return;
-  if(window.__SKYDOME)window.__SKYDOME.visible=W.id!=='fog'; // fog keeps its soft scene background; other weather uses the graded horizon
+  if(window.__SKYDOME)window.__SKYDOME.visible=W.id==='clear'; // overcast uses the weather-graded scene background, not the decorative dome
   function css(c,m){var v=c.clone().multiplyScalar(m),ch=function(n){n=Math.max(0,Math.min(1,n));n=n<=0.0031308?n*12.92:1.055*Math.pow(n,1/2.4)-0.055;return Math.round(n*255).toString(16).padStart(2,'0');};return '#'+ch(v.r)+ch(v.g)+ch(v.b);}
   var cloudy=W.id==='overcast'||W.id==='storm'||W.id==='fog'||W.id==='rain';
   var top=sky.clone().multiplyScalar(cloudy?0.54:0.48), upper=sky.clone().multiplyScalar(cloudy?0.82:0.86);
