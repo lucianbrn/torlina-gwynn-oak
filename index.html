@@ -835,7 +835,7 @@ makeBuilding(86,-52,-Math.PI/2,'43 – 45 TORLINA CT','43',false);
 makeBuilding(-52,104,0.5,'49 – 51 TORLINA CT','49',false);
 makeBuilding(96,-24,-Math.PI/2,'52 – 54 TORLINA CT','52',false);
 (function batchBuildingCells(){
-  var cells=Object.create(null),cellSize=96;
+  var cells=Object.create(null),cellSize=128;
   buildingBatchRoots.forEach(function(b){var cx=Math.floor(b.position.x/cellSize),cz=Math.floor(b.position.z/cellSize),key=cx+':'+cz;if(!cells[key]){cells[key]=new THREE.Group();cells[key].name='Static building cell '+key;world.add(cells[key]);}cells[key].add(b);});
   STATIC_BATCH_COUNT=0;
   Object.keys(cells).forEach(function(key){var cell=cells[key];mergeStaticBuildingMeshes(cell);cell.traverse(function(o){if(o.userData&&o.userData.staticBatch)STATIC_BATCH_COUNT++;});});
