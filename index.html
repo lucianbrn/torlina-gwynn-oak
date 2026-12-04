@@ -668,7 +668,7 @@ var lampGeo=new THREE.SphereGeometry(0.28,10,10);
 var poleMat=new THREE.MeshStandardMaterial({color:0x222528,roughness:0.5,metalness:0.7});
 [[-8,-128],[8,-112],[-10,-88],[-25,-67],[-44,-44],[-57,-16],[-49,12],[-34,25],[-10,23],[14,10],[74,-106],[94,-74],[94,-30],[94,18],[94,64],[-65,80]].forEach(function(p){
   box(0.22,5.6,0.22,poleMat,p[0],2.8,p[1]); var lamp=new THREE.Mesh(lampGeo,lampMatOn.clone()); lamp.position.set(p[0],5.7,p[1]); lamp.userData.noStaticBatch=true; world.add(lamp);
-  var pl=new THREE.PointLight(0xffc37a,0,streetLights.length%3===0?16:0.01); pl.position.set(p[0],5.5,p[1]); world.add(pl); streetLights.push({lamp:lamp,light:pl,pooled:streetLights.length%3===0});
+  var pl=new THREE.PointLight(0xffc37a,0,streetLights.length%3===0?16:0.01); pl.visible=false; pl.position.set(p[0],5.5,p[1]); world.add(pl); streetLights.push({lamp:lamp,light:pl,pooled:streetLights.length%3===0});
 });
 /* HAMLET WEST — 18 buildings, 1-54 Torlina Ct, units A-F per building.
    2 storeys: tan/brown variegated brick ground floor, cream siding panels up top,
@@ -693,7 +693,7 @@ function mergeStaticBuildingMeshes(root){
   if(!merge)return;
   function texId(t){return t&&t.uuid||'';}
   function colorId(c){return c&&c.getHexString?c.getHexString():'';}
-  function materialKey(m){return [m.type||m.constructor.name,colorId(m.color),colorId(m.emissive),m.emissiveIntensity,m.roughness,m.metalness,m.opacity,m.transparent?1:0,m.side,m.depthWrite?1:0,m.depthTest?1:0,m.blending,m.alphaTest,m.vertexColors?1:0,m.flatShading?1:0,m.wireframe?1:0,m.fog===false?0:1,texId(m.map),texId(m.aoMap),texId(m.lightMap),texId(m.normalMap),texId(m.roughnessMap),texId(m.metalnessMap),texId(m.emissiveMap),texId(m.alphaMap)].join('|');}
+  function materialKey(m){return [m.type||m.constructor.name,colorId(m.emissive),m.emissiveIntensity,m.roughness,m.metalness,m.opacity,m.transparent?1:0,m.side,m.depthWrite?1:0,m.depthTest?1:0,m.blending,m.alphaTest,m.flatShading?1:0,m.wireframe?1:0,m.fog===false?0:1,m.toneMapped===false?0:1,texId(m.map),texId(m.aoMap),texId(m.lightMap),texId(m.normalMap),texId(m.roughnessMap),texId(m.metalnessMap),texId(m.emissiveMap),texId(m.alphaMap)].join('|');}
   root.updateMatrixWorld(true);
   var inv=root.matrixWorld.clone().invert(), buckets=Object.create(null), originals=[];
   root.traverse(function(o){
@@ -701,10 +701,13 @@ function mergeStaticBuildingMeshes(root){
     var mat=o.material;
     if(!mat||Array.isArray(mat)||mat.transparent||mat.opacity<0.999||mat.isShaderMaterial||o.morphTargetInfluences)return;
     var geo=o.geometry.clone(); geo.clearGroups();
+    /* Bake each object's flat material tint into per-vertex color. This keeps the
+       exact facade palette while letting neighboring static meshes share one draw. */
+    if(mat.color){var tint=mat.color,colors=geo.getAttribute('color');if(colors){for(var vc=0;vc<colors.count;vc++)colors.setXYZ(vc,colors.getX(vc)*tint.r,colors.getY(vc)*tint.g,colors.getZ(vc)*tint.b);colors.needsUpdate=true;}else{var colorData=new Float32Array(geo.attributes.position.count*3);for(var ci=0;ci<colorData.length;ci+=3){colorData[ci]=tint.r;colorData[ci+1]=tint.g;colorData[ci+2]=tint.b;}geo.setAttribute('color',new THREE.BufferAttribute(colorData,3));}}
     geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld));
     var sig=Object.keys(geo.attributes).sort().map(function(k){var a=geo.attributes[k];return k+':'+a.itemSize+':'+a.normalized;}).join(',');
     var key=[materialKey(mat),o.castShadow?1:0,o.receiveShadow?1:0,sig,geo.index?'i':'n'].join('|');
-    if(!buckets[key])buckets[key]={material:mat,cast:o.castShadow,receive:o.receiveShadow,geometries:[],meshes:[]};
+    if(!buckets[key]){var batchMat=mat.clone();if(batchMat.color)batchMat.color.setRGB(1,1,1);batchMat.vertexColors=true;buckets[key]={material:batchMat,cast:o.castShadow,receive:o.receiveShadow,geometries:[],meshes:[]};}
     buckets[key].geometries.push(geo); buckets[key].meshes.push(o); originals.push(o);
   });
   Object.keys(buckets).forEach(function(key){
@@ -1211,8 +1214,8 @@ function makeCar(type,name,color,x,z,ang){
   var doorMesh=new THREE.Mesh(new THREE.BoxGeometry(0.07,0.62,1.15),paint); doorMesh.position.set(-0.03,0,-0.5); doorPivot.add(doorMesh);
   var hlMat=new THREE.MeshBasicMaterial({color:0x444444}); var hlL=new THREE.Mesh(new THREE.BoxGeometry(0.42,0.16,0.06),hlMat); hlL.position.set(-cfg.w/2+0.3,0.68,cfg.l/2+0.22); g.add(hlL); var hlR=hlL.clone(); hlR.position.x=cfg.w/2-0.3; g.add(hlR);
   var tlMat=new THREE.MeshBasicMaterial({color:0x551111}); var tlL=new THREE.Mesh(new THREE.BoxGeometry(0.42,0.14,0.06),tlMat.clone()); tlL.position.set(-cfg.w/2+0.3,0.72,-cfg.l/2-0.22); g.add(tlL); var tlR=tlL.clone(); tlR.position.x=cfg.w/2-0.3; g.add(tlR);
-  var beamL=new THREE.SpotLight(0xffe6b0,0,32,0.5,0.5); beamL.position.set(-0.6,0.7,cfg.l/2); g.add(beamL); g.add(beamL.target); beamL.target.position.set(-0.6,0,cfg.l/2+12);
-  var beamR=new THREE.SpotLight(0xffe6b0,0,32,0.5,0.5); beamR.position.set(0.6,0.7,cfg.l/2); g.add(beamR); g.add(beamR.target); beamR.target.position.set(0.6,0,cfg.l/2+12);
+  var beamL=new THREE.SpotLight(0xffe6b0,0,32,0.5,0.5); beamL.visible=false; beamL.position.set(-0.6,0.7,cfg.l/2); g.add(beamL); g.add(beamL.target); beamL.target.position.set(-0.6,0,cfg.l/2+12);
+  var beamR=new THREE.SpotLight(0xffe6b0,0,32,0.5,0.5); beamR.visible=false; beamR.position.set(0.6,0.7,cfg.l/2); g.add(beamR); g.add(beamR.target); beamR.target.position.set(0.6,0,cfg.l/2+12);
   var sw=new THREE.Mesh(new THREE.TorusGeometry(0.23,0.032,8,20),new THREE.MeshStandardMaterial({color:0x101012,roughness:0.5})); sw.position.set(-0.44,1.06,0.42); sw.rotation.x=-0.55; g.add(sw);
   // passenger-seat bottle (drink fits, in-car) — appears while drinking in this car
   var carBottle=new THREE.Group(); carBottle.position.set(0.44,0.98,-0.05); carBottle.rotation.z=0.25; g.add(carBottle);
@@ -1348,7 +1351,7 @@ function applyEnv(){
   rain.visible=W.rain; rain.material.opacity=W.id==='drizzle'?0.22:0.55;
   roadMat.roughness=0.62-W.wet*0.45; roadMat.metalness=0.15+W.wet*0.55;
   var streetOn=T.street||W.id==='storm';
-  streetLights.forEach(function(sl){sl.lamp.material.color.setHex(streetOn?0xffd9a0:0x555a55); sl.light.intensity=(streetOn&&sl.pooled)?1.1:0;});
+  streetLights.forEach(function(sl){var lightOn=streetOn&&sl.pooled;sl.lamp.material.color.setHex(streetOn?0xffd9a0:0x555a55);sl.light.visible=lightOn;sl.light.intensity=lightOn?1.1:0;});
   winMats.forEach(function(w){w.intensity=(T.win>0.3&&w.lit)?0.95:(w.lit?0.25:0);}); refreshWindowBatches(); // stable per-build lit set (seeded), no per-frame re-roll
   $('phoneClock').textContent=T.clock+' · '+T.label+' · '+W.label;
   $('wxNow').textContent=T.label+' · '+W.label; $('roadNow').textContent=W.wet>0.8?'Soaked — reflections up, grip down':W.wet>0.4?'Wet / damp':'Dry';
@@ -1600,7 +1603,7 @@ function tryEnterCar(nc){
 }
 function alarmChirp(c){
   beep(1250,0.09,'square',0.12); setTimeout(function(){beep(1250,0.09,'square',0.12);},170);
-  c.beamL.intensity=c.beamR.intensity=2.2; setTimeout(function(){if(!c.lights){c.beamL.intensity=c.beamR.intensity=0;}},750);
+  c.beamL.visible=c.beamR.visible=true;c.beamL.intensity=c.beamR.intensity=2.2; setTimeout(function(){if(!c.lights){c.beamL.intensity=c.beamR.intensity=0;c.beamL.visible=c.beamR.visible=false;}},750);
   npcs.forEach(function(n){if(n.g.visible&&Math.hypot(n.curX-c.x,n.curZ-c.z)<16)n.g.rotation.y=Math.atan2(c.x-n.curX,c.z-n.curZ);});
   subLine('The alarm chirps twice — heads turn across the court.',2400);
 }
@@ -1645,7 +1648,7 @@ addEventListener('keydown',function(e){
       else if(!curCar.engine&&SAVE.larryDone&&SAVE.driveTime>150&&wrnd()<0.08){triggerBreakdown(curCar);}
       else{curCar.engine=!curCar.engine; if(curCar.engine)beep(90,0.4,'sawtooth',0.12); toast('Engine '+(curCar.engine?'ON — feel the idle':'OFF')); updateCarSys();}
     }
-    if(e.code==='KeyL'){curCar.lights=!curCar.lights; curCar.beamL.intensity=curCar.beamR.intensity=curCar.lights?2.4:0; curCar.hlMat.color.setHex(curCar.lights?0xfff2c0:0x444444); toast('Headlights '+(curCar.lights?'ON':'OFF')); updateCarSys();}
+    if(e.code==='KeyL'){curCar.lights=!curCar.lights; curCar.beamL.visible=curCar.beamR.visible=curCar.lights;curCar.beamL.intensity=curCar.beamR.intensity=curCar.lights?2.4:0; curCar.hlMat.color.setHex(curCar.lights?0xfff2c0:0x444444); toast('Headlights '+(curCar.lights?'ON':'OFF')); updateCarSys();}
     if(e.code==='KeyH')horn();
     if(e.code==='KeyK'||e.code==='Comma'){curCar.indL=!curCar.indL;if(curCar.indL)curCar.indR=false;updateCarSys();}
     if(e.code==='Period'){curCar.indR=!curCar.indR;if(curCar.indR)curCar.indL=false;updateCarSys();}
@@ -2103,7 +2106,7 @@ function envTick(dt){
   sun.position.set(A.sunPos[0]+(B.sunPos[0]-A.sunPos[0])*f,Math.max(2.5,A.sunPos[1]+(B.sunPos[1]-A.sunPos[1])*f),A.sunPos[2]+(B.sunPos[2]-A.sunPos[2])*f);
   hemi.intensity=(A.hemi+(B.hemi-A.hemi)*f)*(cloudy?0.72:0.9); amb.intensity=(cloudy?0.10:0.14)+(A.amb+(B.amb-A.amb)*f)*(cloudy?0.18:0.22);
   var dark=(cm<390||cm>1130)?1:(cm<470||cm>1080)?0.5:0; // lamps on at dusk/dawn shoulders + night
-  streetLights.forEach(function(sl){sl.lamp.material.color.setHex(dark>0?0xffd9a0:0x555a55); sl.light.intensity=(dark>0&&sl.pooled)?1.1*dark+0.3:0;});
+  streetLights.forEach(function(sl){var lightOn=dark>0&&sl.pooled;sl.lamp.material.color.setHex(dark>0?0xffd9a0:0x555a55); sl.light.visible=lightOn;sl.light.intensity=lightOn?1.1*dark+0.3:0;});
   if(envCache.t<=0){envCache.t=0.5;
     gradeSkyDome(scene.background,scene.fog.color,W);
     var bucket=Math.floor(cm/60);
@@ -2129,14 +2132,14 @@ var selState={on:false,idx:0,proxies:[],pad:null,ang:0,hiddenCars:[],stageReady:
 function carModelTemplate(r){return r.id==='lexus-ls400'?window.__LS400:r.id==='camaro-lucians'?window.__CAMARO_GLB:(window.__GLB_CARS&&window.__GLB_CARS[r.id])||null;}
 function modelStatus(r){if(!r.gltf)return 'KIT PREVIEW — MODEL ASSET NOT INCLUDED'; if(window.__CAR_MODEL_FAILED&&window.__CAR_MODEL_FAILED[r.id])return 'MODEL FAILED — KIT FALLBACK'; if(window.__CAR_MODEL_READY&&window.__CAR_MODEL_READY[r.id])return 'REAL MODEL LOADED'; var failed=window.__MODEL_ERRORS&&window.__MODEL_ERRORS.some(function(e){return e.indexOf(r.gltf)>=0||e.indexOf(r.name)>=0;}); return failed?'MODEL FAILED — KIT FALLBACK':'LOADING REAL MODEL…';}
 /* Temporary showcase uses the open north junction; it never occupies a building or a gameplay parking bay. */
-var SEL_CENTER={x:-2,z:-96},SEL_RADIUS=13.4,SEL_FOV_H=55;
+var SEL_CENTER={x:-55,z:-130},SEL_RADIUS=13.4,SEL_FOV_H=55;
 (function(){var pad=new THREE.Mesh(new THREE.CylinderGeometry(16,16,0.12,64),roadMat); pad.position.set(SEL_CENTER.x,0.06,SEL_CENTER.z); pad.receiveShadow=true; pad.name='car-selection asphalt stage'; pad.visible=false; world.add(pad); selState.pad=pad;})();
 function positionSelectorCamera(index,immediate,dt){var carsR=MODEL_REGISTRY.filter(function(r){return r.kind==='car';}),cur=selState.proxies[index%carsR.length];if(!cur)return;var ca=selState.ang+index/carsR.length*Math.PI*2,hf=THREE.MathUtils.degToRad(SEL_FOV_H);camera.fov=THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(hf/2)/Math.max(0.25,camera.aspect)));camera.updateProjectionMatrix();var bb=new THREE.Box3().setFromObject(cur.g),sz=new THREE.Vector3();bb.getSize(sz);var span=Math.max(4.8,sz.x,sz.z),distance=Math.max(6.2,span/(2*Math.tan(hf/2)*0.72)),targetY=Math.max(1.05,sz.y*0.48),camTarget=new THREE.Vector3(cur.x+Math.sin(ca+2.4)*distance,targetY+distance*0.22,cur.z+Math.cos(ca+2.4)*distance);if(immediate)camera.position.copy(camTarget);else camera.position.lerp(camTarget,1-Math.exp(-3.8*Math.max(0.008,dt||0.016)));camera.lookAt(cur.x,targetY,cur.z);camera.updateMatrixWorld(true);var fit=true;for(var cx=0;cx<2;cx++)for(var cy=0;cy<2;cy++)for(var cz=0;cz<2;cz++){var v=new THREE.Vector3(cx?bb.max.x:bb.min.x,cy?bb.max.y:bb.min.y,cz?bb.max.z:bb.min.z).project(camera);if(!isFinite(v.x)||!isFinite(v.y)||v.x<-.95||v.x>.95||v.y<-.9||v.y>.9)fit=false;}window.__SELECT_FRAME={car:MODEL_REGISTRY[index%carsR.length].name,distance:+distance.toFixed(2),horizontalFov:SEL_FOV_H,frustumFit:fit};}
 function refreshSelectorCarLODs(){if(!selState.on||!selState.proxies.length)return;var detailed=0,reduced=0;selState.proxies.forEach(function(c,i){var full=i===selState.idx;setCarLOD(c,full);if(full)detailed++;else reduced++;});window.__CAR_LOD_STATE={detailed:detailed,reduced:reduced,mode:'select',nearMeters:0};}
 function prepareCarSelect(){if(selState.stageReady)return;selState.stageReady=true;selState.hiddenCars=cars.filter(function(c){return !c.proxy;}).map(function(c){return{car:c,visible:c.g.visible};});selState.hiddenCars.forEach(function(s){s.car.g.visible=false;});var carsR=MODEL_REGISTRY.filter(function(r){return r.kind==='car';});carsR.forEach(function(r,i){var a=i/carsR.length*Math.PI*2,pc=makeCar(r.def,r.name,r.color,SEL_CENTER.x+Math.sin(a)*SEL_RADIUS,SEL_CENTER.z+Math.cos(a)*SEL_RADIUS,a+Math.PI/2);pc.proxy=true;pc.locked=true;selState.proxies.push(pc);});carsR.forEach(function(r,i){var t=carModelTemplate(r),p=selState.proxies[i];if(t&&p){if(attachGLB(p,t)){window.__CAR_MODEL_READY[r.id]=true;window.__CAR_MODEL_FAILED[r.id]=false;console.info('TORLINA MODEL: '+r.name+' attached to the showcase');}else{window.__CAR_MODEL_READY[r.id]=false;window.__CAR_MODEL_FAILED[r.id]=true;modelLoadError(r.name,r.gltf||r.glb,'showcase attachment failed; kit fallback is active');}}else if(r.gltf&&!window.__CAR_MODEL_FAILED[r.id]){window.__CAR_MODEL_FAILED[r.id]=true;modelLoadError(r.name,r.gltf,'registered model was not available after the asset queue completed; kit fallback is active');}});var ci=carsR.findIndex(function(r){return r.id==='camaro-lucians';}),cp=selState.proxies[ci];if(cp){var black=cp.paint.color.getHex()===0x08090b&&cp.paint.roughness<=0.12&&cp.paint.metalness>=0.72;window.__CAMARO_FALLBACK_CHECK={name:cp.name,color:'0x'+cp.paint.color.getHex().toString(16).padStart(6,'0'),roughness:cp.paint.roughness,metalness:cp.paint.metalness,passes:black};if(!black)modelLoadError("Camaro (Lucian's)",'gloss-black kit fallback','fallback material did not meet the required black/gloss values');}positionSelectorCamera(selState.idx,true);}
 function openCarSelect(){
-  if(!selState.on){selState.savedFar=camera.far;camera.far=55;camera.updateProjectionMatrix();}
-  prepareCarSelect(); selState.on=true; $('carSelect').classList.add('on');
+  if(!selState.on){selState.savedFar=camera.far;camera.far=36;camera.updateProjectionMatrix();}
+  prepareCarSelect(); selState.on=true; selState.pad.visible=true; $('carSelect').classList.add('on');
   selState.proxies.forEach(function(p){p.g.visible=true;});
   refreshSelectorCarLODs(); selUpdate();
 }
@@ -2164,7 +2167,7 @@ function applyCarChoice(){
   if(homeCar.hood)homeCar.hood.visible=!useG;
   homeCar.wheels.forEach(function(w){w.children.forEach(function(ch){ch.visible=!useG;});});
   homeCar.bodyMesh.scale.set(r.def==='suv'||r.def==='pickup'||r.def==='van'?1.08:1,r.def==='van'?1.5:r.def==='suv'?1.3:1,1);
-  selState.proxies.forEach(function(p){p.g.visible=false;});
+  selState.proxies.forEach(function(p){p.g.visible=false;}); selState.pad.visible=false;
   selState.hiddenCars.forEach(function(s){s.car.g.visible=s.visible;}); selState.hiddenCars=[];
   camera.fov=selState.baseFov; camera.far=selState.savedFar||280; camera.updateProjectionMatrix();
   selState.on=false; $('carSelect').classList.remove('on');
