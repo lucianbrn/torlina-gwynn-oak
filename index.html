@@ -53,7 +53,7 @@ button{min-height:40px;cursor:pointer}
 .statCat{font-family:var(--f-cond);letter-spacing:.22em;color:var(--gta-yellow);font-size:12px;margin:14px 0 4px;text-transform:uppercase}
 .statCat:first-child{margin-top:0}
 .serif{font-family:Georgia,'Times New Roman',serif}
- /* BOOT — original Torlina presentation. The real satellite image anchors the cover and
+ /* BOOT — original Torlina presentation. Painted Torlina art anchors the cover and
     short location reveal; charcoal, brick, cream and pool teal replace borrowed game branding. */
 #boot{position:fixed;inset:0;z-index:90;background:#000}
 .bootStage{position:absolute;inset:0;display:none}
@@ -292,7 +292,7 @@ body.tsz-l #dlgText{font-size:19px} body.tsz-l #subLine{font-size:18px} body.tsz
 <div id="captionCard"><div id="captionText">Gwynn Oak, Maryland — Dawn</div></div>
 
 <!-- LOADING — exact neighborhood image with location captions -->
-<div id="loading"><div id="loadingMapFrame"><img id="loadImg" src="assets/satellite-drape.jpg" alt="Aerial satellite view of the neighborhood"/><span id="loadPin" aria-hidden="true"></span></div><div id="loadCap">Torlina Court · Gwynn Oak</div><div id="loadText">LOADING<i>.</i><i>.</i><i>.</i></div></div>
+<div id="loading"><div id="loadingMapFrame"><img id="loadImg" src="assets/panel-walk.webp" alt="Torlina Court — painted panel"/><span id="loadPin" aria-hidden="true"></span></div><div id="loadCap">Torlina Court · Gwynn Oak</div><div id="loadText">LOADING<i>.</i><i>.</i><i>.</i></div></div>
 
 <!-- HUD -->
 <div id="hud">
@@ -411,7 +411,7 @@ window.onerror=function(m,s,l){errBox.style.display='block';errBox.textContent='
 function $(id){return document.getElementById(id)}
 /* ============ STATE ============ */
 var started=false, paused=false;
-var keys={}, camYaw=-1.07, camPitch=0.32, camMode=0; // camera behind spawn, looking NE at the 46 door across the cul-de-sac
+var keys={}, camYaw=0.44, camPitch=0.32, camMode=0; // camera behind spawn, looking NNW at the 46 door (downhill end of the slab) across the cul-de-sac
 var SAVE={carId:null,cash:247,missionsDone:[],talks:{},supplyUnlocked:false,smokeSupply:2,chainStep:0,poolIdx:0,larryDone:false,larryMissions:0,driveTime:0,breakdownArmed:false,uncMet:false,found:{},borrowedCar:null,profile:'JOSIAH',playSec:0,pullupDone:false,pullupStarted:false,npcMem:{},typeHintSeen:false};
 /* Boot/wizard settings (session-only, like everything in this build) */
 var SETTINGS={done:false,minimap:'dynamic',textSize:'medium',subtitles:true,bright:1.0};
@@ -533,7 +533,12 @@ var PBR_DEFS={
   roof:{tile:[10.5,3.92],tint:0xd8c6ac,ns:1.35},
   siding:{tile:[2.90,1.93],transpose:true,ns:1.1},
   wood:{tile:[2.70,1.82],ns:1.2},
-  concrete:{tile:[3.00,3.00],ns:1.0}
+  fencewood:{tile:[2.70,1.82],transpose:true,ns:1.2},
+  concrete:{tile:[3.00,3.00],ns:1.0},
+  asphalt:{tile:[4.50,4.50],ns:1.0},
+  asphaltlot:{tile:[5.00,5.00],ns:0.9},
+  asphaltworn:{tile:[4.00,4.00],ns:0.9},
+  grass:{tile:[3.20,3.20],ns:0.7}
 };
 function pbrSet(name){
   var def=PBR_DEFS[name],base='assets/textures/'+name+'_',ld=new THREE.TextureLoader();
@@ -589,9 +594,19 @@ brickBaseMat.userData.uvTile=brickMat.userData.uvTile;
 var streakMat=new THREE.MeshBasicMaterial({map:(function(){var cv=document.createElement('canvas');cv.width=64;cv.height=128;var g2=cv.getContext('2d');var gr=g2.createLinearGradient(0,0,0,128);gr.addColorStop(0,'rgba(26,20,14,0.55)');gr.addColorStop(1,'rgba(26,20,14,0)');g2.fillStyle=gr;g2.fillRect(0,0,64,128);return new THREE.CanvasTexture(cv);})(),transparent:true,depthWrite:false});
 /* long rain streaks off the eave / balcony lines — 70 years of runoff */
 var streakMatEave=new THREE.MeshBasicMaterial({map:(function(){var cv=document.createElement('canvas');cv.width=64;cv.height=256;var g2=cv.getContext('2d');var gr=g2.createLinearGradient(0,0,0,256);gr.addColorStop(0,'rgba(24,19,13,0.50)');gr.addColorStop(0.7,'rgba(24,19,13,0.18)');gr.addColorStop(1,'rgba(24,19,13,0)');g2.fillStyle=gr;g2.fillRect(0,0,64,256);return new THREE.CanvasTexture(cv);})(),transparent:true,depthWrite:false});
-var roadMat=new THREE.MeshStandardMaterial({map:roadTex(),roughness:0.88,metalness:0.08,color:0x969791,side:THREE.DoubleSide});
-var concMat=new THREE.MeshStandardMaterial({map:concTex(),roughness:0.95});
-var grassMat=new THREE.MeshStandardMaterial({map:grassTex(),color:0x77766a,roughness:1});
+/* === GROUND PASS — built ground materials (Lucian 2026-12-05: the satellite
+   drape is deleted; the ground is geometry + PBR, satellite is reference only).
+   asphalt_02 roads / aerial_asphalt_01 lots / worn_asphalt bulb+select pads /
+   concrete_pavement walks / leafy_grass lawns, baked by bake-ground.py into
+   assets/textures/. UV repeats live in geometry at metre scale (uvGround),
+   the buildings-pass rule; mirrored wrapping kills the tile-edge seam. === */
+function uvGround(geo,wM,dM,tile){var uv=geo&&geo.getAttribute?geo.getAttribute('uv'):null; if(!uv||!tile)return geo; for(var i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*(wM/tile.w),uv.getY(i)*(dM/tile.h)); uv.needsUpdate=true; return geo;}
+function mirrorWrap(m){[m.map,m.normalMap,m.roughnessMap,m.aoMap].forEach(function(t){if(t){t.wrapS=THREE.MirroredRepeatWrapping; t.wrapT=THREE.MirroredRepeatWrapping;}}); return m;}
+var roadMat=mirrorWrap(pbrSet('asphalt')); roadMat.side=THREE.DoubleSide;
+var lotMat=mirrorWrap(pbrSet('asphaltlot'));
+var wornMat=mirrorWrap(pbrSet('asphaltworn'));
+var concMat=mirrorWrap(pbrSet('concrete'));
+var grassMat=mirrorWrap(pbrSet('grass')); grassMat.color.setHex(0xc6cab9);
 var roofMat=shingleMat;
 
 /* Colliders. Optional floor tags keep the two 46 levels from blocking one another. */
@@ -627,6 +642,27 @@ function slopeH(x,z){
   return SLOPE46.grad*se*w;
 }
 window.__SLOPE46={h:slopeH,riseM:+(SLOPE46.grad*2*SLOPE46.halfL).toFixed(2),axis:[SLOPE46.ax,SLOPE46.az],centre:[SLOPE46.cx,SLOPE46.cz]};
+/* The dumpster island/pad at the bulb is a raised disc: pad top demHeight+0.40,
+   island rim demHeight+0.345. padLift returns the extra height above slopeH so
+   walkers stand ON the pad instead of sunk into it. (Court core: demHeight ==
+   slopeH, so this is exact where it matters.) */
+function padLift(x,z){var bx=ROAD_DATA.bulb.x,bz=ROAD_DATA.bulb.z,dx=x-bx,dz=z-bz,r2=dx*dx+dz*dz,base=demHeight(bx,bz);if(r2<4.32*4.32)return base+0.40-slopeH(x,z);if(r2<4.58*4.58)return base+0.345-slopeH(x,z);return 0;}
+/* NPCs do not run the collider solver. fenceClamp keeps ambient NPCs from
+   phasing through the new dumpster fence: anyone whose home is OUTSIDE the
+   ring is held at r=4.78 from the bulb centre — except through the open side
+   (opposite 46's face) and except on the building arc, where the slab's own
+   apron/stoops (local lz<6.9) close the ring and no fence stands. */
+var FENCE_OPEN_A=Math.atan2(20.89-17,12.78-14)-Math.PI;
+function fenceClamp(n){
+  var dx=n.curX-17,dz=n.curZ-14,r=Math.hypot(dx,dz);
+  if(r>4.78||r<0.01)return;
+  if(Math.hypot(n.homeX-17,n.homeZ-14)<4.78)return;
+  var a=Math.atan2(dx,dz),dO=a-FENCE_OPEN_A;while(dO>Math.PI)dO-=Math.PI*2;while(dO<-Math.PI)dO+=Math.PI*2;
+  if(Math.abs(dO)<0.55)return;
+  var bx=n.curX-23.58,bz=n.curZ-8.7,lx=0.83508*bx+0.55020*bz,lz=-0.55020*bx+0.83508*bz;
+  if(lz<6.9&&Math.abs(lx)<19)return;
+  n.curX=17+dx/r*4.78; n.curZ=14+dz/r*4.78;
+}
 function demHeight(x,z){
   var dxm=x, dzm=z+40; // metres from geo centre
   var fx=Math.max(0,Math.min(4,(dxm/663+0.5)*4));
@@ -639,27 +675,22 @@ function demHeight(x,z){
 }
 window.__SRTM={grid:SRTM,raw:SRTM_RAW,centreM:110,source:'SRTM 90m (USGS/NASA) via OpenTopoData, sampled 2026-12-02, 5x5 over the Woodlawn bowl'};
 /* Ground — whole site ~340m incl. backdrop (woods, arterial, church) */
-var groundGeo=new THREE.PlaneGeometry(360,360,64,64); groundGeo.rotateX(-Math.PI/2);
+var groundGeo=new THREE.PlaneGeometry(360,360,64,64); groundGeo.rotateX(-Math.PI/2); uvGround(groundGeo,360,360,grassMat.userData.uvTile);
 (function(){var pa=groundGeo.attributes.position; for(var vi=0;vi<pa.count;vi++){pa.setY(vi,demHeight(pa.getX(vi),pa.getZ(vi)));} groundGeo.computeVertexNormals();})();
 var ground=new THREE.Mesh(groundGeo,grassMat); ground.receiveShadow=true; world.add(ground); ground.userData.noStaticBatch=true;
-/* REAL SATELLITE DRAPE (Council #1): georeferenced Esri crop, converter build-torlina.mjs —
-    pool center is traced at pixel (483,538) in the 1024×1117 drape, mapped through SATELLITE_REF below.
-   Plane extents are x[-102,118], z[-150,90], about 0.215 m per pixel on either axis.
-   Darkened albedo; detail textures + geometry linework ride on top. */
-var drapeTexReal=new THREE.TextureLoader().load('assets/satellite-drape.jpg',function(){window.__drapeReady=true;});
-if(drapeTexReal){drapeTexReal.anisotropy=SOFTWARE_GL?1:renderer.capabilities.getMaxAnisotropy(); if(THREE.sRGBEncoding!==undefined)drapeTexReal.encoding=THREE.sRGBEncoding;}
+/* === GROUND PASS 2026-12-05 — the satellite drape is DELETED (Lucian's
+   order: remove all satellite images from the map; build the ground from
+   scratch, satellite as reference only). The visible ground is built
+   geometry + PBR (road ribbon, lot planes, walks, lawn plane, wear overlay,
+   authored puddles). SATELLITE_REF + TORLINA_TRACE below survive as layout
+   DATA — footprints, road path, pool anchor — reference, never pixels. === */
 var SATELLITE_CENTER={x:6.23,z:-35.60};
-var drapeGeo=new THREE.PlaneGeometry(220,240,88,96); drapeGeo.rotateX(-Math.PI/2);
-var drapePos=drapeGeo.attributes.position; for(var dpi=0;dpi<drapePos.count;dpi++)drapePos.setY(dpi,demHeight(SATELLITE_CENTER.x+drapePos.getX(dpi),SATELLITE_CENTER.z+drapePos.getZ(dpi))+0.005); drapePos.needsUpdate=true; drapeGeo.computeVertexNormals();
-var drapeMat=new THREE.MeshStandardMaterial({map:drapeTexReal,color:0xffffff,roughness:1,metalness:0,transparent:false,depthWrite:true});
-var drape=new THREE.Mesh(drapeGeo,drapeMat); drape.position.set(SATELLITE_CENTER.x,0,SATELLITE_CENTER.z); drape.receiveShadow=true; world.add(drape); drape.updateMatrixWorld(true); drape.userData.noStaticBatch=true;
-var drapeMaxError=0,drapeSamples=0; for(var dsi=0;dsi<drapePos.count;dsi+=17){var worldDrapePoint=drape.localToWorld(new THREE.Vector3(drapePos.getX(dsi),drapePos.getY(dsi),drapePos.getZ(dsi))),expectedDrapeY=demHeight(worldDrapePoint.x,worldDrapePoint.z)+0.005;drapeMaxError=Math.max(drapeMaxError,Math.abs(worldDrapePoint.y-expectedDrapeY));drapeSamples++;}
-window.__DRAPE=drape; window.__DRAPE_CONFORMANCE={samples:drapeSamples,maxErrorM:+drapeMaxError.toFixed(6)}; window.__DRAPE_CONFORMED=drapeSamples>100&&drapeMaxError<0.00001;
+window.__GROUND={drapeRemoved:true,built:'geometry+PBR',puddles:0,wet:0.35,surfaces:['asphalt','asphaltlot','asphaltworn','concrete','grass']};
 /* === SITE ROAD DATA (46 Torlina Ct) ===
    Torlina Ct enters from the north at Eberhart Ave / Parallel Rd, bends down the west
    edge, and terminates in one cul-de-sac bulb at 46. Lafontaine Dr stays separate to
    the east. Court paths remain sidewalks and are never included in ROAD_DATA. */
-function roadPlane(w,d,x,z){var m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),roadMat);m.rotation.x=-Math.PI/2;m.position.set(x,0.02,z);m.receiveShadow=true;world.add(m);return m;}
+function roadPlane(w,d,x,z,mat){var mm=mat||roadMat; var g=new THREE.PlaneGeometry(w,d); uvGround(g,w,d,mm.userData.uvTile); var m=new THREE.Mesh(g,mm);m.rotation.x=-Math.PI/2;m.position.set(x,0.02,z);m.receiveShadow=true;world.add(m);return m;}
 /* Satellite pixel-to-world registration. The 1024×1117 local raster is north-up and
    is draped over the 220×240 m plane calibrated to put the real pool at (0,-40). Coordinates below are
    traced from that raster; they are intentionally kept in pixel space as the source. */
@@ -685,38 +716,67 @@ var ROUTE_PTS=ROAD_DATA.torlina.slice(1); // legacy mission variable; these are 
 var BULB=ROAD_DATA.bulb;
 var POOL_HOUSE={x:ROAD_DATA.pool.x,z:ROAD_DATA.pool.z+13.5};
 (function(){var cps=ROAD_DATA.torlina.map(function(p){return new THREE.Vector3(p[0],0,p[1]);}); var curve=new THREE.CatmullRomCurve3(cps,false,'catmullrom',0.35); var pts=curve.getPoints(140).map(function(v){return [v.x,v.z];}); var N=pts.length-1;
- var posA=[],uvA=[],idxA=[],W2=5.75;
+ var posA=[],uvA=[],idxA=[],W2=5.75,distAcc=0;
  for(var j=0;j<=N;j++){var q=pts[j], qn=pts[Math.min(j+1,N)]; var tx=qn[0]-q[0], tz=qn[1]-q[1]; var tl=Math.hypot(tx,tz)||1; tx/=tl; tz/=tl; var nx=-tz, nz=tx;
-  posA.push(q[0]+nx*W2,0.02,q[1]+nz*W2, q[0]-nx*W2,0.02,q[1]-nz*W2); uvA.push(j*1.4,0, j*1.4,1);}
+  posA.push(q[0]+nx*W2,0.02,q[1]+nz*W2, q[0]-nx*W2,0.02,q[1]-nz*W2); uvA.push(distAcc/4.5,0, distAcc/4.5,2.56); distAcc+=tl;}
  for(var k=0;k<N;k++){var a2=k*2; idxA.push(a2,a2+1,a2+2, a2+1,a2+3,a2+2);}
  var rg=new THREE.BufferGeometry(); rg.setAttribute('position',new THREE.Float32BufferAttribute(posA,3)); rg.setAttribute('uv',new THREE.Float32BufferAttribute(uvA,2)); rg.setIndex(idxA); (function(){var rp=rg.attributes.position; for(var rpi=0;rpi<rp.count;rpi++)rp.setY(rpi,0.02+slopeH(rp.getX(rpi),rp.getZ(rpi))); rp.needsUpdate=true;})(); rg.computeVertexNormals();
  var ribbon=new THREE.Mesh(rg,roadMat); ribbon.receiveShadow=true; world.add(ribbon);})();
 roadPlane(10,216,ROAD_DATA.lafontaine[0][0],-24); // separate east-side Lafontaine Dr
-if(ROAD_DATA.parkingSW)roadPlane(ROAD_DATA.parkingSW.w,ROAD_DATA.parkingSW.d,ROAD_DATA.parkingSW.x,ROAD_DATA.parkingSW.z);
+if(ROAD_DATA.parkingSW)roadPlane(ROAD_DATA.parkingSW.w,ROAD_DATA.parkingSW.d,ROAD_DATA.parkingSW.x,ROAD_DATA.parkingSW.z,lotMat);
 /* The six marked spaces by 46 are one real row beside the Torlina turnaround,
    shared by the world, circular radar, and pause map. */
-(function(){var p=ROAD_DATA.parking46;if(!p)return;var pg=new THREE.PlaneGeometry(p.w,p.d,20,2); pg.rotateX(-Math.PI/2); var pp=pg.attributes.position; for(var pi=0;pi<pp.count;pi++)pp.setY(pi,demHeight(p.x+pp.getX(pi),p.z+pp.getZ(pi))+0.02); pp.needsUpdate=true; pg.computeVertexNormals(); var pm=new THREE.Mesh(pg,roadMat); pm.position.set(p.x,0,p.z); pm.receiveShadow=true; world.add(pm);var lineMat=new THREE.MeshBasicMaterial({color:0xd4d2ca});for(var i=0;i<=p.stalls;i++){var mx=p.x-p.w/2+p.w*i/p.stalls; var mg=new THREE.PlaneGeometry(0.12,p.d-0.7,1,4); mg.rotateX(-Math.PI/2); var mp2=mg.attributes.position; for(var mi=0;mi<mp2.count;mi++)mp2.setY(mi,demHeight(mx+mp2.getX(mi),p.z+mp2.getZ(mi))+0.048); mp2.needsUpdate=true; var mark=new THREE.Mesh(mg,lineMat); mark.position.set(mx,0,p.z); world.add(mark);}window.__PARKING_46_WORLD={x:p.x,z:p.z,w:p.w,d:p.d,stalls:p.stalls};})();
+(function(){var p=ROAD_DATA.parking46;if(!p)return;var pg=new THREE.PlaneGeometry(p.w,p.d,20,2); pg.rotateX(-Math.PI/2); var pp=pg.attributes.position; for(var pi=0;pi<pp.count;pi++)pp.setY(pi,demHeight(p.x+pp.getX(pi),p.z+pp.getZ(pi))+0.02); pp.needsUpdate=true; pg.computeVertexNormals(); uvGround(pg,p.w,p.d,lotMat.userData.uvTile); var pm=new THREE.Mesh(pg,lotMat); pm.position.set(p.x,0,p.z); pm.receiveShadow=true; world.add(pm);var lineMat=new THREE.MeshBasicMaterial({color:0xd4d2ca});for(var i=0;i<=p.stalls;i++){var mx=p.x-p.w/2+p.w*i/p.stalls; var mg=new THREE.PlaneGeometry(0.12,p.d-0.7,1,4); mg.rotateX(-Math.PI/2); var mp2=mg.attributes.position; for(var mi=0;mi<mp2.count;mi++)mp2.setY(mi,demHeight(mx+mp2.getX(mi),p.z+mp2.getZ(mi))+0.048); mp2.needsUpdate=true; var mark=new THREE.Mesh(mg,lineMat); mark.position.set(mx,0,p.z); world.add(mark);}window.__PARKING_46_WORLD={x:p.x,z:p.z,w:p.w,d:p.d,stalls:p.stalls};})();
 var bulb=(function(){var R=12,SECT=48,RINGS=6,bpos=[],buv=[],bidx=[];
   bpos.push(BULB.x,demHeight(BULB.x,BULB.z)+0.021,BULB.z); buv.push(0.5,0.5);
-  for(var ri=1;ri<=RINGS;ri++){var rr=R*ri/RINGS; for(var si=0;si<SECT;si++){var an=si/SECT*Math.PI*2, vx=BULB.x+Math.cos(an)*rr, vz=BULB.z+Math.sin(an)*rr; bpos.push(vx,demHeight(vx,vz)+0.021,vz); buv.push(0.5+Math.cos(an)*rr/(2*R),0.5+Math.sin(an)*rr/(2*R));}}
+  for(var ri=1;ri<=RINGS;ri++){var rr=R*ri/RINGS; for(var si=0;si<SECT;si++){var an=si/SECT*Math.PI*2, vx=BULB.x+Math.cos(an)*rr, vz=BULB.z+Math.sin(an)*rr; bpos.push(vx,demHeight(vx,vz)+0.021,vz); buv.push(0.5+Math.cos(an)*rr/4,0.5+Math.sin(an)*rr/4);}}
   for(var sj=0;sj<SECT;sj++)bidx.push(0,1+(sj+1)%SECT,1+sj);
   for(var rj=0;rj<RINGS-1;rj++){var a0=1+rj*SECT,b0=1+(rj+1)*SECT; for(var sk=0;sk<SECT;sk++){var sk2=(sk+1)%SECT; bidx.push(a0+sk,b0+sk2,b0+sk, a0+sk,a0+sk2,b0+sk2);}}
   var bg=new THREE.BufferGeometry(); bg.setAttribute('position',new THREE.Float32BufferAttribute(bpos,3)); bg.setAttribute('uv',new THREE.Float32BufferAttribute(buv,2)); bg.setIndex(bidx); bg.computeVertexNormals();
-  var m=new THREE.Mesh(bg,roadMat); m.receiveShadow=true; m.name='bulb road disc (grade-conformed)'; world.add(m); return m;})();
-var island=new THREE.Mesh(new THREE.CylinderGeometry(4.5,4.5,1.5,20),grassMat); island.position.set(BULB.x,demHeight(BULB.x,BULB.z)+0.345-0.75,BULB.z); island.receiveShadow=true; world.add(island); addCollider(BULB.x,BULB.z,8.5,8.5);
+  var m=new THREE.Mesh(bg,wornMat); m.receiveShadow=true; m.name='bulb road disc (grade-conformed)'; world.add(m); return m;})();
+var island=new THREE.Mesh(new THREE.CylinderGeometry(4.5,4.5,1.5,20),grassMat); island.position.set(BULB.x,demHeight(BULB.x,BULB.z)+0.345-0.75,BULB.z); (function(){var iuv=island.geometry.getAttribute('uv'); for(var iui=0;iui<iuv.count;iui++)iuv.setXY(iui,iuv.getX(iui)*5,iuv.getY(iui)*1.4); iuv.needsUpdate=true;})(); island.receiveShadow=true; world.add(island); /* the old whole-island collider is gone: the fence arc colliders in the dumpster section below block the fenced sides only, so the open side stays genuinely walkable */
 /* === DUMPSTER SECTION — CENTRE OF THE CIRCLE, IN FRONT OF 46 (Lucian ground truth) ===
-   Paved pad on the bulb island: 3 dumpsters in a low fenced enclosure. Model registry:
+   Paved pad on the bulb island: 3 dumpsters inside the surround. LUCIAN GROUND
+   TRUTH 2026-12-05: that surround is a WOODEN FENCE ~10 FEET TALL ringing the
+   pad, with the side OPPOSITE 46's front door OPEN (walk-in, no gate). On the
+   building arc the slab's own face/apron meets the pad, so no boards stand
+   there — the building closes that side. Model registry:
    low_poly__dumpsters.glb swaps in at the integration pass; kit dumpsters hold the spot.
    Also an NPC loiter/smoke spot + FETCH-mission landmark (window.__DUMPSTER_CIRCLE). */
 window.__DUMPSTER_CIRCLE={x:BULB.x,z:BULB.z,model:'low_poly__dumpsters.glb'};
-(function(){var gy=demHeight(BULB.x,BULB.z); var pad=new THREE.Mesh(new THREE.CylinderGeometry(4.3,4.3,1.2,20),concMat); pad.position.set(BULB.x,gy+0.4-0.6,BULB.z); pad.receiveShadow=true; world.add(pad);
+(function(){var gy=demHeight(BULB.x,BULB.z); var pad=new THREE.Mesh(new THREE.CylinderGeometry(4.3,4.3,1.2,20),concMat); pad.position.set(BULB.x,gy+0.4-0.6,BULB.z); pad.receiveShadow=true; world.add(pad); (function(){var puv=pad.geometry.getAttribute('uv'); for(var pui=0;pui<puv.count;pui++)puv.setXY(pui,puv.getX(pui)*2.9,puv.getY(pui)*2.9); puv.needsUpdate=true;})();
  var dm=new THREE.MeshStandardMaterial({color:0x2e4a2e,roughness:0.7,metalness:0.3}); var dm2=new THREE.MeshStandardMaterial({color:0x3a3f45,roughness:0.7,metalness:0.3});
  [[-1.9,-1.2,0.3],[0.2,-1.5,-0.2],[1.9,-0.9,0.9]].forEach(function(d,i){box(2.2,1.5,1.3,i===1?dm2:dm,BULB.x+d[0],gy+0.95,BULB.z+d[1]).rotation.y=d[2]; box(2.3,0.12,1.4,new THREE.MeshStandardMaterial({color:0x1e301e}),BULB.x+d[0],gy+1.75,BULB.z+d[1]).rotation.y=d[2];});
- var fm2=new THREE.MeshStandardMaterial({color:0x6a6e62,roughness:0.6,metalness:0.5});
- for(var fp=-3.6;fp<=3.6;fp+=1.2){box(0.07,0.95,0.07,fm2,BULB.x+fp,gy+0.85,BULB.z+3.4);} box(7.4,0.07,0.07,fm2,BULB.x,gy+1.28,BULB.z+3.4); box(7.4,0.07,0.07,fm2,BULB.x,gy+0.8,BULB.z+3.4);
+ /* ~10 ft weathered wooden fence ring (Lucian ground truth): individual
+    vertical boards merged into one mesh, greyed rain-dark wood, posts and
+    two inner rails. The opening (no boards, no colliders) is centred on the
+    side AWAY from 46's front door so residents walk in and dump trash. */
+ (function(){
+   var topY=gy+0.345, R=4.42, BH=3.15;
+   var openA=Math.atan2(20.89-BULB.x,12.78-BULB.z)-Math.PI; if(openA<-Math.PI)openA+=Math.PI*2;
+   function angD(a,b){var d=a-b;while(d>Math.PI)d-=Math.PI*2;while(d<-Math.PI)d+=Math.PI*2;return Math.abs(d);}
+   function slabLZ(x,z){var bx=x-23.58,bz=z-8.7;return -0.55020*bx+0.83508*bz;}
+   function slabLX(x,z){var bx=x-23.58,bz=z-8.7;return 0.83508*bx+0.55020*bz;}
+   var fenceMat=pbrSet('fencewood'); fenceMat.color.setHex(0xd2cec6); // greyed-weathered bake (fencewood_diffuse): the plain wood set read as a black-brown wall in the c1 sweep
+   var tile=fenceMat.userData.uvTile, geos=[];
+   var seedF=4242; function frnd(){seedF=(Math.imul(seedF,1664525)+1013904223)>>>0;return seedF/4294967296;}
+   function pushBox(w,h,d,a,r,y){var px=BULB.x+Math.sin(a)*r,pz=BULB.z+Math.cos(a)*r; if(slabLZ(px,pz)<6.9&&Math.abs(slabLX(px,pz))<19)return; var g2=new THREE.BoxGeometry(w,h,d); uvScaleBoxGeo(g2,w,h,d,tile); var uv2=g2.getAttribute('uv'); var off=frnd()*2; for(var ui=0;ui<uv2.count;ui++)uv2.setX(ui,uv2.getX(ui)+off); var m4=new THREE.Matrix4().makeRotationY(a); m4.setPosition(px,y,pz); g2.applyMatrix4(m4); geos.push(g2);}
+   var stepB=0.19/R;
+   for(var ba=-Math.PI;ba<Math.PI;ba+=stepB){ if(angD(ba,openA)<0.30)continue; pushBox(0.17,BH,0.045,ba,R,topY-0.12+BH/2); }
+   for(var pa=-Math.PI;pa<Math.PI;pa+=0.86){ if(angD(pa,openA)<0.42)continue; pushBox(0.2,3.3,0.13,pa,R,topY-0.15+1.65); }
+   [openA-0.335,openA+0.335].forEach(function(oa){pushBox(0.17,3.3,0.17,oa,R,topY-0.15+1.65);});
+   for(var ra=-Math.PI;ra<Math.PI;ra+=0.43){ var mid=ra+0.215; if(angD(mid,openA)<0.36)continue; var mx=BULB.x+Math.sin(mid)*(R-0.07),mz=BULB.z+Math.cos(mid)*(R-0.07); if(slabLZ(mx,mz)<6.9&&Math.abs(slabLX(mx,mz))<19)continue; var chord=2*(R-0.07)*Math.sin(0.215); [0.75,2.25].forEach(function(rh){ var g3=new THREE.BoxGeometry(chord,0.1,0.04); uvScaleBoxGeo(g3,chord,0.1,0.04,tile); var m5=new THREE.Matrix4().makeRotationY(mid); m5.setPosition(mx,topY+rh,mz); g3.applyMatrix4(m5); geos.push(g3); }); }
+   var merged=null,utils=THREE.BufferGeometryUtils;
+   if(utils&&utils.mergeGeometries){try{merged=utils.mergeGeometries(geos,false);}catch(e){merged=null;}}
+   if(merged){var fm=new THREE.Mesh(merged,fenceMat); fm.castShadow=true; fm.receiveShadow=true; fm.name='dumpster enclosure — 10ft wooden fence, open side away from 46 (Lucian ground truth)'; world.add(fm);}
+   else{geos.forEach(function(g4){var mm2=new THREE.Mesh(g4,fenceMat); mm2.castShadow=true; mm2.receiveShadow=true; world.add(mm2);});}
+   window.__DUMPSTER_FENCE={parts:geos.length,openAngle:+openA.toFixed(3),topM:3.03,radius:R};
+   for(var ca=-Math.PI;ca<Math.PI;ca+=0.40){ var cm=ca+0.20; if(angD(cm,openA)<0.34)continue; /* collider gap tracks the visual opening (boards end 0.30 rad out; blocked arc resumes ~0.13 rad beyond the board ends so the shoulder boards are solid) */ var cx1=BULB.x+Math.sin(ca)*R,cz1=BULB.z+Math.cos(ca)*R,cx2=BULB.x+Math.sin(ca+0.40)*R,cz2=BULB.z+Math.cos(ca+0.40)*R; var mxp=(cx1+cx2)/2,mzp=(cz1+cz2)/2; if(slabLZ(mxp,mzp)<6.9&&Math.abs(slabLX(mxp,mzp))<19)continue; addCollider(mxp,mzp,Math.abs(cx2-cx1)+0.5,Math.abs(cz2-cz1)+0.5); }
+   addCollider(BULB.x,BULB.z-0.6,6.4,3.4);
+ })();
 })();
-roadPlane(24,22,82,90);             // SE lot
-roadPlane(46,22,32,-122);           // church parking lot (north backdrop)
+roadPlane(24,22,82,90,lotMat);       // SE lot
+roadPlane(46,22,32,-122,lotMat);     // church parking lot (north backdrop)
 roadPlane(19,320,110,0);            // multi-lane arterial, immediately east (backdrop)
 walk(2.2,300,99.5,0);               // arterial frontage sidewalk
 roadPlane(11,48,86,94);             // south connector: south leg down toward the interchange
@@ -738,7 +798,7 @@ window.__CHURCH=CHURCH_POS;
 [[-92,-100],[-104,-84],[-80,-112],[96,-104]].forEach(function(hp2){box(9,5,8,new THREE.MeshStandardMaterial({color:0xb8ab96,roughness:0.9}),Math.abs(hp2[0])>90?hp2[0]:hp2[0],2.5,hp2[1]);});
 [[88,-102],[102,-92],[82,-114],[108,-108]].forEach(function(hp3){box(9,5,8,new THREE.MeshStandardMaterial({color:0xa89a84,roughness:0.9}),hp3[0],2.5,hp3[1]); var hr=box(10,3,9,shingleMat,hp3[0],6.2,hp3[1]); uvScaleBoxGeo(hr.geometry,10,3,9,shingleMat.userData.uvTile);});
 /* Sidewalks connect the entry and courtyard buildings; these paths are not drivable roads. */
-function walk(w,d,x,z){var m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),concMat);m.rotation.x=-Math.PI/2;m.position.set(x,0.035,z);m.receiveShadow=true;world.add(m);}
+function walk(w,d,x,z){var g=new THREE.PlaneGeometry(w,d); uvGround(g,w,d,concMat.userData.uvTile); var m=new THREE.Mesh(g,concMat);m.rotation.x=-Math.PI/2;m.position.set(x,0.035,z);m.receiveShadow=true;world.add(m);}
 walk(2.2,58,-8,-104); walk(2.2,58,8,-104);
 // Removed the old rectangular court loop sidewalks; the open route uses the road ribbon above.
 walk(17,27,ROAD_DATA.pool.x,ROAD_DATA.pool.z); // pool deck
@@ -753,12 +813,20 @@ var signMat=new THREE.MeshStandardMaterial({color:0x222222});
 var exitSign=box(7,1.6,0.2,signMat,0,2.6,-134);
 /* Streetlights */
 var streetLights=[], lampMatOn=new THREE.MeshBasicMaterial({color:0xffd9a0});
+/* NIGHT PASS registries: porch lights at every main entrance + warm glow
+   sprites (halation) at doors and lamp heads; opacity driven by nightApply. */
+var PORCH_LIGHTS=[];
+var glowTex=(function(){var cv=document.createElement('canvas'); cv.width=cv.height=128; var gg=cv.getContext('2d'); var gr=gg.createRadialGradient(64,64,4,64,64,62); gr.addColorStop(0,'rgba(255,205,140,0.85)'); gr.addColorStop(0.4,'rgba(255,170,90,0.32)'); gr.addColorStop(1,'rgba(255,150,70,0)'); gg.fillStyle=gr; gg.fillRect(0,0,128,128); return new THREE.CanvasTexture(cv);})();
+var DOOR_GLOW_MAT=new THREE.SpriteMaterial({map:glowTex,color:0xffbe78,transparent:true,opacity:0,depthWrite:false});
+var LAMP_GLOW_MAT=new THREE.SpriteMaterial({map:glowTex,color:0xffc98a,transparent:true,opacity:0,depthWrite:false});
+function doorGlowSprite(parent,lx,y,z,sx,sy){var s=new THREE.Sprite(DOOR_GLOW_MAT); s.position.set(lx,y,z); s.scale.set(sx,sy,1); parent.add(s); return s;}
 var lampGeo=new THREE.SphereGeometry(0.28,10,10);
 var poleMat=new THREE.MeshStandardMaterial({color:0x222528,roughness:0.5,metalness:0.7});
 [[-8,-128],[8,-112],[-10,-88],[-25,-61],[-44,-38],[-57,-16],[-49,12],[-38,22],[-10,23],[14,10],[74,-106],[94,-74],[94,-30],[94,18],[94,64],[-65,80]].forEach(function(p){
   var lgy=slopeH(p[0],p[1]); box(0.22,5.6,0.22,poleMat,p[0],2.8+lgy,p[1]); var lamp=new THREE.Mesh(lampGeo,lampMatOn.clone()); lamp.position.set(p[0],5.7+lgy,p[1]); lamp.userData.noStaticBatch=true; world.add(lamp);
   var pl=new THREE.PointLight(0xffc37a,0,streetLights.length%3===0?16:0.01); pl.visible=false; pl.position.set(p[0],5.5+lgy,p[1]); world.add(pl); streetLights.push({lamp:lamp,light:pl,pooled:streetLights.length%3===0});
 });
+streetLights.forEach(function(sl){var gs=new THREE.Sprite(LAMP_GLOW_MAT); gs.position.copy(sl.lamp.position); gs.scale.set(2.6,2.6,1); world.add(gs);});
 /* HAMLET WEST — 18 buildings, 1-54 Torlina Ct, units A-F per building.
    2 storeys: tan/brown variegated brick ground floor, cream siding panels up top,
    STEEP BROWN MANSARD roof with dormers = signature silhouette.
@@ -833,12 +901,12 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
   else gbox(L+3.2,0.1,W+3.2,concPBR,0,0.03,0).castShadow=false;
   gbox(L+0.16,0.55,W+0.16,foundMat,0,0.27,0);
   // ground floor: brick
-  gbox(L,3.1,W,brick,0,2.0,0);
+  gbox(L,3.5,W,brick,0,2.2,0);
   // cream eave fascia (thin band in the reference photo)
-  gbox(L+0.75,0.22,W+0.75,creamMat,0,3.62,0);
+  gbox(L+0.75,0.22,W+0.75,creamMat,0,4.01,0);
   // MANSARD: true sloped prism, hipped ends, flat cap
   (function(){
-    var y0=3.68, y1=7.02, IN=1.5, hx=L/2+0.38, hz=W/2+0.38, tx=hx-IN, tz=hz-IN;
+    var y0=4.07, y1=7.22, IN=1.9, hx=L/2+0.38, hz=W/2+0.38, tx=hx-IN, tz=hz-IN;
     var B=[[-hx,y0,-hz],[hx,y0,-hz],[hx,y0,hz],[-hx,y0,hz]];   // base rect (x,y,z)
     var T=[[-tx,y1,-tz],[tx,y1,-tz],[tx,y1,tz],[-tx,y1,tz]];   // top rect
     var quads=[[B[3],B[2],T[2],T[3]],[B[1],B[0],T[0],T[1]],[B[2],B[1],T[1],T[2]],[B[0],B[3],T[3],T[0]],[T[3],T[2],T[1],T[0]]];
@@ -864,29 +932,29 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
     var roof=new THREE.Mesh(geo,shin); roof.castShadow=true; roof.receiveShadow=true; g.add(roof);
     gbox((tx)*2+0.34,0.16,(tz)*2+0.34,shin,0,y1+0.06,0); // cap slab
   })();
-  function slopeZ(y){return (W/2+0.38)-(y-3.68)*(1.5/3.34);}
+  function slopeZ(y){return (W/2+0.38)-(y-4.07)*(1.9/3.15);}
   function winPane(lx,ly,lz,w,h,ry,kind){
     var lit=srnd()<0.27;
     var wm=new THREE.MeshStandardMaterial({color:lit?0xffd98a:0x2c3842,emissive:lit?0xffb84e:0x000000,emissiveIntensity:lit?0.9:0,roughness:0.25});
     var p=new THREE.Mesh(new THREE.PlaneGeometry(w,h),wm); p.position.set(lx,ly,lz); if(ry)p.rotation.y=ry;
     p.userData.noStaticBatch=true; p.userData.windowPane=true; g.add(p);
-    winMats.push({mat:wm,lit:lit,kind:kind||'front',width:w,height:h,pane:p,intensity:wm.emissiveIntensity});
+    winMats.push({mat:wm,lit:lit,kind:kind||'front',width:w,height:h,pane:p,intensity:wm.emissiveIntensity,home:!!isHome});
     return p;
   }
   // dormer bay: vertical cream-cheeked slit cut into the mansard slope (the Hamlet West signature)
   function dormer(lx,side,withDoor){
-    var dg=new THREE.Group(); dg.position.set(lx,0,side*(slopeZ(4.9)+0.16)); if(side<0)dg.rotation.y=Math.PI; g.add(dg);
-    var cheek=new THREE.Mesh(uvScaleBoxGeo(new THREE.BoxGeometry(1.5,2.15,1.15),1.5,2.15,1.15,sidingMat.userData.uvTile),sidingMat); cheek.position.set(0,4.9,0); cheek.castShadow=true; dg.add(cheek);
-    var cap=new THREE.Mesh(uvScaleBoxGeo(new THREE.BoxGeometry(1.74,0.09,1.42),1.74,0.09,1.42,shin.userData.uvTile),shin); cap.position.set(0,6.02,0.05); dg.add(cap);
-    var fr=new THREE.Mesh(uvScaleBoxGeo(new THREE.BoxGeometry(1.3,1.95,0.05),1.3,1.95,0.05,sidingMat.userData.uvTile),sidingMat); fr.position.set(0,4.9,0.59); dg.add(fr);
+    var dg=new THREE.Group(); dg.position.set(lx,0,side*(slopeZ(5.5)+0.22)); if(side<0)dg.rotation.y=Math.PI; g.add(dg);
+    var cheek=new THREE.Mesh(uvScaleBoxGeo(new THREE.BoxGeometry(1.7,2.7,1.15),1.7,2.7,1.15,sidingMat.userData.uvTile),sidingMat); cheek.position.set(0,5.5,0); cheek.castShadow=true; dg.add(cheek);
+    var cap=new THREE.Mesh(uvScaleBoxGeo(new THREE.BoxGeometry(1.98,0.09,1.55),1.98,0.09,1.55,shin.userData.uvTile),shin); cap.position.set(0,6.87,0.05); dg.add(cap);
+    var fr=new THREE.Mesh(uvScaleBoxGeo(new THREE.BoxGeometry(1.5,2.5,0.05),1.5,2.5,0.05,sidingMat.userData.uvTile),sidingMat); fr.position.set(0,5.5,0.59); dg.add(fr);
     if(withDoor){
-      var dp=new THREE.Mesh(new THREE.PlaneGeometry(0.98,1.8),new THREE.MeshStandardMaterial({color:0x2c3842,roughness:0.2,metalness:0.3}));
-      dp.position.set(0,4.82,0.62); dp.userData.noStaticBatch=true; dg.add(dp);
+      var dp=new THREE.Mesh(new THREE.PlaneGeometry(1.05,2.3),new THREE.MeshStandardMaterial({color:0x2c3842,roughness:0.2,metalness:0.3}));
+      dp.position.set(0,5.3,0.62); dp.userData.noStaticBatch=true; dg.add(dp);
     } else {
       var lit=srnd()<0.3;
       var wm=new THREE.MeshStandardMaterial({color:lit?0xffd98a:0x33404a,emissive:lit?0xffb84e:0x000000,emissiveIntensity:lit?0.7:0,roughness:0.25});
-      var dw=new THREE.Mesh(new THREE.PlaneGeometry(0.92,1.55),wm); dw.position.set(0,4.95,0.62); dw.userData.noStaticBatch=true; dw.userData.windowPane=true; dg.add(dw);
-      winMats.push({mat:wm,lit:lit,kind:'dormer',width:0.92,height:1.55,pane:dw,intensity:wm.emissiveIntensity});
+      var dw=new THREE.Mesh(new THREE.PlaneGeometry(1.02,1.95),wm); dw.position.set(0,5.65,0.62); dw.userData.noStaticBatch=true; dw.userData.windowPane=true; dg.add(dw);
+      winMats.push({mat:wm,lit:lit,kind:'dormer',width:1.02,height:1.95,pane:dw,intensity:wm.emissiveIntensity,home:!!isHome});
     }
   }
   // main entrance = bay nearest the door offset (home) or the middle bay
@@ -904,20 +972,23 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
     if(isMain){
       var tcv=document.createElement('canvas');tcv.width=256;tcv.height=64;var tx=tcv.getContext('2d');tx.fillStyle=isHome?'#4a3405':'#20211f';tx.fillRect(0,0,256,64);tx.fillStyle=isHome?'#ffd76a':'#f0e8d2';tx.font='bold 34px Georgia';tx.textAlign='center';tx.fillText(addr,128,45);
       var transom=new THREE.Mesh(new THREE.PlaneGeometry(2.1,0.55),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(tcv)})); transom.position.set(lx,3.0,W/2+0.09); transom.userData.noStaticBatch=true; g.add(transom);
-      if(isHome){var porchLight=new THREE.PointLight(0xffc37a,1.2,8); porchLight.position.set(lx,2.9,W/2+0.8); g.add(porchLight);}
+      var porchLight=new THREE.PointLight(0xffc37a,0,10); porchLight.position.set(lx,2.9,W/2+0.8); porchLight.visible=false; g.add(porchLight); PORCH_LIGHTS.push(porchLight);
+      if(!isHome)gbox(0.15,0.15,0.09,new THREE.MeshBasicMaterial({color:0xffc37a}),lx+1.35,3.05,W/2+0.1).userData.noStaticBatch=true;
+      doorGlowSprite(g,lx,2.55,W/2+1.15,5.4,3.4);
     } else {
       var plq=new THREE.Mesh(new THREE.PlaneGeometry(0.62,0.4),new THREE.MeshBasicMaterial({color:0x2a2c28})); plq.position.set(lx+0.95,2.1,W/2+0.09); plq.userData.noStaticBatch=true; g.add(plq);
       gbox(0.15,0.15,0.09,new THREE.MeshBasicMaterial({color:0xffc37a}),lx,3.05,W/2+0.1).userData.noStaticBatch=true;
+      doorGlowSprite(g,lx,2.5,W/2+1.0,4.4,2.9);
     }
     dormer(lx,1,false);
     // BACK: patio + stacked balcony; upper door through the back dormer bay
     gbox(3.2,0.14,1.8,concPBR,lx,0.1,-W/2-0.9);
     var sd=new THREE.Mesh(new THREE.PlaneGeometry(1.7,2.1),glassMat); sd.rotation.y=Math.PI; sd.position.set(lx,1.6,-W/2-0.06); sd.userData.noStaticBatch=true; g.add(sd);
-    var deck=gbox(3.4,0.15,1.9,woodMat,lx,3.42,-W/2-0.95);
-    for(var sl2=0;sl2<6;sl2++){gbox(0.07,0.95,0.06,woodMat,lx-1.55+sl2*0.62,3.95,-W/2-1.85);}
-    gbox(3.4,0.09,0.09,woodMat,lx,4.45,-W/2-1.85);
-    gbox(0.07,0.95,0.06,woodMat,lx-1.68,3.95,-W/2-0.95); gbox(0.07,0.95,0.06,woodMat,lx+1.68,3.95,-W/2-0.95);
-    gbox(0.09,3.4,0.09,woodMat,lx-1.6,1.7,-W/2-1.8); gbox(0.09,3.4,0.09,woodMat,lx+1.6,1.7,-W/2-1.8);
+    var deck=gbox(3.4,0.15,1.9,woodMat,lx,3.95,-W/2-0.95);
+    for(var sl2=0;sl2<6;sl2++){gbox(0.07,0.95,0.06,woodMat,lx-1.55+sl2*0.62,4.50,-W/2-1.85);}
+    gbox(3.4,0.09,0.09,woodMat,lx,5.00,-W/2-1.85);
+    gbox(0.07,0.95,0.06,woodMat,lx-1.68,4.50,-W/2-0.95); gbox(0.07,0.95,0.06,woodMat,lx+1.68,4.50,-W/2-0.95);
+    gbox(0.09,3.95,0.09,woodMat,lx-1.6,1.98,-W/2-1.8); gbox(0.09,3.95,0.09,woodMat,lx+1.6,1.98,-W/2-1.8);
     if(L>=14)gbox(3.4,1.75,0.05,woodMatV,lx,1.02,-W/2-1.82); // ground-patio privacy fence — vertical boards, per the rear-elevation photo
     var bst=new THREE.Mesh(new THREE.PlaneGeometry(3.1,1.9),streakMatEave); bst.rotation.y=Math.PI; bst.position.set(lx,2.35,-W/2-0.032); bst.userData.noStaticBatch=true; g.add(bst);
     dormer(lx,-1,true);
@@ -925,9 +996,9 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
   // ground windows between bays, front + back
   var mids=[]; for(var mi=0;mi<ENTS.length-1;mi++)mids.push((ENTS[mi]+ENTS[mi+1])/2);
   mids.concat([-L/2+1.7,L/2-1.7]).forEach(function(lx){
-    winPane(lx,1.95,W/2+0.06,1.25,1.45,0,'front');
-    gbox(1.45,1.65,0.06,woodDarkMat,lx,1.95,W/2+0.02);
-    winPane(lx,1.95,-W/2-0.06,1.25,1.45,Math.PI,'back');
+    winPane(lx,1.90,W/2+0.06,1.25,1.45,0,'front');
+    gbox(1.45,1.65,0.06,woodDarkMat,lx,1.90,W/2+0.02);
+    winPane(lx,1.90,-W/2-0.06,1.25,1.45,Math.PI,'back');
     if(srnd()<0.45)gbox(0.85,0.55,0.45,new THREE.MeshStandardMaterial({color:0xb8bcc0,roughness:0.5,metalness:0.5}),lx,0.95,W/2+0.25);
   });
   // FACADE COMPOSITION (bible §1, from the property photos): buff brick PIERS
@@ -940,19 +1011,19 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
     var near=1e9; stacks.forEach(function(sx2){near=Math.min(near,Math.abs(sx2-px2));});
     if(near<0.8)return;
     var pw=Math.max(0.5,Math.min(1.05,near*0.62));
-    gbox(pw,3.14,0.16,brick,px2,2.02,W/2+0.05);
-    gbox(pw,3.14,0.16,brick,px2,2.02,-W/2-0.05);
-    var es=new THREE.Mesh(new THREE.PlaneGeometry(0.7,2.3),streakMatEave); es.position.set(px2,2.42,W/2+0.145); es.userData.noStaticBatch=true; g.add(es);
-    var esb=new THREE.Mesh(new THREE.PlaneGeometry(0.7,2.3),streakMatEave); esb.rotation.y=Math.PI; esb.position.set(px2,2.42,-W/2-0.145); esb.userData.noStaticBatch=true; g.add(esb);
+    gbox(pw,3.54,0.16,brick,px2,2.22,W/2+0.05);
+    gbox(pw,3.54,0.16,brick,px2,2.22,-W/2-0.05);
+    var es=new THREE.Mesh(new THREE.PlaneGeometry(0.7,2.3),streakMatEave); es.position.set(px2,2.75,W/2+0.145); es.userData.noStaticBatch=true; g.add(es);
+    var esb=new THREE.Mesh(new THREE.PlaneGeometry(0.7,2.3),streakMatEave); esb.rotation.y=Math.PI; esb.position.set(px2,2.75,-W/2-0.145); esb.userData.noStaticBatch=true; g.add(esb);
   });
   stacks.forEach(function(sx3,si3){
     if(ENTS.indexOf(sx3)>=0)return; // entrance bays carry no panel (photos)
     var nd=1e9; if(si3>0)nd=Math.min(nd,sx3-stacks[si3-1]); if(si3<stacks.length-1)nd=Math.min(nd,stacks[si3+1]-sx3);
     var pw2=Math.max(0.7,Math.min(1.9,nd*0.8));
-    gbox(pw2,0.8,0.07,sidingMat,sx3,3.13,W/2+0.03);
-    gbox(pw2,0.8,0.07,sidingMat,sx3,3.13,-W/2-0.03);
-    var ws=new THREE.Mesh(new THREE.PlaneGeometry(0.85,2.3),streakMatEave); ws.position.set(sx3,2.42,W/2+0.075); ws.userData.noStaticBatch=true; g.add(ws);
-    var wsb=new THREE.Mesh(new THREE.PlaneGeometry(0.85,2.3),streakMatEave); wsb.rotation.y=Math.PI; wsb.position.set(sx3,2.42,-W/2-0.075); wsb.userData.noStaticBatch=true; g.add(wsb);
+    gbox(pw2,1.15,0.07,sidingMat,sx3,3.28,W/2+0.03);
+    gbox(pw2,1.15,0.07,sidingMat,sx3,3.28,-W/2-0.03);
+    var ws=new THREE.Mesh(new THREE.PlaneGeometry(0.85,2.3),streakMatEave); ws.position.set(sx3,2.75,W/2+0.075); ws.userData.noStaticBatch=true; g.add(ws);
+    var wsb=new THREE.Mesh(new THREE.PlaneGeometry(0.85,2.3),streakMatEave); wsb.rotation.y=Math.PI; wsb.position.set(sx3,2.75,-W/2-0.075); wsb.userData.noStaticBatch=true; g.add(wsb);
     var st=new THREE.Mesh(new THREE.PlaneGeometry(1.15,0.95),streakMat); st.position.set(sx3,0.75,W/2+0.032); st.userData.noStaticBatch=true; g.add(st);
     var stb=new THREE.Mesh(new THREE.PlaneGeometry(1.15,0.95),streakMat); stb.rotation.y=Math.PI; stb.position.set(sx3,0.75,-W/2-0.032); stb.userData.noStaticBatch=true; g.add(stb);
   });
@@ -961,13 +1032,13 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
   gbox(L+0.04,0.85,W+0.04,brickBaseMat,0,0.875,0);
   // end walls: one ground window + one end-slope dormer each
   [-1,1].forEach(function(es){
-    var ew=winPane(es*(L/2+0.06),1.95,0,1.25,1.45,es*Math.PI/2,'end');
-    var dg2=new THREE.Group(); dg2.position.set(es*( (L/2+0.38)-(4.9-3.68)*(1.5/3.34) +0.16 ),0,0); dg2.rotation.y=es*Math.PI/2; g.add(dg2);
-    var cheek=new THREE.Mesh(uvScaleBoxGeo(new THREE.BoxGeometry(1.5,2.15,1.15),1.5,2.15,1.15,sidingMat.userData.uvTile),sidingMat); cheek.position.set(0,4.9,0); cheek.castShadow=true; dg2.add(cheek);
-    var cap2=new THREE.Mesh(uvScaleBoxGeo(new THREE.BoxGeometry(1.74,0.09,1.42),1.74,0.09,1.42,shin.userData.uvTile),shin); cap2.position.set(0,6.02,0.05); dg2.add(cap2);
+    var ew=winPane(es*(L/2+0.06),1.90,0,1.25,1.45,es*Math.PI/2,'end');
+    var dg2=new THREE.Group(); dg2.position.set(es*( (L/2+0.38)-(5.5-4.07)*(1.9/3.15) +0.22 ),0,0); dg2.rotation.y=es*Math.PI/2; g.add(dg2);
+    var cheek=new THREE.Mesh(uvScaleBoxGeo(new THREE.BoxGeometry(1.7,2.7,1.15),1.7,2.7,1.15,sidingMat.userData.uvTile),sidingMat); cheek.position.set(0,5.5,0); cheek.castShadow=true; dg2.add(cheek);
+    var cap2=new THREE.Mesh(uvScaleBoxGeo(new THREE.BoxGeometry(1.98,0.09,1.55),1.98,0.09,1.55,shin.userData.uvTile),shin); cap2.position.set(0,6.87,0.05); dg2.add(cap2);
     var lit=srnd()<0.3; var wm=new THREE.MeshStandardMaterial({color:lit?0xffd98a:0x33404a,emissive:lit?0xffb84e:0x000000,emissiveIntensity:lit?0.7:0,roughness:0.25});
-    var dw=new THREE.Mesh(new THREE.PlaneGeometry(0.92,1.55),wm); dw.position.set(0,4.95,0.62); dw.userData.noStaticBatch=true; dw.userData.windowPane=true; dg2.add(dw);
-    winMats.push({mat:wm,lit:lit,kind:'dormer',width:0.92,height:1.55,pane:dw,intensity:wm.emissiveIntensity});
+    var dw=new THREE.Mesh(new THREE.PlaneGeometry(1.02,1.95),wm); dw.position.set(0,5.65,0.62); dw.userData.noStaticBatch=true; dw.userData.windowPane=true; dg2.add(dw);
+    winMats.push({mat:wm,lit:lit,kind:'dormer',width:1.02,height:1.95,pane:dw,intensity:wm.emissiveIntensity,home:!!isHome});
   });
   // foundation shrubs along the front (the reference photo's planting beds)
   var nsh=Math.max(4,Math.round(L/3.6));
@@ -986,12 +1057,12 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
   return g;
 }
 /* Buildings traced around the shared courtyard, west-side street curve and southwest parking area. */
-window.__WORLD_DATA={"frame":{"pool":[0,-40],"bulb":[17,14],"note":"game frame unchanged; imagery warped to it (fitted transform + pool shift)"},"registration":{"fitScale":0.7913,"fitOffset":[437.0,541.0],"poolShiftPx":[6.4,32.9],"source":"Esri World Imagery z19 mosaic, FFT-registered to shipped drape (MAD 9.31)"},"buildings":[{"i":0,"osm":299265988,"label":"1 \u2013 3 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":-8.7,"z":-70.1,"rotY":3.0778,"L":47.99,"W":9.72,"front":[0.064,-0.998],"faceCentre":[-8.39,-74.95],"frontSource":"frontage","entrances":[-20.0,-12.0,-4.0,4.0,12.0,20.0],"alignShiftPx":[1.0,-2.0],"alignScore":0.753,"src":"osm+imagery-traced"},{"i":1,"osm":299265774,"label":"4 \u2013 6 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":38.22,"z":-61.25,"rotY":-0.3652,"L":28.82,"W":9.54,"front":[-0.357,0.934],"faceCentre":[36.52,-56.79],"frontSource":"frontage","entrances":[-9.61,0.0,9.61],"alignShiftPx":[0.0,0.0],"alignScore":0.862,"src":"osm+imagery-traced"},{"i":2,"osm":299266415,"label":"7 \u2013 9 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":-33.6,"z":-48.48,"rotY":3.1226,"L":40.68,"W":10.05,"front":[0.019,-1.0],"faceCentre":[-33.5,-53.5],"frontSource":"frontage","entrances":[-16.27,-8.14,0.0,8.14,16.27],"alignShiftPx":[-1.0,-1.0],"alignScore":0.896,"src":"osm+imagery-traced"},{"i":3,"osm":299265727,"label":"10 \u2013 12 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":38.8,"z":-37.74,"rotY":-0.3171,"L":48.6,"W":9.49,"front":[-0.312,0.95],"faceCentre":[37.32,-33.23],"frontSource":"frontage","entrances":[-20.25,-12.15,-4.05,4.05,12.15,20.25],"alignShiftPx":[-1.0,-2.0],"alignScore":0.721,"src":"osm+imagery-traced"},{"i":4,"osm":299265943,"label":"13 \u2013 15 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":-58.86,"z":-3.63,"rotY":3.0996,"L":28.2,"W":9.17,"front":[0.042,-0.999],"faceCentre":[-58.67,-8.21],"frontSource":"frontage","entrances":[-9.4,0.0,9.4],"alignShiftPx":[-4.0,-5.0],"alignScore":0.511,"src":"osm+imagery-traced"},{"i":5,"osm":299265501,"label":"16 \u2013 18 TORLINA CT","addr":"16 Torlina Ct \u2014 Studio","isHome":false,"kind":"slab","x":-76.74,"z":25.47,"rotY":0.6523,"L":28.64,"W":9.41,"front":[0.607,0.795],"faceCentre":[-73.88,29.21],"frontSource":"door-pin","entrances":[-9.55,0.0,9.55],"alignShiftPx":[-1.0,-2.0],"alignScore":0.825,"src":"osm+imagery-traced"},{"i":6,"osm":299265426,"label":"19 \u2013 21 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":33.6,"z":-12.25,"rotY":-0.5001,"L":36.29,"W":9.51,"front":[-0.48,0.878],"faceCentre":[31.32,-8.08],"frontSource":"frontage","entrances":[-13.61,-4.54,4.54,13.61],"alignShiftPx":[0.0,0.0],"alignScore":0.767,"src":"osm+imagery-traced"},{"i":7,"osm":299265723,"label":"22 \u2013 24 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":65.33,"z":33.95,"rotY":-2.7676,"L":37.49,"W":9.95,"front":[-0.365,-0.931],"faceCentre":[63.51,29.32],"frontSource":"frontage","entrances":[-14.06,-4.69,4.69,14.06],"alignShiftPx":[0.0,0.0],"alignScore":0.794,"src":"osm+imagery-traced"},{"i":8,"osm":299265820,"label":"25 \u2013 27 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":-23.55,"z":38.97,"rotY":2.0631,"L":35.34,"W":10.18,"front":[0.881,-0.473],"faceCentre":[-19.06,36.56],"frontSource":"frontage","entrances":[-13.25,-4.42,4.42,13.25],"alignShiftPx":[-2.0,0.0],"alignScore":0.789,"src":"osm+imagery-traced"},{"i":9,"osm":299265793,"label":"28 \u2013 30 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":19.4,"z":38.35,"rotY":-2.7214,"L":38.77,"W":8.04,"front":[-0.408,-0.913],"faceCentre":[17.76,34.68],"frontSource":"frontage","entrances":[-15.51,-7.75,0.0,7.75,15.51],"alignShiftPx":[0.0,0.0],"alignScore":0.743,"src":"osm+imagery-traced"},{"i":10,"osm":299265475,"label":"\u2605 46 \u2013 48 TORLINA CT","addr":"46 Torlina Ct \u2014 Home","isHome":true,"kind":"slab","x":23.58,"z":8.7,"rotY":-0.5834,"L":35.13,"W":9.78,"front":[-0.551,0.835],"faceCentre":[20.89,12.78],"frontSource":"door-pin","entrances":[-13.17,-4.39,4.39,13.17],"alignShiftPx":[0.0,0.0],"alignScore":0.759,"src":"osm+imagery-traced","homeDoorOffset":0.46,"larryDoorOffset":-5.84},{"i":11,"osm":299265831,"label":"31 \u2013 33 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":-16.44,"z":-8.37,"rotY":0.1786,"L":38.27,"W":8.53,"front":[0.178,0.984],"faceCentre":[-15.68,-4.17],"frontSource":"frontage","entrances":[-15.31,-7.65,0.0,7.65,15.31],"alignShiftPx":[-1.0,-2.0],"alignScore":0.693,"src":"osm+imagery-traced"},{"i":12,"osm":299265771,"label":"34 \u2013 36 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":-50.09,"z":66.75,"rotY":0.5006,"L":35.14,"W":10.29,"front":[0.48,0.877],"faceCentre":[-47.62,71.26],"frontSource":"frontage","entrances":[-13.18,-4.39,4.39,13.18],"alignShiftPx":[-2.0,-1.0],"alignScore":0.766,"src":"osm+imagery-traced"},{"i":13,"osm":299313282,"label":"37 \u2013 39 TORLINA CT","addr":null,"isHome":false,"kind":"house-south","x":1.7,"z":93.7,"rotY":1.4146,"L":12.31,"W":6.03,"front":[0.988,0.156],"faceCentre":[4.68,94.17],"frontSource":"frontage","entrances":[-4.1,0.0,4.1],"alignShiftPx":[4.0,3.0],"alignScore":0.545,"src":"osm+imagery-traced"},{"i":14,"osm":299313286,"label":"40 \u2013 42 TORLINA CT","addr":"40 Torlina Ct \u2014 Deluxe 1BR","isHome":false,"kind":"house-south","x":40.44,"z":110.08,"rotY":1.862,"L":14.77,"W":7.24,"front":[0.958,-0.287],"faceCentre":[43.91,109.04],"frontSource":"frontage","entrances":[-4.92,0.0,4.92],"alignShiftPx":[0.0,0.0],"alignScore":0.633,"src":"osm+imagery-traced"},{"i":15,"osm":299266195,"label":"43 \u2013 45 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":-46.1,"z":-25.55,"rotY":-3.1166,"L":35.02,"W":9.83,"front":[-0.025,-1.0],"faceCentre":[-46.22,-30.46],"frontSource":"frontage","entrances":[-13.13,-4.38,4.38,13.13],"alignShiftPx":[0.0,0.0],"alignScore":0.738,"src":"osm+imagery-traced"},{"i":16,"osm":299313280,"label":"49 \u2013 51 TORLINA CT","addr":null,"isHome":false,"kind":"house-south","x":10.88,"z":130.51,"rotY":-0.9566,"L":11.33,"W":6.82,"front":[-0.817,0.576],"faceCentre":[8.09,132.48],"frontSource":"frontage","entrances":[-3.78,0.0,3.78],"alignShiftPx":[0.0,0.0],"alignScore":0.766,"src":"osm+imagery-traced"},{"i":17,"osm":299313281,"label":"52 \u2013 54 TORLINA CT","addr":null,"isHome":false,"kind":"house-south","x":27.71,"z":112.94,"rotY":2.1796,"L":8.38,"W":6.81,"front":[0.82,-0.572],"faceCentre":[30.5,110.99],"frontSource":"frontage","entrances":[-2.79,0.0,2.79],"alignShiftPx":[20.0,-48.0],"alignScore":0.65,"src":"osm+imagery-traced"}],"poolHouseTraced":{"x":0.99,"z":-27.83,"L":11.71,"W":4.73,"rotY":3.1094,"note":"reference only \u2014 game keeps POOL_HOUSE (0,-26.5)"},"deluxeDoor":{"oldOut":[55.7,92.8],"newOut":[46.02,108.41],"oldBack":[53.8,95.2],"newBack":[47.55,107.95],"reason":"traced building (OSM 299313286) stands at (40.44,110.08); old door stood in woods with no building"}};
+window.__WORLD_DATA={"frame":{"pool":[0,-40],"bulb":[17,14],"note":"game frame unchanged; imagery warped to it (fitted transform + pool shift)"},"registration":{"fitScale":0.7913,"fitOffset":[437.0,541.0],"poolShiftPx":[6.4,32.9],"source":"Esri World Imagery z19 mosaic, FFT-registered to shipped drape (MAD 9.31)"},"buildings":[{"i":0,"osm":299265988,"label":"1 \u2013 3 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":-8.7,"z":-70.1,"rotY":3.0778,"L":47.99,"W":9.72,"front":[0.064,-0.998],"faceCentre":[-8.39,-74.95],"frontSource":"frontage","entrances":[-20.0,-12.0,-4.0,4.0,12.0,20.0],"alignShiftPx":[1.0,-2.0],"alignScore":0.753,"src":"osm+imagery-traced"},{"i":1,"osm":299265774,"label":"4 \u2013 6 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":38.22,"z":-61.25,"rotY":-0.3652,"L":28.82,"W":9.54,"front":[-0.357,0.934],"faceCentre":[36.52,-56.79],"frontSource":"frontage","entrances":[-9.61,0.0,9.61],"alignShiftPx":[0.0,0.0],"alignScore":0.862,"src":"osm+imagery-traced"},{"i":2,"osm":299266415,"label":"7 \u2013 9 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":-33.6,"z":-48.48,"rotY":3.1226,"L":40.68,"W":10.05,"front":[0.019,-1.0],"faceCentre":[-33.5,-53.5],"frontSource":"frontage","entrances":[-16.27,-8.14,0.0,8.14,16.27],"alignShiftPx":[-1.0,-1.0],"alignScore":0.896,"src":"osm+imagery-traced"},{"i":3,"osm":299265727,"label":"10 \u2013 12 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":38.8,"z":-37.74,"rotY":-0.3171,"L":48.6,"W":9.49,"front":[-0.312,0.95],"faceCentre":[37.32,-33.23],"frontSource":"frontage","entrances":[-20.25,-12.15,-4.05,4.05,12.15,20.25],"alignShiftPx":[-1.0,-2.0],"alignScore":0.721,"src":"osm+imagery-traced"},{"i":4,"osm":299265943,"label":"13 \u2013 15 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":-58.86,"z":-3.63,"rotY":3.0996,"L":28.2,"W":9.17,"front":[0.042,-0.999],"faceCentre":[-58.67,-8.21],"frontSource":"frontage","entrances":[-9.4,0.0,9.4],"alignShiftPx":[-4.0,-5.0],"alignScore":0.511,"src":"osm+imagery-traced"},{"i":5,"osm":299265501,"label":"16 \u2013 18 TORLINA CT","addr":"16 Torlina Ct \u2014 Studio","isHome":false,"kind":"slab","x":-76.74,"z":25.47,"rotY":0.6523,"L":28.64,"W":9.41,"front":[0.607,0.795],"faceCentre":[-73.88,29.21],"frontSource":"door-pin","entrances":[-9.55,0.0,9.55],"alignShiftPx":[-1.0,-2.0],"alignScore":0.825,"src":"osm+imagery-traced"},{"i":6,"osm":299265426,"label":"19 \u2013 21 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":33.6,"z":-12.25,"rotY":-0.5001,"L":36.29,"W":9.51,"front":[-0.48,0.878],"faceCentre":[31.32,-8.08],"frontSource":"frontage","entrances":[-13.61,-4.54,4.54,13.61],"alignShiftPx":[0.0,0.0],"alignScore":0.767,"src":"osm+imagery-traced"},{"i":7,"osm":299265723,"label":"22 \u2013 24 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":65.33,"z":33.95,"rotY":-2.7676,"L":37.49,"W":9.95,"front":[-0.365,-0.931],"faceCentre":[63.51,29.32],"frontSource":"frontage","entrances":[-14.06,-4.69,4.69,14.06],"alignShiftPx":[0.0,0.0],"alignScore":0.794,"src":"osm+imagery-traced"},{"i":8,"osm":299265820,"label":"25 \u2013 27 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":-23.55,"z":38.97,"rotY":2.0631,"L":35.34,"W":10.18,"front":[0.881,-0.473],"faceCentre":[-19.06,36.56],"frontSource":"frontage","entrances":[-13.25,-4.42,4.42,13.25],"alignShiftPx":[-2.0,0.0],"alignScore":0.789,"src":"osm+imagery-traced"},{"i":9,"osm":299265793,"label":"28 \u2013 30 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":19.4,"z":38.35,"rotY":-2.7214,"L":38.77,"W":8.04,"front":[-0.408,-0.913],"faceCentre":[17.76,34.68],"frontSource":"frontage","entrances":[-15.51,-7.75,0.0,7.75,15.51],"alignShiftPx":[0.0,0.0],"alignScore":0.743,"src":"osm+imagery-traced"},{"i":10,"osm":299265475,"label":"\u2605 46 \u2013 48 TORLINA CT","addr":"46 Torlina Ct \u2014 Home","isHome":true,"kind":"slab","x":23.58,"z":8.7,"rotY":-0.5834,"L":35.13,"W":9.78,"front":[-0.551,0.835],"faceCentre":[20.89,12.78],"frontSource":"door-pin","entrances":[-13.17,-4.39,4.39,13.17],"alignShiftPx":[0.0,0.0],"alignScore":0.759,"src":"osm+imagery-traced","homeDoorOffset":-13.17,"larryDoorOffset":-5.84},{"i":11,"osm":299265831,"label":"31 \u2013 33 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":-16.44,"z":-8.37,"rotY":0.1786,"L":38.27,"W":8.53,"front":[0.178,0.984],"faceCentre":[-15.68,-4.17],"frontSource":"frontage","entrances":[-15.31,-7.65,0.0,7.65,15.31],"alignShiftPx":[-1.0,-2.0],"alignScore":0.693,"src":"osm+imagery-traced"},{"i":12,"osm":299265771,"label":"34 \u2013 36 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":-50.09,"z":66.75,"rotY":0.5006,"L":35.14,"W":10.29,"front":[0.48,0.877],"faceCentre":[-47.62,71.26],"frontSource":"frontage","entrances":[-13.18,-4.39,4.39,13.18],"alignShiftPx":[-2.0,-1.0],"alignScore":0.766,"src":"osm+imagery-traced"},{"i":13,"osm":299313282,"label":"37 \u2013 39 TORLINA CT","addr":null,"isHome":false,"kind":"house-south","x":1.7,"z":93.7,"rotY":1.4146,"L":12.31,"W":6.03,"front":[0.988,0.156],"faceCentre":[4.68,94.17],"frontSource":"frontage","entrances":[-4.1,0.0,4.1],"alignShiftPx":[4.0,3.0],"alignScore":0.545,"src":"osm+imagery-traced"},{"i":14,"osm":299313286,"label":"40 \u2013 42 TORLINA CT","addr":"40 Torlina Ct \u2014 Deluxe 1BR","isHome":false,"kind":"house-south","x":40.44,"z":110.08,"rotY":1.862,"L":14.77,"W":7.24,"front":[0.958,-0.287],"faceCentre":[43.91,109.04],"frontSource":"frontage","entrances":[-4.92,0.0,4.92],"alignShiftPx":[0.0,0.0],"alignScore":0.633,"src":"osm+imagery-traced"},{"i":15,"osm":299266195,"label":"43 \u2013 45 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":-46.1,"z":-25.55,"rotY":-3.1166,"L":35.02,"W":9.83,"front":[-0.025,-1.0],"faceCentre":[-46.22,-30.46],"frontSource":"frontage","entrances":[-13.13,-4.38,4.38,13.13],"alignShiftPx":[0.0,0.0],"alignScore":0.738,"src":"osm+imagery-traced"},{"i":16,"osm":299313280,"label":"49 \u2013 51 TORLINA CT","addr":null,"isHome":false,"kind":"house-south","x":10.88,"z":130.51,"rotY":-0.9566,"L":11.33,"W":6.82,"front":[-0.817,0.576],"faceCentre":[8.09,132.48],"frontSource":"frontage","entrances":[-3.78,0.0,3.78],"alignShiftPx":[0.0,0.0],"alignScore":0.766,"src":"osm+imagery-traced"},{"i":17,"osm":299313281,"label":"52 \u2013 54 TORLINA CT","addr":null,"isHome":false,"kind":"house-south","x":27.71,"z":112.94,"rotY":2.1796,"L":8.38,"W":6.81,"front":[0.82,-0.572],"faceCentre":[30.5,110.99],"frontSource":"frontage","entrances":[-2.79,0.0,2.79],"alignShiftPx":[20.0,-48.0],"alignScore":0.65,"src":"osm+imagery-traced"}],"poolHouseTraced":{"x":0.99,"z":-27.83,"L":11.71,"W":4.73,"rotY":3.1094,"note":"reference only \u2014 game keeps POOL_HOUSE (0,-26.5)"},"deluxeDoor":{"oldOut":[55.7,92.8],"newOut":[46.02,108.41],"oldBack":[53.8,95.2],"newBack":[47.55,107.95],"reason":"traced building (OSM 299313286) stands at (40.44,110.08); old door stood in woods with no building"}};
 function inFootprint(x,z,margin){margin=margin||0;var bs=window.__WORLD_DATA.buildings;for(var i=0;i<bs.length;i++){var b=bs[i],dx=x-b.x,dz=z-b.z,c=Math.cos(b.rotY),s=Math.sin(b.rotY);var lx=dx*c-dz*s,lz=dx*s+dz*c;if(Math.abs(lx)<b.L/2+margin&&Math.abs(lz)<b.W/2+margin)return true;}return false;}
 var BLDGS=window.__WORLD_DATA.buildings.map(function(b){return [b.x,b.z,b.rotY,b.L,b.W];});
-window.__HOME_DOOR={x:20.9,z:13.6};
+window.__HOME_DOOR={x:9.5,z:6.1};
 /* Fixed reference anchors are deliberately independent of ROAD_DATA so spotChecks can catch drift. */
-window.__SAT_SPOTS={pool:[0,-40],church:[4,-148],culdesac:[17,14],roadWest:[-18,-75],door46:[20.5,14.0]};
+window.__SAT_SPOTS={pool:[0,-40],church:[4,-148],culdesac:[17,14],roadWest:[-18,-75],door46:[9.5,6.1]};
 var SIGN_NUMS=["1", "4", "7", "10", "13", "16", "19", "22", "25", "28", "46", "31", "34", "37", "40", "43", "49", "52"];
 window.__WORLD_DATA.buildings.forEach(function(b){makeBuilding(b.x,b.z,b.rotY,b.label,SIGN_NUMS[b.i],b.isHome,b);});
 (function batchBuildingCells(){
@@ -1001,6 +1072,7 @@ window.__WORLD_DATA.buildings.forEach(function(b){makeBuilding(b.x,b.z,b.rotY,b.
   Object.keys(cells).forEach(function(key){var cell=cells[key];mergeStaticBuildingMeshes(cell);cell.traverse(function(o){if(o.userData&&o.userData.staticBatch)STATIC_BATCH_COUNT++;});});
   window.__STATIC_BUILDING_CELLS=Object.keys(cells).length;
 })();
+(function(){for(var i=0;i<winMats.length;i++){var w=winMats[i]; if(w.home&&w.kind==='dormer'){w.lit=true; w.cool=true; w.mat.color.setHex(0xd7e4f2); w.mat.emissive.setHex(0xbdd2ea); break;}}})(); // Lucian's photo: one cool-white window upstairs at 46
 buildWindowBatches();
 /* Parking stalls from the site trace: east-side bays, west-leg bays, SW court and south row. */
 (function(){var stallMat=new THREE.MeshBasicMaterial({color:0xd8d8d0});
@@ -1116,7 +1188,7 @@ window.__KIT_CANOPY=[];
 /* Bus stop on the entry road, up by the church street */
 box(0.15,2.4,0.15,poleMat,8,1.2,-96); box(3.4,0.12,1.2,concMat,9.5,2.4,-96); box(2.8,0.1,0.5,concMat,9.5,0.55,-96);
 /* Home marker at 46 — by the front door, east of the cul-de-sac (satellite-traced) */
-var homePos=new THREE.Vector3(21,0,14);
+var homePos=new THREE.Vector3(9.5,0,6.1);
 var markerGeo=new THREE.CylinderGeometry(1.6,1.6,0.12,24); var marker=new THREE.Mesh(markerGeo,new THREE.MeshBasicMaterial({color:0xffd76a,transparent:true,opacity:0.55})); marker.position.set(21,0.08,14); marker.userData.noStaticBatch=true; world.add(marker);
 var starCv=document.createElement('canvas');starCv.width=64;starCv.height=64;var sg=starCv.getContext('2d');sg.font='52px serif';sg.textAlign='center';sg.fillText('★',32,50);
 var beam=new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.35,14,10,1,true),new THREE.MeshBasicMaterial({color:0xffd76a,transparent:true,opacity:0.18,side:THREE.DoubleSide,depthWrite:false})); beam.position.set(21,7,14); beam.visible=false; world.add(beam);
@@ -1130,17 +1202,106 @@ var misBeam=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,16,10,1,true),ne
   var dome=new THREE.Mesh(new THREE.SphereGeometry(250,24,14),new THREE.MeshBasicMaterial({map:skyTexture,side:THREE.BackSide,fog:false,depthWrite:false})); dome.renderOrder=-10; dome.frustumCulled=false; scene.add(dome); window.__SKYDOME=dome; window.__SKY_DOME_STYLE={canvas:cv,ctx:g,texture:skyTexture};
  var mistMat=new THREE.MeshBasicMaterial({color:0xe8d8c8,transparent:true,opacity:0.13,depthWrite:false,side:THREE.DoubleSide});
  [[-30,-118,90,9],[20,-124,70,7],[-64,-96,50,8]].forEach(function(m){var mp2=new THREE.Mesh(new THREE.PlaneGeometry(m[2],m[3]),mistMat); mp2.position.set(m[0],2.6,m[1]); world.add(mp2);});
- var pudMat=new THREE.MeshStandardMaterial({color:0x68706f,roughness:0.76,metalness:0.06,transparent:true,opacity:0.1});
- window.__PUDDLE_MAT=pudMat;
- [[6,44,7,4.5],[-50,-30,6,4],[52,20,8,5],[0,-96,6.5,4]].forEach(function(pd){var pu=new THREE.Mesh(new THREE.PlaneGeometry(pd[2],pd[3]),pudMat); pu.rotation.x=-Math.PI/2; pu.rotation.z=pd[0]; pu.position.set(pd[0]===6?6:pd[0],0.032,pd[1]); pu.receiveShadow=true; world.add(pu);});
+ /* === GROUND PASS — authored puddle set (bible §1.3): irregular alpha
+    blobs, grade-conformed, env-sheen material; they grow + gloss with the
+    wetness integrator (gradePuddleSurface below). First entry is the
+    MANDATORY puddle at the downhill edge of 46's sloped apron. === */
+ var pudMat=new THREE.MeshStandardMaterial({color:0x14171a,roughness:0.1,metalness:0,transparent:true,opacity:0,envMapIntensity:0.3,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
+ (function(){var bcv=document.createElement('canvas'); bcv.width=bcv.height=256; var bg2=bcv.getContext('2d'); bg2.fillStyle='#000'; bg2.fillRect(0,0,256,256);
+   for(var bi=0;bi<16;bi++){var bx=128+(wrnd()-0.5)*90,by=128+(wrnd()-0.5)*90,br=34+wrnd()*52; var bgr=bg2.createRadialGradient(bx,by,2,bx,by,br); bgr.addColorStop(0,'rgba(255,255,255,0.55)'); bgr.addColorStop(1,'rgba(255,255,255,0)'); bg2.fillStyle=bgr; bg2.beginPath(); bg2.arc(bx,by,br,0,7); bg2.fill();}
+   var bt=new THREE.CanvasTexture(bcv); pudMat.alphaMap=bt;})();
+ window.__PUDDLE_MAT=pudMat; window.__PUDDLES=[];
+ [[6.4,7.6,4.6,3.0,-0.59],[10.5,23.0,4.2,3.0,0.3],[7.0,2.0,3.6,2.2,0],[-88,94,5.5,3.8,0.2],[-58,68,4.5,3.0,-0.3],[-50,24,4.0,2.6,0.8],[56,-18,4.5,3.0,0],[7.5,-29.5,3.5,2.4,0.2],[3,-98,4.5,3.0,0.1],[-20,74.5,4.0,2.8,0]].forEach(function(pd){
+   var pg=new THREE.PlaneGeometry(pd[2],pd[3],6,4); pg.rotateX(-Math.PI/2); pg.rotateY(pd[4]);
+   var pp=pg.attributes.position; for(var pi=0;pi<pp.count;pi++){var wx=pd[0]+pp.getX(pi),wz=pd[1]+pp.getZ(pi); pp.setY(pi,demHeight(wx,wz)+0.035);} pp.needsUpdate=true; pg.computeVertexNormals();
+   var pu=new THREE.Mesh(pg,pudMat); pu.position.set(pd[0],0,pd[1]); pu.renderOrder=2; pu.visible=false; pu.userData.noStaticBatch=true; world.add(pu);
+   window.__PUDDLES.push({mesh:pu,base:0.9+wrnd()*0.25,x:pd[0],z:pd[1]});});
 })();
 function gradePuddleSurface(W){
-  var m=window.__PUDDLE_MAT;if(!m||!W)return;
-  m.color.setHex(W.wet>0.6?0x4d565b:0x68706f);
-  m.roughness=0.82-W.wet*0.42;
-  m.metalness=0.02+W.wet*0.08;
-  m.opacity=0.04+W.wet*0.2;
+  var m=window.__PUDDLE_MAT;if(!m)return;
+  var w=(window.__WET&&typeof window.__WET.v==='number')?window.__WET.v:(W?W.wet:0);
+  var t=Math.max(0,Math.min(1,(w-0.28)/0.62)); t=t*t*(3-2*t);
+  m.opacity=0.78*t; m.roughness=0.14-0.08*t; m.envMapIntensity=0.2+1.2*t;
+  if(window.__PUDDLES)for(var i=0;i<window.__PUDDLES.length;i++){var p=window.__PUDDLES[i],s=p.base*(0.45+0.55*t); p.mesh.scale.set(s,1,s); p.mesh.visible=t>0.02;}
 }
+
+/* ===== GROUND PASS — LIVING GROUND SYSTEMS (living-world bible §1.1–1.4, §2.2B) =====
+   Wetness integrator: WET.v chases the weather front's wet target — fast soak
+   while it rains, slow dry after (Lagarde-style material response per surface
+   in applyWetness). Cloud shadows: one shared world-space noise injected into
+   the ground + roof shaders; strength follows the weather and dies at night.
+   Ripple: a shader slot on the puddle material, driven only in rain. */
+var WET={v:0.35,lock:false};
+window.__WET=WET; window.__SET_WET=function(v){WET.v=Math.max(0,Math.min(1,v)); WET.lock=true;};
+var WET_ROWS=[
+ {m:roadMat, dry:new THREE.Color(0xffffff),wet:new THREE.Color(0x6e6e6e),dr:1.0,wr:0.36,de:0.30,we:1.60},
+ {m:lotMat,  dry:new THREE.Color(0xffffff),wet:new THREE.Color(0x787878),dr:1.0,wr:0.44,de:0.30,we:1.35},
+ {m:wornMat, dry:new THREE.Color(0xffffff),wet:new THREE.Color(0x707070),dr:1.0,wr:0.50,de:0.30,we:1.20},
+ {m:concMat, dry:new THREE.Color(0xffffff),wet:new THREE.Color(0xa3a3a3),dr:1.0,wr:0.58,de:0.25,we:0.90},
+ {m:grassMat,dry:new THREE.Color(0xc6cab9),wet:new THREE.Color(0x929684),dr:1.0,wr:0.88,de:0.15,we:0.40}
+];
+function applyWetness(){var w=WET.v; for(var i=0;i<WET_ROWS.length;i++){var r=WET_ROWS[i]; r.m.color.lerpColors(r.dry,r.wet,w); r.m.roughness=r.dr+(r.wr-r.dr)*w; r.m.metalness=0; r.m.envMapIntensity=r.de+(r.we-r.de)*w;} gradePuddleSurface(null);}
+var CLOUD_U={uCloudTime:{value:0},uCloudStrength:{value:0},uCloudNoise:{value:null},uRipple:{value:0}};
+(function(){var ncv=document.createElement('canvas'); ncv.width=ncv.height=256; var ng=ncv.getContext('2d'); ng.fillStyle='#808080'; ng.fillRect(0,0,256,256);
+  for(var ni=0;ni<260;ni++){var nx=wrnd()*256,ny=wrnd()*256,nr=18+wrnd()*60,nv=90+(wrnd()*90)|0; var ngr=ng.createRadialGradient(nx,ny,1,nx,ny,nr); ngr.addColorStop(0,'rgba('+nv+','+nv+','+nv+',0.16)'); ngr.addColorStop(1,'rgba(128,128,128,0)'); ng.fillStyle=ngr; ng.beginPath(); ng.arc(nx,ny,nr,0,7); ng.fill();}
+  var nt=new THREE.CanvasTexture(ncv); nt.wrapS=nt.wrapT=THREE.RepeatWrapping; CLOUD_U.uCloudNoise.value=nt;})();
+function injectWorldFx(mat,opts){opts=opts||{}; mat.onBeforeCompile=function(sh){
+  sh.uniforms.uCloudTime=CLOUD_U.uCloudTime; sh.uniforms.uCloudStrength=CLOUD_U.uCloudStrength; sh.uniforms.uCloudNoise=CLOUD_U.uCloudNoise; sh.uniforms.uRipple=CLOUD_U.uRipple;
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vGWP;').replace('#include <project_vertex>','#include <project_vertex>\nvGWP=(modelMatrix*vec4(transformed,1.0)).xyz;');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vGWP;\nuniform float uCloudTime;\nuniform float uCloudStrength;\nuniform sampler2D uCloudNoise;\nuniform float uRipple;');
+  if(opts.cloud)sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>','float cN=texture2D(uCloudNoise,vGWP.xz*0.0035+vec2(uCloudTime*0.006,uCloudTime*0.0023)).r*0.62+texture2D(uCloudNoise,vGWP.xz*0.011-vec2(uCloudTime*0.004,uCloudTime*0.005)).r*0.38;\nfloat cF=mix(1.0,0.70+0.30*smoothstep(0.28,0.72,cN),uCloudStrength);\noutgoingLight*=cF;\n#include <opaque_fragment>');
+  if(opts.ripple)sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nif(uRipple>0.001){vec3 rN=texture2D(uCloudNoise,vGWP.xz*0.9+vec2(uCloudTime*0.05,0.0)).rgb; vec3 rN2=texture2D(uCloudNoise,vGWP.xz*1.7-vec2(0.0,uCloudTime*0.04)).rgb; normal=normalize(normal+(rN+rN2-1.0)*0.16*uRipple);}');
+ }; mat.customProgramCacheKey=function(){return 'groundfx'+(opts.cloud?'c':'')+(opts.ripple?'r':'');}; return mat;}
+injectWorldFx(roadMat,{cloud:true}); injectWorldFx(lotMat,{cloud:true}); injectWorldFx(wornMat,{cloud:true});
+injectWorldFx(concMat,{cloud:true}); injectWorldFx(grassMat,{cloud:true}); injectWorldFx(shingleMat,{cloud:true});
+if(window.__PUDDLE_MAT)injectWorldFx(window.__PUDDLE_MAT,{ripple:true});
+function groundTick(dt,cm,W){
+  if(!WET.lock){var tgt=W.wet, rate=W.rain?0.35:0.008; WET.v+=(tgt-WET.v)*Math.min(1,dt*rate); WET.v=Math.max(0,Math.min(1,WET.v));}
+  applyWetness();
+  CLOUD_U.uCloudTime.value+=dt;
+  var cs={clear:0.32,overcast:0.55,drizzle:0.30,rain:0.16,fog:0.08,storm:0.22}[W.id]; if(cs===undefined)cs=0.3;
+  CLOUD_U.uCloudStrength.value=cs*(1-nightFactor(cm));
+  var rt=(W.rain&&WET.v>0.55)?0.85:0; CLOUD_U.uRipple.value+=(rt-CLOUD_U.uRipple.value)*Math.min(1,dt*2);
+  if(window.__GROUND)window.__GROUND.wet=+WET.v.toFixed(3);
+}
+/* === Wear overlay — one procedural canvas drawn FROM THE LAYOUT DATA (never
+   from imagery): wheel wear on the road path, oil at stall heads, repair
+   patches, cracks, lawn variation, and dirt desire paths where feet actually
+   go — building entrances, the pool, the dumpster opening. It exists to
+   break PBR tiling, the classic budget-ground tell. === */
+(function(){
+  var ocv=document.createElement('canvas'); ocv.width=2048; ocv.height=2234; var og=ocv.getContext('2d');
+  var M2PX=2048/220;
+  function PX(x,z){return SATELLITE_REF.worldToPixel({x:x,z:z});}
+  function blob(x,z,rx,rz,style){var p=PX(x,z); og.fillStyle=style; og.beginPath(); og.ellipse(p[0],p[1],Math.max(1,rx*M2PX),Math.max(1,rz*M2PX),0,0,7); og.fill();}
+  function stroke(pts,wM,style){og.strokeStyle=style; og.lineWidth=Math.max(1,wM*M2PX); og.lineCap='round'; og.lineJoin='round'; og.beginPath(); for(var i=0;i<pts.length;i++){var p=PX(pts[i][0],pts[i][1]); if(i===0)og.moveTo(p[0],p[1]); else og.lineTo(p[0],p[1]);} og.stroke();}
+  function rect(x0,z0,x1,z1,style){var a=PX(x0,z0),b=PX(x1,z1); og.fillStyle=style; og.fillRect(Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.abs(b[0]-a[0]),Math.abs(b[1]-a[1]));}
+  var i,x,z;
+  for(i=0;i<110;i++){x=-100+wrnd()*210; z=-150+wrnd()*235; if(surfaceAt(x,z)==='asphalt'||surfaceAt(x,z)==='pool deck')continue; blob(x,z,6+wrnd()*20,5+wrnd()*16,['rgba(38,44,26,0.05)','rgba(96,80,44,0.05)','rgba(20,26,16,0.06)'][i%3]);}
+  stroke(TORLINA_TRACE,12.5,'rgba(90,72,40,0.05)');
+  stroke(TORLINA_TRACE,10.5,'rgba(24,22,18,0.10)'); stroke(TORLINA_TRACE,7.0,'rgba(10,10,10,0.10)');
+  stroke([[84,-132],[84,84]],9.5,'rgba(24,22,18,0.10)');
+  var lot=ROAD_DATA.parkingSW; rect(lot.x-lot.w/2,lot.z-lot.d/2,lot.x+lot.w/2,lot.z+lot.d/2,'rgba(15,14,12,0.08)');
+  rect(44,-80,70,80,'rgba(15,14,12,0.05)'); rect(4.9,-0.2,29.9,4.6,'rgba(15,14,12,0.08)');
+  for(i=0;i<12;i++){var tp=TORLINA_TRACE[(wrnd()*TORLINA_TRACE.length)|0]; blob(tp[0]+(wrnd()-0.5)*6,tp[1]+(wrnd()-0.5)*6,1.5+wrnd()*2,1+wrnd()*1.2,'rgba(12,12,14,0.13)');}
+  for(x=lot.x-lot.w/2+1.5;x<lot.x+lot.w/2;x+=3){blob(x,lot.z-lot.d/4-2.2,0.55,0.4,'rgba(8,8,8,0.20)'); blob(x,lot.z+lot.d/4+2.2,0.55,0.4,'rgba(8,8,8,0.20)');}
+  for(z=-70;z<=75;z+=5.1){blob(48.6,z,0.5,0.35,'rgba(8,8,8,0.16)'); blob(65.4,z,0.5,0.35,'rgba(8,8,8,0.16)');}
+  var p46=ROAD_DATA.parking46; for(i=0;i<p46.stalls;i++)blob(p46.x-p46.w/2+(i+0.5)*(p46.w/2===12.5?p46.w/p46.stalls:p46.w/p46.stalls),p46.z-1.4,0.5,0.35,'rgba(8,8,8,0.20)');
+  for(x=-46;x<=46;x+=5.1)blob(x,76.6,0.5,0.35,'rgba(8,8,8,0.15)');
+  for(i=0;i<24;i++){var cp=TORLINA_TRACE[(wrnd()*TORLINA_TRACE.length)|0]; var cx=cp[0]+(wrnd()-0.5)*10,cz=cp[1]+(wrnd()-0.5)*10,ca=wrnd()*6.28,cpts=[[cx,cz]]; for(var cs2=0;cs2<5;cs2++){ca+=(wrnd()-0.5)*0.9; cx+=Math.cos(ca)*(0.8+wrnd()*0.9); cz+=Math.sin(ca)*(0.8+wrnd()*0.9); cpts.push([cx,cz]);} stroke(cpts,0.07,'rgba(6,6,6,0.30)');}
+  function desire(x0,z0,x1,z1){stroke([[x0,z0],[x1,z1]],2.2,'rgba(101,79,47,0.06)'); stroke([[x0,z0],[x1,z1]],1.4,'rgba(101,79,47,0.09)'); stroke([[x0,z0],[x1,z1]],0.8,'rgba(101,79,47,0.12)');}
+  window.__WORLD_DATA.buildings.forEach(function(b){desire(b.faceCentre[0]+b.front[0]*1.5,b.faceCentre[1]+b.front[1]*1.5,b.faceCentre[0]+b.front[0]*11,b.faceCentre[1]+b.front[1]*11);});
+  desire(BULB.x,BULB.z,BULB.x-7.6,BULB.z+2.4);
+  desire(12,2.2,9.5,6.1);
+  desire(8,-26,4,-40);
+  var otex=new THREE.CanvasTexture(ocv); if(THREE.SRGBColorSpace!==undefined)otex.colorSpace=THREE.SRGBColorSpace; otex.anisotropy=TEXTURE_ANISOTROPY;
+  var ogeo=new THREE.PlaneGeometry(220,240,88,96); ogeo.rotateX(-Math.PI/2);
+  var op=ogeo.attributes.position; for(i=0;i<op.count;i++)op.setY(i,demHeight(SATELLITE_CENTER.x+op.getX(i),SATELLITE_CENTER.z+op.getZ(i))+0.03); op.needsUpdate=true; ogeo.computeVertexNormals();
+  var omat=new THREE.MeshStandardMaterial({map:otex,transparent:true,roughness:0.96,metalness:0,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+  var om=new THREE.Mesh(ogeo,omat); om.position.set(SATELLITE_CENTER.x,0,SATELLITE_CENTER.z); om.receiveShadow=true; om.renderOrder=1; om.userData.noStaticBatch=true; om.name='built-ground wear overlay (procedural, layout-driven)'; world.add(om);
+  if(window.__GROUND){window.__GROUND.puddles=window.__PUDDLES?window.__PUDDLES.length:0; window.__GROUND.overlay=true;}
+})();
+
 var STATIC_WORLD_BATCHES=0,STATIC_WORLD_CELLS=0;
 function batchStaticWorldMeshes(){
   var cells=Object.create(null),cellSize=64,protectedMeshes=[];
@@ -1263,7 +1424,7 @@ var bFoil=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,0.06,8),new THREE.
 bottle.visible=false;
 var ember=new THREE.PointLight(0xff6a22,0,1.8); ember.position.set(0,-0.36,0.2); armRe.add(ember);
 var torsoMesh=torso;
-var P={x:10,z:20,y:0,vy:0,angle:2.07,walkPhase:0,onGround:true,vx:0,vz:0,lean:0,stagger:0};
+var P={x:16,z:20,y:0,vy:0,angle:-2.7,walkPhase:0,onGround:true,vx:0,vz:0,lean:0,stagger:0};
 player.position.set(P.x,0,P.z);
 var seated=false;
 function setStandingPose(){seated=false; headG.rotation.set(0,0,0); player.rotation.x=0; player.rotation.z=0; legL.rotation.set(0,0,0); legR.rotation.set(0,0,0); legLk.rotation.set(0,0,0); legRk.rotation.set(0,0,0); armL.rotation.set(0,0,0); armR.rotation.set(0,0,0); armLe.rotation.set(0,0,0); armRe.rotation.set(0,0,0); torsoG.rotation.set(0,0,0); torsoG.position.y=0.84;}
@@ -1295,7 +1456,7 @@ var MOTION_TYPES={
  seated:{spd:1.0,stride:0.0,swayAmp:0.0,swayFreq:1.0,leanK:1.0,noise:0.0,correct:0.0,lift:0.0}};
 P.mp={spd:1,stride:1,swayAmp:0.012,swayFreq:1.8,leanK:1,noise:0,correct:0,lift:1};
 P.leanVel=0; P.pitchVel=0; P.pitch=0; P.prevSpd=0; P.gaitBlend=0; P.runBlend=0; P.gaitState='idle'; P.leanTarget=0;
-function groundH(x,z){return demHeight(x,z);}
+function groundH(x,z){return demHeight(x,z)+padLift(x,z);}
 /* 46 Torlina interior levels (local frame: shell origin x=400,z=0). Layout per Lucian's
    hand-drawn Level 1 + Level 2 sketches (Dec 2026): stairs on the east side of Level 1
    (strip x 2.9..4.2) rising north to the Level 2 hallway at y=2.44; back deck at y=0.16
@@ -1409,8 +1570,8 @@ function makeCar(type,name,color,x,z,ang){
   var doorMesh=new THREE.Mesh(new THREE.BoxGeometry(0.07,0.62,1.15),paint); doorMesh.position.set(-0.03,0,-0.5); doorPivot.add(doorMesh);
   var hlMat=new THREE.MeshBasicMaterial({color:0x444444}); var hlL=new THREE.Mesh(new THREE.BoxGeometry(0.42,0.16,0.06),hlMat); hlL.position.set(-cfg.w/2+0.3,0.68,cfg.l/2+0.22); g.add(hlL); var hlR=hlL.clone(); hlR.position.x=cfg.w/2-0.3; g.add(hlR);
   var tlMat=new THREE.MeshBasicMaterial({color:0x551111}); var tlL=new THREE.Mesh(new THREE.BoxGeometry(0.42,0.14,0.06),tlMat.clone()); tlL.position.set(-cfg.w/2+0.3,0.72,-cfg.l/2-0.22); g.add(tlL); var tlR=tlL.clone(); tlR.position.x=cfg.w/2-0.3; g.add(tlR);
-  var beamL=new THREE.SpotLight(0xffe6b0,0,32,0.5,0.5); beamL.visible=false; beamL.position.set(-0.6,0.7,cfg.l/2); g.add(beamL); g.add(beamL.target); beamL.target.position.set(-0.6,0,cfg.l/2+12);
-  var beamR=new THREE.SpotLight(0xffe6b0,0,32,0.5,0.5); beamR.visible=false; beamR.position.set(0.6,0.7,cfg.l/2); g.add(beamR); g.add(beamR.target); beamR.target.position.set(0.6,0,cfg.l/2+12);
+  var beamL=new THREE.SpotLight(0xffe6b0,0,44,0.5,0.5); beamL.visible=false; beamL.position.set(-0.6,0.7,cfg.l/2); g.add(beamL); g.add(beamL.target); beamL.target.position.set(-0.6,0,cfg.l/2+12);
+  var beamR=new THREE.SpotLight(0xffe6b0,0,44,0.5,0.5); beamR.visible=false; beamR.position.set(0.6,0.7,cfg.l/2); g.add(beamR); g.add(beamR.target); beamR.target.position.set(0.6,0,cfg.l/2+12);
   var sw=new THREE.Mesh(new THREE.TorusGeometry(0.23,0.032,8,20),new THREE.MeshStandardMaterial({color:0x101012,roughness:0.5})); sw.position.set(-0.44,1.06,0.42); sw.rotation.x=-0.55; g.add(sw);
   // passenger-seat bottle (drink fits, in-car) — appears while drinking in this car
   var carBottle=new THREE.Group(); carBottle.position.set(0.44,0.98,-0.05); carBottle.rotation.z=0.25; g.add(carBottle);
@@ -1519,7 +1680,7 @@ setInterval(musicStep,265);
 var lightning=0;
 function gradeSkyDome(sky,fog,W){
   var s=window.__SKY_DOME_STYLE; if(!s)return;
-  if(window.__SKYDOME)window.__SKYDOME.visible=W.id==='clear'; // overcast uses the weather-graded scene background, not the decorative dome
+  if(window.__SKYDOME)window.__SKYDOME.visible=(W.id==='clear')||(window.__NIGHT&&window.__NIGHT.f>0.02); // night: dome carries the light-pollution gradient
   function css(c,m){var v=c.clone().multiplyScalar(m),ch=function(n){n=Math.max(0,Math.min(1,n));n=n<=0.0031308?n*12.92:1.055*Math.pow(n,1/2.4)-0.055;return Math.round(n*255).toString(16).padStart(2,'0');};return '#'+ch(v.r)+ch(v.g)+ch(v.b);}
   var cloudy=W.id==='overcast'||W.id==='storm'||W.id==='fog'||W.id==='rain';
   var top=sky.clone().multiplyScalar(cloudy?0.54:0.48), upper=sky.clone().multiplyScalar(cloudy?0.82:0.86);
@@ -1537,6 +1698,7 @@ function applyEnv(){
   if(W.id==='fog'){fogC.lerp(new THREE.Color(0xb8bcb8),0.5);}
   if(W.id==='rain'){sky.lerp(new THREE.Color(0x5a646e),0.45);}
   scene.background.copy(sky); scene.fog.color.copy(fogC); scene.fog.density=W.fogD;
+  var anf=nightFactor(TIME_MIN[timeIdx]); if(anf>0){scene.background.lerp(NIGHT_SKY_C,anf); scene.fog.color.lerp(NIGHT_FOG_C,anf);} // crush BEFORE grading, so the dome never flashes the uncrushed preset colours
   gradeSkyDome(scene.background,scene.fog.color,W);
   var cloudy=W.id==='overcast'||W.id==='storm'||W.id==='fog';
   sun.color.setHex(T.sun); if(cloudy)sun.color.lerp(new THREE.Color(0xb9bec0),0.72);
@@ -1545,10 +1707,11 @@ function applyEnv(){
   renderer.toneMappingExposure=(0.64+0.17*Math.min(1,T.sunI/1.5))*(cloudy?0.85:0.97);
   gradePuddleSurface(W);
   rain.visible=W.rain; rain.material.opacity=W.id==='drizzle'?0.22:0.55;
-  roadMat.roughness=0.62-W.wet*0.45; roadMat.metalness=0.15+W.wet*0.55;
+  /* ground wetness is integrator-owned (GROUND PASS applyWetness) */
   var streetOn=T.street||W.id==='storm';
-  streetLights.forEach(function(sl){var lightOn=streetOn&&sl.pooled;sl.lamp.material.color.setHex(streetOn?0xffd9a0:0x555a55);sl.light.visible=lightOn;sl.light.intensity=lightOn?1.1:0;});
-  winMats.forEach(function(w){w.intensity=(T.win>0.3&&w.lit)?0.95:(w.lit?0.25:0);}); refreshWindowBatches(); // stable per-build lit set (seeded), no per-frame re-roll
+  streetLights.forEach(function(sl){var lightOn=streetOn&&sl.pooled;sl.lamp.material.color.setHex(streetOn?0xffd9a0:0x555a55);sl.light.visible=lightOn;sl.light.intensity=lightOn?26:0;});
+  winMats.forEach(function(w){w.intensity=w.cool?((timeIdx===5)?0.95:(w.lit?0.25:0)):((T.win>0.3&&w.lit)?0.95:(w.lit?0.25:0));}); refreshWindowBatches();
+  nightApply(nightFactor(TIME_MIN[timeIdx]),T.street?1:0); // stable per-build lit set (seeded), no per-frame re-roll
   $('phoneClock').textContent=T.clock+' · '+T.label+' · '+W.label;
   $('wxNow').textContent=T.label+' · '+W.label; $('roadNow').textContent=W.wet>0.8?'Soaked — reflections up, grip down':W.wet>0.4?'Wet / damp':'Dry';
   document.querySelectorAll('#timeChips button, #timeChips2 button').forEach(function(b,i){b.classList.toggle('active',i%TIMES.length===timeIdx);});
@@ -1568,12 +1731,12 @@ function renderOutfits(){var list=$('outfitList');list.innerHTML='';OUTFITS.forE
 renderOutfits(); refreshUseLabel();
 var csActive=false, csT=0;
 var CS_LINES=['TORLINA COURT — GWYNN OAK, BALTIMORE','HAMLET WEST · TORLINA COURT · 06:35 · DAWN','46 TORLINA CT — JOSIAH\'S HOME'];
-/* LOADING — exact satellite frame, landmark captions, and a restrained location marker. */
+/* LOADING — painted site panels, landmark captions, and a restrained location marker. */
  var LOAD_PANELS=[
-   {src:'assets/satellite-drape.jpg',caption:'North entry · Eberhart Ave / Parallel Rd',focus:'focus-entry'},
-   {src:'assets/satellite-drape.jpg',caption:'Pool courtyard · pool house to the south',focus:'focus-pool'},
-   {src:'assets/satellite-drape.jpg',caption:'46 Torlina Ct · west curve to the bulb',focus:'focus-home'},
-   {src:'assets/satellite-drape.jpg',caption:'Southwest resident parking',focus:'focus-parking'}
+   {src:'assets/panel-night-court.webp',caption:'North entry · Eberhart Ave / Parallel Rd',focus:'focus-entry'},
+   {src:'assets/panel-pool-night.webp',caption:'Pool courtyard · pool house to the south',focus:'focus-pool'},
+   {src:'assets/panel-josiah-night.webp',caption:'46 Torlina Ct · west curve to the bulb',focus:'focus-home'},
+   {src:'assets/panel-parking-night.webp',caption:'Southwest resident parking',focus:'focus-parking'}
  ];
 var loadTimer=null;
 var STARTUP_METRICS={gameLoadStartedAt:null,warmupMs:null,warmupMaxSyncMs:0,warmupLongCalls:0,warmupPasses:0,firstGameplayFrameMs:null,gameplayReadyMs:null};
@@ -1627,12 +1790,12 @@ function startLoad(){
     var ni=Math.min(LOAD_PANELS.length-1,Math.floor(el/(DUR/LOAD_PANELS.length)));
      if(ni!==idx){idx=ni; setTimeout(function(){showPanel(idx);},120);}
      var q=window.__MODEL_QUEUE_STATE||{pending:0};
-      var assetsReady=!!window.__drapeReady&&q.pending===0&&!!window.__pbrReady;
+      var assetsReady=q.pending===0&&!!window.__pbrReady;
       if(assetsReady&&!window.__warmStarted)startSceneWarmup();
       if(el>=DUR&&assetsReady&&warmupReady())finishLoad();
-      else if(el>=HARD_LIMIT){if(!window.__drapeReady)modelLoadError('Satellite drape','assets/satellite-drape.jpg','image did not become ready before the loading timeout'); if(!window.__pbrReady)modelLoadError('Building textures','assets/textures/*','PBR texture set did not become ready before the loading timeout'); if(q.pending>0)modelLoadError('Model queue','assets/models/*',q.pending+' model loads were still pending after 60 seconds'); if(!warmupReady())console.error('TORLINA WARMUP ERROR: warm-up did not complete before the 60 second loading limit'); finishLoad();}
+      else if(el>=HARD_LIMIT){if(!window.__pbrReady)modelLoadError('Building textures','assets/textures/*','PBR texture set did not become ready before the loading timeout'); if(q.pending>0)modelLoadError('Model queue','assets/models/*',q.pending+' model loads were still pending after 60 seconds'); if(!warmupReady())console.error('TORLINA WARMUP ERROR: warm-up did not complete before the 60 second loading limit'); finishLoad();}
   },120);
-    $('loading').onclick=function(){var q=window.__MODEL_QUEUE_STATE||{pending:0}; if(Date.now()-t0>1200&&window.__drapeReady&&q.pending===0&&window.__pbrReady&&warmupReady())finishLoad();};
+    $('loading').onclick=function(){var q=window.__MODEL_QUEUE_STATE||{pending:0}; if(Date.now()-t0>1200&&q.pending===0&&window.__pbrReady&&warmupReady())finishLoad();};
 }
 function startGame(){startLoad();} // probe/autostart entry point — skips the boot stages
 $('btnSkip').onclick=function(){csActive=false; $('cutscene').style.display='none'; toast('Welcome home — 46 Torlina Ct ★. Walk to a car, press F.');};
@@ -1778,7 +1941,7 @@ function toggleSmoke(){
 }
 /* Car enter/exit */
 function nearestCar(){var best=null,bd=4.2;cars.forEach(function(c){if(c.proxy)return; var d=Math.hypot(P.x-c.x,P.z-c.z);if(d<bd){bd=d;best=c;}});return best;}
-function enterCar(c){curCar=c; c.doorOpen=1; setSeatedPose(); setTimeout(function(){if(curCar)c.doorOpen=0;},650); $('speedo').style.display='block'; $('phone').classList.add('on'); $('trackName').textContent='Car radio: '+STATIONS[stationIdx].name; $('stationName').textContent=c.name+' · '+STATIONS[stationIdx].sub; locPopup(c.name,true); toast(c.name+' — J engine · L lights · R window · X to '+(OUTFITS[outfitIdx].use==='smoke'?'smoke':'drink')+' in the car'); updateCarSys();
+function enterCar(c){curCar=c; if(nightFactor(clockMin)>0.4&&!c.lights){c.lights=true; c.beamL.visible=c.beamR.visible=true; c.beamL.intensity=c.beamR.intensity=BEAM_I; c.hlMat.color.setHex(0xfff2c0);} c.doorOpen=1; setSeatedPose(); setTimeout(function(){if(curCar)c.doorOpen=0;},650); $('speedo').style.display='block'; $('phone').classList.add('on'); $('trackName').textContent='Car radio: '+STATIONS[stationIdx].name; $('stationName').textContent=c.name+' · '+STATIONS[stationIdx].sub; locPopup(c.name,true); toast(c.name+' — J engine · L lights · R window · X to '+(OUTFITS[outfitIdx].use==='smoke'?'smoke':'drink')+' in the car'); updateCarSys();
   if(c!==homeCar){SAVE.borrowedCar=c.name; ownerComment(c,false);}} // borrowed wheels — the court notices
 /* WORLD-FIRST CARS (GTA rule): every parked car can simply be taken. Most are unlocked.
    A minority are locked — door tug + rattle, no entry, no hotwire trick. A couple carry
@@ -1844,7 +2007,7 @@ addEventListener('keydown',function(e){
       else if(!curCar.engine&&SAVE.larryDone&&SAVE.driveTime>150&&wrnd()<0.08){triggerBreakdown(curCar);}
       else{curCar.engine=!curCar.engine; if(curCar.engine)beep(90,0.4,'sawtooth',0.12); toast('Engine '+(curCar.engine?'ON — feel the idle':'OFF')); updateCarSys();}
     }
-    if(e.code==='KeyL'){curCar.lights=!curCar.lights; curCar.beamL.visible=curCar.beamR.visible=curCar.lights;curCar.beamL.intensity=curCar.beamR.intensity=curCar.lights?2.4:0; curCar.hlMat.color.setHex(curCar.lights?0xfff2c0:0x444444); toast('Headlights '+(curCar.lights?'ON':'OFF')); updateCarSys();}
+    if(e.code==='KeyL'){curCar.lights=!curCar.lights; curCar.beamL.visible=curCar.beamR.visible=curCar.lights;curCar.beamL.intensity=curCar.beamR.intensity=curCar.lights?BEAM_I:0; curCar.hlMat.color.setHex(curCar.lights?0xfff2c0:0x444444); toast('Headlights '+(curCar.lights?'ON':'OFF')); updateCarSys();}
     if(e.code==='KeyH')horn();
     if(e.code==='KeyK'||e.code==='Comma'){curCar.indL=!curCar.indL;if(curCar.indL)curCar.indR=false;updateCarSys();}
     if(e.code==='Period'){curCar.indR=!curCar.indR;if(curCar.indR)curCar.indL=false;updateCarSys();}
@@ -1916,7 +2079,7 @@ function drawMap(fx,fz,fAng){
   if(SAVE.supplyUnlocked){var sb=S(STASH.x,STASH.z); mm.fillStyle='#7ec850'; mm.beginPath(); mm.arc(sb[0],sb[1],4,0,7); mm.fill();}
   if(uncOut()){var ub=S(UNC.x,UNC.z); mm.fillStyle='#c9a0ff'; mm.font='bold 11px sans-serif'; mm.textAlign='center'; mm.fillText('U',ub[0],ub[1]+4);}
   if(wanted>0){mm.strokeStyle=wantedSeen>0?'rgba(255,255,255,0.9)':'rgba(150,150,150,0.7)'; mm.lineWidth=3; mm.beginPath(); mm.arc(148,148,searchR*1.55,0,7); mm.stroke();}
-  mm.fillStyle='#ffd76a'; var hs=S(21,14); mm.font='16px serif'; mm.textAlign='center'; mm.fillText('★',hs[0],hs[1]+5);
+  mm.fillStyle='#ffd76a'; var hs=S(9.5,6.1); mm.font='16px serif'; mm.textAlign='center'; mm.fillText('★',hs[0],hs[1]+5);
   npcs.forEach(function(n){if(!n.g.visible)return; var ns=S(n.x,n.z); mm.fillStyle=n.unc?'#c9a0ff':'#d8d2c2'; mm.beginPath(); mm.arc(ns[0],ns[1],2.6,0,7); mm.fill(); if(n.giver){mm.fillStyle='#f2c98a'; mm.font='bold 10px sans-serif'; mm.fillText(n.name[0],ns[0],ns[1]-5);}});
   cars.forEach(function(c){var s=S(c.x,c.z);mm.fillStyle=curCar===c?'#fff':'#9fc3e8';mm.fillRect(s[0]-3,s[1]-3,6,6);});
   mm.save(); mm.translate(148,148); mm.rotate(-fAng+Math.PI); mm.fillStyle='#fff'; mm.beginPath(); mm.moveTo(0,-9); mm.lineTo(6,7); mm.lineTo(-6,7); mm.closePath(); mm.fill(); mm.restore();
@@ -1937,7 +2100,7 @@ function drawPauseMap(){
   /* Fit the north church through the southern parking edge inside the map frame. */
   function PS(x,z){return[310+x*1.28,219+z*1.28];}
   plotData(pm,PS,1.28,true);
-  pm.fillStyle='#f2f2f2'; pm.font='12px Archivo, sans-serif'; pm.textAlign='center'; pm.fillText('46',PS(21,14)[0],PS(21,14)[1]+4);
+  pm.fillStyle='#f2f2f2'; pm.font='12px Archivo, sans-serif'; pm.textAlign='center'; pm.fillText('46',PS(9.5,6.1)[0],PS(9.5,6.1)[1]+4);
   if(SAVE.supplyUnlocked){var sb=PS(STASH.x,STASH.z); pm.fillStyle='#72CC72'; pm.beginPath(); pm.arc(sb[0],sb[1],4,0,7); pm.fill();}
   if(mission&&mission.tx!==undefined){var ms3=PS(mission.tx,mission.tz); pm.fillStyle='#F0C850'; pm.save(); pm.translate(ms3[0],ms3[1]); pm.rotate(Math.PI/4); pm.fillRect(-5,-5,10,10); pm.restore();}
   var pp=PS(P.x,P.z); pm.fillStyle='#F0C850'; pm.beginPath(); pm.arc(pp[0],pp[1],5.5,0,7); pm.fill();
@@ -1959,7 +2122,7 @@ function gpuQueryBegin(mode){if(!GPU_QUERY_EXT||GPU_QUERY_ACTIVE||GPU_QUERY_PEND
 function gpuQueryEnd(token){if(!token)return;try{var gl=renderer.getContext();if(GPU_QUERY_WEBGL2)gl.endQuery(GPU_QUERY_EXT.TIME_ELAPSED_EXT);else GPU_QUERY_EXT.endQueryEXT(GPU_QUERY_EXT.TIME_ELAPSED_EXT);GPU_QUERY_PENDING.push(token);}catch(e){try{if(GPU_QUERY_WEBGL2)gl.deleteQuery(token.query);else GPU_QUERY_EXT.deleteQueryEXT(token.query);}catch(_){}}finally{GPU_QUERY_ACTIVE=false;}}
 function renderSummary(mode){var a=RENDER_SAMPLES[mode],raf=a.map(function(x){return x.raf;}).filter(function(x){return x>0;}),cpu=a.map(function(x){return x.cpu;}),update=a.map(function(x){return x.update||0;}),gpu=GPU_TIME_SAMPLES[mode],avg=raf.length?raf.reduce(function(x,y){return x+y;},0)/raf.length:0;return{frames:a.length,targetFps:TARGET_FPS,renderedFps:avg?+(1000/avg).toFixed(1):0,renderIntervalMsP50:renderPercentile(raf,.5),renderIntervalMsP95:renderPercentile(raf,.95),renderSubmitCpuMsP50:renderPercentile(cpu,.5),renderSubmitCpuMsP95:renderPercentile(cpu,.95),simulationCpuMsP50:renderPercentile(update,.5),simulationCpuMsP95:renderPercentile(update,.95),gpuTimerSamples:gpu.length,gpuMsP50:renderPercentile(gpu,.5),gpuMsP95:renderPercentile(gpu,.95)};}
 gpuQueryInit();
-window.__TORLINA_PERF=function(){var gl=renderer.getContext(),dbg=gl.getExtension('WEBGL_debug_renderer_info');gpuQueryPoll();return{gpuRenderer:dbg?String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)):String(gl.getParameter(gl.RENDERER)),gpuVendor:dbg?String(gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL)):String(gl.getParameter(gl.VENDOR)),softwareRenderer:SOFTWARE_GL,targetFps:TARGET_FPS,targetFrameMs:+TARGET_FRAME_MS.toFixed(2),presentationFrameEmaMs:+DRS.rafEma.toFixed(2),renderCostCpuEmaMs:+DRS.cpuEma.toFixed(2),renderCostGpuEmaMs:+DRS.gpuEma.toFixed(2),worldTime:clockMin,weather:WEATHERS[wxIdx].id,toneExposure:renderer.toneMappingExposure,cameraFar:camera.far,gpuTimerExtensionAvailable:!!GPU_QUERY_EXT,gpuTimerWebGL2:GPU_QUERY_WEBGL2,devicePixelRatio:window.devicePixelRatio,renderPixelRatio:renderer.getPixelRatio(),canvas:[canvas.width,canvas.height],drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,staticBuildingBatches:STATIC_BATCH_COUNT,staticWorldBatches:window.__STATIC_WORLD_BATCHES||null,carLod:window.__CAR_LOD_STATE||null,drapeConformance:window.__DRAPE_CONFORMANCE,camaroFallback:window.__CAMARO_FALLBACK_CHECK||null,startup:{warmStatus:window.__warmStatus,warmupMs:STARTUP_METRICS.warmupMs,warmupMaxSyncMs:STARTUP_METRICS.warmupMaxSyncMs,warmupLongCalls:STARTUP_METRICS.warmupLongCalls,warmupPasses:STARTUP_METRICS.warmupPasses,gameplayReadyMs:STARTUP_METRICS.gameplayReadyMs,firstGameplayFrameMs:STARTUP_METRICS.firstGameplayFrameMs},samples:{select:renderSummary('select'),foot:renderSummary('foot'),driving:renderSummary('driving')},selectionFrame:window.__SELECT_FRAME||null,pageErrors:PERF_PAGE_ERRORS.slice(),consoleErrors:PERF_CONSOLE_ERRORS.slice(),modelErrors:(window.__MODEL_ERRORS||[]).slice(),modelQueue:window.__MODEL_QUEUE_STATE||null};};
+window.__TORLINA_PERF=function(){var gl=renderer.getContext(),dbg=gl.getExtension('WEBGL_debug_renderer_info');gpuQueryPoll();return{gpuRenderer:dbg?String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)):String(gl.getParameter(gl.RENDERER)),gpuVendor:dbg?String(gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL)):String(gl.getParameter(gl.VENDOR)),softwareRenderer:SOFTWARE_GL,targetFps:TARGET_FPS,targetFrameMs:+TARGET_FRAME_MS.toFixed(2),presentationFrameEmaMs:+DRS.rafEma.toFixed(2),renderCostCpuEmaMs:+DRS.cpuEma.toFixed(2),renderCostGpuEmaMs:+DRS.gpuEma.toFixed(2),worldTime:clockMin,weather:WEATHERS[wxIdx].id,toneExposure:renderer.toneMappingExposure,cameraFar:camera.far,gpuTimerExtensionAvailable:!!GPU_QUERY_EXT,gpuTimerWebGL2:GPU_QUERY_WEBGL2,devicePixelRatio:window.devicePixelRatio,renderPixelRatio:renderer.getPixelRatio(),canvas:[canvas.width,canvas.height],drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,staticBuildingBatches:STATIC_BATCH_COUNT,staticWorldBatches:window.__STATIC_WORLD_BATCHES||null,carLod:window.__CAR_LOD_STATE||null,groundInfo:window.__GROUND||null,camaroFallback:window.__CAMARO_FALLBACK_CHECK||null,startup:{warmStatus:window.__warmStatus,warmupMs:STARTUP_METRICS.warmupMs,warmupMaxSyncMs:STARTUP_METRICS.warmupMaxSyncMs,warmupLongCalls:STARTUP_METRICS.warmupLongCalls,warmupPasses:STARTUP_METRICS.warmupPasses,gameplayReadyMs:STARTUP_METRICS.gameplayReadyMs,firstGameplayFrameMs:STARTUP_METRICS.firstGameplayFrameMs},samples:{select:renderSummary('select'),foot:renderSummary('foot'),driving:renderSummary('driving')},selectionFrame:window.__SELECT_FRAME||null,pageErrors:PERF_PAGE_ERRORS.slice(),consoleErrors:PERF_CONSOLE_ERRORS.slice(),modelErrors:(window.__MODEL_ERRORS||[]).slice(),modelQueue:window.__MODEL_QUEUE_STATE||null};};
 if(new URLSearchParams(location.search).has('perfLog')){setInterval(function(){console.info('TORLINA PERF '+JSON.stringify(window.__TORLINA_PERF()));},5000);}
 applyEnv();
 function frame(){
@@ -1979,13 +2142,13 @@ function frame(){
       SAVE.playSec=(SAVE.playSec||0)+dt;
       if(wantedSeen>0)wantedSeen-=dt; if(wanted>0&&wantedSeen<=0){searchR-=dt*2.2; if(searchR<8){wanted=0;searchR=60;toast('You lost them.');}}
       updatePeds(dt,t);
-      envTick(dt); wxTick(dt); npcTick(dt,t); misTick(dt); intTick(dt); selTick(dt,t);
+      envTick(dt); mothTick(dt); wxTick(dt); npcTick(dt,t); misTick(dt); intTick(dt); selTick(dt,t);
       $('minimapWrap').style.opacity=(SETTINGS.minimap==='dynamic'&&!mission&&wanted===0&&!curCar)?0.32:1;
       /* IV death (bible §14): NO "WASTED" text — time slows, the picture drains to grey,
          then you wake at home minus a medical fee (10% of cash, capped $100). */
       if(health<=0&&deadT<=0)deadT=3.4;
       if(deadT>0){deadT-=dt; dt*=0.24;
-        if(deadT<=0){exitCar(true); inside=null; P.x=19.2; P.z=18.6; P.y=0; P.vx=0; P.vz=0; health=55; var fee=Math.min(100,Math.round(SAVE.cash*0.1)); SAVE.cash-=fee; syncMoney(); toast('You wake up outside 46 Torlina — the hospital kept $'+fee+' of it. Weapons kept, dignity dented.');}}
+        if(deadT<=0){exitCar(true); inside=null; P.x=7.82; P.z=11.09; P.y=0; P.vx=0; P.vz=0; health=55; var fee=Math.min(100,Math.round(SAVE.cash*0.1)); SAVE.cash-=fee; syncMoney(); toast('You wake up outside 46 Torlina — the hospital kept $'+fee+' of it. Weapons kept, dignity dented.');}}
       if(csActive){
         csT+=dt; var cp=csT/9;
         $('csText').textContent=CS_LINES[Math.min(2,Math.floor(csT/3))];
@@ -2127,7 +2290,7 @@ function frame(){
         if((keys['Space'])&&P.onGround){P.vy=7.6;P.onGround=false;}
         /* ground level: 0 everywhere except inside 46, where the STAIRS and the upstairs
            floor (Josiah's room level) carry him — the full walk up is real geometry */
-        var gy=(inside==='46')?floor46(P.x,P.z):slopeH(P.x,P.z);
+        var gy=(inside==='46')?floor46(P.x,P.z):slopeH(P.x,P.z)+padLift(P.x,P.z);
         P.vy-=22*dt; P.y+=P.vy*dt;
         if(P.y<=gy){P.y=gy;P.vy=0;P.onGround=true;}
         else if(P.y-gy<0.34&&P.vy<=0){P.y=gy;P.vy=0;P.onGround=true;}
@@ -2282,6 +2445,62 @@ function lerpKeyParams(cm){
   return{mix:0,A:TIMES[0],B:TIMES[0]};
 }
 var _c1=new THREE.Color(),_c2=new THREE.Color();
+/* ===== NIGHT PASS — pitch-black world under a light-pollution sky =====
+   Lucian 2026-12-05 + his photo of the real complex at night: below the
+   rooflines everything unlit is BLACK (sun/hemi/ambient/IBL all -> 0); the
+   sky itself is NOT black — an overcast warm-grey glow (zenith #1a1714,
+   horizon #757269 in the photo), and fog matches it so distance dies into
+   haze, not void. The only light left is authored: street lamps, porch
+   lights at the doors, lit windows, headlights, interiors.
+   nightFactor: 0 by day, ramps 19:00->21:00, plateau 21:00->05:15,
+   ramps out 05:15->06:35 (boot dawn) — smoothstepped, no pops. */
+var NIGHT_SKY_C=new THREE.Color(0x45423c), NIGHT_FOG_C=new THREE.Color(0x514e46);
+var PORCH_I=16, BEAM_I=60;
+window.__NIGHT={f:0,lamp:0,moths:0,beams:null,lights:null};
+function nightFactor(cm){
+  function ss(t){return t*t*(3-2*t);}
+  if(cm>=1260||cm<315)return 1;
+  if(cm>=1140)return ss((cm-1140)/120);
+  if(cm>=315&&cm<395)return 1-ss((cm-315)/80);
+  return 0;
+}
+var NIGHT_DIM=null, NIGHT_DIM_LAST=-1;
+function nightDimBasics(nf){
+  if(Math.abs(nf-NIGHT_DIM_LAST)<0.004)return; NIGHT_DIM_LAST=nf;
+  if(!NIGHT_DIM&&nf<=0.02)return; // build the registry on the first real nightfall, when every mesh exists
+  if(!NIGHT_DIM){ // collect bright UNLIT (MeshBasic) surfaces once: road paint,
+    // stall lines, signs — they ignore lights, so without this they glow in
+    // the dark. Excluded: lamp/porch fixtures + ember (authored glow),
+    // transparent markers/beams, the sky dome (fog:false).
+    NIGHT_DIM=[]; var seen={}, EXC={0xffc37a:1,0xffd9a0:1,0xff5a18:1};
+    scene.traverse(function(o){
+      if(!o.isMesh)return; var m=o.material;
+      if(!m||!m.isMeshBasicMaterial||m.transparent||!m.color||m.fog===false)return;
+      var hex=m.color.getHex(); if(EXC[hex]||seen[m.uuid])return;
+      var lum=0.2126*m.color.r+0.7152*m.color.g+0.0722*m.color.b;
+      if(lum>0.30){seen[m.uuid]=1; NIGHT_DIM.push({mat:m,base:m.color.clone()});}
+    });
+  }
+  var k=1-0.93*nf;
+  for(var i=0;i<NIGHT_DIM.length;i++){var e=NIGHT_DIM[i]; e.mat.color.copy(e.base).multiplyScalar(k);}
+}
+function nightApply(nf,lampLevel){
+  if(!window.__NIGHT)window.__NIGHT={f:0,lamp:0,moths:0,beams:null,lights:null}; // applyEnv fires once mid-build (perf block) before this block executes
+  window.__NIGHT.f=nf; window.__NIGHT.lamp=lampLevel;
+  window.__NIGHT.beams=curCar?curCar.beamL.intensity:null; window.__NIGHT.lights=curCar?!!curCar.lights:null;
+  if(nf>0){
+    scene.background.lerp(NIGHT_SKY_C,nf);
+    scene.fog.color.lerp(NIGHT_FOG_C,nf);
+    var keep=1-nf;
+    sun.intensity*=keep; hemi.intensity*=keep; amb.intensity*=keep;
+  }
+  if('environmentIntensity' in scene)scene.environmentIntensity=1-nf;
+  nightDimBasics(nf);
+  PORCH_LIGHTS.forEach(function(pl){pl.visible=lampLevel>0.02; pl.intensity=PORCH_I*lampLevel;});
+  if(typeof INT_LIGHTS!=='undefined')for(var ii=0;ii<INT_LIGHTS.length;ii++){var L=INT_LIGHTS[ii]; if(L.baseI===undefined)L.baseI=L.light.intensity; L.light.intensity=L.baseI*(1+21*nf);} // interiors: authored light, boosted only at night (day interiors untouched)
+  DOOR_GLOW_MAT.opacity=0.36*lampLevel; LAMP_GLOW_MAT.opacity=0.30*lampLevel;
+  if(window.__SKYDOME)window.__SKYDOME.visible=(nf>0.02)||(WEATHERS[wxIdx].id==='clear');
+}
 function envTick(dt){
   envCache.t-=dt; SAVE.clockMin=clockMin;
   var cm=clockMin, kp=lerpKeyParams(cm), f=kp.mix, A=kp.A, B=kp.B;
@@ -2299,18 +2518,83 @@ function envTick(dt){
   sun.intensity=sI*(W.id==='overcast'?0.32:W.id==='storm'?0.24:W.id==='rain'?0.44:W.id==='fog'?0.42:1);
   renderer.toneMappingExposure=(0.68+0.18*Math.min(1,sI/1.5))*(cloudy?0.9:1);
   gradePuddleSurface(W);
-  if(typeof roadMat!=='undefined'&&roadMat)roadMat.envMapIntensity=0.25+W.wet*1.15; // wet asphalt: darker + reflective sheen (screen-space env response; no planar reflector in a browser budget)
+  groundTick(dt,cm,W); // GROUND PASS: wetness integrator + cloud shadows + puddle ripple drive
   sun.position.set(A.sunPos[0]+(B.sunPos[0]-A.sunPos[0])*f,Math.max(2.5,A.sunPos[1]+(B.sunPos[1]-A.sunPos[1])*f),A.sunPos[2]+(B.sunPos[2]-A.sunPos[2])*f);
   hemi.intensity=(A.hemi+(B.hemi-A.hemi)*f)*(cloudy?0.72:0.9); amb.intensity=(cloudy?0.10:0.14)+(A.amb+(B.amb-A.amb)*f)*(cloudy?0.18:0.22);
   var dark=(cm<390||cm>1130)?1:(cm<470||cm>1080)?0.5:0; // lamps on at dusk/dawn shoulders + night
-  streetLights.forEach(function(sl){var lightOn=dark>0&&sl.pooled;sl.lamp.material.color.setHex(dark>0?0xffd9a0:0x555a55); sl.light.visible=lightOn;sl.light.intensity=lightOn?1.1*dark+0.3:0;});
+  streetLights.forEach(function(sl){var lightOn=dark>0&&sl.pooled;sl.lamp.material.color.setHex(dark>0?0xffd9a0:0x555a55); sl.light.visible=lightOn;sl.light.intensity=lightOn?26*dark:0;});
+  var nf=nightFactor(cm); nightApply(nf,dark);
   if(envCache.t<=0){envCache.t=0.5;
     gradeSkyDome(scene.background,scene.fog.color,W);
     var bucket=Math.floor(cm/60);
-    winMats.forEach(function(w,i){var hsh=Math.sin(i*127.1+bucket*311.7)*43758.5453; var frac=hsh-Math.floor(hsh); var litFrac=(cm>1080||cm<400)?0.55:(cm>1020?0.4:0.22); w.intensity=(frac<litFrac&&w.lit)?0.95:(w.lit?0.2:0);});refreshWindowBatches();
+    winMats.forEach(function(w,i){var hsh=Math.sin(i*127.1+bucket*311.7)*43758.5453; var frac=hsh-Math.floor(hsh); var litFrac=(cm>1080||cm<400)?0.18:(cm>1020?0.4:0.22); w.intensity=w.cool?((window.__NIGHT.f>0.35)?0.95:(w.lit?0.2:0)):((frac<litFrac&&w.lit)?0.95:(w.lit?0.2:0));});refreshWindowBatches();
     var hh=Math.floor(cm/60)%24, mn=Math.floor(cm%60), ap=hh>=12?'PM':'AM', h12=hh%12; if(h12===0)h12=12;
     $('phoneClock').textContent=String(h12).padStart(2,'0')+':'+String(mn).padStart(2,'0')+' '+ap+' · '+TIMES[timeIdx].label+' · '+W.label;
   }
+}
+/* MOTHS AT THE LAMPS (living-world bible 5.8; Fabian et al., Nature
+   Communications 2024): insects trap themselves orbiting lights via the
+   dorsal-light response — erratic tight loops, abrupt flips, stall-and-drop,
+   darts — NOT smooth circles. One Points buffer; only the 4 lamps nearest
+   the camera are populated (3-7 moths each, seeded per lamp); the system is
+   invisible and skips all work by day. */
+var MOTHS=[], mothPts=null, mothPos=null, mothTime=0, mothAssignT=0;
+(function(){
+  var N=36; mothPos=new Float32Array(N*3);
+  var cv=document.createElement('canvas'); cv.width=cv.height=32; var gg=cv.getContext('2d');
+  var gr=gg.createRadialGradient(16,16,1,16,16,15); gr.addColorStop(0,'rgba(255,230,180,1)'); gr.addColorStop(0.5,'rgba(255,205,130,0.55)'); gr.addColorStop(1,'rgba(255,190,110,0)');
+  gg.fillStyle=gr; gg.fillRect(0,0,32,32);
+  var mat=new THREE.PointsMaterial({size:0.085,map:new THREE.CanvasTexture(cv),transparent:true,opacity:0,color:0xffdca8,blending:THREE.AdditiveBlending,depthWrite:false,sizeAttenuation:true});
+  var geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.BufferAttribute(mothPos,3));
+  mothPts=new THREE.Points(geo,mat); mothPts.frustumCulled=false; mothPts.visible=false; scene.add(mothPts);
+  for(var i=0;i<N;i++){ mothPos[i*3+1]=-60; MOTHS.push({lamp:-1,ph:wrnd()*6.28,ph2:wrnd()*6.28,r:0.25+wrnd()*0.55,w:(1.6+wrnd()*2.6)*(wrnd()<0.5?-1:1),st:0,stAge:0,stDur:1,dx:0,dy:0,dz:0,seed:wrnd()*100}); }
+})();
+function mothTick(dt){
+  if(!mothPts)return;
+  if(!window.__NIGHT)window.__NIGHT={f:0,lamp:0,moths:0,beams:null,lights:null};
+  var dark=(clockMin<390||clockMin>1130)?1:(clockMin<470||clockMin>1080)?0.5:0;
+  if(dark<=0){ if(mothPts.visible){mothPts.visible=false; window.__NIGHT.moths=0;} return; }
+  mothPts.visible=true; mothPts.material.opacity=0.85*dark; mothTime+=dt;
+  mothAssignT-=dt;
+  if(mothAssignT<=0){
+    mothAssignT=0.6;
+    var cp=camera.position, ranked=streetLights.map(function(sl,i){return {i:i,d:cp.distanceToSquared(sl.lamp.position)};}).sort(function(a,b){return a.d-b.d;});
+    var idx=0;
+    for(var k=0;k<Math.min(4,ranked.length);k++){
+      var li=ranked[k].i, cnt=3+Math.floor((Math.sin(li*37.7)*0.5+0.5)*5); // 3..7 per lamp
+      for(var j=0;j<cnt&&idx<MOTHS.length;j++,idx++)MOTHS[idx].lamp=li;
+    }
+    for(;idx<MOTHS.length;idx++)MOTHS[idx].lamp=-1;
+  }
+  var alive=0, t=mothTime;
+  for(var i=0;i<MOTHS.length;i++){
+    var m=MOTHS[i];
+    if(m.lamp<0){ mothPos[i*3+1]=-60; continue; }
+    alive++;
+    var lp=streetLights[m.lamp].lamp.position;
+    m.stAge+=dt;
+    if(m.stAge>=m.stDur){
+      m.st=(m.st+1)%3; m.stAge=0;
+      m.stDur=m.st===0?1.2+wrnd()*2.4:(m.st===1?0.35+wrnd()*0.7:0.5+wrnd()*0.9);
+      if(m.st===2){var aa=wrnd()*6.28; m.dx=Math.sin(aa)*(0.7+wrnd()*0.7); m.dz=Math.cos(aa)*(0.7+wrnd()*0.7); m.dy=(wrnd()-0.3)*0.5;}
+      if(m.st===0&&wrnd()<0.3)m.w*=-1; // dorsal trap: abrupt direction flips
+    }
+    var px,py,pz;
+    if(m.st===1){ // stall: hover with jitter, slight drop
+      px=lp.x+Math.sin(t*31+m.seed*9)*0.05; py=lp.y-0.17+Math.sin(t*43+m.seed*7)*0.045; pz=lp.z+Math.cos(t*37+m.seed*5)*0.05;
+    } else if(m.st===2){ // dart out and fall back
+      var ext=Math.sin(Math.PI*Math.min(1,m.stAge/m.stDur));
+      px=lp.x+m.dx*ext+Math.sin(t*9+m.ph)*0.1; py=lp.y+m.dy*ext+Math.sin(t*13+m.ph2)*0.08; pz=lp.z+m.dz*ext+Math.cos(t*11+m.ph)*0.1;
+    } else { // orbit: two-frequency Lissajous loop, radius breathing
+      m.ph+=m.w*dt; m.ph2+=m.w*0.63*dt+dt*0.7;
+      var rr=m.r*(0.75+0.35*Math.sin(m.ph2*1.7+m.seed));
+      px=lp.x+Math.cos(m.ph)*rr; pz=lp.z+Math.sin(m.ph)*rr;
+      py=lp.y+Math.sin(m.ph2*2.3+m.seed)*0.16-0.05+Math.sin(m.ph*3.1)*0.05;
+    }
+    mothPos[i*3]=px; mothPos[i*3+1]=py; mothPos[i*3+2]=pz;
+  }
+  mothPts.geometry.attributes.position.needsUpdate=true;
+  window.__NIGHT.moths=alive;
 }
 function wxTick(dt){
   if(wxForcedT>0)wxForcedT-=dt;
@@ -2318,7 +2602,7 @@ function wxTick(dt){
   if(wxTimer<=0&&wxForcedT<=0){wxTimer=170+wrnd()*140; var step=WXFRONT[(wrnd()*WXFRONT.length)|0]; var cur=wxIdx; var nxt=WEATHERS.findIndex(function(w){return w.id===['clear','overcast','drizzle','rain','fog','storm'][step];}); if(nxt<0)nxt=cur;
     if(Math.abs(nxt-cur)<=2||nxt===0||cur===0){wxIdx=nxt;} else wxIdx=cur+(nxt>cur?1:-1);
     if(clockMin>330&&clockMin<480&&wrnd()<0.4)wxIdx=4; // dawn fog banks bias
-    SAVE.wx=WEATHERS[wxIdx].id; rain.visible=WEATHERS[wxIdx].rain; roadMat.roughness=0.62-WEATHERS[wxIdx].wet*0.45; roadMat.metalness=0.15+WEATHERS[wxIdx].wet*0.55;
+    SAVE.wx=WEATHERS[wxIdx].id; rain.visible=WEATHERS[wxIdx].rain;
   }
   windA+= (Math.sin(clockMin*0.05)*0.4-windA)*dt*0.05; windS=0.4+0.5*Math.abs(Math.sin(clockMin*0.023))+(WEATHERS[wxIdx].id==='storm'?0.9:0);
   if(curCar&&WEATHERS[wxIdx].wet>0.5&&Math.abs(curCar.speed)>8&&wrnd()<0.3){puff(curCar.x-Math.sin(curCar.ang)*2.2,0.3,curCar.z-Math.cos(curCar.ang)*2.2,false);} // road spray
@@ -2333,7 +2617,7 @@ function modelStatus(r){if(!r.gltf)return 'KIT PREVIEW — MODEL ASSET NOT INCLU
    plain backdrop boxes — the grey void. Radius 11.6 keeps >5.5 m car spacing and clears every
    collider (validator anchor-corner test). The DEM stage pad stays built but never shown. */
 var SEL_CENTER={x:-84,z:92},SEL_RADIUS=11.6,SEL_FOV_H=55;
-(function(){var geo=new THREE.CircleGeometry(16,64);geo.rotateX(-Math.PI/2);var pos=geo.attributes.position;for(var i=0;i<pos.count;i++)pos.setY(i,demHeight(SEL_CENTER.x+pos.getX(i),SEL_CENTER.z+pos.getZ(i))+0.025);pos.needsUpdate=true;geo.computeVertexNormals();var pad=new THREE.Mesh(geo,roadMat);pad.position.set(SEL_CENTER.x,0,SEL_CENTER.z);pad.receiveShadow=true;pad.name='car-selection asphalt stage';pad.visible=false;world.add(pad);selState.pad=pad;})();
+(function(){var geo=new THREE.CircleGeometry(16,64);geo.rotateX(-Math.PI/2);var pos=geo.attributes.position;for(var i=0;i<pos.count;i++)pos.setY(i,demHeight(SEL_CENTER.x+pos.getX(i),SEL_CENTER.z+pos.getZ(i))+0.025);pos.needsUpdate=true;geo.computeVertexNormals();uvGround(geo,32,32,wornMat.userData.uvTile); var pad=new THREE.Mesh(geo,wornMat);pad.position.set(SEL_CENTER.x,0,SEL_CENTER.z);pad.receiveShadow=true;pad.name='car-selection asphalt stage';pad.visible=false;world.add(pad);selState.pad=pad;})();
 function positionSelectorCamera(index,immediate,dt){var carsR=MODEL_REGISTRY.filter(function(r){return r.kind==='car';}),cur=selState.proxies[index%carsR.length];if(!cur)return;var ca=selState.ang+index/carsR.length*Math.PI*2,hf=THREE.MathUtils.degToRad(SEL_FOV_H);camera.fov=THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(hf/2)/Math.max(0.25,camera.aspect)));camera.updateProjectionMatrix();var bb=new THREE.Box3().setFromObject(cur.g),sz=new THREE.Vector3();bb.getSize(sz);var span=Math.max(4.8,sz.x,sz.z),distance=Math.max(7,span/(2*Math.tan(hf/2)*0.58)),targetY=Math.max(1.05,sz.y*0.48),camTarget=new THREE.Vector3(cur.x+Math.sin(ca+2.4)*distance,targetY+distance*0.22,cur.z+Math.cos(ca+2.4)*distance);if(immediate)camera.position.copy(camTarget);else camera.position.lerp(camTarget,1-Math.exp(-3.8*Math.max(0.008,dt||0.016)));camera.lookAt(cur.x,targetY,cur.z);camera.updateMatrixWorld(true);var fit=true;for(var cx=0;cx<2;cx++)for(var cy=0;cy<2;cy++)for(var cz=0;cz<2;cz++){var v=new THREE.Vector3(cx?bb.max.x:bb.min.x,cy?bb.max.y:bb.min.y,cz?bb.max.z:bb.min.z).project(camera);if(!isFinite(v.x)||!isFinite(v.y)||v.x<-.95||v.x>.95||v.y<-.9||v.y>.9)fit=false;}window.__SELECT_FRAME={car:MODEL_REGISTRY[index%carsR.length].name,distance:+distance.toFixed(2),horizontalFov:SEL_FOV_H,frustumFit:fit};}
 function refreshSelectorCarLODs(){if(!selState.on||!selState.proxies.length)return;var detailed=0,reduced=0;selState.proxies.forEach(function(c,i){var full=i===selState.idx;setCarLOD(c,full);if(full)detailed++;else reduced++;});window.__CAR_LOD_STATE={detailed:detailed,reduced:reduced,mode:'select',nearMeters:0};}
 function prepareCarSelect(){if(selState.stageReady)return;selState.stageReady=true;selState.hiddenCars=cars.filter(function(c){return !c.proxy;}).map(function(c){return{car:c,visible:c.g.visible};});selState.hiddenCars.forEach(function(s){s.car.g.visible=false;});var carsR=MODEL_REGISTRY.filter(function(r){return r.kind==='car';});carsR.forEach(function(r,i){var a=i/carsR.length*Math.PI*2,pc=makeCar(r.def,r.name,r.color,SEL_CENTER.x+Math.sin(a)*SEL_RADIUS,SEL_CENTER.z+Math.cos(a)*SEL_RADIUS,a+Math.PI/2);pc.proxy=true;pc.locked=true;selState.proxies.push(pc);});carsR.forEach(function(r,i){var t=carModelTemplate(r),p=selState.proxies[i];if(t&&p){if(attachGLB(p,t)){window.__CAR_MODEL_READY[r.id]=true;window.__CAR_MODEL_FAILED[r.id]=false;console.info('TORLINA MODEL: '+r.name+' attached to the showcase');}else{window.__CAR_MODEL_READY[r.id]=false;window.__CAR_MODEL_FAILED[r.id]=true;modelLoadError(r.name,r.gltf||r.glb,'showcase attachment failed; kit fallback is active');}}else if(r.gltf&&!window.__CAR_MODEL_FAILED[r.id]){window.__CAR_MODEL_FAILED[r.id]=true;modelLoadError(r.name,r.gltf,'registered model was not available after the asset queue completed; kit fallback is active');}});var ci=carsR.findIndex(function(r){return r.id==='camaro-lucians';}),cp=selState.proxies[ci];if(cp){var black=cp.paint.color.getHex()===0x08090b&&cp.paint.roughness<=0.12&&cp.paint.metalness>=0.72;window.__CAMARO_FALLBACK_CHECK={name:cp.name,color:'0x'+cp.paint.color.getHex().toString(16).padStart(6,'0'),roughness:cp.paint.roughness,metalness:cp.paint.metalness,passes:black};if(!black)modelLoadError("Camaro (Lucian's)",'gloss-black kit fallback','fallback material did not meet the required black/gloss values');}positionSelectorCamera(selState.idx,true);}
@@ -2437,7 +2721,7 @@ var NPC_DEFS=[
     Hidden inside 46 until PULL UP brings Lucian home; after that he holds court at 46
     with a Smoke Cartel mission pool. (During free roam the player still plays Josiah —
     PULL UP is a framed story beat, not a character-system rebuild.) */
- {name:'Josiah',trait:'josiah',x:20.6,z:19.2,face:2.9,beh:'loiter',top:0x141414,pants:0x141414,skin:0x8a5a3b,hair:0x14100a,hairStyle:'cap',shoes:0x111111,voice:6,smoker:true,shades:true,giver:true,when:'day',josiah:true}
+ {name:'Josiah',trait:'josiah',x:9.22,z:11.7,face:2.9,beh:'loiter',top:0x141414,pants:0x141414,skin:0x8a5a3b,hair:0x14100a,hairStyle:'cap',shoes:0x111111,voice:6,smoker:true,shades:true,giver:true,when:'day',josiah:true}
 ];
 var npcs=NPC_DEFS.map(function(d,i){var r=buildNPC(d); var n=Object.assign({},d,r); n.idx=i; n.seed=1000+i*137; n.talkCount=0; n.lastKey=''; n.phase=wrnd()*6; n.homeX=d.x; n.homeZ=d.z; n.curX=d.x; n.curZ=d.z; n.startleT=0; n.talkTurn=(i%2===0); n.passenger=false; n.g.position.set(d.x,0,d.z); n.g.rotation.y=d.face; return n;});
 var UNC=npcs[14], LARRY_N=npcs[15];
@@ -2467,7 +2751,7 @@ function npcTick(dt,t){
     if(curCar&&Math.abs(curCar.speed)>3){var dxc=n.curX-curCar.x, dzc=n.curZ-curCar.z, dc=Math.hypot(dxc,dzc); if(dc<5&&dc>0.01){tx=n.curX+dxc/dc*1.6; tz=n.curZ+dzc/dc*1.6; if(n.startleT<=0)n.startleT=0.8;}}
     if(n.beh==='walk'){var wdx=n.wx-n.curX, wdz=n.wz-n.curZ, wd=Math.hypot(wdx,wdz); if(wd<0.7){var ox=n.homeX,oz=n.homeZ; n.homeX=n.wx; n.homeZ=n.wz; n.wx=ox; n.wz=oz;} else {n.curX+=wdx/wd*1.05*dt; n.curZ+=wdz/wd*1.05*dt; n.g.rotation.y=Math.atan2(wdx,wdz);}}
     else{n.curX+=(tx-n.curX)*Math.min(1,dt*2); n.curZ+=(tz-n.curZ)*Math.min(1,dt*2);}
-    var gy=slopeH(n.curX,n.curZ)+(n.beh==='sit'?(n.seatY||0.3):0);
+    fenceClamp(n); var gy=slopeH(n.curX,n.curZ)+padLift(n.curX,n.curZ)+(n.beh==='sit'?(n.seatY||0.3):0);
     n.g.position.set(n.curX,gy,n.curZ);
     if(talkNpc!==n&&n.beh!=='walk')n.g.rotation.y=n.face+Math.sin(t*0.3+n.phase)*0.08;
     if(talkNpc===n){var pa=Math.atan2(P.x-n.curX,P.z-n.curZ); n.g.rotation.y=pa;}
@@ -2905,7 +3189,7 @@ addCollider(396.275,-6.5,3.55,0.3,0); addCollider(403.125,-6.5,4.75,0.3,0); // 4
 addCollider(397.85,6.5,6.7,0.3,0); addCollider(403.95,6.5,3.1,0.3,0); // 46 front wall — right-of-centre entry opening
 var SLIDER_COL={x1:398.1,x2:400.7,z1:-6.6,z2:-6.3,floor:0}; colliders.push(SLIDER_COL); // solid unless you're inside 46 and the slider is open
 var DOORS=[
- {id:'46',label:'46 Torlina Ct — Home',out:[21.6,16.2],inn:[402.0,5.0],back:[19.2,18.6],cam:2.8},
+ {id:'46',label:'46 Torlina Ct — Home',out:[8.63,7.46],inn:[402.0,5.0],back:[7.82,11.09],cam:2.8},
  {id:'larry',label:"Larry's — 45 Torlina Ct",out:[14.8,11.4],inn:[443.2,3.6],back:[13.92,12.74],cam:2.8},
  {id:'studio',label:'16 Torlina Ct — Studio',out:[-65.1,28.1],inn:[483.2,3.4],back:[-62.8,30.4],cam:0.6},
  {id:'deluxe',label:'40 Torlina Ct — Deluxe 1BR',out:[46.02,108.41],inn:[523.2,4.2],back:[47.55,107.95],cam:3.4},
@@ -3018,7 +3302,7 @@ function completePullup(){
   SAVE.pullupDone=true; SAVE.missionsDone.push('PULL UP');
   if(CAMARO)CAMARO.locked=false;
   var jn=npcs.find(function(n){return n.josiah;});
-  if(jn){jn.meetWalk=false; jn.homeX=20.6; jn.homeZ=19.2; jn.curX=20.6; jn.curZ=19.2; jn.g.position.set(20.6,0,19.2); jn.g.rotation.y=2.9;}
+  if(jn){jn.meetWalk=false; jn.homeX=9.22; jn.homeZ=11.7; jn.curX=9.22; jn.curZ=11.7; jn.g.position.set(9.22,0,11.7); jn.g.rotation.y=2.9;}
   mission=null; misBeam.visible=false; objClear();
   beep(659,0.12,'sine',0.1); setTimeout(function(){beep(880,0.14,'sine',0.1);},110); setTimeout(function(){beep(988,0.24,'sine',0.1);},230);
   toast('PULL UP — done. The Camaro is Lucian\'s second car at 46 (take it any time), and Josiah holds court at 46 now: talk to him for Smoke Cartel work.');
@@ -3043,15 +3327,15 @@ function misTick(dt){
         clockMin=395; timeIdx=0; applyEnv();
         var fb=$('fadeBlack'); fb.style.opacity=1;
         setTimeout(function(){enterCar(CAMARO); CAMARO.engine=true; fb.style.opacity=0;},520);
-        m.stage='drive'; m.tx=19.5; m.tz=8.5; misBeamAt(19.5,8.5);
+        m.stage='drive'; m.tx=8.13; m.tz=8.2; misBeamAt(8.13,8.2);
         objSet('OBJECTIVE','You are Lucian, in your Camaro. Follow Torlina Ct down the west curve and park at 46.');
       }
     } else if(m.stage==='drive'){
       if(curCar!==CAMARO)objSet('OBJECTIVE','Get back in the Camaro.');
-      else if(pd(19.5,8.5)<3.4&&Math.abs(CAMARO.speed)<0.6){
-        m.stage='meet'; m.clean=pd(19.5,8.5)<1.9; CAMARO.engine=false;
+      else if(pd(8.13,8.2)<3.4&&Math.abs(CAMARO.speed)<0.6){
+        m.stage='meet'; m.clean=pd(8.13,8.2)<1.9; CAMARO.engine=false;
         var jn=npcs.find(function(n){return n.josiah;});
-        if(jn){jn.meetWalk=true; jn.meetArrived=false; jn.curX=21.6; jn.curZ=16.4; jn.g.visible=true; jn.g.position.set(21.6,0,16.4);}
+        if(jn){jn.meetWalk=true; jn.meetArrived=false; jn.curX=8.63; jn.curZ=7.46; jn.g.visible=true; jn.g.position.set(8.63,0,7.46);}
         objSet('OBJECTIVE','Josiah is coming out of 46…');
       }
     } else if(m.stage==='meet'){
@@ -3444,13 +3728,13 @@ function validateWorld(){var checks=0,fails=[]; function ck(cond,msg){checks++; 
  ck(typeof setSeatedPose==='function','seated driving pose present');
  ck(!!BLACKBOARD&&!!MOTION_TYPES.normal&&!!MOTION_TYPES.drunk&&!!MOTION_TYPES.high,'blackboard + motion types (VI patent arch)');
  ck(typeof solveLegIK==='function'&&typeof updateBlackboard==='function'&&typeof surfaceAt==='function','foot IK + blackboard tick + surface query');
-   ck(!!window.__DRAPE&&window.__DRAPE_CONFORMED===true,'satellite drape follows the DEM surface');
+   ck(!window.__DRAPE&&!!window.__GROUND&&window.__GROUND.drapeRemoved===true&&window.__GROUND.puddles>=8,'built ground: satellite drape removed, '+(window.__GROUND?window.__GROUND.puddles:0)+' authored puddles, wear overlay '+(window.__GROUND&&window.__GROUND.overlay?'on':'OFF'));
    ck(!!window.__SLOPE46,'46-48 terrain grade present (Lucian ground truth 2026-12-05)');
    (function(){var axv=window.__SLOPE46.axis,cxv=window.__SLOPE46.centre; var hR=slopeH(cxv[0]+axv[0]*17.56,cxv[1]+axv[1]*17.56), hL=slopeH(cxv[0]-axv[0]*17.56,cxv[1]-axv[1]*17.56); ck(hR-hL>1.0&&hR-hL<1.5,'ground rises '+(hR-hL).toFixed(2)+'m toward the viewer-right end of the 46-48 slab'); ck(slopeH(ROAD_DATA.pool.x,ROAD_DATA.pool.z)===0&&slopeH(SEL_CENTER.x,SEL_CENTER.z)===0,'grade window leaves the pool and car-select flat');})();
   var route=ROAD_DATA.torlina, rStart=route[0], rEnd=route[route.length-1], rWest=Math.min.apply(null,route.map(function(p){return p[0];}));
   ck(window.__TORLINA_ROAD===true&&route.length>=8&&Math.hypot(rStart[0]-rEnd[0],rStart[1]-rEnd[1])>100,'Torlina Ct is an open road from north to one bulb');
   ck(rStart[1]<-120&&rWest<=-50&&Math.hypot(rEnd[0]-BULB.x,rEnd[1]-BULB.z)<0.5,'north entry bends down the west side and terminates at the bulb');
-  ck(Math.hypot(rEnd[0]-homePos.x,rEnd[1]-homePos.z)<6,'46 sits beside Torlina Ct bulb');
+  ck(Math.hypot(BULB.x-homePos.x,BULB.z-homePos.z)<12.5,'46 door opens onto the Torlina Ct bulb (downhill end of the slab — Lucian 2026-12-05)');
   ck(Math.abs(ROAD_DATA.pool.x)<=6&&Math.abs(ROAD_DATA.pool.z+40)<=6&&ROAD_DATA.pool.x<ROAD_DATA.lafontaine[0][0]&&POOL_HOUSE.x===ROAD_DATA.pool.x&&POOL_HOUSE.z>ROAD_DATA.pool.z,'satellite-aligned center-east pool with pool house south and Lafontaine to the east');
     ck(ROAD_DATA.parkingSW.x<0&&ROAD_DATA.parkingSW.z>0,'southwest parking court');
    ck(LOCKED_DOORS.length===4&&colliders.filter(function(c){return c.floor===1;}).length>=12,'Josiah floor boundaries and four locked upper/bath doors are layered');
