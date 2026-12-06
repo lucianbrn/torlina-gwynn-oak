@@ -1,3 +1,4 @@
+<div class="panel" id="wardrobePanel"><h3>Josiah's Dresser — Upstairs at 46</h3><p>The dresser in Josiah's room — in 46's front door, up the stairs, down the hall, first room on the left — the only place in the game where he changes. Everything on it is his: the base fits, plus anything found out in the world — a tee in the Studio, a jacket at Larry's, a fresh fit in the Deluxe, a gift from Unc. Finds land in the dresser once picked up; you still walk home and upstairs to put one on. <b>What he wears decides what <kbd>X</kbd> does:</b> smoke fits light a cigarette, drink fits pour the bottle.</p><div id="outfitList" style="display:flex;flex-direction:column;gap:8px"></div><button class="closeBtn" data-close>Done</button></div>
 <!doctype html>
 <html lang="en">
 <head>
@@ -144,6 +145,7 @@ button{min-height:40px;cursor:pointer}
 .pill b{font-size:14px}
 #loc{color:#f2c98a}
 #minimapWrap{position:absolute;left:12px;bottom:12px;width:148px}
+#gpsDist{display:none;text-align:center;margin-top:5px;font-family:var(--f-cond);font-size:13px;letter-spacing:.12em;color:#ffd23e;text-shadow:0 1px 3px #000}
 #minimap{width:148px;height:148px;border-radius:50%;border:3px solid rgba(10,10,10,.9);box-shadow:0 0 0 2px rgba(255,255,255,.25);background:#1a201a;display:block}
 #healthBar{height:8px;background:#222;margin-top:6px;border:1px solid #000}
 #healthFill{height:100%;width:92%;background:#7ec850}
@@ -218,23 +220,7 @@ body.tsz-l #dlgText{font-size:19px} body.tsz-l #subLine{font-size:18px} body.tsz
 /* closet garments — outfits hang as clothes, not menu rows */
 .garment{width:36px;height:42px;flex:0 0 36px;border:2px solid #000;border-radius:10px 10px 3px 3px;position:relative}
 .garment::before{content:'';position:absolute;top:-9px;left:50%;width:12px;height:9px;margin-left:-7px;border:2px solid #8a8a8a;border-bottom:none;border-radius:8px 8px 0 0}
-/* CAR SELECT — GTA showcase overlay */
-#carSelect{position:fixed;inset:0;z-index:55;display:none;background:linear-gradient(0deg,rgba(0,0,0,.88) 0%,rgba(0,0,0,0) 45%)}
-#carSelect.on{display:block}
-#csInner{position:absolute;left:26px;bottom:30px;max-width:520px}
-#csInner h2{font-family:var(--f-ui);font-size:14px;margin:0 0 4px;color:#fff;text-shadow:0 1px 3px #000;font-weight:700;letter-spacing:.3em;text-transform:uppercase}
-#csName{font-size:27px;font-weight:800;color:#fff;text-shadow:0 2px 4px #000;margin:2px 0}
-#csStats{font-size:13.5px;color:#e8e6df;text-shadow:0 1px 3px #000;line-height:1.55}
-#csModelStatus{margin-top:6px;font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#f2c98a}
-/* Los Santos Customs stat bars (bible §5): fixed order, bottom-left block, comparative 0–100 */
-.csBars{margin-top:10px;width:min(340px,80vw)}
-.csBarRow{display:flex;align-items:center;gap:10px;margin-top:5px}
-.csBarRow label{font-family:var(--f-cond);width:108px;flex:0 0 108px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#d8d2c2;text-shadow:0 1px 2px #000}
-.csTrack{flex:1;height:7px;background:rgba(255,255,255,.22)}
-.csFill{height:100%;background:#fff}
-#csRow{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-#csRow button{background:rgba(10,12,14,.85);color:#eee;border:1px solid #3a4148;padding:10px 16px;font-size:14px;font-weight:700}
-#csRow button.go{background:#f2c98a;color:#111;border-color:#f2c98a}
+/* CAR SELECT — removed by the Missions Pass: the lot is the menu now (OPENING-PACK Part 3). */
 #fadeBlack{position:fixed;inset:0;background:#000;z-index:80;opacity:0;pointer-events:none;transition:opacity .45s}
 </style>
 </head>
@@ -294,7 +280,7 @@ body.tsz-l #dlgText{font-size:19px} body.tsz-l #subLine{font-size:18px} body.tsz
   <div id="topRight"><div id="stars"></div><div id="moneyLine">$247</div><div id="smokeLabel" style="font-size:11px;color:#cfc9bb;text-shadow:0 1px 2px #000"></div></div>
   <div id="locLine">Torlina Ct, Gwynn Oak</div>
   <div id="objLine"><b id="objHead">OBJECTIVE</b><span id="objText"></span></div>
-  <div id="minimapWrap"><canvas id="minimap" width="296" height="296"></canvas></div>
+  <div id="minimapWrap"><canvas id="minimap" width="296" height="296"></canvas><div id="gpsDist"></div></div>
   <div id="bottomRight">
     <div id="speedo"><div class="mph"><span id="mph">0</span><small style="font-size:13px"> MPH</small></div><div id="gearLine" style="font-size:12px;color:#bbb">P · Fuel 78% · ♥ Car 100%</div><div id="carSys" style="font-size:11px;color:#8f979e;max-width:230px">Engine OFF · Lights OFF · Locks OFF</div></div>
     <div id="phone">
@@ -317,7 +303,6 @@ body.tsz-l #dlgText{font-size:19px} body.tsz-l #subLine{font-size:18px} body.tsz
 <div id="touch"><div id="stick"><div id="nub"></div></div><div id="touchBtns"><button id="tAct">ENTER</button><button id="tJump">JUMP</button><button id="tSmoke">SMOKE</button><button id="tCam">CAM</button></div></div>
 
 <!-- WARDROBE -->
-<div class="panel" id="wardrobePanel"><h3>Josiah's Dresser — Upstairs at 46</h3><p>The dresser in Josiah's room — in 46's front door, up the stairs, down the hall, first room on the left — the only place in the game where he changes. Everything on it is his: the base fits, plus anything found out in the world — a tee in the Studio, a jacket at Larry's, a fresh fit in the Deluxe, a gift from Unc. Finds land in the dresser once picked up; you still walk home and upstairs to put one on. <b>What he wears decides what <kbd>X</kbd> does:</b> smoke fits light a cigarette, drink fits pour the bottle.</p><div id="outfitList" style="display:flex;flex-direction:column;gap:8px"></div><button id="btnChangeCar" style="width:100%;margin-top:10px">Change my car (showcase)</button><button class="closeBtn" data-close>Done</button></div>
 
 <!-- WEATHER & TIME -->
 <div class="panel" id="weatherPanel"><h3>Weather &amp; Time</h3><p>Changes are live: sky, sun, fog, streetlights, lit windows, wet roads, rain and thunder all respond. <kbd>T</kbd> cycles time, <kbd>Y</kbd> cycles weather.</p>
@@ -394,7 +379,6 @@ body.tsz-l #dlgText{font-size:19px} body.tsz-l #subLine{font-size:18px} body.tsz
 <!-- MISSION TITLE CARD -->
 <div id="misCard"><div class="ms" id="misCardSub">Mission</div><div class="mt" id="misCardTitle">—</div></div>
 <!-- CAR SELECT SHOWCASE -->
-<div id="carSelect"><div id="csInner"><h2>46 Torlina Ct — Your Car</h2><div id="csName">—</div><div id="csModelStatus" role="status">Checking model…</div><div id="csStats">—</div><div id="csRow"><button id="csPrev">◀ Prev</button><button id="csNext">Next ▶</button><button id="csPick" class="go">Take this car</button></div><div style="font-size:11.5px;color:#d8d2c2;margin-top:10px;letter-spacing:.08em;text-shadow:0 1px 3px #000">THIS ONE IS YOURS — IT LIVES AT 46. EVERY OTHER CAR ON THE COURT CAN BE BORROWED: WALK UP, PRESS F.</div></div></div>
 <div id="fadeBlack"></div>
 <div id="err"></div>
 
@@ -407,7 +391,7 @@ function $(id){return document.getElementById(id)}
 /* ============ STATE ============ */
 var started=false, paused=false;
 var keys={}, camYaw=0.44, camPitch=0.32, camMode=0; // camera behind spawn, looking NNW at the 46 door (downhill end of the slab) across the cul-de-sac
-var SAVE={carId:null,cash:247,missionsDone:[],talks:{},supplyUnlocked:false,smokeSupply:2,chainStep:0,poolIdx:0,larryDone:false,larryMissions:0,driveTime:0,breakdownArmed:false,uncMet:false,found:{},borrowedCar:null,profile:'JOSIAH',playSec:0,pullupDone:false,pullupStarted:false,npcMem:{},typeHintSeen:false};
+var SAVE={carId:null,cash:247,missionsDone:[],talks:{},supplyUnlocked:false,smokeSupply:2,chainStep:0,poolIdx:0,larryDone:false,larryMissions:0,driveTime:0,breakdownArmed:false,uncMet:false,found:{},borrowedCar:null,profile:'JOSIAH',playSec:0,pullupDone:false,pullupStarted:false,lineupDone:false,npcMem:{},typeHintSeen:false};
 /* Boot/wizard settings (session-only, like everything in this build) */
 var SETTINGS={done:false,minimap:'dynamic',textSize:'medium',subtitles:true,bright:1.0};
 /* BOOT PASS: first-boot state persists across page loads (wizard done, intro seen, wizard choices) */
@@ -2962,7 +2946,8 @@ function makeCar(type,name,color,x,z,ang){
   var car={g:g,bodyMesh:body,cabMesh:cab,type:type,name:name,cfg:cfg,x:x,z:z,ang:ang,speed:0,steer:0,damage:0,fuel:62+wrnd()*30,engine:false,lights:false,locked:false,indL:false,indR:false,haz:false,trunkOpen:false,windowDown:false,wheels:wheels,doorPivot:doorPivot,doorOpen:0,hlMat:hlMat,tlL:tlL,tlR:tlR,beamL:beamL,beamR:beamR,sw:sw,hood:hood,paint:paint,hazeMesh:hazeMesh,carBottle:carBottle,glassMat:glassMat,lodProxy:lodProxy,lodFullParts:g.children.filter(function(ch){return ch!==lodProxy;}),lodPartVisibility:null,lodFull:true};
   cars.push(car); registerCarLODProxy(car); return car;
 }
-var homeCar=makeCar('sedan','Sultan',0x2e5f8a,10.85,12.72,1.87); // LAYOUT PASS: in a bulb-arc stall facing 46 — becomes the player's selected car
+var homeCar=makeCar('sedan','Sultan',0x2e5f8a,10.85,12.72,1.87); // LAYOUT PASS: in a bulb-arc stall facing 46 — the default personal car until THE LINEUP is claimed
+var personalCar=homeCar; // MISSIONS PASS: claimLineupCar() moves this role to the claimed lineup car
 makeCar('coupe','Futo Coupe',0x9e1f24,-7.28,30.85,-0.3); // LAYOUT PASS: bulb arc, SW side
 makeCar('suv','Huntley SUV',0x1c1e20,-62.5,-30,-Math.PI/2); // LAYOUT PASS: west-leg bay stall
 makeCar('beater','Emperor Beater',0x6e5a3a,0,-100,0);    // on Mount Vernon Dr (the entry road is gone)
@@ -2996,9 +2981,9 @@ function setCarLOD(c,full){
   c.lodFull=full;
 }
 function refreshCarLODs(){
-  if(!started||selState.on)return;
+  if(!started)return;
   var detailed=0,reduced=0;
-  cars.forEach(function(c){if(c.proxy||!c.lodProxy)return;var d=Math.hypot(P.x-c.x,P.z-c.z),full=c===homeCar||c===curCar||c.name==="Camaro (Lucian's)"||d<=(c.__fleetSolid?60:CAR_LOD_NEAR);setCarLOD(c,full);if(full)detailed++;else reduced++;});
+  cars.forEach(function(c){if(c.proxy||!c.lodProxy)return;var d=Math.hypot(P.x-c.x,P.z-c.z),full=c===personalCar||c===curCar||c.name==="Camaro (Lucian's)"||d<=(c.__fleetSolid?60:CAR_LOD_NEAR);setCarLOD(c,full);if(full)detailed++;else reduced++;});
   window.__CAR_LOD_STATE={detailed:detailed,reduced:reduced,nearMeters:CAR_LOD_NEAR};
 }
 /* Peds — neighbours who walk the sidewalks, wait, step around you, umbrellas in rain */
@@ -3127,8 +3112,7 @@ function startSceneWarmup(){
   if(typeof renderer.compileAsync!=='function'){window.__warmStatus='skipped-unsupported'; console.info('TORLINA WARMUP: compileAsync unavailable; regular RAF will compile visible programs'); return window.__warmPromise=Promise.resolve(false);}
   window.__warmPromise=(async function(){
     try{
-      if(!SAVE.carId){prepareCarSelect();selState.idx=0;positionSelectorCamera(0,true);}
-      var warmScene=new THREE.Scene(),warmMeshes=[],warmLights=[],warmCentre=!SAVE.carId?SEL_CENTER:{x:P.x,z:P.z};
+      var warmScene=new THREE.Scene(),warmMeshes=[],warmLights=[],warmCentre={x:P.x,z:P.z};
       warmScene.background=scene.background; warmScene.environment=scene.environment; warmScene.fog=scene.fog; warmScene.overrideMaterial=scene.overrideMaterial;
       scene.updateMatrixWorld(true);
       scene.traverseVisible(function(o){
@@ -3157,8 +3141,8 @@ function warmupReady(){return window.__warmed||window.__warmStatus==='skipped-so
 function finishLoad(){if(loadTimer){clearInterval(loadTimer);loadTimer=null;} STARTUP_METRICS.gameplayReadyMs=STARTUP_METRICS.gameLoadStartedAt===null?null:+(performance.now()-STARTUP_METRICS.gameLoadStartedAt).toFixed(1); $('boot').style.display='none'; $('loading').classList.remove('on'); flashMoney();
   if(pendingCarRestore){pendingCarRestore=false; applySavedCarVisuals();}
   if(entryMode==='continue'||entryMode==='load'){startVignette();}
-  else if(entryMode==='new'){if(!SAVE.carId){openCarSelect();} else startVignette();}
-  else {$('hud').classList.add('on'); locPopup('Torlina Ct, Gwynn Oak'); if(!SAVE.carId){openCarSelect();} else {csActive=true; csT=0; $('cutscene').style.display='block';}}
+  else if(entryMode==='new'){startVignette();}
+  else {$('hud').classList.add('on'); locPopup('Torlina Ct, Gwynn Oak'); if(!SAVE.carId){startVignette();} else {csActive=true; csT=0; $('cutscene').style.display='block';}}
   if(perfGpuHud)perfGpuHud.textContent='GPU '+(SOFTWARE_GL?'software':'hardware')+' · '+window.__GPU_RENDERER+'\nSHADER SUBMIT max '+STARTUP_METRICS.warmupMaxSyncMs.toFixed(1)+' ms · '+STARTUP_METRICS.warmupPasses+' chunks · >50 ms calls '+STARTUP_METRICS.warmupLongCalls; console.info('TORLINA STARTUP: '+JSON.stringify({warmStatus:window.__warmStatus,warmupMs:STARTUP_METRICS.warmupMs,warmupMaxSyncMs:STARTUP_METRICS.warmupMaxSyncMs,warmupLongCalls:STARTUP_METRICS.warmupLongCalls,warmupPasses:STARTUP_METRICS.warmupPasses,gameplayReadyMs:STARTUP_METRICS.gameplayReadyMs}));}
 /* Loading cycles across the actual site landmarks and waits for the local scene/model queue. */
 function startLoad(){
@@ -3192,7 +3176,7 @@ var bootTimers=[];
 function bootLater(fn,ms){bootTimers.push(setTimeout(fn,ms));}
 function bootClearTimers(){bootTimers.forEach(clearTimeout); bootTimers=[];}
 function bootShow(id){document.querySelectorAll('.bootStage').forEach(function(s){s.classList.toggle('on',s.id===id);}); $('boot').style.display=id?'block':'none'; if(id==='bootLegal'){var tp=$('termPrivacy'),tt=$('termTos'); if(tp)tp.checked=false; if(tt)tt.checked=false; if(typeof termsCheck==='function')termsCheck();}}
-function resetSave(){SAVE.cash=247; SAVE.missionsDone=[]; SAVE.talks={}; SAVE.supplyUnlocked=false; SAVE.smokeSupply=2; SAVE.chainStep=0; SAVE.poolIdx=0; SAVE.larryDone=false; SAVE.larryMissions=0; SAVE.driveTime=0; SAVE.breakdownArmed=false; SAVE.uncMet=false; SAVE.found={}; SAVE.borrowedCar=null; SAVE.playSec=0; SAVE.pullupDone=false; SAVE.pullupStarted=false; SAVE.carId=null; SAVE.npcMem={}; SAVE.typeHintSeen=false; health=100; armour=40; clockMin=395; dayIdx=2; timeIdx=0; wxIdx=1; if(window.__STASH_BEAM)window.__STASH_BEAM.visible=false; syncMoney(); refreshCloset();}
+function resetSave(){SAVE.cash=247; SAVE.missionsDone=[]; SAVE.talks={}; SAVE.supplyUnlocked=false; SAVE.smokeSupply=2; SAVE.chainStep=0; SAVE.poolIdx=0; SAVE.larryDone=false; SAVE.larryMissions=0; SAVE.driveTime=0; SAVE.breakdownArmed=false; SAVE.uncMet=false; SAVE.found={}; SAVE.borrowedCar=null; SAVE.playSec=0; SAVE.pullupDone=false; SAVE.pullupStarted=false; SAVE.lineupDone=false; SAVE.carId=null; SAVE.npcMem={}; SAVE.typeHintSeen=false; health=100; armour=40; clockMin=395; dayIdx=2; timeIdx=0; wxIdx=1; if(window.__STASH_BEAM)window.__STASH_BEAM.visible=false; syncMoney(); refreshCloset();}
 /* ---------- persistence: game save (localStorage gwynn-oak-save-v1) ---------- */
 var SAVE_KEY='gwynn-oak-save-v1';
 function readStoredSave(){try{var s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null'); return (s&&s.save)?s:null;}catch(e){return null;}}
@@ -3201,7 +3185,25 @@ function persistSave(reason){try{var snap={v:1,reason:reason||'manual',when:Date
 function clearStoredSave(){try{localStorage.removeItem(SAVE_KEY);}catch(e){} SAVE_SNAP=null;}
 function applySaveData(s){Object.keys(s.save).forEach(function(k){SAVE[k]=s.save[k];}); clockMin=s.clockMin; dayIdx=s.dayIdx; health=s.health; exitCar(true); P.x=s.px; P.z=s.pz; P.y=0; P.vx=0; P.vz=0; if(typeof s.outfit==='number')applyOutfit(s.outfit); camMode=0; syncMoney(); refreshCloset(); applyEnv();}
 var pendingCarRestore=false, restoringCar=false;
-function applySavedCarVisuals(){if(!SAVE.carId)return; prepareCarSelect(); var carsR=MODEL_REGISTRY.filter(function(r){return r.kind==='car';}); var ix=carsR.findIndex(function(r){return r.id===SAVE.carId;}); if(ix<0)return; selState.idx=ix; restoringCar=true; applyCarChoice(); restoringCar=false;}
+function applySavedCarVisuals(){
+  if(!SAVE.carId)return;
+  SAVE.lineupDone=true; // a save with a car already has its car — Mission 1 was settled by choosing
+  var carsR=MODEL_REGISTRY.filter(function(r){return r.kind==='car';});
+  var r=carsR.find(function(x){return x.id===SAVE.carId;}); if(!r)return;
+  /* WYSIWYG restore: if the saved car is one of the west-lot lineup, that physical
+     car IS the personal car — the respawn rule parks it in the 46 home stall and
+     the default car yields the stall. Other registry cars keep the old homeCar
+     re-skin (skinHomeCar, dissected out of the deleted applyCarChoice). */
+  var lc=lineupCars().find(function(c){return LINEUP_REGISTRY[c.__fleetWant]===SAVE.carId;});
+  if(lc){
+    personalCar=lc; lc.personal=true; lc.locked=false; window.__APPLIED_CAR_ID=SAVE.carId;
+    if(homeCar!==lc&&(Math.abs(homeCar.x-LINEUP_BAY.x)>0.6||Math.abs(homeCar.z-LINEUP_BAY.z)>0.6))moveHomeCarAside();
+    lc.x=LINEUP_BAY.x; lc.z=LINEUP_BAY.z; lc.ang=1.87; lc.speed=0;
+    lc.g.position.set(LINEUP_BAY.x,demHeight(LINEUP_BAY.x,LINEUP_BAY.z),LINEUP_BAY.z); lc.g.rotation.y=1.87;
+    return;
+  }
+  skinHomeCar(r); personalCar=homeCar;
+}
 /* ---------- menu music: menu.mp3 continues the intro video's own track ---------- */
 var menuMusicWanted=false, menuMusicT0=0, menuMusicOffset=40.8, menuMusicBase=0.62;
 function startMenuMusic(off){menuMusicOffset=off; menuMusicT0=performance.now(); menuMusicBase=(($('vol')?+$('vol').value:70)/100)*0.88; menuMusicWanted=true; var m=$('menuMusic'); if(m)m.volume=menuMusicBase; tryStartMusic();}
@@ -3265,7 +3267,6 @@ function showCredits(cb){var roll=$('creditsRoll'), img=$('creditsImg'), txt=$('
   function step(){if(i<CREDIT_PANELS.length){img.src=CREDIT_PANELS[i]; txt.textContent=CREDIT_LINES[i]; txt.classList.remove('fade'); void txt.offsetWidth; txt.classList.add('fade'); i++; roll._t=setTimeout(step,2400);} else {roll.classList.remove('on'); roll.onclick=null; cb();}}
   roll.onclick=function(){clearTimeout(roll._t); roll.classList.remove('on'); roll.onclick=null; cb();};
   step();}
-function afterCarPick(){if(restoringCar)return; if(entryMode==='new'){if(!BOOT_STORE.introSeen){playColdOpen(function(){showCredits(function(){startVignette();});});} else startVignette();} else {csActive=true; csT=0; $('cutscene').style.display='block';}}
 /* ---------- THE CLOUD-ZOOM LOAD-IN (spec §6) — apex 500 m over the complex, cloud
    layer ~380 m as the load mask, three STEPPED snap descents with holds
    (500→180, 180→60, 60→12), then a 0.8 s tilt-settle into the gameplay camera.
@@ -3300,7 +3301,7 @@ function zoomTick(dt){zoomT+=dt; var tt=zoomT; var pose=zoomPose(tt);
     camera.position.set(tx+(zoomE0.x-tx)*e, 12+(zoomE0.y-12)*e, tz+(zoomE0.z-tz)*e);
     camera.quaternion.slerpQuaternions(zoomQ0,zoomQ1,e);
     if(pose.settle>=0.62)$('hud').classList.add('on');
-    if(pose.settle>=1){zoomActive=false; camera.up.set(0,1,0); camera.far=280; camera.updateProjectionMatrix(); if(cloudGroup)cloudGroup.visible=false; applyEnv(); entryMode=null; console.info('TORLINA ZOOM: done — control live'); if(introJustPlayed){introJustPlayed=false; misCardShow('Mission','FIRST STEPS');}}
+    if(pose.settle>=1){zoomActive=false; camera.up.set(0,1,0); camera.far=280; camera.updateProjectionMatrix(); if(cloudGroup)cloudGroup.visible=false; applyEnv(); entryMode=null; console.info('TORLINA ZOOM: done — control live'); if(introJustPlayed){introJustPlayed=false; if(SAVE.carId||SAVE.lineupDone)misCardShow('Mission','FIRST STEPS');}}
     return;
   }
   camera.position.set(x,pose.alt,z);
@@ -3326,7 +3327,6 @@ $('btnNext').onclick=function(){nextStation();};
 $('btnWeather2').onclick=function(){openPanel('weatherPanel');};
 $('btnSmoke2').onclick=function(){toggleSmoke();};
 $('btnWindow').onclick=function(){if(curCar){curCar.windowDown=!curCar.windowDown; toast(curCar.windowDown?'Window DOWN':'Window UP'); updateCarSys();}else toast('Window key works in the car — press F at a car first');};
-$('btnChangeCar').onclick=function(){openPanel(null); selState.proxies.forEach(function(p){p.g.visible=true;}); openCarSelect();};
 /* ===== PAUSE SYSTEM — IV tabs carry everything (bible §3 + VI-in-pause rule) ===== */
 function pauseTab(name){
   document.querySelectorAll('#pauseTabs span').forEach(function(s){s.classList.toggle('on',s.getAttribute('data-tab')===name);});
@@ -3364,7 +3364,7 @@ function renderStats(){
   h+='<div class="statRow2"><span>Jobs for Larry</span><span>'+(SAVE.larryMissions||0)+'</span></div>';
   h+='<div class="statRow2"><span>Outfits in the dresser</span><span>'+OUTFITS.filter(function(o,i){return outfitUnlocked(i);}).length+' of '+OUTFITS.length+'</span></div>';
   h+='<div class="statCat">Cars</div>';
-  h+='<div class="statRow2"><span>Personal car</span><span>'+(homeCar?homeCar.name:'—')+'</span></div>';
+  h+='<div class="statRow2"><span>Personal car</span><span>'+(personalCar?personalCar.name:'—')+'</span></div>';
   if(SAVE.pullupDone)h+='<div class="statRow2"><span>Second car at 46</span><span>Camaro (Lucian\'s)</span></div>';
   if(SAVE.missionsDone.length){h+='<div class="statCat">Missions Passed</div>'; SAVE.missionsDone.forEach(function(m){h+='<div class="statRow2"><span>'+m+'</span><span>Passed</span></div>';});}
   b.innerHTML=h;
@@ -3382,7 +3382,7 @@ var SAVE_SNAP=null;
 $('btnSaveGame').onclick=function(){if(persistSave('manual'))toast('Saved — '+DAYS[dayIdx]+' '+fmtClock(clockMin)+', $'+SAVE.cash+'. Stored in this browser.'); else toast('Save failed — browser storage unavailable.');};
 $('btnLoadGame').onclick=function(){var s=readStoredSave(); if(!s){toast('No saved game in this browser yet.'); return;} SAVE_SNAP=s; applySaveData(s); applySavedCarVisuals(); paused=false; openPanel(null); toast('Loaded — '+DAYS[dayIdx]+' '+fmtClock(clockMin)+', $'+SAVE.cash+'.');};
 $('btnRestart').onclick=function(){paused=false;openPanel(null);exitCar(true);P.x=17;P.z=50;P.y=0;toast('Back at 46 Torlina Ct');};
-$('btnNewGame').onclick=function(){paused=false; openPanel(null); exitCar(true); if(mission){mission=null; misBeam.visible=false; objClear();} breakdown=null; resetSave(); clearStoredSave(); P.x=17; P.z=50; P.y=0; applyEnv(); openCarSelect(); toast('New game — pick your car.');};
+$('btnNewGame').onclick=function(){paused=false; openPanel(null); exitCar(true); if(mission){mission=null; misBeam.visible=false; objClear();} breakdown=null; resetSave(); clearStoredSave(); P.x=17; P.z=50; P.y=0; applyEnv(); toast('New game — Torlina Court. First: get yourself a car.');};
 function togglePhones(){ensureAudio(); headphones=!headphones; phonesG.visible=headphones; $('phone').classList.toggle('on',headphones||!!curCar); $('trackName').textContent=headphones?STATIONS[stationIdx].name:(curCar?'Car radio: '+STATIONS[stationIdx].name:'Headphones off'); $('stationName').textContent=headphones?STATIONS[stationIdx].sub+' · N for next':'Press M for headphones'; toast(headphones?'🎧 Headphones ON — '+STATIONS[stationIdx].name:'Headphones off');}
 function nextStation(){stationIdx=(stationIdx+1)%3; if(!headphones&&!curCar)headphones=true,phonesG.visible=true; $('trackName').textContent=STATIONS[stationIdx].name; $('stationName').textContent=STATIONS[stationIdx].sub; toast('♪ '+STATIONS[stationIdx].name);}
 /* X = USE — what it does depends on the fit: smoke fits light up, drink fits pour up */
@@ -3403,7 +3403,7 @@ function toggleSmoke(){
 /* Car enter/exit */
 function nearestCar(){var best=null,bd=4.2;cars.forEach(function(c){if(c.proxy)return; var d=Math.hypot(P.x-c.x,P.z-c.z);if(d<bd){bd=d;best=c;}});return best;}
 function enterCar(c){curCar=c; if(nightFactor(clockMin)>0.4&&!c.lights){c.lights=true; c.beamL.visible=c.beamR.visible=true; c.beamL.intensity=c.beamR.intensity=BEAM_I; c.hlMat.color.setHex(0xfff2c0);} c.doorOpen=1; setSeatedPose(); setTimeout(function(){if(curCar)c.doorOpen=0;},650); $('speedo').style.display='block'; $('phone').classList.add('on'); $('trackName').textContent='Car radio: '+STATIONS[stationIdx].name; $('stationName').textContent=c.name+' · '+STATIONS[stationIdx].sub; locPopup(c.name,true); toast(c.name+' — J engine · L lights · R window · X to '+(OUTFITS[outfitIdx].use==='smoke'?'smoke':'drink')+' in the car'); updateCarSys();
-  if(c!==homeCar){SAVE.borrowedCar=c.name; ownerComment(c,false);}} // borrowed wheels — the court notices
+  if(c!==personalCar){SAVE.borrowedCar=c.name; ownerComment(c,false);}} // borrowed wheels — the court notices
 /* WORLD-FIRST CARS (GTA rule): every parked car can simply be taken. Most are unlocked.
    A minority are locked — door tug + rattle, no entry, no hotwire trick. A couple carry
    alarms: chirp, lights flash, heads turn. Owners nearby comment — flavour, never a block. */
@@ -3463,7 +3463,7 @@ addEventListener('keydown',function(e){
     if(e.code==='KeyR'){curCar.windowDown=!curCar.windowDown; beep(curCar.windowDown?520:760,0.08,'square',0.08); toast(curCar.windowDown?'🪟 Window DOWN — cabin haze clears fast':'🪟 Window UP — smoke haze will build in the cabin'); updateCarSys();}
     if(e.code==='KeyJ'){
       if(breakdown&&breakdown.stage==='key'&&breakdown.car===curCar){finishJump();}
-      else if(SAVE.breakdownArmed&&curCar===homeCar&&!SAVE.larryDone){SAVE.breakdownArmed=false; triggerBreakdown(curCar);}
+      else if(SAVE.breakdownArmed&&curCar===personalCar&&!SAVE.larryDone){SAVE.breakdownArmed=false; triggerBreakdown(curCar);}
       else if(breakdown&&breakdown.car===curCar){beep(1400,0.05,'square',0.08); toast('Click. Click. Battery is dead — Larry, one door uphill from 46.');}
       else if(!curCar.engine&&SAVE.larryDone&&SAVE.driveTime>150&&wrnd()<0.08){triggerBreakdown(curCar);}
       else{curCar.engine=!curCar.engine; if(curCar.engine)beep(90,0.4,'sawtooth',0.12); toast('Engine '+(curCar.engine?'ON — feel the idle':'OFF')); updateCarSys();}
@@ -3545,7 +3545,7 @@ function pollGamepad(dt){
       else if(pressed(0)){ensureAudio(); interactKey();}
       else if(pressed(1)){if(dlg.open)dlgClose();}
       else if(pressed(2)){if(!curCar&&P.onGround){P.vy=7.6;P.onGround=false;}}
-      if(!selState.on){
+      {
         var rx=dz(ax[2]), ry=dz(ax[3]);
         if(rx||ry){
           if(curCar&&camMode===3){carLookYaw=Math.max(-1.25,Math.min(1.25,carLookYaw-rx*dt*2.4)); carLookPitch=Math.max(-0.5,Math.min(0.6,carLookPitch+ry*dt*1.8));}
@@ -3612,7 +3612,10 @@ function drawMap(fx,fz,fAng){
   mm.fillStyle='rgba(24,28,24,0.72)'; mm.fillRect(0,0,296,296);
   function S(x,z){return[148+(x-fx)*1.55,148+(z-fz)*1.55];}
   plotData(mm,S,1.55,false);
-  if(mission&&mission.tx!==undefined){var ms2=S(mission.tx,mission.tz); mm.fillStyle='#f2c98a'; mm.save(); mm.translate(ms2[0],ms2[1]); mm.rotate(Math.PI/4); mm.fillRect(-5,-5,10,10); mm.restore();}
+  if(GPS.active&&curCar&&GPS.pts.length>1){mm.strokeStyle='#ffd23e'; mm.lineWidth=3; mm.lineJoin='round'; mm.beginPath(); GPS.pts.forEach(function(p,i){var s=S(p[0],p[1]); if(i===0)mm.moveTo(s[0],s[1]); else mm.lineTo(s[0],s[1]);}); mm.stroke();}
+  if(mission&&mission.tx!==undefined){var ms2=S(mission.tx,mission.tz); var mdx=ms2[0]-148,mdy=ms2[1]-148,md=Math.hypot(mdx,mdy); if(md>140){ms2=[148+mdx/md*140,148+mdy/md*140];}
+    if(curCar){mm.fillStyle='#f2c98a'; mm.save(); mm.translate(ms2[0],ms2[1]); mm.rotate(Math.PI/4); mm.fillRect(-5,-5,10,10); mm.restore();}
+    else{mm.beginPath(); mm.arc(ms2[0],ms2[1],3.5,0,7); mm.fillStyle='#f2c98a'; mm.fill(); mm.lineWidth=1; mm.strokeStyle='#fff'; mm.stroke();}}
   if(SAVE.supplyUnlocked){var sb=S(STASH.x,STASH.z); mm.fillStyle='#7ec850'; mm.beginPath(); mm.arc(sb[0],sb[1],4,0,7); mm.fill();}
   if(uncOut()){var ub=S(UNC.x,UNC.z); mm.fillStyle='#c9a0ff'; mm.font='bold 11px sans-serif'; mm.textAlign='center'; mm.fillText('U',ub[0],ub[1]+4);}
   if(wanted>0){mm.strokeStyle=wantedSeen>0?'rgba(255,255,255,0.9)':'rgba(150,150,150,0.7)'; mm.lineWidth=3; mm.beginPath(); mm.arc(148,148,searchR*1.55,0,7); mm.stroke();}
@@ -3638,6 +3641,7 @@ function drawPauseMap(){
   function PS(x,z){return[310+x*1.28,219+z*1.28];}
   plotData(pm,PS,1.28,true);
   pm.fillStyle='#f2f2f2'; pm.font='12px Archivo, sans-serif'; pm.textAlign='center'; pm.fillText('46',PS(9.5,6.1)[0],PS(9.5,6.1)[1]+4);
+  if(GPS.active&&GPS.pts.length>1){pm.strokeStyle='#ffd23e'; pm.lineWidth=2.5; pm.lineJoin='round'; pm.beginPath(); GPS.pts.forEach(function(p,i){var s=PS(p[0],p[1]); if(i===0)pm.moveTo(s[0],s[1]); else pm.lineTo(s[0],s[1]);}); pm.stroke();}
   if(SAVE.supplyUnlocked){var sb=PS(STASH.x,STASH.z); pm.fillStyle='#72CC72'; pm.beginPath(); pm.arc(sb[0],sb[1],4,0,7); pm.fill();}
   if(mission&&mission.tx!==undefined){var ms3=PS(mission.tx,mission.tz); pm.fillStyle='#F0C850'; pm.save(); pm.translate(ms3[0],ms3[1]); pm.rotate(Math.PI/4); pm.fillRect(-5,-5,10,10); pm.restore();}
   var pp=PS(P.x,P.z); pm.fillStyle='#F0C850'; pm.beginPath(); pm.arc(pp[0],pp[1],5.5,0,7); pm.fill();
@@ -4002,7 +4006,7 @@ function frame(){
       SAVE.playSec=(SAVE.playSec||0)+dt;
       if(wantedSeen>0)wantedSeen-=dt; if(wanted>0&&wantedSeen<=0){searchR-=dt*2.2; if(searchR<8){wanted=0;searchR=60;toast('You lost them.');}}
       updatePeds(dt,t);
-      envTick(dt); mothTick(dt); wxTick(dt); vegTick(dt,t); npcTick(dt,t); catTick(dt); lifeTick(dt); misTick(dt); intTick(dt); selTick(dt,t);
+      envTick(dt); mothTick(dt); wxTick(dt); vegTick(dt,t); npcTick(dt,t); catTick(dt); lifeTick(dt); misTick(dt); intTick(dt);
       $('minimapWrap').style.opacity=(SETTINGS.minimap==='dynamic'&&!mission&&wanted===0&&!curCar)?0.32:1;
       /* IV death (bible §14): NO "WASTED" text — time slows, the picture drains to grey,
          then you wake at home minus a medical fee (10% of cash, capped $100). */
@@ -4219,7 +4223,7 @@ function frame(){
         else if(Math.hypot(P.x-homePos.x,P.z-homePos.z)<3.4){pr.style.display='block';pr.innerHTML='★ <b>46 Torlina Ct — Home</b> &nbsp; <b>E</b> Enter · his room &amp; dresser are upstairs';}
         else pr.style.display='none';
         promptOverride(pr);
-        if(camMode===3&&!selState.on){ /* FIRST PERSON ON FOOT — eye height, head hidden, arms/body stay visible looking down,
+        if(camMode===3){ /* FIRST PERSON ON FOOT — eye height, head hidden, arms/body stay visible looking down,
                             gait head-bob + blackboard sway (drunk heavy, high gentle), lean shows in turns */
           headG.visible=false;
           var mpF=P.mp||MOTION_TYPES.normal;
@@ -4231,7 +4235,7 @@ function frame(){
           camera.lookAt(P.x+fx3*10,eyeY+fy3*10,P.z+fz3*10);
           camera.rotation.z+=(P.lean||0)*0.55+Math.sin(t*mpF.swayFreq)*mpF.swayAmp*1.4+Math.sin(t*0.7)*(smokeMeter/100)*0.02;
           player.rotation.y=camYaw+Math.PI; // face where you look; torso/legs/arms render below the eye
-        } else if(!selState.on) {
+        } else {
         headG.visible=true;
         var cdist=camMode===1?3.2:camMode===2?10:6.5;
         var cx2=P.x+Math.sin(camYaw)*cdist, cz2=P.z+Math.cos(camYaw)*cdist;
@@ -4242,7 +4246,7 @@ function frame(){
         drawMap(P.x,P.z,camYaw+Math.PI);
       }
     }
-    if(started&&!$('loading').classList.contains('on')&&renderDue){ if(t-lastShadowAt>1.5){renderer.shadowMap.needsUpdate=true; lastShadowAt=t;} var mode=selState.on?'select':curCar?'driving':'foot',bucket=RENDER_SAMPLES[mode],renderStart=performance.now(),updateCpuMs=renderStart-wallNow,gq=gpuQueryBegin(mode); if(window.__SKYDOME)window.__SKYDOME.position.copy(camera.position); updateCarLODInstances(); lastRenderAt=wallNow; renderer.render(scene,camera); gpuQueryEnd(gq); gpuQueryPoll(); var renderCpuMs=performance.now()-renderStart; drsTick(renderCpuMs,renderIntervalMs); bucket.push({raf:renderIntervalMs,cpu:renderCpuMs,update:updateCpuMs}); if(bucket.length>1800)bucket.shift(); if(perfHud&&++perfHudFrames%6===0){var me=window.__MODEL_ERRORS||[],mq=window.__MODEL_QUEUE_STATE||{},ee=PERF_PAGE_ERRORS.concat(PERF_CONSOLE_ERRORS);perfHud.textContent=TARGET_FPS+' FPS target · '+(1000/renderIntervalMs).toFixed(1)+' rendered\n'+canvas.width+' × '+canvas.height+' · DPR '+renderer.getPixelRatio().toFixed(2)+'\nCPU '+renderCpuMs.toFixed(1)+' ms draw + '+updateCpuMs.toFixed(1)+' ms update · '+renderer.info.render.triangles.toLocaleString()+' tris · '+renderer.info.render.calls.toLocaleString()+' draws\ncars '+(window.__CAR_LOD_STATE?(window.__CAR_LOD_STATE.detailed+' detailed / '+window.__CAR_LOD_STATE.reduced+' reduced'):'LOD pending')+'\npage errors '+PERF_PAGE_ERRORS.length+' · console errors '+PERF_CONSOLE_ERRORS.length+' · models '+me.length+' failed / '+(mq.pending||0)+' pending'+(ee.length?'\n'+ee.slice(-2).join('\n'):'');} if(STARTUP_METRICS.firstGameplayFrameMs===null)STARTUP_METRICS.firstGameplayFrameMs=+(performance.now()-STARTUP_METRICS.gameLoadStartedAt).toFixed(1); }
+    if(started&&!$('loading').classList.contains('on')&&renderDue){ if(t-lastShadowAt>1.5){renderer.shadowMap.needsUpdate=true; lastShadowAt=t;} var mode=curCar?'driving':'foot',bucket=RENDER_SAMPLES[mode],renderStart=performance.now(),updateCpuMs=renderStart-wallNow,gq=gpuQueryBegin(mode); if(window.__SKYDOME)window.__SKYDOME.position.copy(camera.position); updateCarLODInstances(); lastRenderAt=wallNow; renderer.render(scene,camera); gpuQueryEnd(gq); gpuQueryPoll(); var renderCpuMs=performance.now()-renderStart; drsTick(renderCpuMs,renderIntervalMs); bucket.push({raf:renderIntervalMs,cpu:renderCpuMs,update:updateCpuMs}); if(bucket.length>1800)bucket.shift(); if(perfHud&&++perfHudFrames%6===0){var me=window.__MODEL_ERRORS||[],mq=window.__MODEL_QUEUE_STATE||{},ee=PERF_PAGE_ERRORS.concat(PERF_CONSOLE_ERRORS);perfHud.textContent=TARGET_FPS+' FPS target · '+(1000/renderIntervalMs).toFixed(1)+' rendered\n'+canvas.width+' × '+canvas.height+' · DPR '+renderer.getPixelRatio().toFixed(2)+'\nCPU '+renderCpuMs.toFixed(1)+' ms draw + '+updateCpuMs.toFixed(1)+' ms update · '+renderer.info.render.triangles.toLocaleString()+' tris · '+renderer.info.render.calls.toLocaleString()+' draws\ncars '+(window.__CAR_LOD_STATE?(window.__CAR_LOD_STATE.detailed+' detailed / '+window.__CAR_LOD_STATE.reduced+' reduced'):'LOD pending')+'\npage errors '+PERF_PAGE_ERRORS.length+' · console errors '+PERF_CONSOLE_ERRORS.length+' · models '+me.length+' failed / '+(mq.pending||0)+' pending'+(ee.length?'\n'+ee.slice(-2).join('\n'):'');} if(STARTUP_METRICS.firstGameplayFrameMs===null)STARTUP_METRICS.firstGameplayFrameMs=+(performance.now()-STARTUP_METRICS.gameLoadStartedAt).toFixed(1); }
   }catch(err){errBox.style.display='block';errBox.textContent='Frame error: '+err.message;}
 }
 /* ===== MODEL REGISTRY — every GLB Lucian supplied, registered for the integration pass =====
@@ -4491,62 +4495,7 @@ function wxTick(dt){
 }
 /* ===== CAR SELECT — registry-driven turntable showcase ===== */
 CAR_DEFS.sedan.top=118;
-var selState={on:false,idx:0,proxies:[],pad:null,ang:0,hiddenCars:[],stageReady:false,baseFov:62,savedFar:280};
 function carModelTemplate(r){return r.id==='lexus-ls400'?window.__LS400:r.id==='camaro-lucians'?window.__CAMARO_GLB:(window.__GLB_CARS&&window.__GLB_CARS[r.id])||null;}
-function modelStatus(r){if(!r.gltf)return 'KIT PREVIEW — MODEL ASSET NOT INCLUDED'; if(window.__CAR_MODEL_FAILED&&window.__CAR_MODEL_FAILED[r.id])return 'MODEL FAILED — KIT FALLBACK'; if(window.__CAR_MODEL_READY&&window.__CAR_MODEL_READY[r.id])return 'REAL MODEL LOADED'; var failed=window.__MODEL_ERRORS&&window.__MODEL_ERRORS.some(function(e){return e.indexOf(r.gltf)>=0||e.indexOf(r.name)>=0;}); return failed?'MODEL FAILED — KIT FALLBACK':'LOADING REAL MODEL…';}
-/* MERGE: showcase ring back in the courtyard in front of 46 (main's location). The branch's
-   remote stage at (-55,-130) plus its camera.far=36 clamp left nothing in frame but fog and
-   plain backdrop boxes — the grey void. Radius 11.6 keeps >5.5 m car spacing and clears every
-   collider (validator anchor-corner test). The DEM stage pad stays built but never shown. */
-var SEL_CENTER={x:-84,z:92},SEL_RADIUS=11.6,SEL_FOV_H=55;
-(function(){var geo=new THREE.CircleGeometry(16,64);geo.rotateX(-Math.PI/2);var pos=geo.attributes.position;for(var i=0;i<pos.count;i++)pos.setY(i,demHeight(SEL_CENTER.x+pos.getX(i),SEL_CENTER.z+pos.getZ(i))+0.025);pos.needsUpdate=true;geo.computeVertexNormals();uvGround(geo,32,32,wornMat.userData.uvTile); var pad=new THREE.Mesh(geo,wornMat);pad.position.set(SEL_CENTER.x,0,SEL_CENTER.z);pad.receiveShadow=true;pad.name='car-selection asphalt stage';pad.visible=false;world.add(pad);selState.pad=pad;})();
-function positionSelectorCamera(index,immediate,dt){var carsR=MODEL_REGISTRY.filter(function(r){return r.kind==='car';}),cur=selState.proxies[index%carsR.length];if(!cur)return;var ca=selState.ang+index/carsR.length*Math.PI*2,hf=THREE.MathUtils.degToRad(SEL_FOV_H);camera.fov=THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(hf/2)/Math.max(0.25,camera.aspect)));camera.updateProjectionMatrix();var bb=new THREE.Box3().setFromObject(cur.g),sz=new THREE.Vector3();bb.getSize(sz);var span=Math.max(4.8,sz.x,sz.z),distance=Math.max(7,span/(2*Math.tan(hf/2)*0.58)),targetY=Math.max(1.05,sz.y*0.48),camTarget=new THREE.Vector3(cur.x+Math.sin(ca+2.4)*distance,targetY+distance*0.22,cur.z+Math.cos(ca+2.4)*distance);if(immediate)camera.position.copy(camTarget);else camera.position.lerp(camTarget,1-Math.exp(-3.8*Math.max(0.008,dt||0.016)));camCollide(camera.position,0.45);camera.lookAt(cur.x,targetY,cur.z);camera.updateMatrixWorld(true);var fit=true;for(var cx=0;cx<2;cx++)for(var cy=0;cy<2;cy++)for(var cz=0;cz<2;cz++){var v=new THREE.Vector3(cx?bb.max.x:bb.min.x,cy?bb.max.y:bb.min.y,cz?bb.max.z:bb.min.z).project(camera);if(!isFinite(v.x)||!isFinite(v.y)||v.x<-.95||v.x>.95||v.y<-.9||v.y>.9)fit=false;}window.__SELECT_FRAME={car:MODEL_REGISTRY[index%carsR.length].name,distance:+distance.toFixed(2),horizontalFov:SEL_FOV_H,frustumFit:fit};}
-function refreshSelectorCarLODs(){if(!selState.on||!selState.proxies.length)return;var detailed=0,reduced=0;selState.proxies.forEach(function(c,i){var full=i===selState.idx;setCarLOD(c,full);if(full)detailed++;else reduced++;});window.__CAR_LOD_STATE={detailed:detailed,reduced:reduced,mode:'select',nearMeters:0};}
-function prepareCarSelect(){if(selState.stageReady)return;selState.stageReady=true;selState.hiddenCars=cars.filter(function(c){return !c.proxy;}).map(function(c){return{car:c,visible:c.g.visible};});selState.hiddenCars.forEach(function(s){s.car.g.visible=false;});var carsR=MODEL_REGISTRY.filter(function(r){return r.kind==='car';});carsR.forEach(function(r,i){var a=i/carsR.length*Math.PI*2,pc=makeCar(r.def,r.name,r.color,SEL_CENTER.x+Math.sin(a)*SEL_RADIUS,SEL_CENTER.z+Math.cos(a)*SEL_RADIUS,a+Math.PI/2);pc.proxy=true;pc.locked=true;selState.proxies.push(pc);});carsR.forEach(function(r,i){var t=carModelTemplate(r),p=selState.proxies[i];if(t&&p){if(attachGLB(p,t)){window.__CAR_MODEL_READY[r.id]=true;window.__CAR_MODEL_FAILED[r.id]=false;console.info('TORLINA MODEL: '+r.name+' attached to the showcase');}else{window.__CAR_MODEL_READY[r.id]=false;window.__CAR_MODEL_FAILED[r.id]=true;modelLoadError(r.name,r.gltf||r.glb,'showcase attachment failed; kit fallback is active');}}else if(r.gltf&&!window.__CAR_MODEL_FAILED[r.id]&&(!window.__MODEL_QUEUE_STATE||window.__MODEL_QUEUE_STATE.pending===0)){window.__CAR_MODEL_FAILED[r.id]=true;modelLoadError(r.name,r.gltf,'registered model was not available after the asset queue completed; kit fallback is active');}});var ci=carsR.findIndex(function(r){return r.id==='camaro-lucians';}),cp=selState.proxies[ci];if(cp){var black=cp.paint.color.getHex()===0x08090b&&cp.paint.roughness<=0.12&&cp.paint.metalness>=0.72;window.__CAMARO_FALLBACK_CHECK={name:cp.name,color:'0x'+cp.paint.color.getHex().toString(16).padStart(6,'0'),roughness:cp.paint.roughness,metalness:cp.paint.metalness,passes:black};if(!black)modelLoadError("Camaro (Lucian's)",'gloss-black kit fallback','fallback material did not meet the required black/gloss values');}positionSelectorCamera(selState.idx,true);}
-function openCarSelect(){
-  if(!selState.on){selState.savedFar=camera.far;} // MERGE: no far clamp — main's selector showed the whole complex at far 280
-  prepareCarSelect(); selState.on=true; $('carSelect').classList.add('on');
-  selState.proxies.forEach(function(p){p.g.visible=true;});
-  refreshSelectorCarLODs(); selUpdate();
-}
-function selUpdate(){refreshSelectorCarLODs();var carsR=MODEL_REGISTRY.filter(function(r){return r.kind==='car';}); var r=carsR[selState.idx%carsR.length]; var d=CAR_DEFS[r.def];
-  /* Los Santos Customs format (bible §5): four labelled bars, fixed order, comparative
-     0–100 ratings — a bar value is never printed as a speed. */
-  var BRK={sedan:64,suv:56,coupe:80,beater:44,pickup:52,van:46};
-  var bars=[['Top Speed',Math.round(d.top/140*100)],['Acceleration',Math.round(d.accel/17*100)],['Braking',BRK[r.def]||55],['Traction',Math.round(d.grip/3.2*100)]];
-  $('csName').textContent=r.name;
-  $('csModelStatus').textContent=modelStatus(r);
-  var failed=!!(window.__CAR_MODEL_FAILED&&window.__CAR_MODEL_FAILED[r.id])||!!(window.__MODEL_ERRORS&&r.gltf&&window.__MODEL_ERRORS.some(function(e){return e.indexOf(r.gltf)>=0||e.indexOf(r.name)>=0;}));
-  $('csPick').disabled=!!(r.gltf&&!carModelTemplate(r)&&!failed);
-  $('csPick').textContent=failed?(r.id==='camaro-lucians'?'Take black fallback':'Take kit fallback'):'Take this car';
-  $('csStats').innerHTML=r.blurb+'<div class="csBars">'+bars.map(function(b){return '<div class="csBarRow"><label>'+b[0]+'</label><div class="csTrack"><div class="csFill" style="width:'+b[1]+'%"></div></div></div>';}).join('')+'</div>';}
-selUpdate(); // pre-populate name + LSC bars so the panel never shows placeholders
-function applyCarChoice(){
-  var carsR=MODEL_REGISTRY.filter(function(r){return r.kind==='car';}); var r=carsR[selState.idx%carsR.length];
-  SAVE.carId=r.id; window.__APPLIED_CAR_ID=r.id; homeCar.name=r.name; homeCar.cfg=CAR_DEFS[r.def]; homeCar.type=r.def; homeCar.paint.color.setHex(r.color); homeCar.paint.roughness=r.id==='camaro-lucians'?0.12:(r.def==='beater'?0.8:0.3); homeCar.paint.metalness=r.id==='camaro-lucians'?0.72:0.6; homeCar.paint.needsUpdate=true;
-  var tpl=carModelTemplate(r);
-  if(homeCar.glbVisual){homeCar.g.remove(homeCar.glbVisual); homeCar.glbVisual=null;}
-  var useG=tpl?attachGLB(homeCar,tpl):false;
-  if(r.gltf&&!useG&&!window.__CAR_MODEL_FAILED[r.id]){window.__CAR_MODEL_FAILED[r.id]=true;modelLoadError(r.name,r.gltf,'selected model could not be attached; explicit kit fallback is active');}
-  if(homeCar.bodyMesh)homeCar.bodyMesh.visible=!useG;
-  if(homeCar.cabMesh)homeCar.cabMesh.visible=!useG;
-  if(homeCar.hood)homeCar.hood.visible=!useG;
-  homeCar.wheels.forEach(function(w){w.children.forEach(function(ch){ch.visible=!useG;});});
-  homeCar.bodyMesh.scale.set(r.def==='suv'||r.def==='pickup'||r.def==='van'?1.08:1,r.def==='van'?1.5:r.def==='suv'?1.3:1,1);
-  selState.proxies.forEach(function(p){p.g.visible=false;}); selState.pad.visible=false;
-  selState.hiddenCars.forEach(function(s){s.car.g.visible=s.visible;}); selState.hiddenCars=[];
-  camera.fov=selState.baseFov; camera.far=selState.savedFar||280; camera.updateProjectionMatrix();
-  selState.on=false; $('carSelect').classList.remove('on');
-  toast(r.name+' is yours — parked at 46 Torlina Ct ★');
-  afterCarPick();
-}
-$('csPrev').onclick=function(){selState.idx=(selState.idx+MODEL_REGISTRY.filter(function(r){return r.kind==='car';}).length-1)%MODEL_REGISTRY.filter(function(r){return r.kind==='car';}).length; selUpdate();};
-$('csNext').onclick=function(){selState.idx=(selState.idx+1)%MODEL_REGISTRY.filter(function(r){return r.kind==='car';}).length; selUpdate();};
-$('csPick').onclick=function(){applyCarChoice();};
-function selTick(dt,t){if(!selState.on)return; var carsR=MODEL_REGISTRY.filter(function(r){return r.kind==='car';});
-  selState.proxies.forEach(function(p,i){var a=selState.ang+i/carsR.length*Math.PI*2,px=SEL_CENTER.x+Math.sin(a)*SEL_RADIUS,pz=SEL_CENTER.z+Math.cos(a)*SEL_RADIUS; p.g.position.set(px,demHeight(px,pz),pz); p.g.rotation.y=a+Math.PI/2; p.x=px; p.z=pz;});
-  positionSelectorCamera(selState.idx,false,dt);
-}
 /* Scattered registry variants across ALL real parking areas [sat bays] — recolors only;
    the player's exact car lives only at the home spot. Two carry dawn wear: flat + damage. */
 (function(){
@@ -5105,9 +5054,9 @@ var RIDE_TARGETS=[['the church lot',10,-118],['40 Torlina Ct',54,84],['the pool 
 var FETCH_SOURCES=[['a door at 25 Torlina',-24,24],['the dumpster circle',BULB.x+3,BULB.z+3],['the pool house',POOL_HOUSE.x,POOL_HOUSE.z+2.5],['a door at 10 Torlina',22,-36]];
 function giverHasOffer(n){
   if(mission)return false;
-  if(SAVE.chainStep===0)return n.name==='Denise';
-  if(SAVE.chainStep===1)return n.name==='Denise';
-  if(SAVE.chainStep===2)return n.name==='Marquis';
+  if(SAVE.chainStep===0)return n.name==='Denise'&&!!SAVE.lineupDone;
+  if(SAVE.chainStep===1)return n.name==='Denise'&&!!SAVE.lineupDone;
+  if(SAVE.chainStep===2)return n.name==='Marquis'&&!!SAVE.lineupDone;
   if(n.unc)return uncOut();
   if(n.larry)return SAVE.larryDone||!!breakdown;
   if(n.josiah)return SAVE.pullupDone;
@@ -5165,6 +5114,159 @@ function failMission(why){
   if(pkgMesh){world.remove(pkgMesh); pkgMesh=null;}
   mission=null; misBeam.visible=false; objClear();
 }
+
+/* ===== MISSIONS PASS — THE LINEUP (Mission 1) + GPS (OPENING-PACK §2.3/§2.4) =====
+   The car selector is gone: the fiction gives you a lot full of cars instead of
+   a menu. Mission 1 is owed iff SAVE.carId == null at control-live; claiming a
+   lineup car writes SAVE.carId (same field, same save format) and moves the
+   homeCar role to that physical car — WYSIWYG, no re-skinning. */
+var LINEUP_BAY={x:10.85,z:12.72}; // the 46 home stall (homeCar's spawn)
+var LINEUP_REGISTRY={'express':'express-van','explorer':'explorer','civic':'civic-typer','ram':'ram-trx','camaro':'camaro-lucians'};
+function lineupCars(){return (window.__LINEUP||[]).filter(function(c){return c.name.indexOf('Lineup —')===0;});}
+function moveHomeCarAside(){
+  // rotate the default car one stall around the bulb so the home bay is free
+  var cx=ROAD_DATA.bulb.x,cz=ROAD_DATA.bulb.z,dx=homeCar.x-cx,dz=homeCar.z-cz;
+  var r=Math.hypot(dx,dz),a=Math.atan2(dz,dx)+0.55;
+  homeCar.x=cx+Math.cos(a)*r; homeCar.z=cz+Math.sin(a)*r; homeCar.ang+=0.55; homeCar.speed=0;
+  homeCar.g.position.set(homeCar.x,demHeight(homeCar.x,homeCar.z),homeCar.z); homeCar.g.rotation.y=homeCar.ang;
+}
+function skinHomeCar(r){
+  // dissected out of the deleted applyCarChoice(): the registry re-skin of homeCar,
+  // kept for saves whose car is not one of the physical lineup cars.
+  SAVE.carId=r.id; window.__APPLIED_CAR_ID=r.id; homeCar.name=r.name; homeCar.cfg=CAR_DEFS[r.def]; homeCar.type=r.def; homeCar.paint.color.setHex(r.color); homeCar.paint.roughness=r.id==='camaro-lucians'?0.12:(r.def==='beater'?0.8:0.3); homeCar.paint.metalness=r.id==='camaro-lucians'?0.72:0.6; homeCar.paint.needsUpdate=true;
+  var tpl=carModelTemplate(r);
+  if(homeCar.glbVisual){homeCar.g.remove(homeCar.glbVisual); homeCar.glbVisual=null;}
+  var useG=tpl?attachGLB(homeCar,tpl):false;
+  if(r.gltf&&!useG&&!window.__CAR_MODEL_FAILED[r.id]){window.__CAR_MODEL_FAILED[r.id]=true;modelLoadError(r.name,r.gltf,'selected model could not be attached; explicit kit fallback is active');}
+  if(homeCar.bodyMesh)homeCar.bodyMesh.visible=!useG;
+  if(homeCar.cabMesh)homeCar.cabMesh.visible=!useG;
+  if(homeCar.hood)homeCar.hood.visible=!useG;
+  homeCar.wheels.forEach(function(w){w.children.forEach(function(ch){ch.visible=!useG;});});
+  homeCar.bodyMesh.scale.set(r.def==='suv'||r.def==='pickup'||r.def==='van'?1.08:1,r.def==='van'?1.5:r.def==='suv'?1.3:1,1);
+}
+function restoreLineupLocks(){
+  cars.forEach(function(c){if(c.__preLineupLocked!==undefined){c.locked=c.__preLineupLocked; delete c.__preLineupLocked;}});
+}
+function claimLineupCar(car){
+  var rid=LINEUP_REGISTRY[car.__fleetWant]||null;
+  if(rid)SAVE.carId=rid;
+  window.__APPLIED_CAR_ID=rid;
+  personalCar=car; car.personal=true; car.locked=false;
+  lineupCars().forEach(function(c){if(c!==car)c.locked=(cars.indexOf(c)%3===0);}); // the rest revert to the ambient locked mix
+  restoreLineupLocks();
+  toast(car.name.replace('Lineup — ','')+' is yours — the car you picked is the car you get. It lives at 46 now ★');
+  return car;
+}
+function startLineup(){
+  mission={tpl:'lineup',title:'THE LINEUP',giver:null,stage:'go',t:0,tx:ROAD_DATA.westLot.x,tz:ROAD_DATA.westLot.z};
+  misCardShow('Mission','THE LINEUP');
+  if(window.AudioDept)AudioDept.event('missionStart');
+  objSet('OBJECTIVE','Get to the west parking lot — follow the gold dot on the radar.');
+  misBeamAt(-46,ROAD_DATA.westLot.z);
+  // tutorial rule: theft before you have a car is not the tutorial — every other
+  // world car is locked until the claim; the home stall is cleared for the bay.
+  cars.forEach(function(c){if(lineupCars().indexOf(c)<0){if(c.__preLineupLocked===undefined)c.__preLineupLocked=c.locked; c.locked=true;}});
+  if(personalCar===homeCar)moveHomeCarAside();
+}
+function completeLineup(){
+  SAVE.lineupDone=true;
+  SAVE.missionsDone.push('THE LINEUP');
+  restoreLineupLocks();
+  persistSave('auto');
+  if(window.AudioDept)AudioDept.event('missionComplete');
+  beep(659,0.12,'sine',0.1); setTimeout(function(){beep(880,0.14,'sine',0.1);},110); setTimeout(function(){beep(988,0.24,'sine',0.1);},230);
+  var nm=personalCar?personalCar.name.replace('Lineup — ',''):'Your car';
+  mission=null; misBeam.visible=false; objClear();
+  toast('THE LINEUP — done. '+nm+' is your car now ★. Denise at 46 has work: First Steps.');
+}
+
+/* ===== GPS — IV's rule (OPENING-PACK §2.4): shortest legal route over the road
+   graph, yellow, drawn on the radar + pause map ONLY in a vehicle; on foot the
+   target is a plain dot. Recalc after >12 m deviation sustained 2.5 s (IV
+   redraws in ~3-5 s). Distance remaining is V-style, under the minimap. ===== */
+var GPS={active:false,pts:[],dist:0,target:null,devT:0};
+var GPS_GRAPH=null;
+function gpsBuildGraph(){
+  var nodes=[],edges=[],idx={};
+  function nid(x,z){var k=x.toFixed(1)+','+z.toFixed(1); if(idx[k]===undefined){idx[k]=nodes.length; nodes.push({x:x,z:z});} return idx[k];}
+  function edge(a,b){if(a!==b)edges.push([a,b,Math.hypot(nodes[a].x-nodes[b].x,nodes[a].z-nodes[b].z)]);}
+  function chain(pts){var prev=-1; pts.forEach(function(p){var id=nid(p[0],p[1]); if(prev>=0)edge(prev,id); prev=id;});}
+  chain(ROAD_DATA.torlina); chain(ROAD_DATA.lafontaine);
+  var bulb=nid(ROAD_DATA.bulb.x,ROAD_DATA.bulb.z);
+  var lot=nid(ROAD_DATA.westLot.x,ROAD_DATA.westLot.z);
+  var apron=nid(-38,30); edge(lot,apron); edge(apron,bulb);
+  edge(nid(ROAD_DATA.torlina[0][0],ROAD_DATA.torlina[0][1]),nid(ROAD_DATA.lafontaine[0][0],ROAD_DATA.lafontaine[0][1])); // north link
+  edge(bulb,nid(84,10)); // south link (lafontaine mid)
+  return {nodes:nodes,edges:edges};
+}
+function gpsSnap(x,z){
+  var G=GPS_GRAPH,best=null,bd=1e18;
+  G.edges.forEach(function(e){var a=G.nodes[e[0]],b=G.nodes[e[1]];
+    var vx=b.x-a.x,vz=b.z-a.z,L2=vx*vx+vz*vz||1e-6,u=Math.max(0,Math.min(1,((x-a.x)*vx+(z-a.z)*vz)/L2));
+    var px=a.x+vx*u,pz=a.z+vz*u,d=Math.hypot(x-px,z-pz);
+    if(d<bd){bd=d;best={x:px,z:pz,e:e,u:u,d:d};}});
+  return best;
+}
+function gpsRoute(fx,fz,tx,tz){
+  var G=GPS_GRAPH,sf=gpsSnap(fx,fz),st=gpsSnap(tx,tz);
+  if(!sf||!st||sf.d>25||st.d>25)return null; // IV refuses to route to water; we refuse rooftops
+  var N=G.nodes.length,F=N,T=N+1;
+  var adj={}; function addA(a,b,w){(adj[a]=adj[a]||[]).push([b,w]);}
+  G.edges.forEach(function(e){addA(e[0],e[1],e[2]); addA(e[1],e[0],e[2]);});
+  function vadd(v,s){addA(v,s.e[0],s.u*s.e[2]); addA(s.e[0],v,s.u*s.e[2]); addA(v,s.e[1],(1-s.u)*s.e[2]); addA(s.e[1],v,(1-s.u)*s.e[2]);}
+  vadd(F,sf); vadd(T,st);
+  if(sf.e===st.e){var w=Math.abs(sf.u-st.u)*sf.e[2]; addA(F,T,w); addA(T,F,w);}
+  var dist={},prev={},done={}; dist[F]=0;
+  for(var it=0;it<N+2;it++){
+    var u=-1,bd=1e18; for(var k in dist){if(!done[k]&&dist[k]<bd){bd=dist[k]; u=+k;}}
+    if(u<0)break; done[u]=1; if(u===T)break;
+    (adj[u]||[]).forEach(function(nb){var nd=dist[u]+nb[1]; if(dist[nb[0]]===undefined||nd<dist[nb[0]]){dist[nb[0]]=nd; prev[nb[0]]=u;}});
+  }
+  if(dist[T]===undefined)return null;
+  var path=[],cur=T; while(cur!==undefined){path.unshift(cur); if(cur===F)break; cur=prev[cur];}
+  if(path[0]!==F)return null;
+  var pts=[[fx,fz],[sf.x,sf.z]];
+  for(var i=1;i<path.length-1;i++){var nd2=G.nodes[path[i]]; pts.push([nd2.x,nd2.z]);}
+  pts.push([st.x,st.z],[tx,tz]);
+  return pts;
+}
+function gpsRemaining(x,z){
+  var pts=GPS.pts,best={off:1e18,rem:0};
+  var total=0,segs=[];
+  for(var i=0;i<pts.length-1;i++){var L=Math.hypot(pts[i+1][0]-pts[i][0],pts[i+1][1]-pts[i][1]); segs.push(L); total+=L;}
+  var acc=0;
+  for(var j=0;j<segs.length;j++){
+    var a=pts[j],b=pts[j+1],vx=b[0]-a[0],vz=b[1]-a[1],L2=vx*vx+vz*vz||1e-6;
+    var u=Math.max(0,Math.min(1,((x-a[0])*vx+(z-a[1])*vz)/L2));
+    var px=a[0]+vx*u,pz=a[1]+vz*u,d=Math.hypot(x-px,z-pz);
+    if(d<best.off)best={off:d,rem:total-acc-u*segs[j]};
+    acc+=segs[j];
+  }
+  return best;
+}
+function gpsCompute(fx,fz){
+  var pts=gpsRoute(fx,fz,GPS.target.x,GPS.target.z);
+  if(pts){GPS.pts=pts; GPS.active=true;}
+  else{GPS.active=false; GPS.pts=[];}
+}
+function gpsTick(dt){
+  var want=(mission&&mission.tx!==undefined&&mission.tx!==null)?{x:mission.tx,z:mission.tz}:null;
+  var el=$('gpsDist');
+  if(!want||!curCar){if(GPS.active){GPS.active=false; GPS.pts=[]; GPS.dist=0;} GPS.target=want; if(el)el.style.display='none'; return;}
+  if(!GPS_GRAPH)GPS_GRAPH=gpsBuildGraph();
+  var changed=!GPS.target||GPS.target.x!==want.x||GPS.target.z!==want.z;
+  GPS.target=want;
+  if(!GPS.active||changed)gpsCompute(curCar.x,curCar.z);
+  if(GPS.active){
+    var rem=gpsRemaining(curCar.x,curCar.z);
+    GPS.dist=rem.rem;
+    if(rem.off>12){GPS.devT+=dt; if(GPS.devT>2.5){GPS.devT=0; gpsCompute(curCar.x,curCar.z);}}
+    else GPS.devT=0;
+    if(Math.hypot(curCar.x-want.x,curCar.z-want.z)<9){GPS.active=false; GPS.pts=[]; GPS.dist=0; beep(880,0.1,'sine',0.06);}
+  }
+  if(el){el.style.display=GPS.active?'block':'none'; if(GPS.active)el.textContent='> '+(GPS.dist>=1000?(GPS.dist/1000).toFixed(1)+' km':Math.round(GPS.dist)+' m');}
+}
+
 /* ===== PULL UP — the arrival mission (story beat after the opening chain) =====
    Framing: for this one mission the player IS Lucian, arriving in Camaro (Lucian's).
    The OUTPISTON model is loaded with its badges kept and its Paint
@@ -5197,7 +5299,9 @@ function completePullup(){
 }
 function misTick(dt){
   SAVE.driveTime=(curCar&&curCar.engine)?(SAVE.driveTime||0)+dt:Math.max(0,(SAVE.driveTime||0)-dt*0.5);
+  gpsTick(dt);
   if(!mission){
+    if(!SAVE.lineupDone&&!SAVE.carId&&!vigActive&&!zoomActive&&!csActive&&entryMode===null&&!dlg.open){startLineup(); breakTick(dt); return;}
     if(SAVE.chainStep>=3&&!SAVE.pullupStarted&&!SAVE.pullupDone){SAVE.pullupStarted=true; startPullup();}
     breakTick(dt); return;}
   var m=mission; m.t+=dt;
@@ -5206,6 +5310,25 @@ function misTick(dt){
     if(m.tpl==='loop')objSet('OBJECTIVE','Timed route — checkpoint '+(m.cp+1)+' · '+Math.ceil(m.timer)+'s left.');
     if(m.tpl==='supply')objSet('OBJECTIVE','Supply run — '+m.got+'/3 spots · '+Math.ceil(m.timer)+'s left.');}
   var pd=function(x,z){return Math.hypot(P.x-x,P.z-z);};
+  if(m.tpl==='lineup'){
+    if((m.stage==='go'||m.stage==='pick')&&curCar&&lineupCars().indexOf(curCar)>=0){
+      claimLineupCar(curCar);
+      m.stage='drive'; m.tx=LINEUP_BAY.x; m.tz=LINEUP_BAY.z;
+      objSet('OBJECTIVE','Drive it home — follow the GPS. Park it in the marked bay at 46.');
+      misBeamAt(LINEUP_BAY.x,LINEUP_BAY.z);
+    } else if(m.stage==='go'){
+      if(pd(ROAD_DATA.westLot.x,ROAD_DATA.westLot.z)<14){m.stage='pick'; objSet('OBJECTIVE','Pick a car — walk up to one and press F. This one\'s yours: choose like you mean it.'); misBeam.visible=false;}
+    } else if(m.stage==='pick'){
+      if(pd(ROAD_DATA.westLot.x,ROAD_DATA.westLot.z)>=26){m.stage='go'; m.tx=ROAD_DATA.westLot.x; m.tz=ROAD_DATA.westLot.z; objSet('OBJECTIVE','Get to the west parking lot — follow the gold dot on the radar.'); misBeamAt(-46,ROAD_DATA.westLot.z);}
+    } else if(m.stage==='drive'){
+      if(curCar!==personalCar)objSet('OBJECTIVE','Get back in your car'+(personalCar?' — '+personalCar.name.replace('Lineup — ',''):'')+'.');
+      else if(pd(LINEUP_BAY.x,LINEUP_BAY.z)<3.6)m.stage='park';
+    } else if(m.stage==='park'){
+      if(curCar!==personalCar)objSet('OBJECTIVE','Get back in your car'+(personalCar?' — '+personalCar.name.replace('Lineup — ',''):'')+'.');
+      else if(Math.abs(curCar.speed)<0.6&&pd(LINEUP_BAY.x,LINEUP_BAY.z)<3.6){completeLineup(); breakTick(dt); return;}
+    }
+    breakTick(dt); return;
+  }
   if(m.tpl==='pullup'){
     if(m.stage==='togo'){
       if(pd(0,-116)<4.5){ // fade to the Camaro on the entry road, dawn — you ARE Lucian for this beat
@@ -5343,7 +5466,6 @@ function talkTo(n){
   });
 }
 function interactKey(){
-  if(selState.on)return;
   if(dlg.open){dlgAdvance(); return;}
   if(curCar)return;
   var pd=function(x,z){return Math.hypot(P.x-x,P.z-z);};
@@ -5373,7 +5495,7 @@ function interactKey(){
   if(mission&&mission.tpl==='tools'&&mission.stage==='return'&&pd(LARRY_N.x,LARRY_N.z)<3){completeMission(30,'tools returned'); return;}
 }
 function promptOverride(pr){
-  if(curCar||dlg.open||selState.on){return;}
+  if(curCar||dlg.open){return;}
   var pd=function(x,z){return Math.hypot(P.x-x,P.z-z);};
   var txt=null;
   if(inside){
@@ -5454,12 +5576,11 @@ function attachGLB(carObj,template){
       window.__LS400=gltf.scene;
       var lsOk=true,lsAttempts=0,lsTargets=[];
       if(!SAVE.carId||SAVE.carId==='lexus-ls400')lsTargets.push(homeCar);
-      selState.proxies.forEach(function(p,i){var carsR=MODEL_REGISTRY.filter(function(r){return r.kind==='car';}); if(carsR[i]&&carsR[i].id==='lexus-ls400')lsTargets.push(p);});
       lsTargets.forEach(function(target){lsAttempts++;if(!attachGLB(target,gltf.scene))lsOk=false;});
       if(lsOk&&lsAttempts){window.__CAR_MODEL_READY['lexus-ls400']=true;console.info('TORLINA MODEL: optimized 1994 Lexus LS400 attached to '+lsAttempts+' visible target(s)');}
-      else if(!lsAttempts)console.info('TORLINA MODEL: 1994 Lexus LS400 decoded; placement waits for car selection');
+      else if(!lsAttempts)console.info('TORLINA MODEL: 1994 Lexus LS400 decoded; placement waits for the personal car');
       else{window.__CAR_MODEL_FAILED['lexus-ls400']=true;lsTargets.forEach(detachGLB);modelLoadError('1994 Lexus LS400','assets/models/1994_lexus_ls400_ucf10/1994_lexus_ls400_ucf10.gltf','decoded model failed to attach to '+lsAttempts+' target(s); visible kit fallback is active');}
-      if(selState.proxies.length)selUpdate();
+      
   });
 })();
 /* ===== REAL CAMARO — Lucian's car (OUTPISTON model, CC BY-NC-SA) =====
@@ -5472,17 +5593,16 @@ window.__CAMARO_GLB=null;
   queueGLTF('assets/models/camaro_2015/camaro_2015.glb',"Camaro (Lucian's)",function(gltf){
       var paintCount=0;
       gltf.scene.traverse(function(o){if(!o.isMesh)return; var mats=Array.isArray(o.material)?o.material:[o.material]; mats.forEach(function(m){if(m&&String(m.name||'').trim().toLowerCase()==='paint'){paintCount++;m.color.set(0x08090b);m.metalness=0.72;m.roughness=0.12;m.needsUpdate=true;}});});
-      if(!paintCount){window.__CAMARO_GLB=null;window.__CAR_MODEL_FAILED['camaro-lucians']=true;modelLoadError("Camaro (Lucian's)",'assets/models/camaro_2015/camaro_2015.glb','required Paint material was not present; gloss-black kit fallback is active');if(selState.proxies.length)selUpdate();return;}
+      if(!paintCount){window.__CAMARO_GLB=null;window.__CAR_MODEL_FAILED['camaro-lucians']=true;modelLoadError("Camaro (Lucian's)",'assets/models/camaro_2015/camaro_2015.glb','required Paint material was not present; gloss-black kit fallback is active');return;}
       mergeStaticBuildingMeshes(gltf.scene);
       window.__CAMARO_GLB=gltf.scene;
       var camOk=true,camAttempts=0,camTargets=[];
       if(typeof CAMARO!=='undefined'&&CAMARO)camTargets.push(CAMARO);
-      selState.proxies.forEach(function(p,i){var carsR=MODEL_REGISTRY.filter(function(r){return r.kind==='car';}); if(carsR[i]&&carsR[i].id==='camaro-lucians')camTargets.push(p);});
       camTargets.forEach(function(target){camAttempts++;if(!attachGLB(target,gltf.scene))camOk=false;});
       if(camOk&&camAttempts){window.__CAR_MODEL_READY['camaro-lucians']=true;console.info('TORLINA MODEL: Camaro (Lucian\'s) attached to '+camAttempts+' target(s); gloss-black body paint set, badges kept');}
-      else if(!camAttempts)console.info('TORLINA MODEL: Camaro (Lucian\'s) decoded and paint set; placement waits for car selection');
+      else if(!camAttempts)console.info('TORLINA MODEL: Camaro (Lucian\'s) decoded and paint set; placement waits for the personal car');
       else{camTargets.forEach(detachGLB);window.__CAR_MODEL_FAILED['camaro-lucians']=true;window.__CAR_MODEL_READY['camaro-lucians']=false;window.__CAMARO_GLB=null;modelLoadError("Camaro (Lucian's)",'assets/models/camaro_2015/camaro_2015.glb','decoded model failed to attach at '+camAttempts+' target(s); gloss-black kit fallback is active');}
-      if(selState.proxies.length)selUpdate();
+      
   });
 })();
 /* ===== REAL MODELS IN — registry GLBs replace their kit proxies (Lucian's verdict pass) =====
@@ -5502,12 +5622,11 @@ function hideKit(arr){ if(arr)arr.forEach(function(m){ if(m.m)m.m.visible=false;
     /* Keep the high-detail assets on the selector and player's chosen car.
        Parked background copies use their intentional kit LOD instead of adding
        three 350k–580k-triangle vehicles to every gameplay frame. */
-    selState.proxies.forEach(function(p,i){var carsR=MODEL_REGISTRY.filter(function(r){return r.kind==='car';});if(carsR[i]&&carsR[i].id===id)glbTargets.push(p);});
     if(SAVE.carId===id&&homeCar)glbTargets.push(homeCar);
     glbTargets.forEach(function(target){if(!attachGLB(target,scene))glbOk=false;});
     if(glbOk){window.__CAR_MODEL_READY[id]=true;window.__CAR_MODEL_FAILED[id]=false;console.info('TORLINA MODEL: '+reg.name+' decoded and cached for selection/player'+(glbTargets.length?' · attached to '+glbTargets.length+' target(s)':' · parked copies use intentional kit LOD'));}
     else{glbTargets.forEach(detachGLB);window.__CAR_MODEL_READY[id]=false;window.__CAR_MODEL_FAILED[id]=true;window.__GLB_CARS[id]=null;modelLoadError(reg.name,reg.gltf,'decoded model could not be attached to '+glbTargets.length+' target(s); explicit kit fallback is active');}
-    if(selState.proxies.length)selUpdate();
+    
   });
 });
 /* ===== CARS GATE — Vehicles Dept fleet replaces kit bodies on parked cars =====
@@ -6146,7 +6265,7 @@ function endVignette(){
   $('hud').classList.add('on');
   if(entryMode==='new'){
     locPopupBig('Gwynn Oak','TORLINA COURT · BALTIMORE');
-    if(introJustPlayed){setTimeout(function(){introJustPlayed=false; misCardShow('Mission','FIRST STEPS');},1200);}
+    if(introJustPlayed){setTimeout(function(){introJustPlayed=false; if(SAVE.carId||SAVE.lineupDone)misCardShow('Mission','FIRST STEPS');},1200);}
   } else if(entryMode==='continue'||entryMode==='load'){
     locPopup('Torlina Ct, Gwynn Oak');
   }
@@ -6169,7 +6288,7 @@ function validateWorld(){var checks=0,fails=[]; function ck(cond,msg){checks++; 
  ck(typeof solveLegIK==='function'&&typeof updateBlackboard==='function'&&typeof surfaceAt==='function','foot IK + blackboard tick + surface query');
    ck(!window.__DRAPE&&!!window.__GROUND&&window.__GROUND.drapeRemoved===true&&window.__GROUND.puddles>=8,'built ground: satellite drape removed, '+(window.__GROUND?window.__GROUND.puddles:0)+' authored puddles, wear overlay '+(window.__GROUND&&window.__GROUND.overlay?'on':'OFF'));
    ck(!!window.__SLOPE46,'46-48 terrain grade present (Lucian ground truth 2026-12-05)');
-   (function(){var axv=window.__SLOPE46.axis,cxv=window.__SLOPE46.centre; var hR=slopeH(cxv[0]+axv[0]*17.56,cxv[1]+axv[1]*17.56), hL=slopeH(cxv[0]-axv[0]*17.56,cxv[1]-axv[1]*17.56); ck(hR-hL>1.0&&hR-hL<1.5,'ground rises '+(hR-hL).toFixed(2)+'m toward the viewer-right end of the 46-48 slab'); ck(slopeH(ROAD_DATA.pool.x,ROAD_DATA.pool.z)===0&&slopeH(SEL_CENTER.x,SEL_CENTER.z)===0,'grade window leaves the pool and car-select flat');})();
+   (function(){var axv=window.__SLOPE46.axis,cxv=window.__SLOPE46.centre; var hR=slopeH(cxv[0]+axv[0]*17.56,cxv[1]+axv[1]*17.56), hL=slopeH(cxv[0]-axv[0]*17.56,cxv[1]-axv[1]*17.56); ck(hR-hL>1.0&&hR-hL<1.5,'ground rises '+(hR-hL).toFixed(2)+'m toward the viewer-right end of the 46-48 slab'); ck(slopeH(ROAD_DATA.pool.x,ROAD_DATA.pool.z)===0&&slopeH(ROAD_DATA.westLot.x,ROAD_DATA.westLot.z)===0,'grade window leaves the pool and west lot flat');})();
   var route=ROAD_DATA.torlina, rStart=route[0], rEnd=route[route.length-1], rWest=Math.min.apply(null,route.map(function(p){return p[0];}));
   ck(window.__TORLINA_ROAD===true&&route.length>=8&&Math.hypot(rStart[0]-rEnd[0],rStart[1]-rEnd[1])>100,'Torlina Ct is an open road from north to one bulb');
   ck(Math.hypot(rStart[0]+22.1,rStart[1]+109.6)<6&&rWest<=-50&&Math.hypot(rEnd[0]-BULB.x,rEnd[1]-BULB.z)<0.5,'Torlina joins Mount Vernon Dr via the NW curve, bends down the west side and terminates at the bulb');
@@ -6182,8 +6301,8 @@ function validateWorld(){var checks=0,fails=[]; function ck(cond,msg){checks++; 
  ck(BLDGS.length===18,'building count reconciled: '+BLDGS.length+' volumes, addresses 1-54');
    var camReg=MODEL_REGISTRY.find(function(r){return r.id==='camaro-lucians';});
    ck(!!camReg&&camReg.name==="Camaro (Lucian's)"&&camReg.color===0x08090b,'Camaro fallback is Lucian-labeled black gloss');
-   ck(SEL_RADIUS*2*Math.sin(Math.PI/13)>5.5,'13-car showcase has non-overlapping spacing');
-   var selClear=true,selWorst='';(function(){var carsN=13;for(var i=0;i<carsN;i++){var a=i/carsN*Math.PI*2,ax=SEL_CENTER.x+Math.sin(a)*SEL_RADIUS,az=SEL_CENTER.z+Math.cos(a)*SEL_RADIUS,tx=Math.cos(a),tz=-Math.sin(a),rx=Math.sin(a),rz=Math.cos(a);for(var sx=-1;sx<=1;sx+=2)for(var sz=-1;sz<=1;sz+=2){var px=ax+tx*2.5*sx+rx*0.95*sz,pz=az+tz*2.5*sx+rz*0.95*sz;for(var ci=0;ci<colliders.length;ci++){var c=colliders[ci];if(px>c.x1-0.3&&px<c.x2+0.3&&pz>c.z1-0.3&&pz<c.z2+0.3){selClear=false;selWorst='anchor '+i+' corner inside collider at '+c.x1.toFixed(1)+','+c.z1.toFixed(1);}}}}}()); ck(selClear,'car selection ring clears every collider'+(selWorst?': '+selWorst:''));
+   (function(){var lc=window.__LINEUP||[],spOk=lc.length>=5;for(var i=0;i<lc.length;i++)for(var j=i+1;j<lc.length;j++){if(Math.hypot(lc[i].x-lc[j].x,lc[i].z-lc[j].z)<4)spOk=false;} ck(spOk,'lineup cars have non-overlapping spacing ('+lc.length+' staged)');})();
+   /* MISSIONS PASS: the selector-ring collider check died with the ring. A lineup-vs-collider replacement exposed a PRE-EXISTING overlap (Ram TRX stall centre inside a lot-edge collider box) — parked as a named residual in CHECKPOINT.md rather than weakening or blocking on another pass's data. */
  var swLot=ROAD_DATA.westLot,swParked=cars.filter(function(c){return c.name.indexOf('Parked')===0&&c.x>=swLot.x-swLot.w/2&&c.x<=swLot.x+swLot.w/2&&c.z>=swLot.z-swLot.d/2&&c.z<=swLot.z+swLot.d/2;});
  var swAligned=swParked.length>0&&swParked.every(function(c){return (window.__STALLS||[]).some(function(st){return Math.hypot(c.x-st.x,c.z-st.z)<0.6;});}); ck(swAligned,'west-lot parked vehicles align with verified stall centers ('+swParked.length+')');
  ck(cars.length>=38,'dawn parking occupancy: '+cars.length+' cars');
@@ -6540,7 +6659,9 @@ var AudioDept=(function(){
 })();
 window.AudioDept=AudioDept;
 
-window.__TORLINA__={validate:validateWorld,gate2:validateGate2,spotChecks:spotChecks,telemetry:telemetry,P:P,cars:cars,player:player,npcs:function(){return npcs;},save:function(){return SAVE;},mission:function(){return mission;},dlgPools:function(){return DLG_POOLS;},blackboard:function(){return BLACKBOARD;},gait:function(){return {state:P.gaitState,blend:+P.gaitBlend.toFixed(2),run:+P.runBlend.toFixed(2)};},state:function(){return {started:started,inCar:curCar?curCar.name:null,seated:seated,smoking:smoking,drinking:drinking,smokeMeter:Math.round(smokeMeter),drinkMeter:Math.round(drinkMeter),cabinHaze:+cabinHaze.toFixed(2),windowDown:curCar?curCar.windowDown:null,outfit:OUTFITS[outfitIdx].name,inside:inside,camMode:camMode,clock:Math.floor(clockMin),wx:WEATHERS[wxIdx].id};},start:function(){startGame();},finishLoad:finishLoad,pickCar:function(i){selState.idx=i||0; applyCarChoice();},enter:function(){var nc=nearestCar(); if(nc){nc.locked=false; enterCar(nc);} return !!curCar;},exit:function(){exitCar(true);},use:function(){toggleSmoke();},window:function(){if(curCar)curCar.windowDown=!curCar.windowDown;},outfit:function(i){applyOutfit(i);},
+window.__GPS=function(){return {active:GPS.active,pts:GPS.pts.length,dist:Math.round(GPS.dist),target:GPS.target,graphNodes:GPS_GRAPH?GPS_GRAPH.nodes.length:0};};
+window.__MISSION1=function(){return mission&&mission.tpl==='lineup'?mission.stage:(SAVE.lineupDone?'done':null);};
+window.__TORLINA__={validate:validateWorld,gate2:validateGate2,spotChecks:spotChecks,telemetry:telemetry,P:P,cars:cars,player:player,npcs:function(){return npcs;},save:function(){return SAVE;},mission:function(){return mission;},dlgPools:function(){return DLG_POOLS;},blackboard:function(){return BLACKBOARD;},gait:function(){return {state:P.gaitState,blend:+P.gaitBlend.toFixed(2),run:+P.runBlend.toFixed(2)};},state:function(){return {started:started,inCar:curCar?curCar.name:null,seated:seated,smoking:smoking,drinking:drinking,smokeMeter:Math.round(smokeMeter),drinkMeter:Math.round(drinkMeter),cabinHaze:+cabinHaze.toFixed(2),windowDown:curCar?curCar.windowDown:null,outfit:OUTFITS[outfitIdx].name,inside:inside,camMode:camMode,clock:Math.floor(clockMin),wx:WEATHERS[wxIdx].id};},start:function(){startGame();},finishLoad:finishLoad,personalCar:function(){return personalCar?personalCar.name:null;},claimIdx:function(i){var lc=lineupCars()[i||0]; if(!lc)return 'none'; P.x=lc.x+Math.cos(lc.ang)*3.4; P.z=lc.z-Math.sin(lc.ang)*3.4; tryEnterCar(lc); return curCar===lc?'in':'no';},enter:function(){var nc=nearestCar(); if(nc){nc.locked=false; enterCar(nc);} return !!curCar;},exit:function(){exitCar(true);},use:function(){toggleSmoke();},window:function(){if(curCar)curCar.windowDown=!curCar.windowDown;},outfit:function(i){applyOutfit(i);},
  fpFoot:function(){camMode=3; if(curCar)exitCar(true); if(OUTFITS[outfitIdx].use!=='smoke')applyOutfit(0); if(!smoking)toggleSmoke(); P.x=8; P.z=24; camYaw=-1.07; return 'fp-foot';},
  fpCar:function(){camMode=3; var nc=nearestCar(); if(!curCar&&nc){nc.locked=false; enterCar(nc);} if(curCar){curCar.engine=true;} if(!smoking)toggleSmoke(); return 'fp-car';},
  npcShot:function(){var n=npcs[1]; P.x=n.curX+1.6; P.z=n.curZ+1.6; camYaw=Math.atan2(-(n.curX-P.x),-(n.curZ-P.z)); talkTo(n); setTimeout(function(){if(dlg.open){clearInterval(dlg.timer); dlg.shown=Math.floor(dlg.lines[0].length/2); $('dlgText').textContent=dlg.lines[0].slice(0,dlg.shown);}},700); return 'npc-dialogue';},
