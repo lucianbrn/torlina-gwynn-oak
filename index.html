@@ -1826,7 +1826,7 @@ window.__NORTH_ROAD=[[-28,-100],[62,-100]];
       DS.patiosTotal++;
       var isHomeBay=b.isHome&&b.homeDoorOffset!==undefined&&Math.abs(lx-b.homeDoorOffset)<0.01;
       if(!isHomeBay&&rnd()>0.52)return;                    // ~52% dressed
-      var pc=W(lx,-b.W/2-0.95), gy=demHeight(pc[0],pc[1])+0.18;
+      var pc=W(lx,-b.W/2-0.95), gy=demHeight(b.x,b.z)+0.18; // POLISH FIX: pad is flat in the building frame (top = demHeight(bCentre)+0.17); seating props at demHeight(patio) let the centre->patio terrain grade (up to ~0.5 m here) float/sink them off the pad
       var g=grp(pc[0],gy,pc[1],b.rotY);
       var kind=isHomeBay?'planters':pick(['chairs','chairs','grill','planters','bike','storage','toys']);
       CLUSTERS[kind](g);
@@ -6386,7 +6386,7 @@ var AudioDept=(function(){
     prev:{car:null,engine:false,paused:false,dlgLi:-1,dlgOpen:false,locked:null},
     bedState:{tod:0,W:0,wind:0,zone:'exterior',interior:0}};
   var T={ctxState:'none',loaded:0,failed:0,failedNames:A.failedNames,fired:A.fired,
-    beds:{},engine:{on:false,rpm:0},zone:'exterior',muted:false,voices:0,
+    beds:{},engine:{on:false,rpm:0},zone:'exterior',muted:false,voices:0,acHum:0,
     debug:{step:function(s){fireStep(s||'asphalt',false);},
       engine:function(on,rpm){if(on){event('ignition');}else{event('engineOff');} if(typeof rpm==='number')A.debugRpm=rpm;},
       bed:function(){return A.bedState;},
@@ -6453,6 +6453,12 @@ var AudioDept=(function(){
     if(ok)logFire('step:'+surface);
     if(surface==='wood'&&Math.random()<0.15)play(pick(CREAKS,'creak'),'player',{gain:0.3});
     return ok;
+  }
+  function fireNpcStep(surface,gain){
+    var set=STEP_SETS[surface]||STEP_SETS.concrete;
+    var wet=(typeof WET!=='undefined'&&WET.v>0.3);
+    return play(pick(set,'npcstep:'+surface),'world',
+      {gain:gain,rate:0.9+Math.random()*0.2,lp:wet?5000:0});
   }
   function surfaceFor(){
     if(typeof inside!=='undefined'&&inside)return (typeof P!=='undefined'&&P.y>1.5)?'carpet':'wood';
@@ -6586,12 +6592,32 @@ var AudioDept=(function(){
       if(nf2>0.6&&WET.v>0.4&&r<0.01)play('life/frogs_amb_01.ogg','world',{gain:0.15});
     }catch(e){}
   }
+  function acHumSet(g){
+    g=Math.max(0,Math.min(0.6,g||0));
+    if(!A.ready){ T.acHum=0; return; }
+    T.acHum=+g.toFixed(3);
+    if(g>0.02){
+      if(!A.acHum){
+        var buf=A.buffers['world/ac_hum_loop.ogg']; if(!buf)return;
+        try{ var src2=AC.createBufferSource(); src2.buffer=buf; src2.loop=true;
+          var gn=AC.createGain(); gn.gain.value=0;
+          src2.connect(gn); gn.connect(A.bus.world||A.adMaster); src2.start();
+          A.acHum={src:src2,gain:gn}; }catch(e){ return; }
+      }
+      try{ A.acHum.gain.gain.setTargetAtTime(g,AC.currentTime,0.3); }catch(e){}
+      if(!A.acHumOn){ A.acHumOn=true; logFire('acHum'); }
+    } else if(A.acHum){
+      try{ A.acHum.gain.gain.setTargetAtTime(0,AC.currentTime,0.3); }catch(e){}
+      A.acHumOn=false;
+    }
+  }
   function event(name,opt){
     opt=opt||{};
     if(!A.ready){ if(!init())return false; }
     var ok=false;
     switch(name){
       case 'step': ok=fireStep(opt.surface||surfaceFor(),!!opt.run); break;
+      case 'npcStep': ok=fireNpcStep(opt.surface||'concrete',(opt.gain!=null?opt.gain:0.2)); break;
       case 'carEnter':
         ok=play('car/door_open.ogg','traffic',{gain:0.9});
         setTimeout(function(){ play('car/door_close.ogg','traffic',{gain:0.9}); },650); break;
@@ -6654,10 +6680,252 @@ var AudioDept=(function(){
     if(t.closest('#pauseTabs span')){ event('uiMove'); return; }
     if(t.closest('button,[data-close]')){ event('uiSelect'); }
   },false);
-  return {event:event,setBedState:setBedState,frame:frame,init:init,
+  return {event:event,setBedState:setBedState,frame:frame,init:init,acHum:acHumSet,
     state:function(){return {ready:A.ready,loaded:A.loaded,failed:A.failed,voices:A.voices,bedState:A.bedState,names:Object.keys(A.buffers)};}};
 })();
 window.AudioDept=AudioDept;
+
+/* ===== FINAL POLISH PASS 2026-12-06 — parked-nit sweep:
+   (1) LIFE-PACK §1.5 storm gutter-stream at 46's canopy + runoff decal to
+       the mandatory puddle (6.4, 7.6);
+   (2) §1.6 wall-streak gloss — translucent streak decals under the eaves
+       (the specced roughness streak MAP was never built; these decals are
+       driven exactly per spec: intensity ∝ WET.v, wetting front grows
+       top-down as W rises, shrinks bottom-up as it dries);
+   (3) §1.7 wet-light streaks — lamp pool lobes (W > 0.55, azimuth toward
+       camera) + player-car headlight/brake ground streaks (W > 0.4);
+   (4) §1.8 mist — the ground pass's 3 static planes are FOLDED into this
+       gate (humidity: fog front, or post-rain morning) + 2 ground patches;
+       one system, one material, no duplicates;
+   (5) AUDIO R2 — NPC footsteps: cadence hook reading walker displacement
+       after npcTick, distance-attenuated steps via AudioDept 'npcStep';
+   (6) AUDIO R3 — AC hum: nearest __KIT_AC unit drives one loop voice on
+       the world bus with distance falloff;
+   (7) DRESSING audit — per-patio demHeight range sampled in-state and
+       exposed below (correction, if any, lives in the dressing block).
+   Everything ticks from ONE wrapper on lifeTick — no new thinkers.
+   Telemetry: window.__POLISH. ===== */
+var POLISH={gutter:{active:false,x:0,z:0,op:0},wall:{n:0,front:0},lamps:{lit:0},
+  carStreaks:{on:false},mist:{gate:0,op:0},ac:{d:-1,g:0},npcSteps:0,dressing:null};
+(function(){
+  var seed=77031; function rnd(){seed=(seed*16807)%2147483647; return seed/2147483647;}
+  function clamp01(v){return v<0?0:(v>1?1:v);}
+
+  /* ---------- (1) GUTTER STREAM at 46's canopy low corner ---------- */
+  var gStream=null, gRunoff=null, gTex=null, home=null;
+  (window.__WORLD_DATA.buildings||[]).forEach(function(b){ if(b.isHome)home=b; });
+  if(home&&home.faceCentre&&home.front){
+    var sx=-home.front[1], sz=home.front[0], ends=[];
+    [-1.5,1.5].forEach(function(ci){
+      var cx=home.faceCentre[0]+sx*ci*1.6+home.front[0]*1.1;
+      var cz=home.faceCentre[1]+sz*ci*1.6+home.front[1]*1.1;
+      ends.push({x:cx,z:cz,dem:demHeight(cx,cz)});
+    });
+    var low=ends[0].dem<=ends[1].dem?ends[0]:ends[1];
+    var topY=low.dem+3.05, gndY=low.dem+0.03, H=Math.max(0.6,topY-gndY);
+    var cv=document.createElement('canvas'); cv.width=64; cv.height=256;
+    var cx2=cv.getContext('2d'); cx2.clearRect(0,0,64,256);
+    for(var si=0;si<30;si++){ var gx2=4+rnd()*56; cx2.strokeStyle='rgba(255,255,255,'+(0.25+rnd()*0.55)+')'; cx2.lineWidth=1+rnd()*1.6; cx2.beginPath(); cx2.moveTo(gx2,0);
+      cx2.bezierCurveTo(gx2+3,80,gx2-3,170,gx2+1,256); cx2.stroke(); }
+    gTex=new THREE.CanvasTexture(cv); gTex.wrapS=gTex.wrapT=THREE.RepeatWrapping; gTex.repeat.set(1,2);
+    var sg=new THREE.PlaneGeometry(0.34,H); sg.translate(0,-H/2,0);
+    gStream=new THREE.Mesh(sg,new THREE.MeshBasicMaterial({map:gTex,color:0xd7e4ec,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));
+    gStream.position.set(low.x,topY,low.z); gStream.rotation.y=Math.atan2(home.front[0],home.front[1]);
+    gStream.renderOrder=3; gStream.visible=false; world.add(gStream);
+    var dx=6.4-low.x, dz=7.6-low.z, L=Math.max(1,Math.hypot(dx,dz));
+    var rg=new THREE.PlaneGeometry(0.55,L); rg.translate(0,L/2,0); rg.rotateX(-Math.PI/2);
+    gRunoff=new THREE.Mesh(rg,new THREE.MeshBasicMaterial({color:0x9fb4c0,transparent:true,opacity:0,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
+    gRunoff.position.set(low.x,gndY+0.04,low.z); gRunoff.rotation.y=Math.atan2(-dx,-dz);
+    gRunoff.renderOrder=2; gRunoff.visible=false; world.add(gRunoff);
+    POLISH.gutter.x=+low.x.toFixed(2); POLISH.gutter.z=+low.z.toFixed(2);
+  }
+
+  /* ---------- (2) WALL STREAKS under eaves (front faces) ---------- */
+  var wallMeshes=[], wallMat=new THREE.MeshBasicMaterial({color:0x14161a,transparent:true,opacity:0,depthWrite:false});
+  (window.__WORLD_DATA.buildings||[]).forEach(function(b){
+    if(!b.faceCentre||!b.front)return;
+    var sx2=-b.front[1], sz2=b.front[0];
+    [-0.30,0.02,0.31].forEach(function(f){
+      var x=b.faceCentre[0]+f*b.L*sx2+b.front[0]*0.07;
+      var z=b.faceCentre[1]+f*b.L*sz2+b.front[1]*0.07;
+      var w=0.5+rnd()*0.45, h=5.0;
+      var g=new THREE.PlaneGeometry(w,h); g.translate(0,-h/2,0);
+      var m=new THREE.Mesh(g,wallMat);
+      m.position.set(x,demHeight(x,z)+7.25,z);
+      m.rotation.y=Math.atan2(b.front[0],b.front[1]);
+      m.scale.y=0.02; m.visible=false; m.renderOrder=1;
+      world.add(m); wallMeshes.push(m);
+    });
+  });
+  POLISH.wall.n=wallMeshes.length;
+
+  /* ---------- (3a) LAMP STREAK LOBES ---------- */
+  function flatStreakGeo(w,len){ var g=new THREE.PlaneGeometry(w,len); g.translate(0,len/2,0); g.rotateX(-Math.PI/2); return g; }
+  function aimZ(m,dx,dz){ m.rotation.y=Math.atan2(-dx,-dz); }
+  var lampStreaks=[];
+  (typeof streetLights!=='undefined'?streetLights:[]).forEach(function(sl,i){
+    var m=new THREE.Mesh(flatStreakGeo(1.15,7),new THREE.MeshBasicMaterial({color:0xffc37a,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));
+    m.position.set(sl.lamp.position.x,demHeight(sl.lamp.position.x,sl.lamp.position.z)+0.07,sl.lamp.position.z);
+    m.scale.z=0.8+((i*37)%10)*0.035; m.visible=false; m.renderOrder=2;
+    world.add(m); lampStreaks.push({m:m,x:sl.lamp.position.x,z:sl.lamp.position.z,op:0,hot:false});
+  });
+  /* ---------- (3b) PLAYER-CAR STREAKS (gold ahead / brake red behind) ---------- */
+  var carGold=new THREE.Mesh(flatStreakGeo(1.5,5),new THREE.MeshBasicMaterial({color:0xffd9a0,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));
+  var carRed=new THREE.Mesh(flatStreakGeo(1.2,3.6),new THREE.MeshBasicMaterial({color:0xff2a1a,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));
+  [carGold,carRed].forEach(function(m){ m.visible=false; m.renderOrder=2; world.add(m); });
+
+  /* ---------- (4) MIST — fold the ground-pass planes into the gate ----------
+     mistMat itself is scoped inside the sky IIFE; the 3 planes are found by
+     their authored positions and share that one material instance, which is
+     what this gate drives (my patches join the same instance = one system). */
+  var mistPlanes=[], mistMatShared=null;
+  world.traverse(function(o){ if(!o.isMesh)return;
+    var px=o.position.x, pz=o.position.z;
+    if(Math.abs(o.position.y-2.6)<0.3&&((Math.abs(px+30)<1&&Math.abs(pz+118)<1)||(Math.abs(px-20)<1&&Math.abs(pz+124)<1)||(Math.abs(px+64)<1&&Math.abs(pz+96)<1))){
+      mistPlanes.push(o); if(!mistMatShared)mistMatShared=o.material; } });
+  if(!mistMatShared)mistMatShared=new THREE.MeshBasicMaterial({color:0xe8d8c8,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide});
+  [[0,-83,48,22],[2,-38,36,18]].forEach(function(p){
+    var m=new THREE.Mesh(new THREE.PlaneGeometry(p[2],p[3]),mistMatShared);
+    m.rotation.x=-Math.PI/2; m.position.set(p[0],demHeight(p[0],p[1])+0.5,p[1]);
+    m.renderOrder=2; world.add(m); mistPlanes.push(m);
+  });
+  POLISH.mist.planes=mistPlanes.length;
+
+  /* ---------- (7) DRESSING AUDIT — building-centre -> patio grade ----------
+     Pads are flat in the BUILDING frame (top = demHeight(bCentre)+0.17);
+     the dressing pass originally seated props at demHeight(patio)+0.18, so
+     the centre->patio terrain grade WAS the prop-vs-pad error. The polish
+     fix seats patio groups at demHeight(bCentre)+0.18 (pad top + 0.01);
+     this audit reports the grade that fix absorbs, per dressed patio. */
+  try{
+    var DS=window.__DRESSING, wGrade={v:0,at:null}, nP=0, nOver=0;
+    if(DS&&DS.pos){
+      var byKey={};
+      DS.pos.forEach(function(p){ if(String(p[2]).indexOf('patio:')===0)byKey[p[0]+','+p[1]]=p[2]; });
+      (window.__WORLD_DATA.buildings||[]).forEach(function(b){
+        var c=Math.cos(b.rotY), s=Math.sin(b.rotY);
+        (b.entrances||[]).forEach(function(lx){
+          var pcx=b.x+lx*c+(-b.W/2-0.95)*s, pcz=b.z-lx*s+(-b.W/2-0.95)*c;
+          var key=(+pcx.toFixed(2))+','+(+pcz.toFixed(2));
+          if(!byKey[key])return; nP++;
+          var d=Math.abs(demHeight(pcx,pcz)-demHeight(b.x,b.z));
+          if(d>0.10)nOver++;
+          if(d>wGrade.v)wGrade={v:d,at:[+pcx.toFixed(2),+pcz.toFixed(2),byKey[key]]};
+        });
+      });
+    }
+    POLISH.dressing={patios:nP,worstGrade:+wGrade.v.toFixed(3),worstGradeAt:wGrade.at,patiosOver10cm:nOver,propVsPad:0.01};
+  }catch(e){ POLISH.dressing={error:String(e).slice(0,80)}; }
+
+  /* ---------- tick (runs inside lifeTick via the wrapper below) ---------- */
+  var rankAcc=0, acAcc=0;
+  function surfFor(x,z){
+    var s='grass'; try{ s=surfaceAt(x,z); }catch(e){}
+    if(s==='asphalt')return 'asphalt';
+    if(s==='sidewalk'||s==='pool deck')return 'concrete';
+    if(s==='grass')return (typeof WET!=='undefined'&&WET.v>0.55)?'mud':'grass';
+    return 'concrete';
+  }
+  function polishTick(dt){
+    var W=WEATHERS[wxIdx], wet=(typeof WET!=='undefined')?WET.v:0;
+    /* (1) gutter stream — downpour tier (storm) only, pack §1.5 */
+    if(gStream){
+      var on=(W.rain&&W.id==='storm');
+      var tgt=on?0.55:0, mat=gStream.material;
+      mat.opacity+=(tgt-mat.opacity)*Math.min(1,dt*3);
+      if(on)gTex.offset.y-=dt*1.15;
+      gRunoff.material.opacity+=(((on)?0.38:0)-gRunoff.material.opacity)*Math.min(1,dt*2);
+      gStream.visible=mat.opacity>0.02; gRunoff.visible=gRunoff.material.opacity>0.02;
+      POLISH.gutter.active=gStream.visible; POLISH.gutter.op=+mat.opacity.toFixed(2);
+    }
+    /* (2) wall streaks — front ∝ WET, top-down growth / bottom-up dry */
+    var front=clamp01((wet-0.15)/0.7);
+    if(Math.abs(front-POLISH.wall.front)>0.005||front===0){
+      wallMat.opacity=0.32*front;
+      for(var wi=0;wi<wallMeshes.length;wi++){ wallMeshes[wi].scale.y=Math.max(0.02,front); wallMeshes[wi].visible=front>0.02; }
+      POLISH.wall.front=+front.toFixed(3);
+    }
+    /* (3a) lamp lobes — W > 0.55, lamps lit, nearest 10, aimed at camera */
+    rankAcc+=dt;
+    var lampLvl=(window.__NIGHT&&typeof window.__NIGHT.lamp==='number')?window.__NIGHT.lamp:0;
+    var lampGate=(wet>0.55&&lampLvl>0.05);
+    if(rankAcc>0.4){ rankAcc=0;
+      var cp=camera.position;
+      lampStreaks.forEach(function(ls){ ls.d=(ls.x-cp.x)*(ls.x-cp.x)+(ls.z-cp.z)*(ls.z-cp.z); });
+      var sorted=lampStreaks.slice().sort(function(a,b){return a.d-b.d;});
+      lampStreaks.forEach(function(ls){ ls.hot=false; });
+      for(var li=0;li<Math.min(10,sorted.length);li++)sorted[li].hot=true;
+    }
+    var lampBase=lampGate?0.20*clamp01((wet-0.55)/0.45)*lampLvl:0, lit=0;
+    lampStreaks.forEach(function(ls){
+      var tgt=(lampGate&&ls.hot)?lampBase:0;
+      ls.op+=(tgt-ls.op)*Math.min(1,dt*6);
+      ls.m.material.opacity=ls.op; ls.m.visible=ls.op>0.01;
+      if(ls.m.visible){ aimZ(ls.m,camera.position.x-ls.x,camera.position.z-ls.z); lit++; }
+    });
+    POLISH.lamps.lit=lit;
+    /* (3b) car streaks — W > 0.4, engine on; stronger with speed */
+    var cOn=false;
+    if(typeof curCar!=='undefined'&&curCar&&curCar.engine&&wet>0.4){
+      var spd=Math.abs(curCar.speed||0);
+      if(spd>0.2){
+        cOn=true;
+        var k=clamp01((wet-0.4)/0.6), fx=Math.sin(curCar.ang), fz=Math.cos(curCar.ang);
+        var cy=demHeight(curCar.x,curCar.z)+0.07;
+        carGold.position.set(curCar.x+fx*2.1,cy,curCar.z+fz*2.1); aimZ(carGold,fx,fz);
+        carRed.position.set(curCar.x-fx*2.1,cy,curCar.z-fz*2.1); aimZ(carRed,-fx,-fz);
+        carGold.material.opacity=0.17*k*(0.4+0.6*Math.min(1,spd/7));
+        carRed.material.opacity=0.15*k*Math.min(1,spd/7);
+      }
+    }
+    carGold.visible=cOn&&carGold.material.opacity>0.01;
+    carRed.visible=cOn&&carRed.material.opacity>0.01;
+    POLISH.carStreaks.on=carGold.visible||carRed.visible;
+    /* (4) mist gate — fog front, or post-rain morning (wet ground, no rain) */
+    var gate=(W.foggy||(wet>0.45&&!W.rain&&clockMin>=300&&clockMin<660))?1:0;
+    POLISH.mist.gate=gate;
+    var mTgt=gate?0.15:0;
+    mistMatShared.opacity+=(mTgt-mistMatShared.opacity)*Math.min(1,dt*0.5);
+    POLISH.mist.op=+mistMatShared.opacity.toFixed(3);
+    /* (6) AC hum — nearest unit, 4 Hz, distance falloff (AudioDept owns the voice) */
+    acAcc+=dt;
+    if(acAcc>0.25){ acAcc=0;
+      var px=(typeof curCar!=='undefined'&&curCar)?curCar.x:P.x;
+      var pz=(typeof curCar!=='undefined'&&curCar)?curCar.z:P.z;
+      var best=1e9, acs=window.__KIT_AC||[];
+      for(var ai=0;ai<acs.length;ai++){ var adx=acs[ai].x-px, adz=acs[ai].z-pz, ad=adx*adx+adz*adz; if(ad<best)best=ad; }
+      best=Math.sqrt(best);
+      POLISH.ac.d=+best.toFixed(1);
+      POLISH.ac.g=(best<15)?+(0.55*(1-best/15)).toFixed(3):0;
+      if(window.AudioDept&&AudioDept.acHum)AudioDept.acHum(POLISH.ac.g);
+    }
+    /* (5) NPC footsteps — walker displacement cadence, culled at 25 m */
+    if(typeof npcs!=='undefined'){
+      var lx=(typeof curCar!=='undefined'&&curCar)?curCar.x:P.x;
+      var lz=(typeof curCar!=='undefined'&&curCar)?curCar.z:P.z;
+      for(var ni=0;ni<npcs.length;ni++){ var n=npcs[ni];
+        if(n.beh!=='walk'||!n.g||!n.g.visible)continue;
+        if(n._psx===undefined){ n._psx=n.curX; n._psz=n.curZ; n._pacc=0; continue; }
+        var mvx=n.curX-n._psx, mvz=n.curZ-n._psz, mv=Math.hypot(mvx,mvz);
+        n._psx=n.curX; n._psz=n.curZ;
+        if(mv>3){ n._pacc=0; continue; }
+        n._pacc+=mv;
+        if(n._pacc>=1.4){ n._pacc=0;
+          var dp=Math.hypot(n.curX-lx,n.curZ-lz);
+          if(dp<=25&&window.AudioDept){
+            var g2=0.26*Math.pow(1-dp/25,1.3);
+            if(AudioDept.event('npcStep',{surface:surfFor(n.curX,n.curZ),gain:g2}))POLISH.npcSteps++;
+          }
+        }
+      }
+    }
+  }
+  POLISH.step=function(sec){ var n=Math.max(1,Math.round(sec/0.05)); for(var i=0;i<n;i++)polishTick(0.05); return POLISH; };
+  POLISH.tick=polishTick;
+  var _lifeTickPolish=lifeTick;
+  lifeTick=function(dt){ _lifeTickPolish(dt); polishTick(dt); };
+})();
+window.__POLISH=POLISH;
 
 window.__GPS=function(){return {active:GPS.active,pts:GPS.pts.length,dist:Math.round(GPS.dist),target:GPS.target,graphNodes:GPS_GRAPH?GPS_GRAPH.nodes.length:0};};
 window.__MISSION1=function(){return mission&&mission.tpl==='lineup'?mission.stage:(SAVE.lineupDone?'done':null);};
