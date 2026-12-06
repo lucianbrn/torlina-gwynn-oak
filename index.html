@@ -5109,17 +5109,112 @@ function attachNPCModel(n,template,cfg){
   n.g.children.forEach(function(ch){if(ch!==w&&ch!==n.marker)ch.visible=false;});
   return true;
 }
-Object.keys(NPC_MODEL_MAP).forEach(function(nm){
-  var cfg=NPC_MODEL_MAP[nm];
-  var n=npcs.find(function(x){return x.name===nm;});
-  if(!n)return;
-  queueGLTF('assets/models/npcs/'+cfg.f+'.glb','NPC '+nm+' ('+cfg.f+')',function(gltf){
-    var ok=false;
-    try{ ok=attachNPCModel(n,gltf.scene,cfg); }catch(e){ modelLoadError('NPC '+nm,'assets/models/npcs/'+cfg.f+'.glb',e); }
-    if(ok){ window.__NPC_MODELS.placed.push(nm); console.log('TORLINA MODEL: NPC '+nm+' now uses the real '+cfg.f+' model'); }
-    else { window.__NPC_MODELS.failed.push(nm); console.error('TORLINA MODEL FAILED: NPC '+nm+' scene failed to attach — placeholder body remains visible'); }
-  });
+/* NPC GATE PASS (2026-12-06): the static-statue loader that used to run here is
+   SUPERSEDED — the Sketchfab statues in NPC_MODEL_MAP are unrigged (People Dept
+   rejected them as bodies) and are replaced below by the skinned dept-people
+   bodies driven by UAL clips. NPC_MODEL_MAP/attachNPCModel are kept defined
+   for reference only; nothing loads them any more. */
+/* ===== NPC GATE PASS — dept-people skinned bodies + UAL clips =====
+   Every named NPC (except Josiah — hero body is a custom route per PEOPLE-PACK
+   §4, no dept body exists) gets its render-verified dept-people body on the
+   Quaternius Universal Rig, driven by retargeted UAL clips (Idle / IdleTalk /
+   Walk / SittingIdle / SittingTalk / FixingKneeling for Larry's breakdown).
+   The kit rig stays in place, invisible: gate-2 articulation checks, pose
+   drivers, dialogue targeting and passenger logic keep working untouched —
+   the skinned body is what you see. Playback follows PEOPLE-PACK §1: keep
+   .quaternion tracks, rebase DEF-hips.position as a delta on the fitted bind
+   hips, drop other .position/.scale tracks; root.position is also dropped
+   because the game (npcTick) owns NPC position. */
+window.__NPC_BODIES={attached:{},failed:[]};
+var NPC_BODY_MAP={'Denise':'denise','Marquis':'marquis','Tee':'tee','Mr. Freeman':'mr_freeman','Ms. Pearl':'ms_pearl','Andre':'andre','Keisha':'keisha','Rob':'rob','Dee':'dee','Ms. Carter':'ms_carter','Jasmine':'jasmine','Chris':'chris','Lil Tone':'lil_tone','Grace':'grace','Unc':'unc_provisional','Larry':'larry_provisional'};
+var NPC_CLIP_FILES={idle:'ual_Idle_Loop',talk:'ual_Idle_Talking_Loop',walk:'ual_Walk_Loop',sit:'ual_Sitting_Idle_Loop',sittalk:'ual_Sitting_Talking_Loop',kneel:'ual_Fixing_Kneeling'};
+var NPC_CLIP_SRC={};
+Object.keys(NPC_CLIP_FILES).forEach(function(k){
+  /* Clips load through a bare loader, NOT queueGLTF: the model queue rejects
+     any decoded scene with zero renderable meshes, and animation-only GLBs
+     have no meshes by design (dept-animations repack). */
+  var url='assets/models/people/clips/'+NPC_CLIP_FILES[k]+'.glb';
+  try{
+    createModelLoader('NPC clip '+k).load(url,function(gltf){
+      if(gltf.animations&&gltf.animations.length)NPC_CLIP_SRC[k]=gltf.animations[0];
+      else modelLoadError('NPC clip '+k,url,'no animation in clip file');
+    },undefined,function(e){ modelLoadError('NPC clip '+k,url,e); });
+  }catch(e){ modelLoadError('NPC clip '+k,url,e); }
 });
+window.__NPC_BODIES.clipCount=function(){return Object.keys(NPC_CLIP_SRC).length;};
+function npcRetarget(clip,hipsBone){
+  var fitted=hipsBone.position, tracks=[];
+  clip.tracks.forEach(function(tr){
+    if(/\.quaternion$/.test(tr.name)){tracks.push(tr.clone()); return;}
+    if(tr.name==='DEF-hips.position'){
+      var v=tr.values, nv=new Float32Array(v.length);
+      for(var i=0;i<v.length;i+=3){nv[i]=fitted.x+(v[i]-v[0]); nv[i+1]=fitted.y+(v[i+1]-v[1]); nv[i+2]=fitted.z+(v[i+2]-v[2]);}
+      var nt=tr.clone(); nt.values=nv; tracks.push(nt); return;
+    }
+  });
+  return new THREE.AnimationClip(clip.name||'clip',clip.duration,tracks);
+}
+function attachNPCBody(n,file){
+  queueGLTF('assets/models/people/'+file+'.glb','NPC body '+n.name,function(gltf){
+    try{
+      var root=gltf.scene, hips=null;
+      root.traverse(function(o){ if(o.isMesh){o.castShadow=true; o.frustumCulled=false;} if(o.isBone&&o.name==='DEF-hips')hips=o; });
+      if(!hips)throw new Error('DEF-hips bone not found in '+file);
+      var wrap=new THREE.Group(); wrap.name='npcBody';
+      wrap.add(root); n.g.add(wrap);
+      n.bodyWrap=wrap; n.bodyHips=hips;
+      n.mixer=new THREE.AnimationMixer(root);
+      n.actions={}; n.curAction=null; n.curClipKey=null;
+      n.g.children.forEach(function(ch){ if(ch!==wrap&&ch!==n.marker)ch.visible=false; });
+      window.__NPC_BODIES.attached[n.name]=file;
+      console.log('TORLINA NPC GATE: '+n.name+' now uses dept-people body '+file+'.glb');
+    }catch(e){ window.__NPC_BODIES.failed.push(n.name); modelLoadError('NPC body '+n.name,'assets/models/people/'+file+'.glb',e); }
+  });
+}
+Object.keys(NPC_BODY_MAP).forEach(function(nm){
+  var n=npcs.find(function(x){return x.name===nm;});
+  if(n)attachNPCBody(n,NPC_BODY_MAP[nm]);
+});
+function npcClipKey(n){
+  if(n.passenger)return 'sit';
+  if(n.larry&&typeof breakdown!=='undefined'&&breakdown&&(breakdown.stage==='coming'||breakdown.stage==='jump'||breakdown.stage==='key'))return 'kneel';
+  if(n.beh==='walk')return 'walk';
+  if(n.beh==='sit')return (talkNpc===n)?'sittalk':'sit';
+  if(talkNpc===n||n.partner!==undefined)return 'talk';
+  return 'idle';
+}
+function npcBodyTick(dt){
+  for(var i=0;i<npcs.length;i++){ var n=npcs[i];
+    if(!n.mixer)continue;
+    var key=npcClipKey(n);
+    if(key!==n.curClipKey){
+      var src=NPC_CLIP_SRC[key];
+      if(src){
+        if(!n.actions[key])n.actions[key]=n.mixer.clipAction(npcRetarget(src,n.bodyHips));
+        var a=n.actions[key];
+        a.reset(); a.setLoop(THREE.LoopRepeat,Infinity); a.fadeIn(0.25); a.play();
+        if(n.curAction&&n.curAction!==a)n.curAction.fadeOut(0.25);
+        n.curAction=a; n.curClipKey=key;
+      }
+    }
+    if(n.bodyWrap)n.bodyWrap.position.y=n.passenger?-0.33:(n.beh==='sit'?-0.45:0);
+    n.mixer.update(dt);
+  }
+}
+var _npcTickGate=npcTick;
+npcTick=function(dt,t){ _npcTickGate(dt,t); npcBodyTick(dt); };
+window.__NPC_BODIES.state=function(){
+  return npcs.map(function(n){
+    var rigHidden=true, skinned=0;
+    n.g.children.forEach(function(ch){ if(ch!==n.bodyWrap&&ch!==n.marker&&ch.visible)rigHidden=false; });
+    if(n.bodyWrap)n.bodyWrap.traverse(function(o){ if(o.isSkinnedMesh)skinned++; });
+    return {name:n.name, body:window.__NPC_BODIES.attached[n.name]||null, rigHidden:rigHidden,
+      skinnedMeshes:skinned, groupVisible:n.g.visible, clip:n.curClipKey||null,
+      playing:!!(n.curAction&&n.curAction.isRunning()), atime:n.curAction?+n.curAction.time.toFixed(2):null,
+      x:+n.curX.toFixed(1), z:+n.curZ.toFixed(1)};
+  });
+};
+
 /* ===== LOADING PASS (Lucian 2026-12-05 21:07) — the cloud-zoom load-in is
    REPLACED by a vignette of locked-off close-ups on small living details,
    hard cuts only, ending on gameplay at 46. Also: camera collision against
