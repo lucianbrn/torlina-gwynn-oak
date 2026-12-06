@@ -33,6 +33,8 @@ button{min-height:40px;cursor:pointer}
 #locLine{position:absolute;right:14px;bottom:188px;font-size:15px;font-weight:600;color:#fff;text-align:right;text-shadow:0 1px 4px #000,0 0 14px rgba(0,0,0,.5);opacity:0;transition:opacity .5s;pointer-events:none}
 #locLine.show{opacity:1}
 #locLine.script{font-family:var(--f-script);font-size:30px;font-weight:400;letter-spacing:.01em}
+#locLine.big{font-size:34px;font-weight:600;letter-spacing:.01em;line-height:1.12}
+#locLine.big .locSub{display:block;font-size:12px;font-weight:600;letter-spacing:.38em;margin-top:5px;text-transform:uppercase}
 /* PAUSE = GTA IV exactly (bible §3): solid black, tab row across the top with the selected
    tab in YELLOW, white line-art map on black, status line bottom-left "WED / 04:32 / $0",
    footer hints bottom-right. Everything that isn't gameplay lives here. */
@@ -382,7 +384,7 @@ body.tsz-l #dlgText{font-size:19px} body.tsz-l #subLine{font-size:18px} body.tsz
     <button id="btnNewGame">New Game</button>
   </div>
   <p style="color:#8a8a8a;font-size:11.5px;line-height:1.55;margin-top:10px">Saving is real: passing a mission autosaves, sleeping at 46 saves, and Save Game stores the moment in this browser (localStorage, key gwynn-oak-save-v1). Continue / Load Game on the menu read the same slot.</p>
-  <p style="color:#8a8a8a;font-size:11.5px;line-height:1.55;margin-top:14px">Credits — 2015 Chevrolet Camaro model by OUTPISTON, used under CC BY-NC-SA; the in-game car is Camaro (Lucian's), with gloss-black paint and its badges kept. 1994 Lexus LS400 optimized model via the Sketchfab pool. Torlina Court, its residents and 46's interiors are drawn from life and from Lucian's own sketches of the house.</p></div>
+  <p style="color:#8a8a8a;font-size:11.5px;line-height:1.55;margin-top:14px">Credits — 2015 Chevrolet Camaro model by OUTPISTON, used under CC BY-NC-SA; the in-game car is Camaro (Lucian's), with gloss-black paint and its badges kept. 1994 Lexus LS400 optimized model via the Sketchfab pool. The dumpster cat is "Cat option B" by Polyfork (polyfork.dev), used under CC BY 4.0, recoloured in-house. Torlina Court, its residents and 46's interiors are drawn from life and from Lucian's own sketches of the house.</p></div>
   <div id="pauseFoot"><span id="pauseStatus">TUE / 06:35 / $247</span><span id="pauseHints">P / Esc — Resume</span></div>
 </div>
 
@@ -1267,7 +1269,7 @@ buildWindowBatches();
    the south row (z=79), the SW court, the church band, the SE row.
    Registry: window.__STALLS = [{x,z,fx,fz,ang}] — ang is the car rotation.y for
    a car parked facing (fx,fz). === */
-(function(){var stallMat=new THREE.MeshBasicMaterial({color:0xd8d8d0});
+(function(){var stallMat=new THREE.MeshBasicMaterial({color:0xc9c9be,vertexColors:true}); /* Lucian 2026-12-06: stall paint FADED + unevenly worn (per-segment wear colours below) */
  window.__STALLS=[];
  function reg(x,z,fx,fz){var L=Math.hypot(fx,fz); window.__STALLS.push({x:x,z:z,fx:fx/L,fz:fz/L,ang:Math.atan2(fx,fz)});}
  function row(x0,z0,x1,z1,n,fx,fz,skip){for(var i=0;i<n;i++){var t=n===1?0.5:i/(n-1),x=x0+(x1-x0)*t,z=z0+(z1-z0)*t; if(skip&&skip(x,z))continue; reg(x,z,fx,fz);}}
@@ -1284,20 +1286,56 @@ buildWindowBatches();
  row(-86,51,-54,35,17,0.447,0.894);
  row(-83,59,-52,43,17,-0.447,-0.894);
  row(-88,66,-56,52,16,0.12,-0.99);
- var pos=[],idx=[];
- function quad(cx,cz,fx,fz,t0,t1,hw){var px=-fz,pz=fx;
+ var pos=[],idx=[],colA=[];
+ function wearHash(n){var h=Math.sin(n*127.1+311.7)*43758.5453; return h-Math.floor(h);}
+ function quad(cx,cz,fx,fz,t0,t1,hw,wear){var px=-fz,pz=fx;
    var ax=cx+fx*t0+px*hw,az=cz+fz*t0+pz*hw,bx=cx+fx*t0-px*hw,bz=cz+fz*t0-pz*hw;
    var ex=cx+fx*t1-px*hw,ez=cz+fz*t1-pz*hw,dx2=cx+fx*t1+px*hw,dz2=cz+fz*t1+pz*hw;
    var base=pos.length/3;
    pos.push(ax,demHeight(ax,az)+0.045,az, bx,demHeight(bx,bz)+0.045,bz, ex,demHeight(ex,ez)+0.045,ez, dx2,demHeight(dx2,dz2)+0.045,dz2);
+   for(var cq=0;cq<4;cq++)colA.push(wear,wear,wear);
    idx.push(base,base+2,base+1, base,base+3,base+2);}
- window.__STALLS.forEach(function(st){var px=-st.fz,pz=st.fx;
-   [-0.95,0.95].forEach(function(off){var cx=st.x+px*off,cz=st.z+pz*off;
-     for(var s3=0;s3<3;s3++){var t0=-1.95+s3*1.3; quad(cx,cz,st.fx,st.fz,t0,t0+1.24,0.07);}});});
- var sg=new THREE.BufferGeometry(); sg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); sg.setIndex(idx);
+ window.__STALLS.forEach(function(st,si){var px=-st.fz,pz=st.fx;
+   [-0.95,0.95].forEach(function(off,oi){var cx=st.x+px*off,cz=st.z+pz*off;
+     for(var s3=0;s3<3;s3++){var wh=wearHash(si*17.3+oi*7.1+s3*3.7);
+       if(wh<0.07)continue; /* paint worn clean away on ~7% of segments */
+       var wear=wh<0.19?0.22:0.38+0.55*wearHash(si*3.9+oi+s3*11.3); /* ~12% heavily worn, the rest unevenly faded */
+       var t0=-1.95+s3*1.3; quad(cx,cz,st.fx,st.fz,t0,t0+1.24,0.07,wear);}});});
+ var sg=new THREE.BufferGeometry(); sg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); sg.setAttribute('color',new THREE.Float32BufferAttribute(colA,3)); sg.setIndex(idx);
  var sm2=new THREE.Mesh(sg,stallMat); sm2.renderOrder=1; world.add(sm2);
  window.__STALLCOUNT=window.__STALLS.length;
 })();
+/* ===== ASPHALT MASK (Lucian 2026-12-06 04:54: NO grass/mud scatter on asphalt) =====
+   Authoritative asphalt shapes — the same geometry the world is built from:
+   road ribbons, the bulb disc, both lots, the Mount Vernon band, the pool deck,
+   and every verified stall (capsule along its facing). Scatter systems (grass
+   blades, legacy tufts, mud decals) must test asphaltAt() and stay off. The
+   dumpster grass RING is exempt by caller: it is the island's planted lawn. */
+var STALL_CELLS={};
+(function(){(window.__STALLS||[]).forEach(function(st){
+  var x0=st.x-st.fx*2.1, z0=st.z-st.fz*2.1, x1=st.x+st.fx*2.1, z1=st.z+st.fz*2.1;
+  var cx0=Math.floor(Math.min(x0,x1)/8)-1, cx1=Math.floor(Math.max(x0,x1)/8)+1;
+  var cz0=Math.floor(Math.min(z0,z1)/8)-1, cz1=Math.floor(Math.max(z0,z1)/8)+1;
+  for(var cx=cx0;cx<=cx1;cx++)for(var cz=cz0;cz<=cz1;cz++){var k=cx+','+cz; (STALL_CELLS[k]=STALL_CELLS[k]||[]).push(st);}
+});})();
+function asphaltAt(x,z){
+  if(Math.abs(x-ROAD_DATA.pool.x)<12.2&&Math.abs(z-ROAD_DATA.pool.z)<15.9)return true;
+  if(pathDistance(x,z,ROAD_DATA.torlina)<3.7||pathDistance(x,z,ROAD_DATA.lafontaine)<3.7)return true;
+  if(window.__NORTH_ROAD&&pathDistance(x,z,window.__NORTH_ROAD)<3.7)return true;
+  if(Math.abs(x-ROAD_DATA.westLot.x)<ROAD_DATA.westLot.w/2+0.4&&Math.abs(z-ROAD_DATA.westLot.z)<ROAD_DATA.westLot.d/2+0.4)return true;
+  if(x>43.6&&x<70.4&&z>-80.4&&z<64.4)return true;
+  if(Math.hypot(x-ROAD_DATA.bulb.x,z-ROAD_DATA.bulb.z)<17.0)return true;
+  if(z>-104.2&&z<-95.8&&x>-32&&x<66)return true;
+  var arr=STALL_CELLS[Math.floor(x/8)+','+Math.floor(z/8)]; if(!arr)return false;
+  for(var i=0;i<arr.length;i++){var st=arr[i];
+    var ax=st.x-st.fx*2.1, az=st.z-st.fz*2.1, bx=st.x+st.fx*2.1, bz=st.z+st.fz*2.1;
+    var abx=bx-ax, abz=bz-az, t=((x-ax)*abx+(z-az)*abz)/((abx*abx+abz*abz)||1); t=Math.max(0,Math.min(1,t));
+    var dx=x-(ax+abx*t), dz=z-(az+abz*t);
+    if(dx*dx+dz*dz<1.44)return true;
+  }
+  return false;
+}
+window.__asphaltAt=asphaltAt;
 /* Leasing office — courtyard north-west, facing the north leg */
 var office=box(14,4.2,8,new THREE.MeshStandardMaterial({color:0xd8d2c2,roughness:0.8}),-24,2.1,-57); addCollider(-24,-57,14,8);
 /* removed 2026-12-05 per Lucian: invented signage — no such sign exists at the real complex */
@@ -1373,7 +1411,7 @@ window.__PROPCOUNT={sat:0,osm:0,kit:0,rule:0};
     var tuftGeo=new THREE.ConeGeometry(0.09,0.34,5); var tuftMat=new THREE.MeshStandardMaterial({color:0x4e6a30,roughness:1});
     var tm=new THREE.InstancedMesh(tuftGeo,tuftMat,350); var td=new THREE.Object3D(); var ts=1234;
     function trnd(){ts=(ts*16807)%2147483647; return ts/2147483647;}
-    for(var ti=0;ti<350;ti++){var tx2=(trnd()-0.5)*210, tz2=(trnd()-0.5)*230; if(Math.abs(tx2+52)<8||Math.abs(tx2-57)<10||Math.abs(tz2+72)<8||Math.abs(tz2-72)<8){tx2+=14;} td.position.set(tx2,demHeight(tx2,tz2)+0.17,tz2); td.rotation.set((trnd()-0.5)*0.3,trnd()*3,(trnd()-0.5)*0.3); var sc3=0.7+trnd()*0.9; td.scale.set(sc3,sc3,sc3); td.updateMatrix(); tm.setMatrixAt(ti,td.matrix);}
+    for(var ti=0;ti<350;ti++){var tx2=(trnd()-0.5)*210, tz2=(trnd()-0.5)*230; if(Math.abs(tx2+52)<8||Math.abs(tx2-57)<10||Math.abs(tz2+72)<8||Math.abs(tz2-72)<8){tx2+=14;} if(asphaltAt(tx2,tz2)){ti--;continue;} td.position.set(tx2,demHeight(tx2,tz2)+0.17,tz2); td.rotation.set((trnd()-0.5)*0.3,trnd()*3,(trnd()-0.5)*0.3); var sc3=0.7+trnd()*0.9; td.scale.set(sc3,sc3,sc3); td.updateMatrix(); tm.setMatrixAt(ti,td.matrix);}
     world.add(tm); tally('rule',350);
   }catch(e){ /* instancing unavailable: props above still ship */ }
   // [sat] courtyard dressing: benches, picnic tables, bike rack, trash cans, pool loungers + umbrellas
@@ -2208,6 +2246,7 @@ var VEG_MUD=[];
   }
   VEG_MUD.push([12.5,3.2,2.1],[10.8,8.6,1.7],[6,-29,2.0],[13.5,10.5,1.9],[-2,-24,1.6]);
   for(var mi=VEG_MUD.length-1;mi>=0;mi--){if(vegCorridor46(VEG_MUD[mi][0],VEG_MUD[mi][1]))VEG_MUD.splice(mi,1);} /* front-of-46 stepped corridor stays clear (Lucian 22:26) */
+  for(var mi3=VEG_MUD.length-1;mi3>=0;mi3--){if(asphaltAt(VEG_MUD[mi3][0],VEG_MUD[mi3][1]))VEG_MUD.splice(mi3,1);} /* Lucian 2026-12-06: no mud decals on asphalt either */
   var mudMat=new THREE.MeshStandardMaterial({color:0x4a3823,roughness:1});
   var geos=[];
   for(var m=0;m<VEG_MUD.length;m++){
@@ -2275,6 +2314,7 @@ function vegMudNear(x,z,f){
     tryN++;
     var x=-98+rnd()*206, z=-148+rnd()*236;
     if(surfaceAt(x,z)!=='grass'&&!vegGrassRing(x,z))continue;
+    if(asphaltAt(x,z)&&!vegGrassRing(x,z))continue; /* Lucian 2026-12-06: no blades on asphalt (stalls/aprons the classifier misses) */
     if(inFootprint(x,z,0.25))continue;
     if(vegFrontBand(x,z))continue;
     if(inForest(x,z))continue;
@@ -2943,11 +2983,11 @@ function startSceneWarmup(){
   return window.__warmPromise;
 }
 function warmupReady(){return window.__warmed||window.__warmStatus==='skipped-software'||window.__warmStatus==='skipped-unsupported'||window.__warmStatus==='failed';}
-function finishLoad(){if(loadTimer){clearInterval(loadTimer);loadTimer=null;} STARTUP_METRICS.gameplayReadyMs=STARTUP_METRICS.gameLoadStartedAt===null?null:+(performance.now()-STARTUP_METRICS.gameLoadStartedAt).toFixed(1); $('boot').style.display='none'; $('loading').classList.remove('on'); flashMoney(); locPopup('Torlina Ct, Gwynn Oak');
+function finishLoad(){if(loadTimer){clearInterval(loadTimer);loadTimer=null;} STARTUP_METRICS.gameplayReadyMs=STARTUP_METRICS.gameLoadStartedAt===null?null:+(performance.now()-STARTUP_METRICS.gameLoadStartedAt).toFixed(1); $('boot').style.display='none'; $('loading').classList.remove('on'); flashMoney();
   if(pendingCarRestore){pendingCarRestore=false; applySavedCarVisuals();}
-  if(entryMode==='continue'||entryMode==='load'){startZoom();}
-  else if(entryMode==='new'){if(!SAVE.carId){openCarSelect();} else startZoom();}
-  else {$('hud').classList.add('on'); if(!SAVE.carId){openCarSelect();} else {csActive=true; csT=0; $('cutscene').style.display='block';}}
+  if(entryMode==='continue'||entryMode==='load'){startVignette();}
+  else if(entryMode==='new'){if(!SAVE.carId){openCarSelect();} else startVignette();}
+  else {$('hud').classList.add('on'); locPopup('Torlina Ct, Gwynn Oak'); if(!SAVE.carId){openCarSelect();} else {csActive=true; csT=0; $('cutscene').style.display='block';}}
   if(perfGpuHud)perfGpuHud.textContent='GPU '+(SOFTWARE_GL?'software':'hardware')+' · '+window.__GPU_RENDERER+'\nSHADER SUBMIT max '+STARTUP_METRICS.warmupMaxSyncMs.toFixed(1)+' ms · '+STARTUP_METRICS.warmupPasses+' chunks · >50 ms calls '+STARTUP_METRICS.warmupLongCalls; console.info('TORLINA STARTUP: '+JSON.stringify({warmStatus:window.__warmStatus,warmupMs:STARTUP_METRICS.warmupMs,warmupMaxSyncMs:STARTUP_METRICS.warmupMaxSyncMs,warmupLongCalls:STARTUP_METRICS.warmupLongCalls,warmupPasses:STARTUP_METRICS.warmupPasses,gameplayReadyMs:STARTUP_METRICS.gameplayReadyMs}));}
 /* Loading cycles across the actual site landmarks and waits for the local scene/model queue. */
 function startLoad(){
@@ -3048,13 +3088,13 @@ if(SETTINGS.textSize==='small')document.body.classList.add('tsz-s'); if(SETTINGS
    playthrough only — BOOT_STORE.introSeen persists the fact. */
 var csThen=null, introJustPlayed=false;
 function playColdOpen(cb){BOOT_STORE.introSeen=true; introJustPlayed=true; persistBootStore(); csThen=cb; csActive=true; csT=0; $('cutscene').style.display='block';}
-var CREDIT_LINES=['TORLINA','A fan-made tribute to one court — Torlina Court, Gwynn Oak, Maryland','2015 Chevrolet Camaro model by OUTPISTON — CC BY-NC-SA · 1994 Lexus LS400 via the Sketchfab pool','The court, its residents and 46\'s rooms are drawn from life — and from Lucian\'s own sketches of the house'];
+var CREDIT_LINES=['TORLINA','A fan-made tribute to one court — Torlina Court, Gwynn Oak, Maryland','2015 Chevrolet Camaro model by OUTPISTON — CC BY-NC-SA · 1994 Lexus LS400 via the Sketchfab pool · Cat option B by Polyfork — CC BY 4.0','The court, its residents and 46\'s rooms are drawn from life — and from Lucian\'s own sketches of the house'];
 var CREDIT_PANELS=['assets/panel-night-court.webp','assets/panel-josiah-night.webp','assets/panel-pool-night.webp','assets/panel-parking-night.webp'];
 function showCredits(cb){var roll=$('creditsRoll'), img=$('creditsImg'), txt=$('creditsText'); roll.classList.add('on'); var i=0;
   function step(){if(i<CREDIT_PANELS.length){img.src=CREDIT_PANELS[i]; txt.textContent=CREDIT_LINES[i]; txt.classList.remove('fade'); void txt.offsetWidth; txt.classList.add('fade'); i++; roll._t=setTimeout(step,2400);} else {roll.classList.remove('on'); roll.onclick=null; cb();}}
   roll.onclick=function(){clearTimeout(roll._t); roll.classList.remove('on'); roll.onclick=null; cb();};
   step();}
-function afterCarPick(){if(restoringCar)return; if(entryMode==='new'){if(!BOOT_STORE.introSeen){playColdOpen(function(){showCredits(function(){startZoom();});});} else startZoom();} else {csActive=true; csT=0; $('cutscene').style.display='block';}}
+function afterCarPick(){if(restoringCar)return; if(entryMode==='new'){if(!BOOT_STORE.introSeen){playColdOpen(function(){showCredits(function(){startVignette();});});} else startVignette();} else {csActive=true; csT=0; $('cutscene').style.display='block';}}
 /* ---------- THE CLOUD-ZOOM LOAD-IN (spec §6) — apex 500 m over the complex, cloud
    layer ~380 m as the load mask, three STEPPED snap descents with holds
    (500→180, 180→60, 60→12), then a 0.8 s tilt-settle into the gameplay camera.
@@ -3104,7 +3144,10 @@ window.__BOOT={stage:function(){var s=document.querySelector('.bootStage.on'); i
   skipVideo:function(){skipIntroVideo();},
   zoom:function(){return {active:zoomActive,t:+zoomT.toFixed(2),alt:+camera.position.y.toFixed(1)};},
   pose:function(tt){return zoomPose(tt);},
-  zoomAt:function(sec){if(!zoomActive)startZoom(); zoomT=sec; zoomTick(0); return {t:zoomT,alt:+camera.position.y.toFixed(1),active:zoomActive};},
+  zoomAt:function(sec){if(vigActive){if(sec>=60)endVignette(); return {t:+vigT.toFixed(2),alt:+camera.position.y.toFixed(1),active:vigActive,vig:true,shot:vigIdx};} if(!zoomActive)startZoom(); zoomT=sec; zoomTick(0); return {t:zoomT,alt:+camera.position.y.toFixed(1),active:zoomActive};},
+  vig:function(){return {active:vigActive,shot:vigIdx,t:+vigT.toFixed(2),shots:vigShots.map(function(s){return s.name;}),geom:vigShots.map(function(s){return {pos:[+s.pos.x.toFixed(2),+s.pos.y.toFixed(2),+s.pos.z.toFixed(2)],look:[+s.look.x.toFixed(2),+s.look.y.toFixed(2),+s.look.z.toFixed(2)]};})};},
+  vigShot:function(i){return vigGoto(i);},
+  vigSkip:function(){if(vigActive)endVignette(); return {active:vigActive};},
   saveExists:saveExists,
   entryMode:function(){return entryMode;}};
 $('btnPhones').onclick=function(){togglePhones();};
@@ -3388,7 +3431,7 @@ function frame(){
       SAVE.playSec=(SAVE.playSec||0)+dt;
       if(wantedSeen>0)wantedSeen-=dt; if(wanted>0&&wantedSeen<=0){searchR-=dt*2.2; if(searchR<8){wanted=0;searchR=60;toast('You lost them.');}}
       updatePeds(dt,t);
-      envTick(dt); mothTick(dt); wxTick(dt); vegTick(dt,t); npcTick(dt,t); misTick(dt); intTick(dt); selTick(dt,t);
+      envTick(dt); mothTick(dt); wxTick(dt); vegTick(dt,t); npcTick(dt,t); catTick(dt); misTick(dt); intTick(dt); selTick(dt,t);
       $('minimapWrap').style.opacity=(SETTINGS.minimap==='dynamic'&&!mission&&wanted===0&&!curCar)?0.32:1;
       /* IV death (bible §14): NO "WASTED" text — time slows, the picture drains to grey,
          then you wake at home minus a medical fee (10% of cash, capped $100). */
@@ -3400,6 +3443,7 @@ function frame(){
         $('csText').textContent=CS_LINES[Math.min(2,Math.floor(csT/3))];
         var ca=cp*Math.PI*1.2-0.6;
         camera.position.set(-4+Math.sin(ca)*24,4.5-cp*1.6,20+Math.cos(ca)*24);
+        camCollide(camera.position,0.5); // LOADING PASS: the sweep used to clip through the south row (Lucian's bug)
         camera.lookAt(19,2.5,14);
         if(csT>=9){csActive=false; $('cutscene').style.display='none'; if(csThen){var _ct2=csThen; csThen=null; _ct2();} else toast('Welcome home — 46 Torlina Ct ★. Walk to a car, press F.');}
         if(renderDue){lastRenderAt=wallNow;var csRenderStart=performance.now();renderer.render(scene,camera);drsTick(performance.now()-csRenderStart,renderIntervalMs);} return;
@@ -3407,6 +3451,10 @@ function frame(){
       if(zoomActive){
         zoomTick(dt);
         if(renderDue){lastRenderAt=wallNow;var zRenderStart=performance.now();renderer.render(scene,camera);drsTick(performance.now()-zRenderStart,renderIntervalMs);} return;
+      }
+      if(vigActive){
+        vigTick(dt);
+        if(renderDue){lastRenderAt=wallNow;var vRenderStart=performance.now();renderer.render(scene,camera);drsTick(performance.now()-vRenderStart,renderIntervalMs);} return;
       }
       /* --- SMOKE --- */
       if(smoking){smokeMeter=Math.min(100,smokeMeter+dt*3.2); puffT-=dt; if(puffT<=0){puffT=0.14; var hx,hy,hz; if(curCar){hx=player.position.x+Math.sin(curCar.ang)*0.22;hy=1.5;hz=player.position.z+Math.cos(curCar.ang)*0.22; if(curCar.windowDown){hx+=-Math.cos(curCar.ang)*0.3; hz+=Math.sin(curCar.ang)*0.3;}}else{hx=P.x+Math.sin(P.angle)*0.25;hy=P.y+1.62;hz=P.z+Math.cos(P.angle)*0.25;} puff(hx,hy,hz,false);} }
@@ -3867,7 +3915,7 @@ function modelStatus(r){if(!r.gltf)return 'KIT PREVIEW — MODEL ASSET NOT INCLU
    collider (validator anchor-corner test). The DEM stage pad stays built but never shown. */
 var SEL_CENTER={x:-84,z:92},SEL_RADIUS=11.6,SEL_FOV_H=55;
 (function(){var geo=new THREE.CircleGeometry(16,64);geo.rotateX(-Math.PI/2);var pos=geo.attributes.position;for(var i=0;i<pos.count;i++)pos.setY(i,demHeight(SEL_CENTER.x+pos.getX(i),SEL_CENTER.z+pos.getZ(i))+0.025);pos.needsUpdate=true;geo.computeVertexNormals();uvGround(geo,32,32,wornMat.userData.uvTile); var pad=new THREE.Mesh(geo,wornMat);pad.position.set(SEL_CENTER.x,0,SEL_CENTER.z);pad.receiveShadow=true;pad.name='car-selection asphalt stage';pad.visible=false;world.add(pad);selState.pad=pad;})();
-function positionSelectorCamera(index,immediate,dt){var carsR=MODEL_REGISTRY.filter(function(r){return r.kind==='car';}),cur=selState.proxies[index%carsR.length];if(!cur)return;var ca=selState.ang+index/carsR.length*Math.PI*2,hf=THREE.MathUtils.degToRad(SEL_FOV_H);camera.fov=THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(hf/2)/Math.max(0.25,camera.aspect)));camera.updateProjectionMatrix();var bb=new THREE.Box3().setFromObject(cur.g),sz=new THREE.Vector3();bb.getSize(sz);var span=Math.max(4.8,sz.x,sz.z),distance=Math.max(7,span/(2*Math.tan(hf/2)*0.58)),targetY=Math.max(1.05,sz.y*0.48),camTarget=new THREE.Vector3(cur.x+Math.sin(ca+2.4)*distance,targetY+distance*0.22,cur.z+Math.cos(ca+2.4)*distance);if(immediate)camera.position.copy(camTarget);else camera.position.lerp(camTarget,1-Math.exp(-3.8*Math.max(0.008,dt||0.016)));camera.lookAt(cur.x,targetY,cur.z);camera.updateMatrixWorld(true);var fit=true;for(var cx=0;cx<2;cx++)for(var cy=0;cy<2;cy++)for(var cz=0;cz<2;cz++){var v=new THREE.Vector3(cx?bb.max.x:bb.min.x,cy?bb.max.y:bb.min.y,cz?bb.max.z:bb.min.z).project(camera);if(!isFinite(v.x)||!isFinite(v.y)||v.x<-.95||v.x>.95||v.y<-.9||v.y>.9)fit=false;}window.__SELECT_FRAME={car:MODEL_REGISTRY[index%carsR.length].name,distance:+distance.toFixed(2),horizontalFov:SEL_FOV_H,frustumFit:fit};}
+function positionSelectorCamera(index,immediate,dt){var carsR=MODEL_REGISTRY.filter(function(r){return r.kind==='car';}),cur=selState.proxies[index%carsR.length];if(!cur)return;var ca=selState.ang+index/carsR.length*Math.PI*2,hf=THREE.MathUtils.degToRad(SEL_FOV_H);camera.fov=THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(hf/2)/Math.max(0.25,camera.aspect)));camera.updateProjectionMatrix();var bb=new THREE.Box3().setFromObject(cur.g),sz=new THREE.Vector3();bb.getSize(sz);var span=Math.max(4.8,sz.x,sz.z),distance=Math.max(7,span/(2*Math.tan(hf/2)*0.58)),targetY=Math.max(1.05,sz.y*0.48),camTarget=new THREE.Vector3(cur.x+Math.sin(ca+2.4)*distance,targetY+distance*0.22,cur.z+Math.cos(ca+2.4)*distance);if(immediate)camera.position.copy(camTarget);else camera.position.lerp(camTarget,1-Math.exp(-3.8*Math.max(0.008,dt||0.016)));camCollide(camera.position,0.45);camera.lookAt(cur.x,targetY,cur.z);camera.updateMatrixWorld(true);var fit=true;for(var cx=0;cx<2;cx++)for(var cy=0;cy<2;cy++)for(var cz=0;cz<2;cz++){var v=new THREE.Vector3(cx?bb.max.x:bb.min.x,cy?bb.max.y:bb.min.y,cz?bb.max.z:bb.min.z).project(camera);if(!isFinite(v.x)||!isFinite(v.y)||v.x<-.95||v.x>.95||v.y<-.9||v.y>.9)fit=false;}window.__SELECT_FRAME={car:MODEL_REGISTRY[index%carsR.length].name,distance:+distance.toFixed(2),horizontalFov:SEL_FOV_H,frustumFit:fit};}
 function refreshSelectorCarLODs(){if(!selState.on||!selState.proxies.length)return;var detailed=0,reduced=0;selState.proxies.forEach(function(c,i){var full=i===selState.idx;setCarLOD(c,full);if(full)detailed++;else reduced++;});window.__CAR_LOD_STATE={detailed:detailed,reduced:reduced,mode:'select',nearMeters:0};}
 function prepareCarSelect(){if(selState.stageReady)return;selState.stageReady=true;selState.hiddenCars=cars.filter(function(c){return !c.proxy;}).map(function(c){return{car:c,visible:c.g.visible};});selState.hiddenCars.forEach(function(s){s.car.g.visible=false;});var carsR=MODEL_REGISTRY.filter(function(r){return r.kind==='car';});carsR.forEach(function(r,i){var a=i/carsR.length*Math.PI*2,pc=makeCar(r.def,r.name,r.color,SEL_CENTER.x+Math.sin(a)*SEL_RADIUS,SEL_CENTER.z+Math.cos(a)*SEL_RADIUS,a+Math.PI/2);pc.proxy=true;pc.locked=true;selState.proxies.push(pc);});carsR.forEach(function(r,i){var t=carModelTemplate(r),p=selState.proxies[i];if(t&&p){if(attachGLB(p,t)){window.__CAR_MODEL_READY[r.id]=true;window.__CAR_MODEL_FAILED[r.id]=false;console.info('TORLINA MODEL: '+r.name+' attached to the showcase');}else{window.__CAR_MODEL_READY[r.id]=false;window.__CAR_MODEL_FAILED[r.id]=true;modelLoadError(r.name,r.gltf||r.glb,'showcase attachment failed; kit fallback is active');}}else if(r.gltf&&!window.__CAR_MODEL_FAILED[r.id]&&(!window.__MODEL_QUEUE_STATE||window.__MODEL_QUEUE_STATE.pending===0)){window.__CAR_MODEL_FAILED[r.id]=true;modelLoadError(r.name,r.gltf,'registered model was not available after the asset queue completed; kit fallback is active');}});var ci=carsR.findIndex(function(r){return r.id==='camaro-lucians';}),cp=selState.proxies[ci];if(cp){var black=cp.paint.color.getHex()===0x08090b&&cp.paint.roughness<=0.12&&cp.paint.metalness>=0.72;window.__CAMARO_FALLBACK_CHECK={name:cp.name,color:'0x'+cp.paint.color.getHex().toString(16).padStart(6,'0'),roughness:cp.paint.roughness,metalness:cp.paint.metalness,passes:black};if(!black)modelLoadError("Camaro (Lucian's)",'gloss-black kit fallback','fallback material did not meet the required black/gloss values');}positionSelectorCamera(selState.idx,true);}
 function openCarSelect(){
@@ -4038,7 +4086,9 @@ function poseLoiter(n,t){
   n.g.rotation.x=0.02;
 }
 function smokePose(n,t,dt){
-  var cyc=(t+n.phase*3)%4.6, up=cyc<1.5?Math.sin(Math.min(1,cyc/1.5)*Math.PI):0;
+  var cyc=(t+n.phase*3)%4.6;
+  if(window.__VIG_SMOKE&&n===window.__VIG_SMOKE.n)cyc=window.__VIG_SMOKE.cyc; // LOADING PASS: vignette joint shot scripts this one cycle
+  var up=cyc<1.5?Math.sin(Math.min(1,cyc/1.5)*Math.PI):0;
   if(up>0.03){n.armR.sh.rotation.x=-0.4-1.5*up; n.armR.el.rotation.x=-0.4-0.4*up; n.headG.rotation.x=-0.05*up;}
   if(n.emb)n.emb.material.color.setHex(Math.sin(t*20+n.phase)>0?0xff8a30:0xd83c08);
   n._puffT=(n._puffT||0)-dt; if(up>0.85&&n._puffT<=0){n._puffT=4.6; puff(n.curX+Math.sin(n.g.rotation.y)*0.3,1.55*(n.g.scale.y||1)+(n.beh==='sit'?0.3:0),n.curZ+Math.cos(n.g.rotation.y)*0.3,false);}
@@ -4284,6 +4334,10 @@ function syncMoney(){$('moneyLine').textContent='$'+SAVE.cash; money=SAVE.cash; 
    Vehicle names set in the script face — that face's ONLY job in the game. */
 var locT=null;
 function locPopup(txt,script){var el=$('locLine'); el.textContent=txt; el.className=script?'script show':'show'; clearTimeout(locT); locT=setTimeout(function(){el.classList.remove('show');},3800);}
+/* LOADING PASS: the GTA location card (OPENING-PACK §2.2) — IV's two-line
+   bottom-right treatment, white sans, NO Pricedown (logo font stays logo-only).
+   Line 1 the area, line 2 letterspaced street/city beneath; 4.5 s hold. */
+function locPopupBig(l1,l2){var el=$('locLine'); el.className='big show'; el.innerHTML=l1+'<span class="locSub">'+l2+'</span>'; clearTimeout(locT); locT=setTimeout(function(){el.classList.remove('show');},4500);}
 syncMoney();
 /* ===== STASH + SUPPLY LOOP (Unc's tip) ===== */
 var STASH={x:-76,z:-16};
@@ -4777,11 +4831,14 @@ function modelLoadError(label,url,err){var msg=label+' failed to load '+url+': '
 var MODEL_QUEUE=[],MODEL_ACTIVE=0,MODEL_PENDING=0,MODEL_CONCURRENCY=4;
 function modelQueueState(active){window.__MODEL_QUEUE_STATE={active:active||'',queued:MODEL_QUEUE.length,pending:MODEL_PENDING,failed:window.__MODEL_ERRORS.length,concurrent:MODEL_ACTIVE};}
 function finishModelJob(){MODEL_ACTIVE=Math.max(0,MODEL_ACTIVE-1); MODEL_PENDING=Math.max(0,MODEL_PENDING-1); modelQueueState(''); setTimeout(pumpModelQueue,30);}
-function pumpModelQueue(){while(MODEL_ACTIVE<MODEL_CONCURRENCY&&MODEL_QUEUE.length){MODEL_ACTIVE++; var job=MODEL_QUEUE.shift(); modelQueueState(job.url);
+function startModelJob(job){ /* job is a parameter = per-job binding. The old pump
+   closed over one shared `var job` for every job started in the same while pass,
+   so concurrent loads ran EACH OTHER'S done callbacks — the intermittent
+   "registered model was not available" failure (probe H/I/J, 2026-12-06). */
   try{var loader=createModelLoader(job.label); loader.load(job.url,function(g){try{if(!g||!g.scene)throw new Error('decoded asset has no glTF scene');var meshCount=0;g.scene.traverse(function(o){if(o.isMesh&&o.geometry)meshCount++;});if(!meshCount)throw new Error('decoded scene contains no renderable meshes');qualityModelTextures(g.scene);job.done(g);}catch(e){modelLoadError(job.label,job.url,e);}finishModelJob();},undefined,function(e){modelLoadError(job.label,job.url,e);finishModelJob();});}
   catch(e){modelLoadError(job.label,job.url,e);finishModelJob();}
- }
 }
+function pumpModelQueue(){while(MODEL_ACTIVE<MODEL_CONCURRENCY&&MODEL_QUEUE.length){MODEL_ACTIVE++; var job=MODEL_QUEUE.shift(); modelQueueState(job.url); startModelJob(job);}}
 function queueGLTF(url,label,done){MODEL_PENDING++; MODEL_QUEUE.push({url:url,label:label,done:done}); modelQueueState(MODEL_ACTIVE?'loading':''); pumpModelQueue();}
 function detachGLB(carObj){if(!carObj)return;if(carObj.glbVisual){if(carObj.g)carObj.g.remove(carObj.glbVisual);carObj.glbVisual=null;}if(carObj.bodyMesh)carObj.bodyMesh.visible=true;if(carObj.cabMesh)carObj.cabMesh.visible=true;if(carObj.hood)carObj.hood.visible=true;if(carObj.wheels)carObj.wheels.forEach(function(w){w.children.forEach(function(ch){ch.visible=true;});});}
 function attachGLB(carObj,template){
@@ -4950,6 +5007,356 @@ Object.keys(NPC_MODEL_MAP).forEach(function(nm){
     else { window.__NPC_MODELS.failed.push(nm); console.error('TORLINA MODEL FAILED: NPC '+nm+' scene failed to attach — placeholder body remains visible'); }
   });
 });
+/* ===== LOADING PASS (Lucian 2026-12-05 21:07) — the cloud-zoom load-in is
+   REPLACED by a vignette of locked-off close-ups on small living details,
+   hard cuts only, ending on gameplay at 46. Also: camera collision against
+   building volumes for every camera move left in the boot path (the cold-open
+   sweep and the car-select orbit — the load-in pan that clipped through
+   buildings was Lucian's 21:06 bug), the GTA location card at the settle,
+   and the dumpster cat as a world ambient (LIFE-PACK §3.2, enclosure loop;
+   full patrol/rain-shelter wiring defers to Weather & Life). ===== */
+
+/* ---------- camera collision: building volumes (rotated footprints from the
+   world data — the same volumes the buildings themselves occupy). A moving
+   camera is pushed out along the smallest penetration axis in the building's
+   local frame, and held off the ground. three-mesh-bvh is listed in the
+   outsourced-assets manifest but was never vendored into the repo, so this
+   runs on the game's own building volumes instead of an unshipped library. */
+var CAM_BOXES=null;
+function camBoxes(){
+  if(CAM_BOXES)return CAM_BOXES;
+  var bs=(window.__WORLD_DATA&&window.__WORLD_DATA.buildings)||[];
+  CAM_BOXES=bs.map(function(bd){return {x:bd.x,z:bd.z,hw:bd.L/2,hd:bd.W/2,c:Math.cos(bd.rotY),s:Math.sin(bd.rotY),roof:demHeight(bd.x,bd.z)+(bd.h||10.2)};});
+  return CAM_BOXES;
+}
+function camPenetration(x,z,margin){
+  var bs=camBoxes(),best=0;
+  for(var i=0;i<bs.length;i++){var b=bs[i]; var dx=x-b.x,dz=z-b.z;
+    var lx=dx*b.c-dz*b.s, lz=dx*b.s+dz*b.c;
+    var px=b.hw+margin-Math.abs(lx), pz=b.hd+margin-Math.abs(lz);
+    if(px>0&&pz>0)best=Math.max(best,Math.min(px,pz));
+  }
+  return best;
+}
+function camCollide(pos,margin){
+  margin=(margin===undefined)?0.4:margin;
+  var bs=camBoxes();
+  for(var i=0;i<bs.length;i++){var b=bs[i]; if(pos.y>b.roof)continue;
+    var dx=pos.x-b.x, dz=pos.z-b.z;
+    var lx=dx*b.c-dz*b.s, lz=dx*b.s+dz*b.c;
+    var hx=b.hw+margin, hz=b.hd+margin;
+    if(Math.abs(lx)<hx&&Math.abs(lz)<hz){
+      var px=hx-Math.abs(lx), pz=hz-Math.abs(lz);
+      if(px<pz)lx=(lx<0?-hx:hx); else lz=(lz<0?-hz:hz);
+      pos.x=b.x+lx*b.c+lz*b.s; pos.z=b.z-lx*b.s+lz*b.c;
+    }
+  }
+  var g=groundH(pos.x,pos.z)+0.35; if(pos.y<g)pos.y=g;
+  return pos;
+}
+window.__CAMC={
+  boxes:function(){return camBoxes().length;},
+  camPos:function(){return [+camera.position.x.toFixed(2),+camera.position.y.toFixed(2),+camera.position.z.toFixed(2)];},
+  pen:function(x,z){return +camPenetration(x,z,0).toFixed(3);},
+  penM:function(x,z,m){return +camPenetration(x,z,m).toFixed(3);},
+  segPen:function(ax,az,bx,bz){var best=0; for(var i=0;i<=40;i++){var x=ax+(bx-ax)*i/40, z=az+(bz-az)*i/40; best=Math.max(best,camPenetration(x,z,0));} return +best.toFixed(3);},
+  collideTest:function(x,y,z,m){var v=new THREE.Vector3(x,y,z); camCollide(v,m); return {x:+v.x.toFixed(2),y:+v.y.toFixed(2),z:+v.z.toFixed(2),penAfter:+camPenetration(v.x,v.z,m||0.4).toFixed(3)};}
+};
+
+/* ---------- THE DUMPSTER CAT — "Cat option B" by Polyfork, CC BY 4.0
+   (dept-life/cat/alley-cat.glb; credit in the credits roll + pause credits).
+   Ambient loop at the enclosure per LIFE-PACK §3.2: EAT at the dumpsters ->
+   SIT / GROOM on the pad -> a short patrol circuit of the island -> back.
+   FLEE to under the nearest parked car when the player gets within 3 m.
+   Deferred to Weather & Life: rain SHELTER state, EYES night overlay,
+   Tue/Fri trash-morning weighting, crow cross-reactions. ---------- */
+var CAT={ready:false,g:null,mixer:null,act:{},cur:null,state:'idle',t:6,x:-7.63,z:12.38,head:-2.95,face:-2.95,wps:[],wpi:0,resume:null,hideCar:null};
+var CAT_EAT={x:-9.05,z:13.35,face:2.44};   // pad west edge inside the fence gap — trash spills at the opening; visible from the gap camera
+var CAT_SIT={x:-5.45,z:15.73,face:-2.03};    // pad south edge, facing the gap/street
+var CAT_PATROL=[{x:-9.9,z:13.5},{x:-4.2,z:22.6},{x:0.2,z:14.6},{x:-9.9,z:13.5}];
+function catPlay(name){
+  var a=CAT.act[name]; if(!a||CAT.cur===name)return;
+  if(CAT.cur&&CAT.act[CAT.cur])CAT.act[CAT.cur].fadeOut(0.25);
+  a.reset(); a.enabled=true; a.fadeIn(0.25); a.play(); CAT.cur=name;
+}
+function catSetState(s,dur){
+  CAT.state=s;
+  if(s==='eat'){CAT.t=dur||(16+wrnd()*12); CAT.face=CAT_EAT.face; catPlay('Eat');}
+  else if(s==='sit'){CAT.t=dur||(12+wrnd()*10); CAT.face=CAT_SIT.face; catPlay('Sit');}
+  else if(s==='groom'){CAT.t=dur||(9+wrnd()*6); CAT.face=CAT_SIT.face; catPlay('Groom');}
+  else if(s==='idle'){CAT.t=dur||(5+wrnd()*4); catPlay('Idle');}
+  else if(s==='patrol'){CAT.wps=CAT_PATROL.slice(); CAT.wpi=0; catPlay('Walk');}
+  else if(s==='flee'){catPlay('Run');}
+  else if(s==='return'){catPlay('Walk');}
+  else if(s==='hide'){CAT.t=dur||(16+wrnd()*12); catPlay('Idle');}
+}
+function catGo(s){ // walk to the spot a stationary state lives at, then play it (no teleport pops)
+  var spot=(s==='eat')?CAT_EAT:CAT_SIT;
+  if(Math.hypot(CAT.x-spot.x,CAT.z-spot.z)<0.35){catSetState(s); return;}
+  CAT.pending=s; CAT.state='go'; catPlay('Walk');
+}
+function catNextAmbient(){
+  var r=wrnd();
+  if(CAT.state==='eat'){if(r<0.45)catGo('sit'); else if(r<0.72)catGo('groom'); else catSetState('patrol');}
+  else if(CAT.state==='sit'){if(r<0.42)catGo('groom'); else if(r<0.78)catGo('eat'); else catSetState('patrol');}
+  else if(CAT.state==='groom'){if(r<0.5)catGo('sit'); else catGo('eat');}
+  else {if(r<0.6)catGo('eat'); else catSetState('patrol');}
+}
+function catMoveToward(tx,tz,speed,dt){
+  var dx=tx-CAT.x, dz=tz-CAT.z, d=Math.hypot(dx,dz);
+  if(d<0.12)return true;
+  var want=Math.atan2(dx,dz), diff=want-CAT.head;
+  while(diff>Math.PI)diff-=Math.PI*2; while(diff<-Math.PI)diff+=Math.PI*2;
+  var turn=3.2*dt; CAT.head+=Math.max(-turn,Math.min(turn,diff));
+  var step=Math.min(d,speed*dt);
+  CAT.x+=Math.sin(CAT.head)*step; CAT.z+=Math.cos(CAT.head)*step;
+  return d-step<0.12;
+}
+function catFaceToward(want,dt){
+  var diff=want-CAT.head;
+  while(diff>Math.PI)diff-=Math.PI*2; while(diff<-Math.PI)diff+=Math.PI*2;
+  var turn=1.6*dt; CAT.head+=Math.max(-turn,Math.min(turn,diff));
+}
+function catFlee(){
+  var best=null,bd=1e9;
+  cars.forEach(function(c){if(c.proxy)return; var d=Math.hypot(c.x-CAT.x,c.z-CAT.z); if(d<bd){bd=d;best=c;}});
+  if(!best)return;
+  var rst=(CAT.state==='groom')?'groom':(CAT.state==='sit')?'sit':'eat';
+  var rsp=(rst==='eat')?CAT_EAT:CAT_SIT;
+  CAT.resume={state:rst,x:rsp.x,z:rsp.z};
+  CAT.hideCar={x:best.x,z:best.z};
+  catSetState('flee');
+}
+function catTick(dt){
+  if(!CAT.ready||!CAT.g)return;
+  CAT.mixer.update(dt);
+  var pd=Math.hypot(P.x-CAT.x,P.z-CAT.z);
+  if((CAT.state==='eat'||CAT.state==='sit'||CAT.state==='groom'||CAT.state==='idle'||CAT.state==='patrol'||CAT.state==='go'||CAT.state==='return')&&pd<3){catFlee();}
+  if(CAT.state==='eat'||CAT.state==='sit'||CAT.state==='groom'||CAT.state==='idle'){
+    CAT.t-=dt; catFaceToward(CAT.face,dt);
+    if(CAT.t<=0)catNextAmbient();
+  }
+  else if(CAT.state==='go'){
+    var gs=(CAT.pending==='eat')?CAT_EAT:CAT_SIT;
+    if(catMoveToward(gs.x,gs.z,0.8,dt))catSetState(CAT.pending||'eat');
+  }
+  else if(CAT.state==='patrol'){
+    var wp=CAT.wps[CAT.wpi];
+    if(!wp){catSetState('eat');}
+    else if(catMoveToward(wp.x,wp.z,0.8,dt)){CAT.wpi++; if(CAT.wpi>=CAT.wps.length){CAT.x=CAT_EAT.x; CAT.z=CAT_EAT.z; catSetState('eat');}}
+  }
+  else if(CAT.state==='flee'){
+    if(!CAT.hideCar){catSetState('eat');}
+    else if(catMoveToward(CAT.hideCar.x,CAT.hideCar.z,2.7,dt))catSetState('hide');
+  }
+  else if(CAT.state==='hide'){CAT.t-=dt; if(CAT.t<=0)catSetState('return');}
+  else if(CAT.state==='return'){
+    var rp=CAT.resume||CAT_EAT;
+    if(catMoveToward(rp.x,rp.z,0.9,dt))catSetState(rp.state==='patrol'?'eat':rp.state);
+  }
+  CAT.g.position.set(CAT.x,groundH(CAT.x,CAT.z),CAT.z);
+  CAT.g.rotation.y=CAT.head;
+}
+queueGLTF('assets/models/cat/alley-cat.glb','Dumpster cat (Polyfork, CC BY 4.0)',function(gltf){
+  try{
+    var w=gltf.scene;
+    var bb=new THREE.Box3().setFromObject(w), sz=new THREE.Vector3(); bb.getSize(sz);
+    var len=Math.max(sz.x,sz.z);
+    var cs=(len>0.62||len<0.36)?0.5/len:1;
+    if(cs!==1)w.scale.setScalar(cs);
+    var cen=new THREE.Vector3(); bb.getCenter(cen);
+    w.position.set(-cen.x*cs,-bb.min.y*cs,-cen.z*cs); // recentre: the source origin is not the cat's centre — the visual cat must sit on CAT.x/z
+    w.traverse(function(o){if(o.isMesh){o.castShadow=true; o.receiveShadow=false;}});
+    CAT.g=new THREE.Group(); CAT.g.add(w); world.add(CAT.g);
+    CAT.mixer=new THREE.AnimationMixer(w);
+    (gltf.animations||[]).forEach(function(cl){CAT.act[cl.name]=CAT.mixer.clipAction(cl);});
+    CAT.g.position.set(CAT.x,groundH(CAT.x,CAT.z),CAT.z);
+    CAT.g.rotation.y=CAT.head;
+    CAT.ready=true;
+    catSetState('eat');
+    console.log('TORLINA MODEL: dumpster cat placed at the enclosure (clips: '+Object.keys(CAT.act).join(', ')+')');
+  }catch(e){modelLoadError('Dumpster cat','assets/models/cat/alley-cat.glb',e);}
+});
+window.__CAT={ready:function(){return CAT.ready;}, state:function(){return CAT.state;},
+  pos:function(){return [+CAT.x.toFixed(2),+CAT.z.toFixed(2)];},
+  clips:function(){return Object.keys(CAT.act);},
+  bbox:function(){if(!CAT.g)return null; CAT.g.updateMatrixWorld(true); var b=new THREE.Box3().setFromObject(CAT.g), s=new THREE.Vector3(), c=new THREE.Vector3(); b.getSize(s); b.getCenter(c); return {size:[+s.x.toFixed(2),+s.y.toFixed(2),+s.z.toFixed(2)],center:[+c.x.toFixed(2),+c.y.toFixed(2),+c.z.toFixed(2)]};},
+  set:function(s){catSetState(s,30); return CAT.state;},
+  forceEat:function(){CAT.x=CAT_EAT.x; CAT.z=CAT_EAT.z; catSetState('eat',26); return CAT.state;}};
+/* Deterministic tick-stepper for headless verification (SwiftShader frames take
+   minutes on the VM, so timed systems are stepped directly at fixed dt). */
+window.__TICK={step:function(sec){var n=Math.max(1,Math.round(sec/0.05));
+  for(var i=0;i<n;i++){if(vigActive)vigTick(0.05); catTick(0.05);}
+  return {vig:vigActive?vigIdx:-1, st:+vigShotT.toFixed(2), cat:CAT.state,
+          catPos:[+CAT.x.toFixed(2),+CAT.z.toFixed(2)]};}};
+
+/* ---------- THE VIGNETTE LOAD-IN — hard cuts between locked-off close-ups.
+   Shot list is built at start from live world state, so it agrees with the
+   world the player lands in: (1) the cat eating at the dumpster enclosure,
+   (2) a smoker lighting up outside the units (his own smoke system, one
+   scripted cycle: lighter flare -> drag -> exhale), (3) the hero oak in the
+   wind, (4) moths at a street lamp while it is dark enough for them,
+   otherwise grass/wind at the island. Cameras never move inside a shot. */
+var vigActive=false, vigT=0, vigShotT=0, vigIdx=-1, vigShots=[];
+var vigFlare=new THREE.PointLight(0xffa845,0,2.8); vigFlare.visible=false; scene.add(vigFlare);
+var vigFlame=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffb054,transparent:true,opacity:0.95,depthWrite:false,blending:THREE.AdditiveBlending}));
+vigFlame.scale.set(0.13,0.17,1); vigFlame.visible=false; scene.add(vigFlame);
+var vigJoint=null; // {n, forced:{modelG,kids}|null, puffed:bool}
+function mothDark(cm){return (cm<390||cm>1130)?1:(cm<470||cm>1080)?0.5:0;}
+function vigSubject(){
+  var pref=['Marquis','Rob','Tee'];
+  for(var i=0;i<pref.length;i++){var n=npcs.find(function(x){return x.name===pref[i];});
+    if(n&&n.smoker&&npcVisible(n))return n;}
+  return null;
+}
+function buildVigShots(){
+  var shots=[];
+  /* 1 — the cat at the dumpster (enclosure centre -6.3,13.4; gap faces west).
+     If a resident is standing in the gap mouth at boot (it happens — she takes
+     the trash out), fall back to the sit spot on the pad's south edge so the
+     cat is never hidden behind her. */
+  if(CAT.ready){
+    var eatBlocked=npcs.some(function(n){return npcVisible(n)&&Math.hypot(n.curX-CAT_EAT.x,n.curZ-CAT_EAT.z)<2.2;});
+    if(eatBlocked){
+      CAT.x=CAT_SIT.x; CAT.z=CAT_SIT.z; catSetState('sit',26);
+      var sg2=groundH(-7.3,17.6);
+      shots.push({name:'cat-dumpster',dur:3.2,fov:30,
+        pos:new THREE.Vector3(-7.3,sg2+0.55,17.6),
+        look:new THREE.Vector3(CAT_SIT.x,groundH(CAT_SIT.x,CAT_SIT.z)+0.2,CAT_SIT.z)});
+    } else {
+      CAT.x=CAT_EAT.x; CAT.z=CAT_EAT.z; catSetState('eat',26);
+      var cg=groundH(-11.05,13.51);
+      shots.push({name:'cat-dumpster',dur:3.2,fov:30,
+        pos:new THREE.Vector3(-11.05,cg+0.55,13.51),
+        look:new THREE.Vector3(CAT_EAT.x,groundH(CAT_EAT.x,CAT_EAT.z)+0.16,CAT_EAT.z)});
+    }
+  } else {
+    var eg=groundH(-11.05,13.51);
+    shots.push({name:'dumpster-wide (cat unavailable)',dur:3.2,fov:34,
+      pos:new THREE.Vector3(-11.05,eg+0.7,13.51),
+      look:new THREE.Vector3(-6.3,groundH(-6.3,13.4)+0.7,13.4)});
+  }
+  /* 2 — lighting up: an existing smoker NPC + the existing smoke system */
+  var subj=vigSubject();
+  if(subj){
+    var sx=subj.curX, sz=subj.curZ, sg=groundH(sx,sz), fa=subj.g.rotation.y;
+    var fx=Math.sin(fa), fz=Math.cos(fa);
+    shots.push({name:'joint-'+subj.name,dur:3.2,fov:40,
+      pos:new THREE.Vector3(sx+fx*2.0,sg+1.50,sz+fz*2.0),
+      look:new THREE.Vector3(sx+fx*0.3,sg+1.44,sz+fz*0.3),
+      setup:function(){
+        var forced=null;
+        if(subj.modelG){ // kit body carries the smoke rig — borrow it back for this one shot
+          forced={modelG:subj.modelG,kids:subj.g.children.map(function(c){return c.visible;})};
+          subj.modelG.visible=false;
+          subj.g.children.forEach(function(c){if(c!==subj.modelG&&c!==subj.marker)c.visible=true;});
+        }
+        vigJoint={n:subj,forced:forced,puffed:false};
+        subj._puffT=0;
+        window.__VIG_SMOKE={n:subj,cyc:3.6};
+        vigFlare.visible=true; vigFlame.visible=true;
+      },
+      tick:function(st){
+        if(!vigJoint)return;
+        var sm=window.__VIG_SMOKE; if(!sm)return;
+        if(st<0.75){sm.cyc=3.6;
+          vigFlare.intensity=1.5+Math.sin(st*47)*0.6+Math.sin(st*31)*0.4;
+          vigFlame.material.opacity=0.75+Math.sin(st*43)*0.25;
+          vigFlame.scale.set(0.11+Math.sin(st*39)*0.03,0.16+Math.sin(st*29)*0.04,1);
+        } else if(st<2.1){sm.cyc=(st-0.75)/1.35*1.5; vigFlare.intensity=0; vigFlame.visible=false;}
+        else {sm.cyc=1.5+(st-2.1)*0.9; vigFlare.intensity=0;
+          if(!vigJoint.puffed){vigJoint.puffed=true;
+            puff(subj.curX+Math.sin(subj.g.rotation.y)*0.3,groundH(subj.curX,subj.curZ)+1.55,subj.curZ+Math.cos(subj.g.rotation.y)*0.3,false);}}
+        if(vigFlare.visible&&subj.emb){
+          subj.g.updateMatrixWorld(true);
+          var ep=new THREE.Vector3(); subj.emb.getWorldPosition(ep);
+          vigFlare.position.copy(ep); vigFlame.position.copy(ep);
+          if(subj.emb.material)subj.emb.material.color.setHex(st<0.75?(Math.sin(st*40)>0?0xffc060:0xff8a30):0xff5a18);
+        }
+      },
+      teardown:function(){
+        window.__VIG_SMOKE=null; vigFlare.visible=false; vigFlare.intensity=0; vigFlame.visible=false;
+        if(vigJoint&&vigJoint.forced){
+          var f=vigJoint.forced;
+          if(f.modelG)f.modelG.visible=true;
+          subj.g.children.forEach(function(c,i){if(f.kids[i]!==undefined)c.visible=f.kids[i];});
+        }
+        vigJoint=null;
+      }});
+  }
+  /* 3 — the hero oak, wind in the canopy (vegTick owns the sway) */
+  shots.push({name:'hero-oak-wind',dur:2.6,fov:42,
+    pos:new THREE.Vector3(21.3,groundH(21.3,26.6)+1.05,26.6),
+    look:new THREE.Vector3(24,groundH(24,23)+8.0,23)});
+  /* 4 — moths at a lamp (their own dawn/dusk curve), else island grass */
+  if(mothDark(clockMin)>0&&streetLights.length){
+    var lamp=null,ld=1e9;
+    streetLights.forEach(function(sl){var d=Math.hypot(sl.lamp.position.x+3,sl.lamp.position.z-17); if(d<ld){ld=d;lamp=sl;}});
+    var lp=lamp.lamp.position;
+    var dx=-3-lp.x, dz=17-lp.z, dl=Math.hypot(dx,dz)||1;
+    shots.push({name:'moths-lamp',dur:2.6,fov:40,
+      pos:new THREE.Vector3(lp.x+dx/dl*3.6,lp.y-0.1,lp.z+dz/dl*3.6),
+      look:new THREE.Vector3(lp.x-dz/dl*0.55,lp.y,lp.z+dx/dl*0.55)});
+  } else {
+    shots.push({name:'island-grass-wind',dur:2.6,fov:44,
+      pos:new THREE.Vector3(-0.9,groundH(-0.9,22.3)+0.45,22.3),
+      look:new THREE.Vector3(-4.6,groundH(-4.6,16.8)+0.35,16.8)});
+  }
+  return shots;
+}
+function vigApplyShot(i){
+  var sh=vigShots[i]; if(!sh)return;
+  camera.position.copy(sh.pos);
+  camera.lookAt(sh.look);
+  camera.fov=sh.fov; camera.updateProjectionMatrix();
+  if(sh.setup)sh.setup();
+}
+function vigTeardownShot(){
+  var sh=vigShots[vigIdx];
+  if(sh&&sh.teardown)sh.teardown();
+  window.__VIG_SMOKE=null; vigFlare.visible=false; vigFlame.visible=false;
+}
+function vigGoto(i){
+  if(!vigActive||i<0||i>=vigShots.length)return {active:vigActive,shot:vigIdx};
+  vigTeardownShot();
+  vigIdx=i; vigShotT=0; vigApplyShot(i);
+  return {active:vigActive,shot:vigIdx};
+}
+function startVignette(){
+  if(vigActive)return;
+  vigShots=buildVigShots();
+  vigActive=true; vigT=0; vigShotT=0; vigIdx=-1;
+  $('hud').classList.remove('on');
+  if(cloudGroup)cloudGroup.visible=false;
+  vigGoto(0);
+  console.info('TORLINA VIGNETTE: load-in — '+vigShots.map(function(s){return s.name;}).join(' -> '));
+}
+function vigTick(dt){
+  vigT+=dt; vigShotT+=dt;
+  var sh=vigShots[vigIdx];
+  if(sh&&sh.tick)sh.tick(vigShotT);
+  if(sh&&vigShotT>=sh.dur){
+    if(vigIdx+1<vigShots.length)vigGoto(vigIdx+1);
+    else endVignette();
+  }
+}
+function endVignette(){
+  if(!vigActive)return;
+  vigTeardownShot();
+  vigActive=false; vigIdx=-1;
+  camera.far=280; camera.updateProjectionMatrix();
+  applyEnv();
+  $('hud').classList.add('on');
+  if(entryMode==='new'){
+    locPopupBig('Gwynn Oak','TORLINA COURT · BALTIMORE');
+    if(introJustPlayed){setTimeout(function(){introJustPlayed=false; misCardShow('Mission','FIRST STEPS');},1200);}
+  } else if(entryMode==='continue'||entryMode==='load'){
+    locPopup('Torlina Ct, Gwynn Oak');
+  }
+  entryMode=null;
+  console.info('TORLINA VIGNETTE: done — control live');
+}
+
 /* ===== NF VERIFICATION GATE — loader-mimicking validator + headless-probe hooks ===== */
 function validateWorld(){var checks=0,fails=[]; function ck(cond,msg){checks++; if(!cond)fails.push(msg);}
  ck(!!scene&&!!renderer,'renderer+scene live'); ck(colliders.length>40,'colliders present: '+colliders.length);
