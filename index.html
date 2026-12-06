@@ -2855,6 +2855,7 @@ function updateBlackboard(dt){
  for(var key in T){P.mp[key]+=(T[key]-P.mp[key])*k;}
  // drunk balance corrections: random spring impulses (patent: stagger + recovery)
  if(mt==='drunk'&&wrnd()<dt*0.55){P.leanVel+=(wrnd()-0.5)*2.8; P.pitchVel+=(wrnd()-0.3)*0.9;}
+ if(window.AudioDept)AudioDept.frame(dt);
 }
 /* Two-bone IK (analytic, sagittal + slight lateral): hip pitch + knee from foot target.
    Links thigh .42 / shin .40 (L .82). Foot target is player-local (fz forward, fy height). */
@@ -5128,6 +5129,7 @@ function startMission(off){
   var n=off.giver, tpl=off.tpl;
   mission={tpl:tpl,title:off.title,giver:n,stage:'go',t:0,dmg0:curCar?curCar.damage:0,chain:!!off.chain};
   misCardShow('Mission',off.title);
+  if(window.AudioDept)AudioDept.event('missionStart');
   if(tpl==='chat'){mission.stage='chat'; objSet('OBJECTIVE','Talk with '+n.name+' — hear her out.');}
   else if(tpl==='ride'){var tg=RIDE_TARGETS[(wrnd()*RIDE_TARGETS.length)|0]; mission.tx=tg[1]; mission.tz=tg[2]; mission.tname=tg[0]; mission.stage='board'; objSet('OBJECTIVE','Pick up '+n.name+' — get in your car together, drive her to '+tg[0]+'.'); misBeamAt(n.x,n.z);}
   else if(tpl==='fetch'){var sc=FETCH_SOURCES[(wrnd()*FETCH_SOURCES.length)|0]; mission.tx=sc[1]; mission.tz=sc[2]; mission.stage='get'; objSet('OBJECTIVE','Collect the package at '+sc[0]+', bring it to '+n.name+'.');
@@ -5151,6 +5153,7 @@ function completeMission(reward,note){
   if(mission&&mission.giver&&mission.giver.larry){SAVE.larryMissions=(SAVE.larryMissions||0)+1; npcMem(mission.giver).owed=false; npcMem(mission.giver).affinity=Math.min(1,npcMem(mission.giver).affinity+0.06);}
   /* IV rule (bible §9): base IV has NO "Mission Passed" text — jingle only; the reward
      lands as the contextual top-right cash flash via syncMoney above. */
+  if(window.AudioDept)AudioDept.event('missionComplete');
   beep(659,0.12,'sine',0.1); setTimeout(function(){beep(880,0.14,'sine',0.1);},110); setTimeout(function(){beep(988,0.24,'sine',0.1);},230);
   if(mission&&mission.passengerNpc)setPassenger(mission.passengerNpc,false);
   if(pkgMesh){world.remove(pkgMesh); pkgMesh=null;}
@@ -5189,6 +5192,7 @@ function completePullup(){
   if(jn){jn.meetWalk=false; jn.homeX=9.22; jn.homeZ=11.7; jn.curX=9.22; jn.curZ=11.7; jn.g.position.set(9.22,0,11.7); jn.g.rotation.y=2.9;}
   mission=null; misBeam.visible=false; objClear();
   beep(659,0.12,'sine',0.1); setTimeout(function(){beep(880,0.14,'sine',0.1);},110); setTimeout(function(){beep(988,0.24,'sine',0.1);},230);
+  if(window.AudioDept)AudioDept.event('missionComplete');
   toast('PULL UP — done. The Camaro is Lucian\'s second car at 46 (take it any time), and Josiah holds court at 46 now: talk to him for Smoke Cartel work.');
 }
 function misTick(dt){
@@ -6227,6 +6231,315 @@ function validateGate2(){
   console.log('TORLINA TELEMETRY (GTA IV-weight): '+JSON.stringify(tel)+' · dialogue combos '+DLG_POOLS.combos+' · clock 48 real-min/day, weather fronts auto-evolve');
   return {checks:checks,failures:fails,spotChecks:sc,telemetry:tel};
 }
+/* ================= AUDIO DEPT — DIRECTOR (AUDIO PASS) =================
+   Implements dept-audio/AUDIO-PACK.md §3 against the build's EXISTING audio:
+   the shared AC/master from ensureAudio() (menu.mp3 + beep() untouched) gains
+   a limiter insert, 7 buses, a 4 Hz bed subscriber (setBedState) and an
+   event() one-shot bus. Audio adds no new per-frame thinkers: one subscriber
+   call from updateBlackboard (AudioDept.frame) + event one-shots only.
+   All variant/random picks use Math.random — never the game's seeded wrnd. */
+var AudioDept=(function(){
+  var SFX='assets/audio/sfx/';
+  var FILES=["ambience/amb_day_overcast.ogg", "ambience/amb_night.ogg", "ambience/amb_rain_a.ogg", "ambience/amb_rain_b.ogg", "ambience/amb_traffic_distant.ogg", "ambience/amb_wind_gusts.ogg", "ambience/rain_gutter_detail.ogg", "car/accel_a.ogg", "car/accel_b.ogg", "car/door_close.ogg", "car/door_open.ogg", "car/engine_loop_a.ogg", "car/engine_loop_b.ogg", "car/engine_off.ogg", "car/hood_close.ogg", "car/hood_open.ogg", "car/horn_01.ogg", "car/ignition_01.ogg", "car/ignition_02.ogg", "car/ignition_03.ogg", "car/lock_chirp.ogg", "car/parking_brake.ogg", "car/trunk_open.ogg", "footsteps/asphalt/step_01.ogg", "footsteps/asphalt/step_02.ogg", "footsteps/asphalt/step_03.ogg", "footsteps/asphalt/step_04.ogg", "footsteps/asphalt/step_05.ogg", "footsteps/asphalt/step_06.ogg", "footsteps/asphalt/step_07.ogg", "footsteps/carpet/cloth_01.ogg", "footsteps/carpet/cloth_02.ogg", "footsteps/carpet/cloth_03.ogg", "footsteps/carpet/cloth_04.ogg", "footsteps/carpet/step_01.ogg", "footsteps/carpet/step_02.ogg", "footsteps/carpet/step_03.ogg", "footsteps/carpet/step_04.ogg", "footsteps/carpet/step_05.ogg", "footsteps/concrete/step_01.ogg", "footsteps/concrete/step_02.ogg", "footsteps/concrete/step_03.ogg", "footsteps/concrete/step_04.ogg", "footsteps/concrete/step_05.ogg", "footsteps/grass/step_01.ogg", "footsteps/grass/step_02.ogg", "footsteps/grass/step_03.ogg", "footsteps/grass/step_04.ogg", "footsteps/grass/step_05.ogg", "footsteps/gravel/step_01.ogg", "footsteps/leaves/step_01.ogg", "footsteps/leaves/step_02.ogg", "footsteps/metal/step_01.ogg", "footsteps/metal/step_02.ogg", "footsteps/metal/step_03.ogg", "footsteps/metal/step_04.ogg", "footsteps/mud/step_01.ogg", "footsteps/mud/step_02.ogg", "footsteps/mud/step_03.ogg", "footsteps/mud/step_04.ogg", "footsteps/wood/step_01.ogg", "footsteps/wood/step_02.ogg", "footsteps/wood/step_03.ogg", "footsteps/wood/step_04.ogg", "footsteps/wood/step_05.ogg", "life/birds_amb_01.ogg", "life/birds_amb_02.ogg", "life/dog_bark_01.ogg", "life/dog_bark_02.ogg", "life/dog_bark_03.ogg", "life/dog_bark_04.ogg", "life/dog_bark_05.ogg", "life/dog_bark_06.ogg", "life/dog_bark_07.ogg", "life/dog_bark_08.ogg", "life/dog_bark_09.ogg", "life/frogs_amb_01.ogg", "ui/cash.ogg", "ui/dialogue_blip.ogg", "ui/error.ogg", "ui/menu_back.ogg", "ui/menu_confirm.ogg", "ui/menu_select.ogg", "ui/mission_complete.ogg", "ui/mission_start.ogg", "ui/pause_close.ogg", "ui/pause_open.ogg", "world/ac_hum_loop.ogg", "world/cloth_rustle_01.ogg", "world/cloth_rustle_02.ogg", "world/door_close_01.ogg", "world/door_close_02.ogg", "world/door_close_03.ogg", "world/door_close_04.ogg", "world/door_open_01.ogg", "world/door_open_02.ogg", "world/drips_loop.ogg", "world/floor_creak_01.ogg", "world/floor_creak_02.ogg", "world/floor_creak_03.ogg", "world/latch_01.ogg", "world/latch_02.ogg"];
+  function steps(surf,n,ext){var a=[]; for(var i=1;i<=n;i++)a.push('footsteps/'+surf+'/step_0'+i+(ext||'.ogg')); return a;}
+  var STEP_SETS={asphalt:steps('asphalt',7),concrete:steps('concrete',5),grass:steps('grass',5),
+    mud:steps('mud',4),wood:steps('wood',5),carpet:steps('carpet',5),gravel:steps('gravel',1),
+    leaves:steps('leaves',2),metal:steps('metal',4)};
+  var CREAKS=['world/floor_creak_01.ogg','world/floor_creak_02.ogg','world/floor_creak_03.ogg'];
+  var IGNITIONS=['car/ignition_01.ogg','car/ignition_02.ogg','car/ignition_03.ogg'];
+  var DOGS=[]; for(var di=1;di<=9;di++)DOGS.push('life/dog_bark_0'+di+'.ogg');
+  var BIRDS=['life/birds_amb_01.ogg','life/birds_amb_02.ogg'];
+  var WDOORS_O=['world/door_open_01.ogg','world/door_open_02.ogg'];
+  var WDOORS_C=['world/door_close_01.ogg','world/door_close_02.ogg','world/door_close_03.ogg','world/door_close_04.ogg'];
+  var BED_DEFS=[
+    {key:'day',    file:'ambience/amb_day_overcast.ogg'},
+    {key:'night',  file:'ambience/amb_night.ogg'},
+    {key:'traffic',file:'ambience/amb_traffic_distant.ogg'},
+    {key:'gusts',  file:'ambience/amb_wind_gusts.ogg'},
+    {key:'rainA',  file:'ambience/amb_rain_a.ogg'},
+    {key:'rainB',  file:'ambience/amb_rain_b.ogg'},
+    {key:'gutter', file:'ambience/rain_gutter_detail.ogg'},
+    {key:'drips',  file:'world/drips_loop.ogg'}
+  ];
+  var A={ready:false,loaded:0,failed:0,failedNames:[],buffers:{},fired:[],voices:0,
+    bus:{},adMaster:null,muffle:null,muffleGain:null,beds:{},eng:null,engOn:false,
+    lastVar:{},stepAcc:0,lastPX:null,lastPZ:null,tickAcc:0,
+    prev:{car:null,engine:false,paused:false,dlgLi:-1,dlgOpen:false,locked:null},
+    bedState:{tod:0,W:0,wind:0,zone:'exterior',interior:0}};
+  var T={ctxState:'none',loaded:0,failed:0,failedNames:A.failedNames,fired:A.fired,
+    beds:{},engine:{on:false,rpm:0},zone:'exterior',muted:false,voices:0,
+    debug:{step:function(s){fireStep(s||'asphalt',false);},
+      engine:function(on,rpm){if(on){event('ignition');}else{event('engineOff');} if(typeof rpm==='number')A.debugRpm=rpm;},
+      bed:function(){return A.bedState;},
+      event:function(n,o){event(n,o);},
+      beds:function(){bedTick(0.25); return T.beds;}}};
+  window.__AUDIO=T;
+  function logFire(name){A.fired.push(name); if(A.fired.length>300)A.fired.splice(0,A.fired.length-300);}
+  function pick(arr,key){if(!arr||!arr.length)return null; var i=(Math.random()*arr.length)|0;
+    if(arr.length>1&&A.lastVar[key]===i)i=(i+1)%arr.length; A.lastVar[key]=i; return arr[i];}
+  function init(){
+    if(A.ready)return true;
+    try{ if(typeof AC==='undefined'||!AC){ if(typeof ensureAudio==='function')ensureAudio(); } }catch(e){}
+    if(typeof AC==='undefined'||!AC||typeof master==='undefined'||!master)return false;
+    try{
+      // limiter insert: existing master -> compressor -> destination (pack §3.1)
+      try{ master.disconnect(); var comp=AC.createDynamicsCompressor();
+        comp.threshold.value=-3; comp.knee.value=0; comp.ratio.value=12;
+        comp.attack.value=0.003; comp.release.value=0.25;
+        master.connect(comp); comp.connect(AC.destination);
+      }catch(e1){ try{master.connect(AC.destination);}catch(e2){} }
+      A.adMaster=AC.createGain(); A.adMaster.gain.value=0.7; A.adMaster.connect(master);
+      A.muffle=AC.createBiquadFilter(); A.muffle.type='lowpass'; A.muffle.frequency.value=18000;
+      A.muffleGain=AC.createGain(); A.muffleGain.gain.value=1;
+      A.muffle.connect(A.muffleGain); A.muffleGain.connect(A.adMaster);
+      var defs={music:0.80,ambience:0.90,world:0.90,player:1.00,traffic:0.95,ui:0.80,sting:0.90};
+      for(var k in defs){var g=AC.createGain(); g.gain.value=defs[k];
+        if(k==='ambience'||k==='world')g.connect(A.muffle); else g.connect(A.adMaster);
+        A.bus[k]=g;}
+      A.ready=true; T.ctxState=AC.state;
+      loadAll();
+    }catch(e){ return false; }
+    return true;
+  }
+  function loadAll(){
+    FILES.forEach(function(f){
+      fetch(SFX+f).then(function(r){ if(!r.ok)throw new Error('http '+r.status); return r.arrayBuffer(); })
+      .then(function(ab){ return AC.decodeAudioData(ab); })
+      .then(function(buf){ A.buffers[f]=buf; A.loaded++; T.loaded=A.loaded; })
+      .catch(function(){ A.failed++; T.failed=A.failed; A.failedNames.push(f); });
+    });
+  }
+  function play(file,bus,opt){
+    if(!A.ready||!file)return false; opt=opt||{};
+    var buf=A.buffers[file]; if(!buf)return false;
+    if(A.voices>=24&&(bus!=='ui'&&bus!=='sting'))return false;
+    try{
+      var src=AC.createBufferSource(); src.buffer=buf;
+      src.playbackRate.value=opt.rate||1;
+      var node=src;
+      if(opt.lp){var fl=AC.createBiquadFilter(); fl.type='lowpass'; fl.frequency.value=opt.lp; src.connect(fl); node=fl;}
+      var g=AC.createGain(); g.gain.value=(opt.gain!=null?opt.gain:1);
+      node.connect(g); g.connect(A.bus[bus||'world']||A.adMaster);
+      A.voices++; T.voices=A.voices;
+      src.onended=function(){A.voices--; T.voices=A.voices;};
+      src.start();
+      return true;
+    }catch(e){ return false; }
+  }
+  function fireStep(surface,run){
+    var set=STEP_SETS[surface]||STEP_SETS.concrete;
+    var wet=(typeof WET!=='undefined'&&WET.v>0.3)&&(typeof inside==='undefined'||!inside);
+    var ok=play(pick(set,'step:'+surface),'player',
+      {gain:run?0.62:0.5,rate:(0.92+Math.random()*0.16)*(run?1.12:1),lp:wet?6000:0});
+    if(ok)logFire('step:'+surface);
+    if(surface==='wood'&&Math.random()<0.15)play(pick(CREAKS,'creak'),'player',{gain:0.3});
+    return ok;
+  }
+  function surfaceFor(){
+    if(typeof inside!=='undefined'&&inside)return (typeof P!=='undefined'&&P.y>1.5)?'carpet':'wood';
+    var s='grass'; try{ s=surfaceAt(P.x,P.z); }catch(e){}
+    if(s==='asphalt')return 'asphalt';
+    if(s==='sidewalk'||s==='pool deck')return 'concrete';
+    if(s==='grass')return (typeof WET!=='undefined'&&WET.v>0.55)?'mud':'grass';
+    return 'concrete';
+  }
+  function setEngine(on){
+    if(on===A.engOn&&on===false)return;
+    if(on){
+      if(A.eng)return; var a=A.buffers['car/engine_loop_a.ogg'], b=A.buffers['car/engine_loop_b.ogg'];
+      if(!a||!b)return; // loops not decoded yet — bedTick retries while engine is on
+      try{
+        var sa=AC.createBufferSource(); sa.buffer=a; sa.loop=true;
+        var sb=AC.createBufferSource(); sb.buffer=b; sb.loop=true;
+        var ga=AC.createGain(); ga.gain.value=0.0; var gb=AC.createGain(); gb.gain.value=0.0;
+        sa.connect(ga); ga.connect(A.bus.traffic); sb.connect(gb); gb.connect(A.bus.traffic);
+        sa.start(); sb.start(); A.eng={sa:sa,sb:sb,ga:ga,gb:gb}; A.engOn=true;
+        T.engine.on=true; logFire('engineLoop');
+      }catch(e){}
+    }else{
+      if(!A.eng){A.engOn=false; T.engine.on=false; return;}
+      var en=A.eng; A.eng=null; A.engOn=false; T.engine.on=false; T.engine.rpm=0;
+      try{ var t=AC.currentTime;
+        en.ga.gain.setTargetAtTime(0,t,0.08); en.gb.gain.setTargetAtTime(0,t,0.08);
+        setTimeout(function(){ try{en.sa.stop();}catch(e){} try{en.sb.stop();}catch(e){} },400);
+      }catch(e){}
+    }
+  }
+  function engineFrame(){
+    if(!A.eng)return;
+    var thr=0; try{ if(typeof keys!=='undefined'&&(keys['KeyW']||keys['ArrowUp']))thr=1;
+      if(thr===0&&typeof PAD!=='undefined'&&PAD.throttle)thr=PAD.throttle; }catch(e){}
+    if(typeof A.debugRpm==='number'){thr=Math.max(thr,A.debugRpm);}
+    var spd=0; try{ spd=Math.abs(curCar&&curCar.speed?curCar.speed:0); }catch(e){}
+    var rpm=Math.max(0,Math.min(1,0.25+spd/38*0.55+thr*0.25));
+    T.engine.rpm=+rpm.toFixed(2);
+    try{ var t=AC.currentTime;
+      A.eng.sa.playbackRate.setTargetAtTime(0.85+rpm*0.6,t,0.09);
+      A.eng.sb.playbackRate.setTargetAtTime(0.85+rpm*0.65,t,0.09);
+      A.eng.ga.gain.setTargetAtTime(rpm<0.5?0.42:0.42-(rpm-0.5)*0.55,t,0.09);
+      A.eng.gb.gain.setTargetAtTime(rpm<0.35?0:(rpm-0.35)*0.75,t,0.09);
+    }catch(e){}
+  }
+  function bedEnsure(def){
+    var bd=A.beds[def.key];
+    if(bd)return bd;
+    var buf=A.buffers[def.file]; if(!buf)return null;
+    try{
+      var src=AC.createBufferSource(); src.buffer=buf; src.loop=true;
+      var g=AC.createGain(); g.gain.value=0;
+      src.connect(g); g.connect(def.key==='drips'?A.bus.world:A.bus.ambience);
+      src.start(); bd={src:src,gain:g,cur:0}; A.beds[def.key]=bd; return bd;
+    }catch(e){ return null; }
+  }
+  function bedSet(key,target,tau){
+    for(var i=0;i<BED_DEFS.length;i++){ if(BED_DEFS[i].key!==key)continue;
+      var bd=bedEnsure(BED_DEFS[i]); if(!bd){T.beds[key]=0; return;}
+      target=Math.max(0,Math.min(1,target));
+      if(Math.abs(bd.cur-target)>0.01){ try{bd.gain.gain.setTargetAtTime(target,AC.currentTime,tau||1.2);}catch(e){} bd.cur=target; }
+      T.beds[key]=+bd.cur.toFixed(3); return; }
+  }
+  /* Pack §3.2 contract: 4 Hz property writes only — audio subscribes, never thinks. */
+  function setBedState(s){
+    A.bedState={tod:s.tod||0,W:s.W||0,wind:(s.wind!=null?s.wind:0.5),zone:s.zone||'exterior',interior:s.interior||0};
+    var nf=0; try{ nf=nightFactor(A.bedState.tod); }catch(e){}
+    var W=0,rain=false,wid=''; try{ W=WEATHERS[wxIdx]; rain=!!W.rain; wid=W.id; }catch(e){}
+    var wetv=0; try{ wetv=WET.v; }catch(e){}
+    var bedMul=(typeof paused!=='undefined'&&paused)?0.05:1;
+    var ambMul=(typeof dlg!=='undefined'&&dlg.open)?0.7:1; // dialogue duck, pack §3.5
+    var inCar=A.bedState.zone==='car';
+    var carMul=inCar?((typeof curCar!=='undefined'&&curCar&&curCar.engine)?0.25:0.5):1;
+    bedSet('day',(1-nf)*0.5*bedMul*ambMul*carMul);
+    bedSet('night',nf*0.55*bedMul*ambMul*carMul);
+    bedSet('traffic',0.26*bedMul*carMul);
+    bedSet('gusts',0.10+0.12*A.bedState.wind*bedMul);
+    var rT=rain?(wid==='drizzle'?0.3:0.62):0;
+    bedSet('rainA',rT*(1-wetv*0.45)*bedMul*carMul);
+    bedSet('rainB',(rain&&wetv>0.5?0.4:0)*bedMul*carMul);
+    bedSet('gutter',(rain&&A.bedState.zone!=='exterior'?0.4:(rain?0.12:0))*bedMul);
+    bedSet('drips',(!rain&&wetv>0.22)?0.35*bedMul:(rain?0.12*bedMul:0));
+    // muffle law (pack §3.3): exterior open / interior 900 Hz −8 dB / in-car beds down
+    var f=18000,mg=1;
+    if(A.bedState.zone==='interior'){f=900; mg=0.4;}
+    else if(inCar){f=1200; mg=0.5;}
+    try{ var t=AC.currentTime;
+      A.muffle.frequency.setTargetAtTime(f,t,0.35);
+      A.muffleGain.gain.setTargetAtTime(mg,t,0.35);
+    }catch(e){}
+    T.zone=A.bedState.zone;
+  }
+  function bedTick(dt){
+    if(!A.ready)return;
+    T.ctxState=(typeof AC!=='undefined'&&AC)?AC.state:'none';
+    // master volume follows the existing settings slider (pack §3.1 persisted vols)
+    try{ var v=$('vol'); if(v){var fv=(+v.value)/100; A.adMaster.gain.setTargetAtTime(fv,AC.currentTime,0.1); T.muted=(fv===0);} }catch(e){}
+    var zone='exterior',interior=0,tod=0;
+    try{ tod=clockMin; if(typeof curCar!=='undefined'&&curCar)zone='car';
+      else if(typeof inside!=='undefined'&&inside){zone='interior'; interior=1;} }catch(e){}
+    setBedState({tod:tod,W:(typeof WET!=='undefined'?WET.v:0),wind:0.5,zone:zone,interior:interior});
+    // ---- state-transition events (observed, zero edits to car/pause code) ----
+    var pv=A.prev;
+    try{
+      var carNow=(typeof curCar!=='undefined')?curCar:null;
+      if(carNow&&!pv.car)event('carEnter');
+      else if(!carNow&&pv.car)event('carExit');
+      pv.car=carNow;
+      var engNow=!!(carNow&&carNow.engine);
+      if(engNow&&!pv.engine)event('ignition');
+      else if(!engNow&&pv.engine)event('engineOff');
+      pv.engine=engNow;
+      if(engNow&&!A.engOn)setEngine(true); // retry if loops decoded late
+      var lk=carNow?!!carNow.locked:null;
+      if(pv.locked!==null&&lk!==null&&lk!==pv.locked)event('lock');
+      pv.locked=lk;
+      var pz=(typeof paused!=='undefined')?!!paused:false;
+      if(pz&&!pv.paused)event('pauseOpen'); else if(!pz&&pv.paused)event('pauseClose');
+      pv.paused=pz;
+      var dOpen=(typeof dlg!=='undefined')?!!dlg.open:false;
+      if(dOpen&&pv.dlgLi!==(dlg?dlg.li:-1)&&dlg){ if(pv.dlgOpen)event('dialogue'); pv.dlgLi=dlg.li; }
+      pv.dlgOpen=dOpen;
+    }catch(e){}
+    // ---- ambient life one-shots (pack §1.4 stopgap scheduler) ----
+    try{
+      var nf2=nightFactor(tod), r=Math.random();
+      var dawn=(tod>=290&&tod<=430);
+      if(nf2<0.35&&r<(dawn?0.06:0.015))play(pick(BIRDS,'birds'),'world',{gain:0.16+Math.random()*0.14});
+      if(r<0.008)play(pick(DOGS,'dog'),'world',{gain:0.13+Math.random()*0.15});
+      if(nf2>0.6&&WET.v>0.4&&r<0.01)play('life/frogs_amb_01.ogg','world',{gain:0.15});
+    }catch(e){}
+  }
+  function event(name,opt){
+    opt=opt||{};
+    if(!A.ready){ if(!init())return false; }
+    var ok=false;
+    switch(name){
+      case 'step': ok=fireStep(opt.surface||surfaceFor(),!!opt.run); break;
+      case 'carEnter':
+        ok=play('car/door_open.ogg','traffic',{gain:0.9});
+        setTimeout(function(){ play('car/door_close.ogg','traffic',{gain:0.9}); },650); break;
+      case 'carExit':
+        ok=play('car/door_open.ogg','traffic',{gain:0.9});
+        setTimeout(function(){ play('car/door_close.ogg','traffic',{gain:0.85}); },650); break;
+      case 'ignition': ok=play(pick(IGNITIONS,'ign'),'traffic',{gain:0.95}); setEngine(true); break;
+      case 'engineOff': ok=play('car/engine_off.ogg','traffic',{gain:0.9}); setEngine(false); break;
+      case 'lock': ok=play('car/lock_chirp.ogg','traffic',{gain:0.7}); break;
+      case 'horn': ok=play('car/horn_01.ogg','traffic',{gain:0.9,rate:0.97+Math.random()*0.06}); break;
+      case 'uiMove': ok=play('ui/menu_move.ogg','ui',{gain:0.5}); break;
+      case 'uiSelect': ok=play('ui/menu_select.ogg','ui',{gain:0.8}); break;
+      case 'uiConfirm': ok=play('ui/menu_confirm.ogg','ui',{gain:0.85}); break;
+      case 'uiBack': ok=play('ui/menu_back.ogg','ui',{gain:0.8}); break;
+      case 'error': ok=play('ui/error.ogg','ui',{gain:0.8}); break;
+      case 'pauseOpen': ok=play('ui/pause_open.ogg','ui',{gain:0.85}); break;
+      case 'pauseClose': ok=play('ui/pause_close.ogg','ui',{gain:0.85}); break;
+      case 'dialogue': ok=play('ui/menu_select.ogg','ui',{gain:0.35,rate:1.1}); break; // pack §1.5: blip file too thin, menu_select is the v1 blip
+      case 'missionStart': ok=play('ui/mission_start.ogg','sting',{gain:0.9}); break;
+      case 'missionComplete': ok=play('ui/mission_complete.ogg','sting',{gain:0.9});
+        setTimeout(function(){ play('ui/cash.ogg','sting',{gain:0.7}); },180); break;
+      case 'door': ok=play(pick(WDOORS_O,'wdo'),'world',{gain:opt.gain||0.7});
+        setTimeout(function(){ play(pick(WDOORS_C,'wdc'),'world',{gain:opt.gain||0.7}); },900); break;
+      case 'dog': ok=play(pick(DOGS,'dog'),'world',{gain:opt.gain||0.25}); break;
+      case 'birds': ok=play(pick(BIRDS,'birds'),'world',{gain:opt.gain||0.25}); break;
+      default: return false;
+    }
+    if(ok)logFire(name);
+    return ok;
+  }
+  function frame(dt){
+    if(!A.ready){ init(); if(!A.ready)return; }
+    if(typeof AC!=='undefined'&&AC&&AC.state==='suspended'){ try{AC.resume();}catch(e){} }
+    // footsteps: distance-accumulated stride on foot (pack §1.1)
+    try{
+      if(typeof started!=='undefined'&&started&&(typeof paused==='undefined'||!paused)
+        &&(typeof curCar==='undefined'||!curCar)&&typeof P!=='undefined'){
+        if(A.lastPX===null){A.lastPX=P.x; A.lastPZ=P.z;}
+        var dx=P.x-A.lastPX, dz=P.z-A.lastPZ, d=Math.sqrt(dx*dx+dz*dz);
+        A.lastPX=P.x; A.lastPZ=P.z;
+        if(d>0&&d<3){ // ignore teleports
+          A.stepAcc+=d;
+          var run=(typeof P.runBlend==='number'&&P.runBlend>0.45);
+          var stride=run?2.85:2.0;
+          if(A.stepAcc>=stride){ A.stepAcc=0; fireStep(surfaceFor(),run); }
+        } else if(d>=3){ A.stepAcc=0; }
+      }
+    }catch(e){}
+    engineFrame();
+    A.tickAcc+=dt;
+    if(A.tickAcc>=0.25){ var bdt=A.tickAcc; A.tickAcc=0; bedTick(bdt); }
+  }
+  // first-gesture init (boot Continue click / any key) — pack §3.1 autoplay rule
+  function gesture(){ if(init()&&typeof AC!=='undefined'&&AC&&AC.state==='suspended'){ try{AC.resume();}catch(e){} } }
+  document.addEventListener('pointerdown',gesture,false);
+  document.addEventListener('keydown',gesture,false);
+  // UI clicks: pause tabs = move tick, buttons = select (delegated, no per-button edits)
+  document.addEventListener('click',function(e){
+    var t=e.target; if(!t||!t.closest)return;
+    if(t.closest('#pauseTabs span')){ event('uiMove'); return; }
+    if(t.closest('button,[data-close]')){ event('uiSelect'); }
+  },false);
+  return {event:event,setBedState:setBedState,frame:frame,init:init,
+    state:function(){return {ready:A.ready,loaded:A.loaded,failed:A.failed,voices:A.voices,bedState:A.bedState,names:Object.keys(A.buffers)};}};
+})();
+window.AudioDept=AudioDept;
+
 window.__TORLINA__={validate:validateWorld,gate2:validateGate2,spotChecks:spotChecks,telemetry:telemetry,P:P,cars:cars,player:player,npcs:function(){return npcs;},save:function(){return SAVE;},mission:function(){return mission;},dlgPools:function(){return DLG_POOLS;},blackboard:function(){return BLACKBOARD;},gait:function(){return {state:P.gaitState,blend:+P.gaitBlend.toFixed(2),run:+P.runBlend.toFixed(2)};},state:function(){return {started:started,inCar:curCar?curCar.name:null,seated:seated,smoking:smoking,drinking:drinking,smokeMeter:Math.round(smokeMeter),drinkMeter:Math.round(drinkMeter),cabinHaze:+cabinHaze.toFixed(2),windowDown:curCar?curCar.windowDown:null,outfit:OUTFITS[outfitIdx].name,inside:inside,camMode:camMode,clock:Math.floor(clockMin),wx:WEATHERS[wxIdx].id};},start:function(){startGame();},finishLoad:finishLoad,pickCar:function(i){selState.idx=i||0; applyCarChoice();},enter:function(){var nc=nearestCar(); if(nc){nc.locked=false; enterCar(nc);} return !!curCar;},exit:function(){exitCar(true);},use:function(){toggleSmoke();},window:function(){if(curCar)curCar.windowDown=!curCar.windowDown;},outfit:function(i){applyOutfit(i);},
  fpFoot:function(){camMode=3; if(curCar)exitCar(true); if(OUTFITS[outfitIdx].use!=='smoke')applyOutfit(0); if(!smoking)toggleSmoke(); P.x=8; P.z=24; camYaw=-1.07; return 'fp-foot';},
  fpCar:function(){camMode=3; var nc=nearestCar(); if(!curCar&&nc){nc.locked=false; enterCar(nc);} if(curCar){curCar.engine=true;} if(!smoking)toggleSmoke(); return 'fp-car';},
