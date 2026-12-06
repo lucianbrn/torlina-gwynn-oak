@@ -86,7 +86,7 @@ button{min-height:40px;cursor:pointer}
 @keyframes creditFade{0%{opacity:0}18%{opacity:1}82%{opacity:1}100%{opacity:0}}
 /* BOOT PASS — cloud-layer white-out wisp during the zoom's first increment */
 #zoomWisp{position:fixed;inset:0;background:#eef1f2;opacity:0;pointer-events:none;z-index:12;transition:opacity .3s ease}
- @media(max-width:600px){#menuWord{font-size:58px}#bootMenuInner{left:20px;bottom:24px}#loadingMapFrame{right:14px;top:14px;width:min(42vw,230px)}#loadCap{left:14px;bottom:26px;font-size:10px;max-width:52vw}#loadText{right:14px;bottom:26px;font-size:11px}}
+ @media(max-width:600px){#menuWord{font-size:58px}#bootMenuInner{left:20px;bottom:24px}}
 
 
  /* Setup preferences and legal gate — first boot only. */
@@ -112,26 +112,7 @@ button{min-height:40px;cursor:pointer}
 #captionCard{position:fixed;inset:0;background:#000;z-index:85;display:none;align-items:center;justify-content:center}
 #captionCard.on{display:flex}
 #captionText{font-size:clamp(20px,4.5vw,34px);letter-spacing:.3em;text-transform:uppercase;color:#fff;font-weight:600;text-align:center;padding:0 16px}
- /* LOADING — location-led map view with a quiet crossfade and no synthetic menu audio. */
-#loading{position:fixed;inset:0;z-index:60;background:#080a09 url('assets/torlina-cover-16x9.webp') center/cover no-repeat;display:none;overflow:hidden}
-#loading::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(5,7,8,.56),rgba(5,7,8,.12) 54%,rgba(5,7,8,.26)),linear-gradient(0deg,rgba(5,7,8,.58),transparent 45%);pointer-events:none}
-#loading.on{display:block}
-#loadImg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
- #loadText,#loadCap{z-index:2}#loadBarWrap{z-index:2}
- #loadCap{color:#eee3ce;background:rgba(8,10,9,.58);padding:8px 12px;border-left:2px solid var(--torlina-copper)}
- #loadingMapFrame{position:absolute;left:auto;right:26px;top:24px;width:min(27vw,360px);height:auto;aspect-ratio:1024/1117;transform:none;overflow:hidden;background:#080a09;border:1px solid rgba(238,227,206,.48);box-shadow:0 18px 70px rgba(0,0,0,.62);transition:filter .5s ease}
- #loadImg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.82) saturate(.78);transition:filter .6s ease}
- #loadPin{position:absolute;width:22px;height:22px;left:50%;top:50%;border:1px solid var(--torlina-cream);border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 7px rgba(238,227,206,.12),0 0 20px rgba(238,227,206,.4);transition:left .7s ease,top .7s ease}
- #loadingMapFrame.focus-entry #loadPin{left:48%;top:23%}
- #loadingMapFrame.focus-pool #loadPin{left:51%;top:45%}
- #loadingMapFrame.focus-home #loadPin{left:55%;top:69%}
- #loadingMapFrame.focus-parking #loadPin{left:19%;top:84%}
- #loadingMapFrame.focus-pool #loadImg{filter:brightness(.76) saturate(.94)}
- #loadingMapFrame.focus-home #loadImg{filter:brightness(.72) saturate(.82)}
-#loadText{position:absolute;right:26px;bottom:44px;font-family:var(--f-ui);font-weight:600;font-size:14px;color:#fff;letter-spacing:.34em;text-transform:uppercase;text-shadow:0 1px 3px #000}
-#loadText i{font-style:normal;animation:blinkdot 1s steps(1) infinite}
 @keyframes blinkdot{0%,60%{opacity:1}61%,100%{opacity:.15}}
- #loadCap{position:absolute;left:26px;bottom:44px;font-size:12px;letter-spacing:.22em;color:var(--torlina-cream);text-transform:uppercase;text-shadow:0 1px 3px #000}
  #modelFailure{display:none;position:fixed;z-index:140;top:14px;left:50%;transform:translateX(-50%);max-width:min(920px,94vw);padding:12px 18px;background:rgba(94,16,16,.96);border:2px solid #ff6767;color:#fff;font:700 13px/1.45 var(--f-ui);box-shadow:0 4px 30px #000;white-space:pre-wrap;pointer-events:none}
 /* Panels restyled to the GTA IV pause look: flat black, square corners, white/grey type */
 .panel{border-radius:0!important;background:rgba(4,4,4,.97)!important;border:1px solid #3a3a3a!important}
@@ -230,7 +211,7 @@ body.tsz-l #dlgText{font-size:19px} body.tsz-l #subLine{font-size:18px} body.tsz
 <div id="vignette"></div><div id="cabinSmoke"></div>
 
 <!-- BOOT — no main menu: real neighborhood cover → profile → original location reveal →
-     first-boot setup + legal gate → map-led loading → gameplay -->
+     first-boot setup + legal gate → asset loading → gameplay -->
 <div id="boot">
   <div class="bootStage on" id="bootVideo">
     <video id="introVideo" src="assets/boot-intro.mp4" autoplay muted playsinline preload="auto"></video>
@@ -273,7 +254,6 @@ body.tsz-l #dlgText{font-size:19px} body.tsz-l #subLine{font-size:18px} body.tsz
 <div id="captionCard"><div id="captionText">Gwynn Oak, Maryland — Dawn</div></div>
 
 <!-- LOADING — exact neighborhood image with location captions -->
-<div id="loading"><div id="loadingMapFrame"><img id="loadImg" src="assets/panel-night-court.webp" alt="Torlina Court — painted panel"/><span id="loadPin" aria-hidden="true"></span></div><div id="loadCap">Torlina Court · Gwynn Oak</div><div id="loadText">LOADING<i>.</i><i>.</i><i>.</i></div></div>
 
 <!-- HUD -->
 <div id="hud">
@@ -456,7 +436,7 @@ var TARGET_FPS=60,TARGET_FRAME_MS=1000/TARGET_FPS,lastRenderAt=0,renderAccumulat
 var DRS={pr:Math.min(window.devicePixelRatio,1.0),cpuEma:0,gpuEma:0,rafEma:0,frames:0,targetMs:TARGET_FRAME_MS};
 function drsGpuSample(ms){if(ms>0&&isFinite(ms))DRS.gpuEma=DRS.gpuEma?DRS.gpuEma*0.9+ms*0.1:ms;}
 function drsTick(renderCpuMs,renderIntervalMs){
-  if(!started||$('loading').classList.contains('on')||document.hidden||!(renderCpuMs>0)||!(renderIntervalMs>0))return;
+  if(!started||loadActive||document.hidden||!(renderCpuMs>0)||!(renderIntervalMs>0))return;
   DRS.cpuEma=DRS.cpuEma?DRS.cpuEma*0.9+renderCpuMs*0.1:renderCpuMs;
   DRS.rafEma=DRS.rafEma?DRS.rafEma*0.9+renderIntervalMs*0.1:renderIntervalMs; DRS.frames++;
   if(DRS.frames<30)return; DRS.frames=0;
@@ -3093,14 +3073,8 @@ function renderOutfits(){var list=$('outfitList');list.innerHTML='';OUTFITS.forE
 renderOutfits(); refreshUseLabel();
 var csActive=false, csT=0;
 var CS_LINES=['TORLINA COURT — GWYNN OAK, BALTIMORE','HAMLET WEST · TORLINA COURT · 06:35 · DAWN','46 TORLINA CT — JOSIAH\'S HOME'];
-/* LOADING — painted site panels, landmark captions, and a restrained location marker. */
- var LOAD_PANELS=[
-   {src:'assets/panel-night-court.webp',caption:'North entry · Eberhart Ave / Parallel Rd',focus:'focus-entry'},
-   {src:'assets/panel-pool-night.webp',caption:'Pool courtyard · pool house to the south',focus:'focus-pool'},
-   {src:'assets/panel-josiah-night.webp',caption:'46 Torlina Ct · west curve to the bulb',focus:'focus-home'},
-   {src:'assets/panel-parking-night.webp',caption:'Southwest resident parking',focus:'focus-parking'}
- ];
-var loadTimer=null;
+/* Load wait state — no overlay; the 3D vignette load-in follows. */
+var loadTimer=null, loadActive=false;
 var STARTUP_METRICS={gameLoadStartedAt:null,warmupMs:null,warmupMaxSyncMs:0,warmupLongCalls:0,warmupPasses:0,firstGameplayFrameMs:null,gameplayReadyMs:null};
 /* Warm shader programs behind the loading layer while measuring compile submission time;
    Three.js performs the scene traversal synchronously before compileAsync yields. */
@@ -3138,36 +3112,31 @@ function startSceneWarmup(){
   return window.__warmPromise;
 }
 function warmupReady(){return window.__warmed||window.__warmStatus==='skipped-software'||window.__warmStatus==='skipped-unsupported'||window.__warmStatus==='failed';}
-function finishLoad(){if(loadTimer){clearInterval(loadTimer);loadTimer=null;} STARTUP_METRICS.gameplayReadyMs=STARTUP_METRICS.gameLoadStartedAt===null?null:+(performance.now()-STARTUP_METRICS.gameLoadStartedAt).toFixed(1); $('boot').style.display='none'; $('loading').classList.remove('on'); flashMoney();
+function finishLoad(){if(loadTimer){clearInterval(loadTimer);loadTimer=null;} STARTUP_METRICS.gameplayReadyMs=STARTUP_METRICS.gameLoadStartedAt===null?null:+(performance.now()-STARTUP_METRICS.gameLoadStartedAt).toFixed(1); $('boot').style.display='none'; loadActive=false; flashMoney();
   if(pendingCarRestore){pendingCarRestore=false; applySavedCarVisuals();}
   if(entryMode==='continue'||entryMode==='load'){startVignette();}
   else if(entryMode==='new'){startVignette();}
   else {$('hud').classList.add('on'); locPopup('Torlina Ct, Gwynn Oak'); if(!SAVE.carId){startVignette();} else {csActive=true; csT=0; $('cutscene').style.display='block';}}
   if(perfGpuHud)perfGpuHud.textContent='GPU '+(SOFTWARE_GL?'software':'hardware')+' · '+window.__GPU_RENDERER+'\nSHADER SUBMIT max '+STARTUP_METRICS.warmupMaxSyncMs.toFixed(1)+' ms · '+STARTUP_METRICS.warmupPasses+' chunks · >50 ms calls '+STARTUP_METRICS.warmupLongCalls; console.info('TORLINA STARTUP: '+JSON.stringify({warmStatus:window.__warmStatus,warmupMs:STARTUP_METRICS.warmupMs,warmupMaxSyncMs:STARTUP_METRICS.warmupMaxSyncMs,warmupLongCalls:STARTUP_METRICS.warmupLongCalls,warmupPasses:STARTUP_METRICS.warmupPasses,gameplayReadyMs:STARTUP_METRICS.gameplayReadyMs}));}
-/* Loading cycles across the actual site landmarks and waits for the local scene/model queue. */
+/* Load wait: polls the local scene/model queue until assets + warmup are ready. */
 function startLoad(){
   if(started){openPanel(null);return;} started=true; STARTUP_METRICS.gameLoadStartedAt=performance.now(); ensureAudio(); if(introVideoOn){introVideoOn=false; var _iv=$('introVideo'); if(_iv)_iv.pause();} if(AC&&AC.resume)AC.resume();
   bootShow(null);
-    var li=$('loadImg'), lc=$('loadCap'), frame=$('loadingMapFrame'), idx=0, t0=Date.now(), DUR=9000, HARD_LIMIT=60000;
-   function showPanel(i){var p=LOAD_PANELS[i]; li.src=p.src; lc.textContent=p.caption; frame.className=''; frame.classList.add(p.focus);}
-   $('loading').classList.add('on'); showPanel(0);
+    var t0=Date.now(), HARD_LIMIT=60000; loadActive=true;
   loadTimer=setInterval(function(){
     var el=Date.now()-t0;
-    var ni=Math.min(LOAD_PANELS.length-1,Math.floor(el/(DUR/LOAD_PANELS.length)));
-     if(ni!==idx){idx=ni; setTimeout(function(){showPanel(idx);},120);}
      var q=window.__MODEL_QUEUE_STATE||{pending:0};
       var assetsReady=q.pending===0&&!!window.__pbrReady;
       if(assetsReady&&!window.__warmStarted)startSceneWarmup();
-      if(el>=DUR&&assetsReady&&warmupReady())finishLoad();
+      if(assetsReady&&warmupReady())finishLoad();
       else if(el>=HARD_LIMIT){if(!window.__pbrReady)console.warn('TORLINA LOAD: PBR set still loading at the 60 s mark — proceeding; slow is not failed'); if(q.pending>0)console.warn('TORLINA LOAD: '+q.pending+' model loads still in flight at the 60 s mark — proceeding; the failure banner fires only on a genuine per-file error'); if(!warmupReady())console.error('TORLINA WARMUP ERROR: warm-up did not complete before the 60 second loading limit'); finishLoad();}
   },120);
-    $('loading').onclick=function(){var q=window.__MODEL_QUEUE_STATE||{pending:0}; if(Date.now()-t0>1200&&q.pending===0&&window.__pbrReady&&warmupReady())finishLoad();};
 }
 function startGame(){startLoad();} // probe/autostart entry point — skips the boot stages
 $('btnSkip').onclick=function(){csActive=false; $('cutscene').style.display='none'; if(csThen){var _ct=csThen; csThen=null; _ct();} else toast('Welcome home — 46 Torlina Ct ★. Walk to a car, press F.');};
 /* ===== BOOT FLOW — BOOT PASS (Lucian 2026-12-05): his intro video is the FIRST
    thing at boot → flows into the menu (Continue / New Game / Load) with menu.mp3
-   continuing the video's track seamlessly → loading panels → the cloud-zoom
+   continuing the video's track seamlessly → asset load → the vignette
    load-in → control. FIRST BOOT ONLY adds the setup wizard + legal checkbox
    gate between the video and the menu. No account picker, no title screen, no
    press-to-begin, no beepy transitions. Save / Load / New Game also live in
@@ -3997,7 +3966,7 @@ function frame(){
   try{
     var dt=Math.min(clockT.getDelta(),0.05); var t=clockT.elapsedTime;
     pollGamepad(dt);
-    if(started&&!paused&&!$('loading').classList.contains('on')){
+    if(started&&!paused&&!loadActive){
       if(t-lastCarLodAt>0.35){lastCarLodAt=t;refreshCarLODs();}
       var W=WEATHERS[wxIdx];
       updateBlackboard(dt);
@@ -4246,7 +4215,7 @@ function frame(){
         drawMap(P.x,P.z,camYaw+Math.PI);
       }
     }
-    if(started&&!$('loading').classList.contains('on')&&renderDue){ if(t-lastShadowAt>1.5){renderer.shadowMap.needsUpdate=true; lastShadowAt=t;} var mode=curCar?'driving':'foot',bucket=RENDER_SAMPLES[mode],renderStart=performance.now(),updateCpuMs=renderStart-wallNow,gq=gpuQueryBegin(mode); if(window.__SKYDOME)window.__SKYDOME.position.copy(camera.position); updateCarLODInstances(); lastRenderAt=wallNow; renderer.render(scene,camera); gpuQueryEnd(gq); gpuQueryPoll(); var renderCpuMs=performance.now()-renderStart; drsTick(renderCpuMs,renderIntervalMs); bucket.push({raf:renderIntervalMs,cpu:renderCpuMs,update:updateCpuMs}); if(bucket.length>1800)bucket.shift(); if(perfHud&&++perfHudFrames%6===0){var me=window.__MODEL_ERRORS||[],mq=window.__MODEL_QUEUE_STATE||{},ee=PERF_PAGE_ERRORS.concat(PERF_CONSOLE_ERRORS);perfHud.textContent=TARGET_FPS+' FPS target · '+(1000/renderIntervalMs).toFixed(1)+' rendered\n'+canvas.width+' × '+canvas.height+' · DPR '+renderer.getPixelRatio().toFixed(2)+'\nCPU '+renderCpuMs.toFixed(1)+' ms draw + '+updateCpuMs.toFixed(1)+' ms update · '+renderer.info.render.triangles.toLocaleString()+' tris · '+renderer.info.render.calls.toLocaleString()+' draws\ncars '+(window.__CAR_LOD_STATE?(window.__CAR_LOD_STATE.detailed+' detailed / '+window.__CAR_LOD_STATE.reduced+' reduced'):'LOD pending')+'\npage errors '+PERF_PAGE_ERRORS.length+' · console errors '+PERF_CONSOLE_ERRORS.length+' · models '+me.length+' failed / '+(mq.pending||0)+' pending'+(ee.length?'\n'+ee.slice(-2).join('\n'):'');} if(STARTUP_METRICS.firstGameplayFrameMs===null)STARTUP_METRICS.firstGameplayFrameMs=+(performance.now()-STARTUP_METRICS.gameLoadStartedAt).toFixed(1); }
+    if(started&&!loadActive&&renderDue){ if(t-lastShadowAt>1.5){renderer.shadowMap.needsUpdate=true; lastShadowAt=t;} var mode=curCar?'driving':'foot',bucket=RENDER_SAMPLES[mode],renderStart=performance.now(),updateCpuMs=renderStart-wallNow,gq=gpuQueryBegin(mode); if(window.__SKYDOME)window.__SKYDOME.position.copy(camera.position); updateCarLODInstances(); lastRenderAt=wallNow; renderer.render(scene,camera); gpuQueryEnd(gq); gpuQueryPoll(); var renderCpuMs=performance.now()-renderStart; drsTick(renderCpuMs,renderIntervalMs); bucket.push({raf:renderIntervalMs,cpu:renderCpuMs,update:updateCpuMs}); if(bucket.length>1800)bucket.shift(); if(perfHud&&++perfHudFrames%6===0){var me=window.__MODEL_ERRORS||[],mq=window.__MODEL_QUEUE_STATE||{},ee=PERF_PAGE_ERRORS.concat(PERF_CONSOLE_ERRORS);perfHud.textContent=TARGET_FPS+' FPS target · '+(1000/renderIntervalMs).toFixed(1)+' rendered\n'+canvas.width+' × '+canvas.height+' · DPR '+renderer.getPixelRatio().toFixed(2)+'\nCPU '+renderCpuMs.toFixed(1)+' ms draw + '+updateCpuMs.toFixed(1)+' ms update · '+renderer.info.render.triangles.toLocaleString()+' tris · '+renderer.info.render.calls.toLocaleString()+' draws\ncars '+(window.__CAR_LOD_STATE?(window.__CAR_LOD_STATE.detailed+' detailed / '+window.__CAR_LOD_STATE.reduced+' reduced'):'LOD pending')+'\npage errors '+PERF_PAGE_ERRORS.length+' · console errors '+PERF_CONSOLE_ERRORS.length+' · models '+me.length+' failed / '+(mq.pending||0)+' pending'+(ee.length?'\n'+ee.slice(-2).join('\n'):'');} if(STARTUP_METRICS.firstGameplayFrameMs===null)STARTUP_METRICS.firstGameplayFrameMs=+(performance.now()-STARTUP_METRICS.gameLoadStartedAt).toFixed(1); }
   }catch(err){errBox.style.display='block';errBox.textContent='Frame error: '+err.message;}
 }
 /* ===== MODEL REGISTRY — every GLB Lucian supplied, registered for the integration pass =====
