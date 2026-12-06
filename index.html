@@ -1744,6 +1744,176 @@ window.__NORTH_ROAD=[[-28,-100],[62,-100]];
   window.__LAYOUT={northRoad:1,corral2:1,paths:PATH_SEGS.length};
 })();
 
+/* === SET-DRESSING PASS 2026-12-06 — prop density (0-poly kill order, last
+   category): rear-patio life inside the photo-match slat enclosures, pool-deck
+   loungers/towels/umbrellas on the measured concrete apron, and grounds
+   scatter (entry bins, path benches, corral recycling, rear utility boxes).
+   In-code geometry + shared materials only; seeded variation — no two patios
+   alike. Banned zones honoured: nothing on asphalt, nothing blocking sliders,
+   doors, paths, stalls, the 46 door or the supply spot (46.02,108.41).
+   Census + every prop position exposed at window.__DRESSING. === */
+(function(){
+  var DS={patiosTotal:0,patiosDressed:0,patioClusters:{},
+    pool:{loungers:0,towels:0,umbrellas:0},
+    grounds:{bins:0,benches:0,recycling:0,utility:0},
+    pos:[],meshes:0};
+  var seed=20261206; function rnd(){seed=(seed*16807)%2147483647; return seed/2147483647;}
+  function pick(a){return a[Math.floor(rnd()*a.length)];}
+  var boxGeo=new THREE.BoxGeometry(1,1,1);
+  var cylGeo=new THREE.CylinderGeometry(0.5,0.5,1,10);
+  var sphGeo=new THREE.SphereGeometry(0.5,10,8);
+  var torGeo=new THREE.TorusGeometry(0.34,0.03,6,18);
+  var coneGeo=new THREE.ConeGeometry(1,0.4,10);
+  function M(color,rough,metal){return new THREE.MeshStandardMaterial({color:color,roughness:rough===undefined?0.85:rough,metalness:metal||0});}
+  var chairMats=[M(0xd8d5cc,0.7),M(0x2e4a34,0.8),M(0x8e3b30,0.8),M(0x6a6e72,0.75),M(0xa08b62,0.85)];
+  var darkMetal=M(0x1c1e20,0.55,0.4), binMats=[M(0x2e4034,0.6,0.3),M(0x4a4f52,0.6,0.3),M(0x33302a,0.65,0.2)];
+  var terraMat=M(0x9a5a3c,0.9), leafMat2=M(0x4a6034,1), woodMat2=M(0x6a4c2e,0.9);
+  var loungeMat=M(0xe4e0d2,0.6), towelMats=[M(0xc23b2e,0.95),M(0x2e6e8e,0.95),M(0xe0a52e,0.95),M(0x3f7a4e,0.95),M(0xd8709a,0.95)];
+  var umbMats=[M(0x2e6e8e,0.7),M(0xb8542e,0.7)], recycMat=M(0x2456a8,0.6,0.2), utilMat=M(0x5a6b58,0.7,0.3);
+  var toyMats=[M(0xd8402e,0.6),M(0xe0a52e,0.6),M(0x2e7ac2,0.6)];
+  function bx(g,w,h,d,mat,x,y,z,rx,ry,rz){
+    var m=new THREE.Mesh(boxGeo,mat); m.scale.set(w,h,d); m.position.set(x,y,z);
+    if(rx)m.rotation.x=rx; if(ry)m.rotation.y=ry; if(rz)m.rotation.z=rz;
+    m.castShadow=true; m.receiveShadow=true; g.add(m); DS.meshes++; return m;
+  }
+  function cy(g,mat,x,y,z,r,h,rx,rz){
+    var m=new THREE.Mesh(cylGeo,mat); m.scale.set(r*2,h,r*2); m.position.set(x,y,z);
+    if(rx)m.rotation.x=rx; if(rz)m.rotation.z=rz;
+    m.castShadow=true; m.receiveShadow=true; g.add(m); DS.meshes++; return m;
+  }
+  function note(x,z,kind){DS.pos.push([+x.toFixed(2),+z.toFixed(2),kind]);}
+  function grp(x,y,z,ry){var g=new THREE.Group(); g.position.set(x,y,z); g.rotation.y=ry||0; world.add(g); return g;}
+
+  /* ---- prop builders (local frame: +x along building, +z toward building) ---- */
+  function chair(g,x,z,ry,mat){
+    var c=new THREE.Group(); c.position.set(x,0,z); c.rotation.y=ry; g.add(c);
+    bx(c,0.46,0.05,0.44,mat,0,0.45,0);            // seat
+    bx(c,0.46,0.5,0.05,mat,0,0.72,0.22);          // back (building side)
+    bx(c,0.4,0.43,0.38,mat,0,0.215,0);           // base block
+  }
+  function clusterChairs(g){
+    var mat=pick(chairMats);
+    chair(g,-0.55,0.28,Math.PI+(rnd()-0.5)*0.4,mat);
+    chair(g, 0.55,0.28,Math.PI+(rnd()-0.5)*0.4,mat);
+    if(rnd()<0.4)chair(g,1.05,-0.25,Math.PI/2+(rnd()-0.5)*0.3,pick(chairMats));
+    cy(g,pick(chairMats),0,0.28,-0.18,0.34,0.05);          // table top
+    cy(g,darkMetal,0,0.26,-0.18,0.04,0.5);                 // table leg
+  }
+  function clusterGrill(g){
+    var gr=new THREE.Group(); gr.position.set(-0.72,0,-0.32); gr.rotation.y=(rnd()-0.5)*0.3; g.add(gr);
+    bx(gr,0.62,0.42,0.45,darkMetal,0,0.52,0);
+    bx(gr,0.66,0.09,0.49,darkMetal,0,0.77,0);              // lid
+    bx(gr,0.3,0.04,0.4,woodMat2,0.48,0.62,0);              // side shelf
+    bx(gr,0.08,0.32,0.4,darkMetal,-0.2,0.16,0); bx(gr,0.08,0.32,0.4,darkMetal,0.2,0.16,0);
+    if(rnd()<0.6)bx(g,0.42,0.3,0.3,pick([M(0xd8d5cc,0.6),M(0x2456a8,0.6)]),0.05,0.15,-0.4); // cooler
+  }
+  function clusterPlanters(g,flankOnly){
+    [[-1.08,0.42],[1.08,0.42]].forEach(function(p){
+      bx(g,0.52,0.3,0.36,terraMat,p[0],0.15,p[1]);
+      var s=new THREE.Mesh(sphGeo,leafMat2); s.scale.set(0.55,0.34,0.4); s.position.set(p[0],0.42,p[1]); s.castShadow=true; g.add(s); DS.meshes++;
+    });
+    if(!flankOnly&&rnd()<0.5)bx(g,0.4,0.24,0.3,terraMat,-0.2,0.12,-0.55);
+  }
+  function clusterBike(g){
+    var bk=new THREE.Group(); bk.position.set(0.82,0,-0.28); bk.rotation.y=Math.PI/2+(rnd()-0.5)*0.35; g.add(bk);
+    var fm=pick(toyMats.concat([darkMetal]));
+    [-0.34,0.34].forEach(function(wx){var t=new THREE.Mesh(torGeo,fm); t.position.set(wx,0.34,0); t.castShadow=true; bk.add(t); DS.meshes++;});
+    bx(bk,0.62,0.045,0.045,fm,0,0.52,0,0,0,0.5);            // frame diagonal
+    bx(bk,0.3,0.04,0.05,darkMetal,0.28,0.68,0);             // seat
+    bx(bk,0.04,0.22,0.3,darkMetal,-0.36,0.62,0);           // bars
+  }
+  function clusterToys(g){
+    var s=new THREE.Mesh(sphGeo,pick(toyMats)); s.scale.set(0.3,0.3,0.3); s.position.set(-0.3,0.15,0.1); s.castShadow=true; g.add(s); DS.meshes++;
+    bx(g,0.42,0.3,0.32,pick(toyMats),0.35,0.15,-0.3,(rnd()-0.5)*0.4);
+    if(rnd()<0.5)bx(g,0.3,0.2,0.24,pick(toyMats),-0.75,0.1,-0.45,(rnd()-0.5)*0.6);
+  }
+  function clusterStorage(g){
+    bx(g,0.95,0.5,0.5,M(0x7a7264,0.8),0.72,0.25,0.3);
+    bx(g,0.99,0.07,0.54,M(0x5f594e,0.8),0.72,0.53,0.3);
+    if(rnd()<0.5)bx(g,0.4,0.26,0.3,terraMat,0.72,0.13,-0.45);
+  }
+  var CLUSTERS={chairs:clusterChairs,grill:clusterGrill,planters:clusterPlanters,bike:clusterBike,toys:clusterToys,storage:clusterStorage};
+
+  /* ---- 1. REAR PATIO LIFE ---- */
+  (window.__WORLD_DATA.buildings||[]).forEach(function(b){
+    var c=Math.cos(b.rotY), s=Math.sin(b.rotY);
+    function W(lx,lz){return [b.x+lx*c+lz*s, b.z-lx*s+lz*c];}
+    (b.entrances||[]).forEach(function(lx){
+      DS.patiosTotal++;
+      var isHomeBay=b.isHome&&b.homeDoorOffset!==undefined&&Math.abs(lx-b.homeDoorOffset)<0.01;
+      if(!isHomeBay&&rnd()>0.52)return;                    // ~52% dressed
+      var pc=W(lx,-b.W/2-0.95), gy=demHeight(pc[0],pc[1])+0.18;
+      var g=grp(pc[0],gy,pc[1],b.rotY);
+      var kind=isHomeBay?'planters':pick(['chairs','chairs','grill','planters','bike','storage','toys']);
+      CLUSTERS[kind](g);
+      DS.patioClusters[kind]=(DS.patioClusters[kind]||0)+1;
+      if(!isHomeBay&&rnd()<0.45){var k2=pick(['planters','toys','storage']); if(k2!==kind){CLUSTERS[k2](g); DS.patioClusters[k2]=(DS.patioClusters[k2]||0)+1;}}
+      DS.patiosDressed++; note(pc[0],pc[1],'patio:'+kind);
+    });
+  });
+
+  /* ---- 2. POOL DECK (apron x -6.35..6.25, z -50.45..-30.95; water |x|<3.8) ---- */
+  function lounger(x,z,ry){
+    var gy=demHeight(x,z)+0.1, g=grp(x,gy,z,ry);
+    bx(g,0.56,0.26,1.5,loungeMat,0,0.13,0);
+    bx(g,0.62,0.1,1.7,loungeMat,0,0.32,0);
+    bx(g,0.62,0.55,0.09,loungeMat,0,0.5,-0.82,-0.5);
+    DS.pool.loungers++; note(x,z,'lounger');
+    if(rnd()<0.58){bx(g,0.5,0.03,0.95,pick(towelMats),0,0.39,0.15); DS.pool.towels++;}
+  }
+  [-48.5,-45.5,-42.5,-39.5,-36.5].forEach(function(z){lounger(-5.0,z,Math.PI/2+(rnd()-0.5)*0.2);});
+  [-47.5,-44.5,-41.5,-38.5].forEach(function(z){lounger(5.0,z,-Math.PI/2+(rnd()-0.5)*0.2);});
+  [-2.2,0,2.2].forEach(function(x){lounger(x,-48.6,(rnd()-0.5)*0.25);});
+  [[-5.0,-41.0],[5.0,-44.0]].forEach(function(p,i){
+    var gy=demHeight(p[0],p[1])+0.1, g=grp(p[0],gy,p[1],0);
+    cy(g,darkMetal,0,1.0,0,0.035,2.0);
+    var cone=new THREE.Mesh(coneGeo,umbMats[i%2]); cone.scale.set(1.45,1,1.45); cone.position.set(0,2.02,0); cone.castShadow=true; g.add(cone); DS.meshes++;
+    DS.pool.umbrellas++; note(p[0],p[1],'umbrella');
+  });
+
+  /* ---- 3. GROUNDS SCATTER ---- */
+  (window.__WORLD_DATA.buildings||[]).forEach(function(b){
+    var c=Math.cos(b.rotY), s=Math.sin(b.rotY);
+    function W(lx,lz){return [b.x+lx*c+lz*s, b.z-lx*s+lz*c];}
+    (b.entrances||[]).forEach(function(lx){
+      if(rnd()>0.38)return;
+      var p=W(lx+1.45,b.W/2+1.15);
+      if(asphaltAt(p[0],p[1])||inFootprint(p[0],p[1],0.5))return;
+      if(Math.hypot(p[0]-46.02,p[1]-108.41)<3.5||Math.hypot(p[0]-9.5,p[1]-6.1)<3.5)return;
+      var g=grp(p[0],demHeight(p[0],p[1]),p[1],rnd()*3);
+      cy(g,pick(binMats),0,0.41,0,0.3,0.82);
+      DS.grounds.bins++; note(p[0],p[1],'bin');
+    });
+    if(b.entrances&&b.entrances.length>1&&rnd()<0.55){
+      var mid=(b.entrances[0]+b.entrances[1])/2, p2=W(mid,-b.W/2-0.42);
+      if(!inFootprint(p2[0],p2[1],0.3)){
+        var g2=grp(p2[0],demHeight(p2[0],p2[1]),p2[1],b.rotY);
+        bx(g2,0.85,0.62,0.4,utilMat,0,0.31,0); bx(g2,0.3,0.4,0.3,utilMat,0.62,0.2,0);
+        DS.grounds.utility++; note(p2[0],p2[1],'utility');
+      }
+    }
+  });
+  [[[-49.1,-42.5],[-20.2,-26.1]],[[11.8,-14.1],[37.6,7.3]],[[-32.0,0.1],[-38.4,22.8]],[[14.0,-39.1],[22.6,-35.2]]].forEach(function(sg){
+    var mx=(sg[0][0]+sg[1][0])/2, mz=(sg[0][1]+sg[1][1])/2;
+    var dx=sg[1][0]-sg[0][0], dz=sg[1][1]-sg[0][1], L=Math.hypot(dx,dz)||1;
+    var px=-(dz/L)*0.95, pz=(dx/L)*0.95, x=mx+px, z=mz+pz;
+    if(surfaceAt(x,z)==='asphalt'||surfaceAt(x,z)==='pool deck'||inFootprint(x,z,0.6))return;
+    var g=grp(x,demHeight(x,z),z,Math.atan2(dx,dz));
+    bx(g,1.9,0.09,0.5,woodMat2,0,0.48,0); bx(g,1.9,0.09,0.14,woodMat2,0,0.85,-0.28);
+    bx(g,0.12,0.48,0.45,darkMetal,-0.8,0.24,0); bx(g,0.12,0.48,0.45,darkMetal,0.8,0.24,0);
+    DS.grounds.benches++; note(x,z,'bench');
+  });
+  var dc=window.__DUMPSTER_CIRCLE||{x:-6.3,z:13.4};
+  [[dc.x+4.7,dc.z+1.4],[dc.x+4.7,dc.z+2.6],[16.5,-91.2],[17.7,-91.2]].forEach(function(p){
+    var g=grp(p[0],demHeight(p[0],p[1]),p[1],(rnd()-0.5)*0.4);
+    bx(g,0.62,0.85,0.55,recycMat,0,0.43,0); bx(g,0.66,0.07,0.59,darkMetal,0,0.89,0);
+    DS.grounds.recycling++; note(p[0],p[1],'recycling');
+  });
+
+  window.__DRESSING=DS;
+})();
+
+
 /* === VEGETATION PASS 2026-12-05 — audit gaps #5 (vegetation) + #13 (world
    edge), bible §4 (one shared wind field). Replaces the kit stick trees
    (box trunk + green spheres) AND the maple-GLB placement: procedurally
