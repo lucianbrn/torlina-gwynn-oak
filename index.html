@@ -2916,7 +2916,7 @@ function applyEnv(){
   /* ground wetness is integrator-owned (GROUND PASS applyWetness) */
   var streetOn=T.street||W.id==='storm';
   streetLights.forEach(function(sl){var lightOn=streetOn&&sl.pooled;sl.lamp.material.color.setHex(streetOn?0xffd9a0:0x555a55);sl.light.visible=lightOn;sl.light.intensity=lightOn?26:0;});
-  winMats.forEach(function(w){ if(anf<0.35){w.intensity=0; w.mat.color.setHex(w.kind==='dormer'?0x33404a:0x2c3842);} else { w.mat.color.setHex(w.cool?0xd7e4f2:(w.lit?0xffd98a:(w.kind==='dormer'?0x33404a:0x2c3842))); w.intensity=w.cool?((timeIdx===5)?0.95:(w.lit?0.25:0)):((T.win>0.3&&w.lit)?0.95:(w.lit?0.25:0)); }}); refreshWindowBatches();
+  applyWindowLife(TIME_MIN[timeIdx], anf); // LIFE PASS: household window states (pack §4)
   nightApply(nightFactor(TIME_MIN[timeIdx]),T.street?1:0); // stable per-build lit set (seeded), no per-frame re-roll
   $('phoneClock').textContent=T.clock+' · '+T.label+' · '+W.label;
   $('wxNow').textContent=T.label+' · '+W.label; $('roadNow').textContent=W.wet>0.8?'Soaked — reflections up, grip down':W.wet>0.4?'Wet / damp':'Dry';
@@ -3491,6 +3491,328 @@ gpuQueryInit();
 window.__TORLINA_PERF=function(){var gl=renderer.getContext(),dbg=gl.getExtension('WEBGL_debug_renderer_info');gpuQueryPoll();return{gpuRenderer:dbg?String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)):String(gl.getParameter(gl.RENDERER)),gpuVendor:dbg?String(gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL)):String(gl.getParameter(gl.VENDOR)),softwareRenderer:SOFTWARE_GL,targetFps:TARGET_FPS,targetFrameMs:+TARGET_FRAME_MS.toFixed(2),presentationFrameEmaMs:+DRS.rafEma.toFixed(2),renderCostCpuEmaMs:+DRS.cpuEma.toFixed(2),renderCostGpuEmaMs:+DRS.gpuEma.toFixed(2),worldTime:clockMin,weather:WEATHERS[wxIdx].id,toneExposure:renderer.toneMappingExposure,cameraFar:camera.far,gpuTimerExtensionAvailable:!!GPU_QUERY_EXT,gpuTimerWebGL2:GPU_QUERY_WEBGL2,devicePixelRatio:window.devicePixelRatio,renderPixelRatio:renderer.getPixelRatio(),canvas:[canvas.width,canvas.height],drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,staticBuildingBatches:STATIC_BATCH_COUNT,staticWorldBatches:window.__STATIC_WORLD_BATCHES||null,carLod:window.__CAR_LOD_STATE||null,groundInfo:window.__GROUND||null,camaroFallback:window.__CAMARO_FALLBACK_CHECK||null,startup:{warmStatus:window.__warmStatus,warmupMs:STARTUP_METRICS.warmupMs,warmupMaxSyncMs:STARTUP_METRICS.warmupMaxSyncMs,warmupLongCalls:STARTUP_METRICS.warmupLongCalls,warmupPasses:STARTUP_METRICS.warmupPasses,gameplayReadyMs:STARTUP_METRICS.gameplayReadyMs,firstGameplayFrameMs:STARTUP_METRICS.firstGameplayFrameMs},samples:{select:renderSummary('select'),foot:renderSummary('foot'),driving:renderSummary('driving')},selectionFrame:window.__SELECT_FRAME||null,pageErrors:PERF_PAGE_ERRORS.slice(),consoleErrors:PERF_CONSOLE_ERRORS.slice(),modelErrors:(window.__MODEL_ERRORS||[]).slice(),modelQueue:window.__MODEL_QUEUE_STATE||null};};
 if(new URLSearchParams(location.search).has('perfLog')){setInterval(function(){console.info('TORLINA PERF '+JSON.stringify(window.__TORLINA_PERF()));},5000);}
 applyEnv();
+/* ===== WEATHER & LIFE PASS 2026-12-06 — birds (boids-lite, dept-life
+   LIFE-PACK §2), window life (§4), rain splashes (§1.3) + eave drips (§1.4).
+   Rain volume + puddle ripples already live (ground pass); this pass layers
+   the living systems on top. Telemetry: window.__LIFE. ===== */
+var LIFE={ready:false,tvMats:[],dirAcc:0,stepAcc:0,tvAcc:0,splashAcc:0,murmDay:-1,murmTonight:false};
+function wlHash(n){var s=Math.sin(n)*43758.5453;return s-Math.floor(s);}
+
+/* ---------- WINDOW LIFE (LIFE-PACK §4) ----------
+   Per-window household state layered onto the existing winMats batches:
+   temperature class 55 warm / 25 neutral / 12 cool / 8 TV (§4.2), ~35% of
+   units dark all evening, staggered on 16:45-18:30, bedtime die-off
+   23:00-01:00, ~5% all-night, morning kitchen spike 06:00-08:00, steamed
+   panes (pale grey-green) on a subset 06:00-08:30. TV flicker rides the
+   shared batch material — zero extra draws. */
+var WL_TEMPS={warm:{c:0xffd98a,e:0xffb84e},neutral:{c:0xfff0cd,e:0xffdf9e},cool:{c:0xd7e4f2,e:0xbdd2ea},tv:{c:0xd8e6ff,e:0xaec6ff}};
+function wlInitWindow(w,i){
+  w.wlSeed=wlHash(i*12.9898+0.7); w.wlSeed2=wlHash(i*78.233+5.2); w.wlSeed3=wlHash(i*39.425+9.7);
+  if(w.cool)w.wlTemp='cool';
+  else if(w.wlSeed<0.55)w.wlTemp='warm'; else if(w.wlSeed<0.80)w.wlTemp='neutral'; else if(w.wlSeed<0.92)w.wlTemp='cool'; else w.wlTemp='tv';
+  w.wlDark=(w.wlSeed2<0.35)&&!w.home;
+  w.wlOnMin=1005+w.wlSeed*105;
+  w.wlAllNight=w.wlSeed3<0.05;
+  w.wlOffMin=w.wlAllNight?1560:(1380+w.wlSeed2*120);
+  w.wlSteam=(w.kind==='front')&&(wlHash(i*3.71+1.3)<0.12);
+  w.wlState='OFF';
+}
+winMats.forEach(wlInitWindow);
+function wlOnState(w,cm){
+  if(!w.lit&&!w.cool)return 'off';
+  if(w.wlDark)return 'off';
+  if(cm>=360&&cm<480)return w.wlSeed3<0.22?'on':'off';      // kitchen/bath morning spike (seed3: independent of temp-class seed)
+  if(cm>=960){ if(cm<w.wlOnMin)return 'off'; if(cm<w.wlOffMin)return 'on'; return 'off'; }
+  if(cm<120){ if(w.wlOffMin>1440&&cm<w.wlOffMin-1440)return 'on'; return 'off'; } // die-off tail past midnight
+  return 'off';
+}
+function applyWindowLife(cm,nf){
+  if(typeof WL_TEMPS==='undefined')return; // applyEnv fires once mid-build, before this block executes — envTick owns the live loop
+  var steamWin=(cm>=360&&cm<510);
+  for(var i=0;i<winMats.length;i++){var w=winMats[i]; if(w.wlSeed===undefined)wlInitWindow(w,i);
+    if(nf<0.35){ w.intensity=0;
+      if(steamWin&&w.wlSteam){w.mat.color.setHex(0xaebba6); w.wlState='STEAMED';}
+      else {w.mat.color.setHex(w.kind==='dormer'?0x33404a:0x2c3842); w.wlState='OFF';}
+      continue; }
+    var st=wlOnState(w,cm);
+    if(st==='on'){var T=WL_TEMPS[w.wlTemp]; w.mat.color.setHex(T.c); w.mat.emissive.setHex(T.e); w.intensity=(w.wlTemp==='tv')?0.85:0.95; w.wlState=w.wlTemp.toUpperCase();}
+    else if(steamWin&&w.wlSteam){w.mat.color.setHex(0xaebba6); w.mat.emissive.setHex(0x8a9a86); w.intensity=0.3; w.wlState='STEAMED';}
+    else if(w.lit){w.mat.color.setHex(0xffd98a); w.mat.emissive.setHex(0xffb84e); w.intensity=0.15; w.wlState='OFF';}
+    else {w.intensity=0; w.mat.color.setHex(w.kind==='dormer'?0x33404a:0x2c3842); w.wlState='OFF';}
+  }
+  refreshWindowBatches();
+  if(typeof LIFE!=='undefined'&&LIFE.tvMats){LIFE.tvMats.length=0;
+  Object.keys(WINDOW_BATCHES).forEach(function(k){if(k.indexOf('aec6ff')>=0)LIFE.tvMats.push(WINDOW_BATCHES[k].mesh.material);});}
+}
+
+/* ---------- PERCHES (regenerated from world data — same generator that
+   authored dept-life/perch-graph.json: 3 roofline + 1 eaves per building,
+   y from terrain + mansard heights) + drip sources from the eaves ---------- */
+var PERCHES=[], DRIP_SOURCES=[];
+(function(){
+  var bs=window.__WORLD_DATA.buildings;
+  for(var bi=0;bi<bs.length;bi++){var b=bs[bi]; if(!b.faceCentre)continue;
+    var sx=-b.front[1], sz=b.front[0];
+    [-0.36,0,0.36].forEach(function(f){var x=b.faceCentre[0]+f*b.L*sx, z=b.faceCentre[1]+f*b.L*sz; PERCHES.push({x:x,z:z,y:demHeight(x,z)+11.0,kind:'roofline'});});
+    var ex=b.faceCentre[0]+b.front[0]*0.35, ez=b.faceCentre[1]+b.front[1]*0.35;
+    PERCHES.push({x:ex,z:ez,y:demHeight(ex,ez)+7.6,kind:'eaves'});
+    [-3,3].forEach(function(o){DRIP_SOURCES.push({x:ex+sx*o,z:ez+sz*o,y:demHeight(ex,ez)+7.4});});
+    if(b.isHome){for(var ci=-1.5;ci<=1.5;ci++){var cx=b.faceCentre[0]+sx*ci*1.6+b.front[0]*1.1, cz=b.faceCentre[1]+sz*ci*1.6+b.front[1]*1.1; DRIP_SOURCES.push({x:cx,z:cz,y:demHeight(cx,cz)+3.1});}} // 46's entrance canopy
+  }
+  PERCHES.push({x:17,z:14,y:demHeight(17,14)+3.1,kind:'fence'});
+  PERCHES.push({x:0,z:-40,y:demHeight(0,-40)+1.8,kind:'fence'});
+  DRIP_SOURCES.push({x:-1.5,z:-26.5,y:demHeight(-1.5,-26.5)+3.0},{x:1.5,z:-26.5,y:demHeight(1.5,-26.5)+3.0}); // pool house eaves
+  DRIP_SOURCES.push({x:16,z:13,y:demHeight(16,13)+2.6},{x:18,z:15,y:demHeight(18,15)+2.6}); // dumpster fence rail
+})();
+var FENCE_PERCH=PERCHES[PERCHES.length-2];
+
+/* ---------- BIRDS — boids-lite (LIFE-PACK §2; logic ported from
+   dept-life/boids-proto/boids.js, node-verified there) ---------- */
+var BIRD_SPECIES={crow:{n:24,speed:11.0,turn:1.6,size:0.46,col:0x17181c},starling:{n:40,speed:13.0,turn:2.6,size:0.22,col:0x201c18},pigeon:{n:16,speed:10.0,turn:1.8,size:0.33,col:0x6a6f76},sparrow:{n:14,speed:8.0,turn:3.2,size:0.15,col:0x5a4632},hawk:{n:1,speed:14.0,turn:0.9,size:0.90,col:0x4a3826}};
+var BF={agents:[],mode:'night',time:0};
+var birdMesh=null;
+(function(){
+  var id=0;
+  Object.keys(BIRD_SPECIES).forEach(function(sp){
+    var S=BIRD_SPECIES[sp];
+    for(var i=0;i<S.n;i++){
+      var perch=PERCHES[(Math.random()*PERCHES.length)|0];
+      BF.agents.push({id:id++,species:sp,size:S.size,p:{x:perch.x,y:perch.y,z:perch.z},v:{x:0,y:0,z:0},state:'perched',perch:perch,home:perch,seed:Math.random()*1000,raid:false});
+    }
+  });
+  // geometry: body octahedron + wing triangles + tail fan, ~1.1 m span at scale 1
+  var N=[0,0,0.42],T=[0,0.03,-0.4],L=[-0.08,0,0],R=[0.08,0,0],U=[0,0.06,0],D=[0,-0.05,0];
+  var tris=[N,U,L, N,R,U, N,L,D, N,D,R, T,L,U, T,U,R, T,D,L, T,R,D,
+    [[0,0.01,0.08],[-0.6,0,-0.1],[0,0.01,-0.14]], [[0,0.01,0.08],[0,0.01,-0.14],[0.6,0,-0.1]],
+    [[-0.09,0.01,-0.4],[0.09,0.01,-0.4],[0,0.01,-0.58]]];
+  var pos=[];
+  tris.forEach(function(t){ if(typeof t[0]==='number'){pos.push(t[0],t[1],t[2]);} else {t.forEach(function(v){pos.push(v[0],v[1],v[2]);});} });
+  var g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(pos),3));
+  g.computeVertexNormals();
+  birdMesh=new THREE.InstancedMesh(g,new THREE.MeshLambertMaterial({color:0xffffff,side:THREE.DoubleSide}),BF.agents.length);
+  birdMesh.frustumCulled=false; birdMesh.castShadow=false; birdMesh.receiveShadow=false;
+  birdMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  var c=new THREE.Color();
+  BF.agents.forEach(function(a,i){birdMesh.setColorAt(i,c.setHex(BIRD_SPECIES[a.species].col));});
+  if(birdMesh.instanceColor)birdMesh.instanceColor.needsUpdate=true;
+  world.add(birdMesh);
+})();
+function birdLand(a,perch){
+  var p=perch||a.home; a.p.x=p.x; a.p.y=p.y; a.p.z=p.z; a.perch=p; a.state='perched'; a.v.x=a.v.y=a.v.z=0;
+}
+function birdLaunch(a){
+  if(a.state==='flight'||a.state==='murmuration'||a.state==='soar')return;
+  a.state=(a.species==='hawk')?'soar':'flight'; a.perch=null;
+  var S=BIRD_SPECIES[a.species];
+  a.v.x=(Math.random()-0.5)*3; a.v.z=(Math.random()-0.5)*3; a.v.y=S.speed*0.3;
+}
+function birdFlush(cx,cz,radius){
+  var n=0;
+  for(var i=0;i<BF.agents.length;i++){var a=BF.agents[i];
+    if(a.state!=='perched'&&a.state!=='ground')continue;
+    var dx=a.p.x-cx, dz=a.p.z-cz;
+    if(dx*dx+dz*dz<=radius*radius){var was=a.state; birdLaunch(a); a.v.x=dx*0.5+(Math.random()-0.5)*2; a.v.z=dz*0.5+(Math.random()-0.5)*2; if(was==='ground')a.v.y=4; n++;}
+  }
+  return n;
+}
+function birdAirborne(sp){var n=0; for(var i=0;i<BF.agents.length;i++){var a=BF.agents[i]; if(a.species===sp&&(a.state==='flight'||a.state==='murmuration'||a.state==='soar'))n++;} return n;}
+function birdDirector(){
+  var cm=clockMin;
+  if(LIFE.murmDay!==dayIdx){LIFE.murmDay=dayIdx; LIFE.murmTonight=wlHash(dayIdx*127.1+311.7)<0.5;}
+  var i,a;
+  // HARD RULE (pack §2.2): 23:00-05:00 nothing flies, ever.
+  if(cm>=1380||cm<300){ BF.mode='night'; for(i=0;i<BF.agents.length;i++){a=BF.agents[i]; if(a.state==='flight'||a.state==='murmuration'||a.state==='soar')birdLand(a); a.raid=false;} return; }
+  // crow trash raid, Tue/Fri 05:30-07:30 (pack §5.11)
+  var raidDay=(dayIdx===2||dayIdx===5), ri=0;
+  if(raidDay&&cm>=330&&cm<450){
+    for(i=0;i<BF.agents.length;i++){a=BF.agents[i]; if(a.species!=='crow')continue;
+      if(ri<6){ a.raid=true; if(a.state!=='ground'&&a.state!=='flight'){a.state='ground'; a.p.x=14.5+(a.seed%5); a.p.z=11+((a.seed*7)%6); a.p.y=demHeight(a.p.x,a.p.z)+0.45; a.perch=null;} ri++; }
+      else if(ri===6){ a.raid=true; if(a.state!=='perched'||a.perch!==FENCE_PERCH)birdLand(a,FENCE_PERCH); ri++; }
+      else a.raid=false;
+    }
+    if(Math.hypot(P.x-17,P.z-14)<8)birdFlush(17,14,10); // group flush
+  } else {
+    for(i=0;i<BF.agents.length;i++){a=BF.agents[i]; if(a.raid){a.raid=false; if(a.state==='ground')birdLand(a);}}
+  }
+  // dawn exodus 05:00-06:30: crows stream off the roosts
+  if(cm>=300&&cm<390){ BF.mode='exodus';
+    var launched=0;
+    for(i=0;i<BF.agents.length;i++){a=BF.agents[i]; if(a.species==='crow'&&a.state==='perched'&&launched<8){birdLaunch(a); launched++;}}
+    return;
+  }
+  // dusk: murmuration (p=0.5/evening) 18:30-19:00, else starlings stage then settle
+  if(cm>=1050&&cm<1140){
+    if(LIFE.murmTonight&&cm>=1110){ BF.mode='murmuration';
+      for(i=0;i<BF.agents.length;i++){a=BF.agents[i]; if(a.species==='starling'&&a.state!=='murmuration'){a.state='murmuration'; a.perch=null; if(a.v.x===0&&a.v.y===0)a.v.y=5;}}
+    } else { BF.mode='day';
+      var stWant=(cm<1110)?10:0;
+      var stAir=birdAirborne('starling');
+      for(i=0;i<BF.agents.length;i++){a=BF.agents[i]; if(a.species!=='starling')continue;
+        if(stAir<stWant&&a.state==='perched'){birdLaunch(a); stAir++;}
+        else if(stAir>stWant&&(a.state==='flight')){birdLand(a); stAir--;}
+      }
+    }
+    return;
+  }
+  // settle 19:00-23:00: everything lands, stays landed
+  if(cm>=1140){ BF.mode='settle';
+    var ln=0;
+    for(i=0;i<BF.agents.length;i++){a=BF.agents[i]; if((a.state==='flight'||a.state==='murmuration'||a.state==='soar')&&ln<8){birdLand(a); ln++;}}
+    return;
+  }
+  // daytime windows
+  var targets;
+  if(cm>=600&&cm<900){ BF.mode='thermal'; targets={sparrow:2,pigeon:3,crow:1,starling:0};
+    for(i=0;i<BF.agents.length;i++){a=BF.agents[i]; if(a.species==='hawk'&&a.state==='perched')birdLaunch(a);}
+  } else if(cm>=900&&cm<1050){ BF.mode='day'; targets={sparrow:2,pigeon:3,crow:0,starling:0};
+    for(i=0;i<BF.agents.length;i++){a=BF.agents[i]; if(a.species==='hawk'&&(a.state==='soar'||a.state==='flight'))birdLand(a);}
+  } else { BF.mode='day'; targets={sparrow:5,pigeon:5,crow:4,starling:0}; } // morning 06:30-10:00 (+ raid overlap)
+  Object.keys(targets).forEach(function(sp){
+    var want=targets[sp], air=birdAirborne(sp);
+    for(var j=0;j<BF.agents.length;j++){var b=BF.agents[j]; if(b.species!==sp||b.raid)continue;
+      if(air<want&&b.state==='perched'){birdLaunch(b); air++;}
+      else if(air>want&&b.state==='flight'){birdLand(b); air--;}
+    }
+  });
+  // player proximity flush: perched 3 m (pack §2.3)
+  birdFlush(P.x,P.z,3);
+}
+function birdStep(dt){
+  BF.time+=dt;
+  if(BF.mode==='night')return;
+  var cell=6, hash=new Map();
+  function key(x,y,z){return ((x/cell)|0)+':'+((y/cell)|0)+':'+((z/cell)|0);}
+  var i,a,b;
+  for(i=0;i<BF.agents.length;i++){a=BF.agents[i]; if(a.state==='perched'||a.state==='ground')continue;
+    var k=key(a.p.x,a.p.y,a.p.z); if(!hash.has(k))hash.set(k,[]); hash.get(k).push(a);}
+  for(i=0;i<BF.agents.length;i++){a=BF.agents[i]; if(a.state==='perched'||a.state==='ground')continue;
+    var S=BIRD_SPECIES[a.species];
+    var cx=0,cy=0,cz=0,ax=0,ay=0,az=0,sx=0,sy=0,sz=0,n=0;
+    var kk=key(a.p.x,a.p.y,a.p.z), cell2=hash.get(kk)||[];
+    for(var j=0;j<cell2.length;j++){b=cell2[j]; if(b===a)continue;
+      cx+=b.p.x; cy+=b.p.y; cz+=b.p.z; ax+=b.v.x; ay+=b.v.y; az+=b.v.z;
+      var dx=a.p.x-b.p.x, dy=a.p.y-b.p.y, dz=a.p.z-b.p.z, d2=dx*dx+dy*dy+dz*dz;
+      if(d2<1.2){sx+=dx; sy+=dy; sz+=dz;}
+      n++;}
+    var tx,ty,tz;
+    if(BF.mode==='murmuration'&&a.state==='murmuration'){var t1=BF.time*0.25+a.seed; tx=Math.cos(t1)*30; tz=Math.sin(t1*0.8)*22-20; ty=16+Math.sin(t1*1.7)*3;}
+    else if(BF.mode==='exodus'){tx=400; ty=26; tz=-160;}
+    else if(BF.mode==='thermal'&&(a.species==='hawk'||a.species==='goose')){var t2=BF.time*0.08+a.seed; tx=Math.cos(t2)*55; tz=Math.sin(t2)*55; ty=34;}
+    else {var t3=BF.time*0.05+a.seed; tx=Math.cos(t3)*40; tz=Math.sin(t3*0.7)*40; ty=12+(a.seed%6);}
+    function steer(gx,gy,gz,w){a.v.x+=gx*w*dt; a.v.y+=gy*w*dt; a.v.z+=gz*w*dt;}
+    if(n)steer((cx/n-a.p.x)*0.4,(cy/n-a.p.y)*0.4,(cz/n-a.p.z)*0.4,0.6);
+    if(n)steer((ax/n-a.v.x)*0.5,(ay/n-a.v.y)*0.5,(az/n-a.v.z)*0.5,0.8);
+    steer(sx*2.0,sy*2.0,sz*2.0,1.2);
+    steer(tx-a.p.x,ty-a.p.y,tz-a.p.z,0.25);
+    var sp=Math.hypot(a.v.x,a.v.y,a.v.z)||1, f=S.speed/sp;
+    a.v.x*=f; a.v.y*=f; a.v.z*=f;
+    a.p.x+=a.v.x*dt; a.p.y+=a.v.y*dt; a.p.z+=a.v.z*dt;
+    if(a.p.y<2)a.p.y=2; if(a.p.y>60)a.p.y=60;
+  }
+}
+var _bd=new THREE.Object3D();
+function birdRender(t){
+  if(!birdMesh)return;
+  for(var i=0;i<BF.agents.length;i++){var a=BF.agents[i];
+    var flying=(a.state==='flight'||a.state==='murmuration'||a.state==='soar');
+    _bd.position.set(a.p.x, a.p.y+(flying?Math.sin(t*9+a.seed)*0.06:0), a.p.z);
+    if(flying){_bd.rotation.set(Math.sin(t*9+a.seed)*0.15, Math.atan2(a.v.x,a.v.z), Math.max(-0.6,Math.min(0.6,(a.v.x*Math.cos(Math.atan2(a.v.x,a.v.z))-a.v.z*Math.sin(Math.atan2(a.v.x,a.v.z))))*0.04));}
+    else {_bd.rotation.set(0,(a.seed%6.28),0);}
+    var s=a.size*1.7; _bd.scale.set(s,s*(flying?(1+Math.sin(t*9+a.seed)*0.22):1),s);
+    _bd.updateMatrix();
+    birdMesh.setMatrixAt(i,_bd.matrix);
+  }
+  birdMesh.instanceMatrix.needsUpdate=true;
+}
+
+/* ---------- RAIN SPLASHES (pack §1.3): 220 instanced rings, ring buffer,
+   spawned on the ground in the camera's near field while it rains ---------- */
+var SPLASH_N=220, splashMesh=null, splashes=[], splashCursor=0, splashActive=0;
+(function(){
+  var g=new THREE.RingGeometry(0.07,0.17,8); g.rotateX(-Math.PI/2);
+  splashMesh=new THREE.InstancedMesh(g,new THREE.MeshBasicMaterial({color:0xb9cdd8,transparent:true,opacity:0.45,depthWrite:false}),SPLASH_N);
+  splashMesh.frustumCulled=false; splashMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); splashMesh.visible=false;
+  for(var i=0;i<SPLASH_N;i++)splashes.push({x:0,z:0,y:-50,age:9});
+  world.add(splashMesh);
+})();
+var _sd=new THREE.Object3D();
+function splashTick(dt){
+  var W=WEATHERS[wxIdx];
+  if(W.rain){
+    LIFE.splashAcc+=dt*(W.id==='drizzle'?40:110);
+    var cx=(curCar?curCar.x:P.x), cz=(curCar?curCar.z:P.z);
+    while(LIFE.splashAcc>=1){LIFE.splashAcc--; var s=splashes[splashCursor]; splashCursor=(splashCursor+1)%SPLASH_N;
+      var an=Math.random()*6.283, rr=Math.sqrt(Math.random())*26;
+      s.x=cx+Math.cos(an)*rr; s.z=cz+Math.sin(an)*rr; s.y=demHeight(s.x,s.z)+0.06; s.age=0;}
+  }
+  splashActive=0;
+  for(var i=0;i<SPLASH_N;i++){var sp=splashes[i];
+    if(sp.age<0.38){sp.age+=dt; splashActive++;}
+    var k=sp.age/0.38, sc=(k<1)?(0.5+k*1.6):0;
+    _sd.position.set(sp.x,sp.y,sp.z); _sd.rotation.set(0,0,0); _sd.scale.set(sc,1,sc); _sd.updateMatrix();
+    splashMesh.setMatrixAt(i,_sd.matrix);
+  }
+  splashMesh.instanceMatrix.needsUpdate=true;
+  splashMesh.visible=splashActive>0;
+}
+
+/* ---------- EAVE DRIPS (pack §1.4): 200-drop pool off the perch-graph
+   eaves + 46's canopy + pool house + dumpster rail. Rate follows WET.v —
+   the integrator's slow dry gives the post-rain lag for free. ---------- */
+var DRIP_N=200, dripPts=null, dripPos=null, drips=[];
+(function(){
+  dripPos=new Float32Array(DRIP_N*3);
+  var g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(dripPos,3));
+  dripPts=new THREE.Points(g,new THREE.PointsMaterial({color:0xcfe0ea,size:0.14,transparent:true,opacity:0.75,depthWrite:false}));
+  dripPts.frustumCulled=false; dripPts.visible=false;
+  for(var i=0;i<DRIP_N;i++){var src=DRIP_SOURCES[i%DRIP_SOURCES.length]; drips.push({src:src,y:-50,delay:Math.random()*2}); dripPos[i*3+1]=-50;}
+  world.add(dripPts);
+})();
+function dripTick(dt){
+  var on=(typeof WET!=='undefined')&&WET.v>0.22;
+  dripPts.visible=on;
+  if(!on)return;
+  for(var i=0;i<DRIP_N;i++){var d=drips[i];
+    if(d.delay>0){d.delay-=dt*(0.25+WET.v); dripPos[i*3+1]=-50; continue;}
+    if(d.y<=-40)d.y=d.src.y;
+    d.y-=7.5*dt;
+    var gy=demHeight(d.src.x,d.src.z)+0.04;
+    if(d.y<=gy){d.y=-50; d.delay=(1-WET.v)*1.6+Math.random()*1.4;}
+    dripPos[i*3]=d.src.x; dripPos[i*3+1]=d.y; dripPos[i*3+2]=d.src.z;
+  }
+  dripPts.geometry.attributes.position.needsUpdate=true;
+}
+
+/* ---------- LIFE TICK + TELEMETRY ---------- */
+function lifeTick(dt){
+  if(!LIFE.ready)return;
+  LIFE.dirAcc+=dt; if(LIFE.dirAcc>0.25){LIFE.dirAcc=0; birdDirector();}
+  LIFE.stepAcc+=dt; var n=0;
+  while(LIFE.stepAcc>1/30&&n<4){birdStep(1/30); LIFE.stepAcc-=1/30; n++;}
+  if(LIFE.stepAcc>1/30)LIFE.stepAcc=0;
+  birdRender(clockT.elapsedTime);
+  LIFE.tvAcc+=dt;
+  if(LIFE.tvAcc>0.12){LIFE.tvAcc=0; var t=clockT.elapsedTime, f=0.72+0.18*Math.sin(t*23.3)+0.1*Math.sin(t*7.7+1.3);
+    for(var i=0;i<LIFE.tvMats.length;i++)LIFE.tvMats[i].emissiveIntensity=Math.max(0.45,f);}
+  splashTick(dt); dripTick(dt);
+}
+window.__LIFE={
+  counts:function(){var f=0,p=0,g=0; BF.agents.forEach(function(a){if(a.state==='perched')p++; else if(a.state==='ground')g++; else f++;}); return {flying:f,perched:p,ground:g,mode:BF.mode,murmTonight:LIFE.murmTonight,total:BF.agents.length};},
+  windowStates:function(){var c={OFF:0,WARM:0,NEUTRAL:0,COOL:0,TV:0,STEAMED:0}; winMats.forEach(function(w){c[w.wlState]=(c[w.wlState]||0)+1;}); return c;},
+  flush:function(x,z,r){return birdFlush(x,z,r);},
+  step:function(sec){var n=Math.round(sec*30); for(var i=0;i<n;i++){birdDirector(); birdStep(1/30);} birdRender(0);},
+  setClock:function(m){clockMin=m;},
+  setWeather:function(i){wxIdx=i; applyEnv();},
+  setWet:function(v){WET.v=v;},
+  applyWindows:function(cm,nf){applyWindowLife(cm,nf);},
+  rainState:function(){return {visible:rain.visible, wx:WEATHERS[wxIdx].id};},
+  splashes:function(){return {active:splashActive,visible:splashMesh.visible};},
+  drips:function(){return {visible:dripPts.visible,wet:(typeof WET!=='undefined'?WET.v:null),sources:DRIP_SOURCES.length};},
+  perches:function(){return PERCHES.length;}
+};
+LIFE.ready=true;
+
 function frame(){
   requestAnimationFrame(frame);
   var wallNow=performance.now(),rafDeltaMs=lastFrameAt?Math.max(0,Math.min(100,wallNow-lastFrameAt)):TARGET_FRAME_MS; lastFrameAt=wallNow;
@@ -3509,7 +3831,7 @@ function frame(){
       SAVE.playSec=(SAVE.playSec||0)+dt;
       if(wantedSeen>0)wantedSeen-=dt; if(wanted>0&&wantedSeen<=0){searchR-=dt*2.2; if(searchR<8){wanted=0;searchR=60;toast('You lost them.');}}
       updatePeds(dt,t);
-      envTick(dt); mothTick(dt); wxTick(dt); vegTick(dt,t); npcTick(dt,t); catTick(dt); misTick(dt); intTick(dt); selTick(dt,t);
+      envTick(dt); mothTick(dt); wxTick(dt); vegTick(dt,t); npcTick(dt,t); catTick(dt); lifeTick(dt); misTick(dt); intTick(dt); selTick(dt,t);
       $('minimapWrap').style.opacity=(SETTINGS.minimap==='dynamic'&&!mission&&wanted===0&&!curCar)?0.32:1;
       /* IV death (bible §14): NO "WASTED" text — time slows, the picture drains to grey,
          then you wake at home minus a medical fee (10% of cash, capped $100). */
@@ -3916,7 +4238,7 @@ function envTick(dt){
   if(envCache.t<=0){envCache.t=0.5;
     gradeSkyDome(scene.background,scene.fog.color,W);
     var bucket=Math.floor(cm/60);
-    winMats.forEach(function(w,i){var hsh=Math.sin(i*127.1+bucket*311.7)*43758.5453; var frac=hsh-Math.floor(hsh); var litFrac=(cm>1080||cm<400)?0.18:(cm>1020?0.4:0.22); if(nf<0.35){w.intensity=0; w.mat.color.setHex(w.kind==='dormer'?0x33404a:0x2c3842);} else { w.mat.color.setHex(w.cool?0xd7e4f2:(w.lit?0xffd98a:(w.kind==='dormer'?0x33404a:0x2c3842))); w.intensity=w.cool?((window.__NIGHT.f>0.35)?0.95:(w.lit?0.2:0)):((frac<litFrac&&w.lit)?0.95:(w.lit?0.2:0)); }});refreshWindowBatches();
+    applyWindowLife(cm, nf); // LIFE PASS: household window states (pack §4)
     var hh=Math.floor(cm/60)%24, mn=Math.floor(cm%60), ap=hh>=12?'PM':'AM', h12=hh%12; if(h12===0)h12=12;
     $('phoneClock').textContent=String(h12).padStart(2,'0')+':'+String(mn).padStart(2,'0')+' '+ap+' · '+TIMES[timeIdx].label+' · '+W.label;
   }
@@ -5432,6 +5754,7 @@ function catTick(dt){
   CAT.mixer.update(dt);
   var pd=Math.hypot(P.x-CAT.x,P.z-CAT.z);
   if((CAT.state==='eat'||CAT.state==='sit'||CAT.state==='groom'||CAT.state==='idle'||CAT.state==='patrol'||CAT.state==='go'||CAT.state==='return')&&pd<3){catFlee();}
+  if(WEATHERS[wxIdx].rain&&(CAT.state==='eat'||CAT.state==='sit'||CAT.state==='groom'||CAT.state==='idle'||CAT.state==='patrol'||CAT.state==='go')){catFlee();} // LIFE PASS: rain = SHELTER under a car (pack §3.2)
   if(CAT.state==='eat'||CAT.state==='sit'||CAT.state==='groom'||CAT.state==='idle'){
     CAT.t-=dt; catFaceToward(CAT.face,dt);
     if(CAT.t<=0)catNextAmbient();
@@ -5449,7 +5772,7 @@ function catTick(dt){
     if(!CAT.hideCar){catSetState('eat');}
     else if(catMoveToward(CAT.hideCar.x,CAT.hideCar.z,2.7,dt))catSetState('hide');
   }
-  else if(CAT.state==='hide'){CAT.t-=dt; if(CAT.t<=0)catSetState('return');}
+  else if(CAT.state==='hide'){CAT.t-=dt; if(CAT.t<=0){if(WEATHERS[wxIdx].rain){CAT.t=15;}else catSetState('return');}} // LIFE PASS: stay sheltered while it rains
   else if(CAT.state==='return'){
     var rp=CAT.resume||CAT_EAT;
     if(catMoveToward(rp.x,rp.z,0.9,dt))catSetState(rp.state==='patrol'?'eat':rp.state);
