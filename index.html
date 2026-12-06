@@ -2827,7 +2827,7 @@ function setCarLOD(c,full){
 function refreshCarLODs(){
   if(!started||selState.on)return;
   var detailed=0,reduced=0;
-  cars.forEach(function(c){if(c.proxy||!c.lodProxy)return;var d=Math.hypot(P.x-c.x,P.z-c.z),full=c===homeCar||c===curCar||c.name==="Camaro (Lucian's)"||d<=CAR_LOD_NEAR;setCarLOD(c,full);if(full)detailed++;else reduced++;});
+  cars.forEach(function(c){if(c.proxy||!c.lodProxy)return;var d=Math.hypot(P.x-c.x,P.z-c.z),full=c===homeCar||c===curCar||c.name==="Camaro (Lucian's)"||d<=(c.__fleetSolid?60:CAR_LOD_NEAR);setCarLOD(c,full);if(full)detailed++;else reduced++;});
   window.__CAR_LOD_STATE={detailed:detailed,reduced:reduced,nearMeters:CAR_LOD_NEAR};
 }
 /* Peds — neighbours who walk the sidewalks, wait, step around you, umbrellas in rain */
@@ -4920,6 +4920,119 @@ function hideKit(arr){ if(arr)arr.forEach(function(m){ if(m.m)m.m.visible=false;
     if(glbOk){window.__CAR_MODEL_READY[id]=true;window.__CAR_MODEL_FAILED[id]=false;console.info('TORLINA MODEL: '+reg.name+' decoded and cached for selection/player'+(glbTargets.length?' · attached to '+glbTargets.length+' target(s)':' · parked copies use intentional kit LOD'));}
     else{glbTargets.forEach(detachGLB);window.__CAR_MODEL_READY[id]=false;window.__CAR_MODEL_FAILED[id]=true;window.__GLB_CARS[id]=null;modelLoadError(reg.name,reg.gltf,'decoded model could not be attached to '+glbTargets.length+' target(s); explicit kit fallback is active');}
     if(selState.proxies.length)selUpdate();
+  });
+});
+/* ===== CARS GATE — Vehicles Dept fleet replaces kit bodies on parked cars =====
+   Fleet GLBs (dept-vehicles/fleet/) are true-metre, origin ground-centre, nose +Z —
+   the same forward as the kit bodies, so they drop onto the car group unscaled.
+   Geometry/materials are shared from one decoded template per model; only the
+   paint material is cloned per instance and recoloured to the car's own colour. */
+window.__FLEET={}; window.__FLEET_FAILED={}; window.__LINEUP=[];
+var FLEET_DEFS=[
+ {id:'camaro',  file:'assets/models/fleet/camaro_2015_hero.glb', paint:'Paint'},
+ {id:'civic',   file:'assets/models/fleet/civic_type_r_1998.glb', paint:'Body_MAT'},
+ {id:'explorer',file:'assets/models/fleet/ford_explorer_2011.glb', paint:'Fphong3SG1'},
+ {id:'express', file:'assets/models/fleet/chevy_express_2003.glb', paint:'CGphong5SG1'},
+ {id:'ram',     file:'assets/models/fleet/ram_1500_trx_2021.glb', paint:'RAM_1500TRX_2021Paint_Material'},
+ {id:'nx',      file:'assets/models/fleet/lexus_nx_2022.glb', paint:'Carpaint'},
+ {id:'concept', file:'assets/models/fleet/car_concept_khronos.glb', paint:null}
+];
+function attachFleet(c,def){
+  var tpl=window.__FLEET[def.id]; if(!tpl||c.__fleetSolid)return false;
+  try{
+    var clone=tpl.clone(true);
+    var hex=(c.__fleetColor!=null)?c.__fleetColor:c.paint.color.getHex();
+    clone.traverse(function(o){
+      if(!o.isMesh)return; o.castShadow=true; o.receiveShadow=false;
+      var mats=Array.isArray(o.material)?o.material:[o.material];
+      mats.forEach(function(m){
+        if(m&&def.paint&&String(m.name||'').trim()===def.paint){
+          var nm=m.clone(); nm.color.set(hex);
+          if(def.id==='camaro'){nm.metalness=0.72; nm.roughness=0.12;}
+          nm.needsUpdate=true;
+          if(Array.isArray(o.material)){o.material=o.material.map(function(x){return x===m?nm:x;});}else{o.material=nm;}
+        }
+      });
+    });
+    c.g.add(clone); c.glbVisual=clone; c.__fleetSolid=def.id;
+    if(c.bodyMesh)c.bodyMesh.visible=false;
+    if(c.cabMesh)c.cabMesh.visible=false;
+    if(c.hood)c.hood.visible=false;
+    if(c.wheels)c.wheels.forEach(function(w){w.children.forEach(function(ch){ch.visible=false;});});
+    c.g.children.forEach(function(ch){
+      if(ch===clone||ch===c.lodProxy||ch===c.hazeMesh||ch===c.carBottle||ch===c.doorPivot)return;
+      if(ch.isMesh)ch.visible=false;
+    });
+    if(c.doorPivot)c.doorPivot.children.forEach(function(ch){ch.visible=false;});
+    if(c.lodProxy)c.lodProxy.visible=false;
+    return true;
+  }catch(e){ modelLoadError('Fleet '+def.id, def.file, e); return false; }
+}
+var fleetAltSuv=false, fleetAltSedan=false;
+function fleetPick(c){
+  if(c.__fleetWant)return c.__fleetWant;
+  var dHome=Math.hypot(c.x-homeCar.x, c.z-homeCar.z), want;
+  if(c.type==='van')want='express';
+  else if(c.type==='pickup')want='ram';
+  else if(c.type==='suv'){ fleetAltSuv=!fleetAltSuv; want=(dHome>45&&fleetAltSuv)?'nx':'explorer'; }
+  else if(c.type==='coupe')want='civic';
+  else if(c.type==='beater')want=(dHome>45)?'nx':'civic';
+  else { fleetAltSedan=!fleetAltSedan; want=(dHome>50&&fleetAltSedan)?'nx':'civic'; }
+  c.__fleetWant=want; return want;
+}
+function dressFleetCars(def){
+  cars.forEach(function(c){
+    if(c.proxy||c===homeCar||c.__fleetSolid)return;
+    if(c.name==="Camaro (Lucian's)")return;
+    if(fleetPick(c)===def.id)attachFleet(c,def);
+  });
+}
+/* THE LINEUP — west lot (satellite-verified stalls, lead ruling): the fleet row
+   the player walks. Spawned as ordinary unlocked cars; fleet bodies attach on load. */
+(function(){
+  var stalls=(window.__STALLS||[]).filter(function(st){return st.x>=-95&&st.x<=-45&&st.z>=15&&st.z<=60;});
+  stalls.sort(function(a,b){return (a.z-b.z)||(a.x-b.x);});
+  var spec=[
+    {type:'van',   want:'express', color:0xb8bcc0, name:'Lineup — 2003 Chevrolet Express'},
+    {type:'suv',   want:'explorer',color:0x8a2f2f, name:'Lineup — 2011 Ford Explorer'},
+    {type:'coupe', want:'civic',   color:0xd8d8d8, name:'Lineup — 1998 Honda Civic Type R'},
+    {type:'pickup',want:'ram',     color:0x2a5f9e, name:'Lineup — 2021 Ram 1500 TRX'},
+    {type:'coupe', want:'camaro',  color:0x08090b, name:'Lineup — Camaro'}
+  ];
+  var used=[];
+  spec.forEach(function(sp){
+    var best=null,bd=1e9;
+    stalls.forEach(function(st){
+      if(used.some(function(u){return Math.hypot(u.x-st.x,u.z-st.z)<7;}))return;
+      var clear=true;
+      cars.forEach(function(c){if(Math.hypot(c.x-st.x,c.z-st.z)<3.4)clear=false;});
+      if(!clear)return;
+      var d=Math.abs(st.x-(-75))+Math.abs(st.z-38);
+      if(d<bd){bd=d;best=st;}
+    });
+    if(!best)return;
+    used.push(best);
+    var lc=makeCar(sp.type,sp.name,sp.color,best.x,best.z,best.ang);
+    lc.locked=false; lc.__fleetWant=sp.want; lc.__fleetColor=sp.color;
+    window.__LINEUP.push(lc);
+  });
+  /* CarConcept — single scripted visitor, east strip (never resident dressing). */
+  var spots=[[63.5,32],[63.5,-20],[51,36],[63.5,52]];
+  for(var vi=0;vi<spots.length;vi++){
+    var sx=spots[vi][0],sz=spots[vi][1],ok=true;
+    cars.forEach(function(c){if(Math.hypot(c.x-sx,c.z-sz)<3.4)ok=false;});
+    if(!ok)continue;
+    var vc=makeCar('coupe','Visitor — CarConcept',0x8a1f2f,sx,sz,sx>57?-Math.PI/2:Math.PI/2);
+    vc.locked=false; vc.__fleetWant='concept'; vc.__fleetColor=null;
+    window.__LINEUP.push(vc);
+    break;
+  }
+})();
+FLEET_DEFS.forEach(function(def){
+  queueGLTF(def.file,'Fleet '+def.id,function(gltf){
+    window.__FLEET[def.id]=gltf.scene;
+    dressFleetCars(def);
+    console.info('TORLINA FLEET: '+def.id+' decoded; dressed cars: '+cars.filter(function(c){return c.__fleetSolid===def.id;}).length);
   });
 });
 loadGLB('assets/models/dumpsters/dumpsters.glb',function(scene){
