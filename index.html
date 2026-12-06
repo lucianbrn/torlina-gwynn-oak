@@ -484,7 +484,7 @@ function drsTick(renderCpuMs,renderIntervalMs){
   else if(measured<DRS.targetMs*0.65)np=Math.min(maxPR,DRS.pr+0.025);
   if(Math.abs(np-DRS.pr)>0.005){DRS.pr=np;renderer.setPixelRatio(np);}
 }
-renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFShadowMap;
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 /* Shadow maps are near-static here (the sun crawls; the court does not move), so the
    shadow pass is NOT re-rendered every frame — it refreshes on a slow cadence from
    frame(). Re-rendering ~4,900 casters into the shadow map on every frame roughly
@@ -499,7 +499,7 @@ scene.background=new THREE.Color(0xbfc3c3); scene.fog=new THREE.FogExp2(0xaeb3b1
 var camera=new THREE.PerspectiveCamera(62,1,0.1,280);
 /* No PMREM env pass: keeps first load fast in software WebGL; ACES + sun/hemi carry the grade. */
 var hemi=new THREE.HemisphereLight(0xd2d5d3,0x393b37,0.34); scene.add(hemi);
-var sun=new THREE.DirectionalLight(0xd2c9ba,0.9); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024); sun.shadow.bias=-0.0004; sun.shadow.normalBias=0.02; sun.shadow.camera.left=-90; sun.shadow.camera.right=90; sun.shadow.camera.top=90; sun.shadow.camera.bottom=-90; sun.shadow.mapSize.set(512,512); scene.add(sun); scene.add(sun.target);
+var sun=new THREE.DirectionalLight(0xd2c9ba,0.9); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); sun.shadow.bias=-0.0002; sun.shadow.normalBias=0.09; sun.shadow.camera.left=-60; sun.shadow.camera.right=60; sun.shadow.camera.top=60; sun.shadow.camera.bottom=-60; sun.shadow.camera.near=1; sun.shadow.camera.far=220; scene.add(sun); scene.add(sun.target); /* GRAPHICS PASS: was 512x512 over 180 m (0.35 m texel, the bible's headline bug) -> 2048 over a camera-centred 120 m span (5.9 cm texel); centring happens in envTick */
 var amb=new THREE.AmbientLight(0xd7d8d4,0.14); scene.add(amb);
 /* SOFTWARE-RENDERER FALLBACK TIER — SwiftShader/llvmpipe-class rasterisers (test VMs,
    very weak devices) still disable the expensive shadow pass, but begin at 82% native
@@ -586,12 +586,12 @@ var woodMat=pbrSet('wood');
 var woodMatV=woodMat.clone(); woodMatV.userData.uvTile={w:2.70,h:1.82,transpose:true};
 var balconyWoodMat=pbrSet('woodlight'); var woodlightV=balconyWoodMat.clone(); woodlightV.userData.uvTile={w:2.70,h:1.82,transpose:true};
 var woodDarkMat=new THREE.MeshStandardMaterial({color:0x4e3620,roughness:0.9});
-var glassMat=new THREE.MeshStandardMaterial({color:0x9fc4d4,roughness:0.08,metalness:0.35});
-var vestGlassMat=new THREE.MeshStandardMaterial({color:0x46545e,roughness:0.07,metalness:0.45});
+var glassMat=new THREE.MeshStandardMaterial({color:0x566574,roughness:0.08,metalness:0}); // GRAPHICS PACK SS3: was 0x9fc4d4/metalness 0.35 (the metalness trap — pale-cyan plastic read)
+var vestGlassMat=new THREE.MeshStandardMaterial({color:0x46545e,roughness:0.07,metalness:0}); // GRAPHICS PACK SS3: metalness 0.45 -> 0 (same trap)
 var concPBR=pbrSet('concrete');
 var foundMat=concPBR.clone(); foundMat.color.setHex(0x8d8478);
 /* moisture-darkened base-course brick (bible §2.1) — same maps, weathered tint */
-var brickBaseMat=new THREE.MeshStandardMaterial({map:brickMat.map,normalMap:brickMat.normalMap,roughnessMap:brickMat.roughnessMap,aoMap:brickMat.aoMap,color:0x6b5d4f,roughness:1});
+var brickBaseMat=new THREE.MeshStandardMaterial({map:brickMat.map,normalMap:brickMat.normalMap,roughnessMap:brickMat.roughnessMap,aoMap:brickMat.aoMap,color:0xe2dfdd,roughness:1}); // GRAPHICS PACK SS3: brick base band vs the REBAKED brick — lands the photo's darkened base course (was 0x6b5d4f, near-black)
 brickBaseMat.userData.uvTile=brickMat.userData.uvTile;
 /* under-sill rain-streak decal (bible §0.4) — one shared gradient sprite */
 var streakMat=new THREE.MeshBasicMaterial({map:(function(){var cv=document.createElement('canvas');cv.width=64;cv.height=128;var g2=cv.getContext('2d');var gr=g2.createLinearGradient(0,0,0,128);gr.addColorStop(0,'rgba(26,20,14,0.55)');gr.addColorStop(1,'rgba(26,20,14,0)');g2.fillStyle=gr;g2.fillRect(0,0,64,128);return new THREE.CanvasTexture(cv);})(),transparent:true,depthWrite:false});
@@ -609,7 +609,7 @@ var roadMat=mirrorWrap(pbrSet('asphalt')); roadMat.side=THREE.DoubleSide;
 var lotMat=mirrorWrap(pbrSet('asphaltlot'));
 var wornMat=mirrorWrap(pbrSet('asphaltworn'));
 var concMat=mirrorWrap(pbrSet('concrete'));
-var grassMat=mirrorWrap(pbrSet('grass')); grassMat.color.setHex(0xdfe3d2);
+var grassMat=mirrorWrap(pbrSet('grass')); grassMat.color.setHex(0xe4f1f1); // GRAPHICS PACK SS3: pairs with the grass rebake — effective colour lands on the photo target
 var roofMat=shingleMat;
 
 /* Colliders. Optional floor tags keep the two 46 levels from blocking one another. */
@@ -887,8 +887,8 @@ window.__DUMPSTER_CIRCLE={x:ENCLOSURE.x,z:ENCLOSURE.z,model:'low_poly__dumpsters
  var padGeo=new THREE.BoxGeometry(ENCLOSURE.padW,0.16,ENCLOSURE.padD); uvScaleBoxGeo(padGeo,ENCLOSURE.padW,0.16,ENCLOSURE.padD,concMat.userData.uvTile);
  var pad=new THREE.Mesh(padGeo,concMat); pad.position.set(ENCLOSURE.x,padTop-0.08,ENCLOSURE.z); pad.rotation.y=ENCLOSURE.rot; pad.receiveShadow=true; world.add(pad);
  /* 3 dumpsters on the pad, north end of the island (LAYOUT-PACK S3.1 offsets + jitter) */
- var dm=new THREE.MeshStandardMaterial({color:0x2e4a2e,roughness:0.7,metalness:0.3}); var dm2=new THREE.MeshStandardMaterial({color:0x3a3f45,roughness:0.7,metalness:0.3});
- var lidMat=new THREE.MeshStandardMaterial({color:0x1e301e,roughness:0.7,metalness:0.3});
+ var dm=new THREE.MeshStandardMaterial({color:0x2e4a2e,roughness:0.55,metalness:0}); var dm2=new THREE.MeshStandardMaterial({color:0x3a3f45,roughness:0.55,metalness:0});
+ var lidMat=new THREE.MeshStandardMaterial({color:0x1e301e,roughness:0.55,metalness:0});
  [[-1.9,-1.0,0.3],[0.2,-1.3,-0.2],[1.9,-0.7,0.9]].forEach(function(d,i){var w=toWorld(d[0],d[1]); box(2.2,1.5,1.3,i===1?dm2:dm,w[0],padTop+0.75,w[1]).rotation.y=ENCLOSURE.rot+d[2]; box(2.3,0.12,1.4,lidMat,w[0],padTop+1.55,w[1]).rotation.y=ENCLOSURE.rot+d[2]; addCollider(w[0],w[1],2.4,1.6);});
  /* ~10 ft weathered wooden fence RECTANGLE 7.3x5.9 (Lucian ground truth + LP S3.1):
     individual vertical boards merged into one mesh, greyed rain-dark wood, posts and
@@ -1042,7 +1042,7 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
   // per-building texture repeats so brick/shingle scale survives real 29-49 m lengths
   var brick=brickMat, shin=shingleMat; // shared PBR materials — true scale lives in the geometry UVs
   var creamMat=new THREE.MeshStandardMaterial({color:0xe6dcc0,roughness:0.85});
-  var soffitMat=new THREE.MeshStandardMaterial({color:0xf2dfae,roughness:0.8});
+  var soffitMat=new THREE.MeshStandardMaterial({color:0xddd6d0,roughness:0.8}); // GRAPHICS PACK SS3: photo soffit is pale warm-neutral (was saturated yellow 0xf2dfae)
   var trimMat=new THREE.MeshStandardMaterial({color:0x3a3128,roughness:0.8});
   // apron + foundation skirt (home slab only: apron deepened into a plinth — the
   // lot grades ~1.3 m across this slab, so the plinth stays buried on the low side
@@ -1340,7 +1340,7 @@ window.__asphaltAt=asphaltAt;
 var office=box(14,4.2,8,new THREE.MeshStandardMaterial({color:0xd8d2c2,roughness:0.8}),-24,2.1,-57); addCollider(-24,-57,14,8);
 /* removed 2026-12-05 per Lucian: invented signage — no such sign exists at the real complex */
 /* Pool — center-east courtyard; both pool and pool house are independently pinned to the raster. */
-var pool=new THREE.Mesh(new THREE.PlaneGeometry(7.6,13.2),new THREE.MeshStandardMaterial({color:0x2e8fb8,roughness:0.15,metalness:0.3})); pool.rotation.x=-Math.PI/2; pool.position.set(ROAD_DATA.pool.x,demHeight(ROAD_DATA.pool.x,ROAD_DATA.pool.z)+0.06,ROAD_DATA.pool.z); world.add(pool); // LAYOUT PASS: water 7.6x13.2 (measured 10.2x17.7 m) on the DEM (pool is the grid datum, ~0)
+var pool=new THREE.Mesh(new THREE.PlaneGeometry(7.6,13.2),new THREE.MeshStandardMaterial({color:0x2e8fb8,roughness:0.15,metalness:0})); // GRAPHICS PACK SS3: pool water metalness 0.3 -> 0 pool.rotation.x=-Math.PI/2; pool.position.set(ROAD_DATA.pool.x,demHeight(ROAD_DATA.pool.x,ROAD_DATA.pool.z)+0.06,ROAD_DATA.pool.z); world.add(pool); // LAYOUT PASS: water 7.6x13.2 (measured 10.2x17.7 m) on the DEM (pool is the grid datum, ~0)
 var phBase=demHeight(POOL_HOUSE.x,POOL_HOUSE.z);
 var phouse=box(11.7,3,4.7,new THREE.MeshStandardMaterial({color:0xe0d8c4,roughness:0.85}),POOL_HOUSE.x,phBase+1.5,POOL_HOUSE.z); phouse.rotation.y=3.1094; var phRoof=box(12.3,0.3,5.3,shingleMat,POOL_HOUSE.x,phBase+3.15,POOL_HOUSE.z); phRoof.rotation.y=3.1094; uvScaleBoxGeo(phRoof.geometry,12.3,0.3,5.3,shingleMat.userData.uvTile);
 addCollider(ROAD_DATA.pool.x,ROAD_DATA.pool.z,7.6,13.2); addCollider(POOL_HOUSE.x,POOL_HOUSE.z,11.7,4.7);
@@ -1353,7 +1353,7 @@ addCollider(ROAD_DATA.pool.x,ROAD_DATA.pool.z,7.6,13.2); addCollider(POOL_HOUSE.
 /* Courtyard lawn SE — satellite shows paths + lawn here, NO playground equipment: none placed (rule: not visible = not invented). */
 /* Dumpsters */
 window.__KIT_DUMP=[];
-[[-44,-62],[57,-62],[-62,4],[68,8],[-16,28],[38,50],[-50,80],[72,80],[-6,-64],[60,-64]].forEach(function(p){var dm=new THREE.MeshStandardMaterial({color:0x2e4a2e,roughness:0.7,metalness:0.3}); var dgy=demHeight(p[0],p[1]); var db1=box(3.2,1.7,1.7,dm,p[0],dgy+0.85,p[1]); var db2=box(3.3,0.15,1.8,new THREE.MeshStandardMaterial({color:0x1e301e}),p[0],dgy+1.78,p[1]); window.__KIT_DUMP.push(db1,db2); addCollider(p[0],p[1],3.2,1.7);});
+[[-44,-62],[57,-62],[-62,4],[68,8],[-16,28],[38,50],[-50,80],[72,80],[-6,-64],[60,-64]].forEach(function(p){var dm=new THREE.MeshStandardMaterial({color:0x2e4a2e,roughness:0.55,metalness:0}); var dgy=demHeight(p[0],p[1]); var db1=box(3.2,1.7,1.7,dm,p[0],dgy+0.85,p[1]); var db2=box(3.3,0.15,1.8,new THREE.MeshStandardMaterial({color:0x1e301e}),p[0],dgy+1.78,p[1]); window.__KIT_DUMP.push(db1,db2); addCollider(p[0],p[1],3.2,1.7);});
 /* === MICRO-PROP PASS (Northern Front arena layer, provenance-tagged) ===
    [sat] traced from the Esri satellite crop · [osm] OSM road class/name · [rule] rule-generated from building/road geometry */
 (function(){
@@ -1559,9 +1559,9 @@ window.__NORTH_ROAD=[[-28,-100],[62,-100]];
     var cx=19, cz=-94, base=demHeight(cx,cz);
     var padG=new THREE.BoxGeometry(4.8,0.14,3.8); uvScaleBoxGeo(padG,4.8,0.14,3.8,concMat.userData.uvTile);
     var pad=new THREE.Mesh(padG,concMat); pad.position.set(cx,base+0.07,cz); pad.receiveShadow=true; world.add(pad);
-    var dm1=new THREE.MeshStandardMaterial({color:0x2e4a2e,roughness:0.7,metalness:0.3});
-    var dm2=new THREE.MeshStandardMaterial({color:0x3a3f45,roughness:0.7,metalness:0.3});
-    var lid=new THREE.MeshStandardMaterial({color:0x1e301e,roughness:0.7,metalness:0.3});
+    var dm1=new THREE.MeshStandardMaterial({color:0x2e4a2e,roughness:0.55,metalness:0});
+    var dm2=new THREE.MeshStandardMaterial({color:0x3a3f45,roughness:0.55,metalness:0});
+    var lid=new THREE.MeshStandardMaterial({color:0x1e301e,roughness:0.55,metalness:0});
     [[-1.2,0.25],[1.2,-0.2]].forEach(function(d,i){
       box(2.2,1.5,1.3,i?dm2:dm1,cx+d[0],base+0.89,cz+d[1]).rotation.y=d[1];
       box(2.3,0.12,1.4,lid,cx+d[0],base+1.69,cz+d[1]).rotation.y=d[1];
@@ -2443,7 +2443,7 @@ var WET_ROWS=[
  {m:lotMat,  dry:new THREE.Color(0xffffff),wet:new THREE.Color(0x787878),dr:1.0,wr:0.44,de:0.30,we:1.35},
  {m:wornMat, dry:new THREE.Color(0xffffff),wet:new THREE.Color(0x707070),dr:1.0,wr:0.50,de:0.30,we:1.20},
  {m:concMat, dry:new THREE.Color(0xffffff),wet:new THREE.Color(0xa3a3a3),dr:1.0,wr:0.58,de:0.25,we:0.90},
- {m:grassMat,dry:new THREE.Color(0xdfe3d2),wet:new THREE.Color(0x9aa08e),dr:1.0,wr:0.88,de:0.15,we:0.40}
+ {m:grassMat,dry:new THREE.Color(0xe4f1f1),wet:new THREE.Color(0x9aa08e),dr:1.0,wr:0.88,de:0.15,we:0.40} // GRAPHICS PACK SS3: dry colour pairs with the new grass tint
 ];
 function applyWetness(){var w=WET.v; for(var i=0;i<WET_ROWS.length;i++){var r=WET_ROWS[i]; r.m.color.lerpColors(r.dry,r.wet,w); r.m.roughness=r.dr+(r.wr-r.dr)*w; r.m.metalness=0; r.m.envMapIntensity=r.de+(r.we-r.de)*w;} gradePuddleSurface(null);}
 var CLOUD_U={uCloudTime:{value:0},uCloudStrength:{value:0},uCloudNoise:{value:null},uRipple:{value:0}};
@@ -2751,7 +2751,7 @@ function makeCar(type,name,color,x,z,ang){
   var plate=new THREE.Mesh(new THREE.PlaneGeometry(0.52,0.13),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(plateCv)})); plate.position.set(0,0.36,-cfg.l/2-0.22); plate.rotation.y=Math.PI; g.add(plate);
   var exh=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,0.22,8),new THREE.MeshStandardMaterial({color:0x8a8f94,metalness:0.9,roughness:0.3})); exh.rotation.x=Math.PI/2; exh.position.set(cfg.w/2-0.35,0.22,-cfg.l/2-0.2); g.add(exh);
   // cabin: tinted GLASS (see-through so the seated driver reads) + painted pillars + roof panel
-  var glassMat=new THREE.MeshStandardMaterial({color:0x36444e,roughness:0.06,metalness:0.25,transparent:true,opacity:0.62});
+  var glassMat=new THREE.MeshStandardMaterial({color:0x36444e,roughness:0.06,metalness:0,transparent:true,opacity:0.62}); // GRAPHICS PACK SS3: car cabin glass, metalness 0.25 -> 0
   var cabY=0.55+cfg.h/2+cfg.cabH/2-0.06;
   var cab=new THREE.Mesh(new THREE.BoxGeometry(cfg.w-0.28,cfg.cabH,cfg.l*0.46),glassMat); cab.position.set(0,cabY,-0.15); g.add(cab);
   cb(cfg.w-0.2,0.09,cfg.l*0.42,paint,0,cabY+cfg.cabH/2+0.02,-0.15);    // roof panel
@@ -3872,8 +3872,17 @@ function nightApply(nf,lampLevel){
     scene.fog.color.lerp(NIGHT_FOG_C,nf);
     var keep=1-nf;
     sun.intensity*=keep; hemi.intensity*=keep; amb.intensity*=keep;
+    // NIGHT FLOOR (Lucian 2026-12-06 00:26, binding — supersedes the
+    // pitch-black night pass): ground/gameplay level is NEVER pure black;
+    // the player can always see where he's going. A faint sky-bounce floor
+    // stays under everything; only the SKY may go truly dark. Authored
+    // lights (lamps, porches, windows, headlights) still dominate the read.
+    sun.intensity=Math.max(sun.intensity,0.05*nf);
+    hemi.intensity=Math.max(hemi.intensity,0.10*nf);
+    amb.intensity=Math.max(amb.intensity,0.08*nf);
   }
-  if('environmentIntensity' in scene)scene.environmentIntensity=1-nf;
+  if('environmentIntensity' in scene)scene.environmentIntensity=Math.max(1-nf,0.12*nf);
+  window.__NIGHT.sun=sun.intensity; window.__NIGHT.hemi=hemi.intensity; window.__NIGHT.amb=amb.intensity; window.__NIGHT.envI=('environmentIntensity' in scene)?scene.environmentIntensity:null;
   nightDimBasics(nf);
   PORCH_LIGHTS.forEach(function(pl){pl.visible=lampLevel>0.02; pl.intensity=PORCH_I*lampLevel;});
   if(typeof INT_LIGHTS!=='undefined')for(var ii=0;ii<INT_LIGHTS.length;ii++){var L=INT_LIGHTS[ii]; if(L.baseI===undefined)L.baseI=L.light.intensity; L.light.intensity=L.baseI*(1+21*nf);} // interiors: authored light, boosted only at night (day interiors untouched)
@@ -3899,6 +3908,7 @@ function envTick(dt){
   gradePuddleSurface(W);
   groundTick(dt,cm,W); // GROUND PASS: wetness integrator + cloud shadows + puddle ripple drive
   sun.position.set(A.sunPos[0]+(B.sunPos[0]-A.sunPos[0])*f,Math.max(2.5,A.sunPos[1]+(B.sunPos[1]-A.sunPos[1])*f),A.sunPos[2]+(B.sunPos[2]-A.sunPos[2])*f);
+  var _shT=120/2048,_shX=Math.round(camera.position.x/_shT)*_shT,_shZ=Math.round(camera.position.z/_shT)*_shT; sun.position.x+=_shX; sun.position.z+=_shZ; sun.target.position.set(_shX,0,_shZ); sun.target.updateMatrixWorld(); // GRAPHICS PASS: 120 m shadow span centred on the camera, snapped to the texel grid (bible SS1.3) so shadows don't shimmer as it moves
   hemi.intensity=(A.hemi+(B.hemi-A.hemi)*f)*(cloudy?0.72:0.9); amb.intensity=(cloudy?0.10:0.14)+(A.amb+(B.amb-A.amb)*f)*(cloudy?0.18:0.22);
   var dark=(cm<390||cm>1130)?1:(cm<470||cm>1080)?0.5:0; // lamps on at dusk/dawn shoulders + night
   streetLights.forEach(function(sl){var lightOn=dark>0&&sl.pooled;sl.lamp.material.color.setHex(dark>0?0xffd9a0:0x555a55); sl.light.visible=lightOn;sl.light.intensity=lightOn?26*dark:0;});
