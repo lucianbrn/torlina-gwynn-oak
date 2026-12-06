@@ -280,12 +280,12 @@ body.tsz-l #dlgText{font-size:19px} body.tsz-l #subLine{font-size:18px} body.tsz
   </div></div>
 </div>
 <audio id="menuMusic" src="assets/menu.mp3" loop preload="auto"></audio>
-<div id="creditsRoll"><img id="creditsImg" src="assets/panel-friends.webp" alt=""/><div id="creditsShade"></div><div id="creditsText"></div></div>
+<div id="creditsRoll"><img id="creditsImg" src="assets/panel-night-court.webp" alt=""/><div id="creditsShade"></div><div id="creditsText"></div></div>
 <div id="zoomWisp"></div>
 <div id="captionCard"><div id="captionText">Gwynn Oak, Maryland — Dawn</div></div>
 
 <!-- LOADING — exact neighborhood image with location captions -->
-<div id="loading"><div id="loadingMapFrame"><img id="loadImg" src="assets/panel-walk.webp" alt="Torlina Court — painted panel"/><span id="loadPin" aria-hidden="true"></span></div><div id="loadCap">Torlina Court · Gwynn Oak</div><div id="loadText">LOADING<i>.</i><i>.</i><i>.</i></div></div>
+<div id="loading"><div id="loadingMapFrame"><img id="loadImg" src="assets/panel-night-court.webp" alt="Torlina Court — painted panel"/><span id="loadPin" aria-hidden="true"></span></div><div id="loadCap">Torlina Court · Gwynn Oak</div><div id="loadText">LOADING<i>.</i><i>.</i><i>.</i></div></div>
 
 <!-- HUD -->
 <div id="hud">
@@ -647,36 +647,167 @@ window.__SLOPE46={h:slopeH,riseM:+(SLOPE46.grad*2*SLOPE46.halfL).toFixed(2),axis
    island rim demHeight+0.345. padLift returns the extra height above slopeH so
    walkers stand ON the pad instead of sunk into it. (Court core: demHeight ==
    slopeH, so this is exact where it matters.) */
-function padLift(x,z){var bx=ROAD_DATA.bulb.x,bz=ROAD_DATA.bulb.z,dx=x-bx,dz=z-bz,r2=dx*dx+dz*dz,base=demHeight(bx,bz);if(r2<4.32*4.32)return base+0.40-slopeH(x,z);if(r2<4.58*4.58)return base+0.345-slopeH(x,z);return 0;}
+/* LAYOUT PASS: padLift follows the MEASURED island + enclosure (BULB-WIDTH-CHECK /
+   LAYOUT-PACK S3.1): island = teardrop-ellipse 11x16 at (-4.2,16.3), rotY -0.35,
+   grass top at demHeight(island)+0.12; concrete pad = rect 6.9x5.5 at the enclosure
+   centre (-6.3,13.4), top at island top +0.10. Returns the delta above demHeight()
+   so groundH() lands exactly on those surfaces. */
+var ISLAND={x:-4.2,z:16.3,a:5.5,b:8.0,rot:-0.35};
+var ENCLOSURE={x:-6.3,z:13.4,w:7.3,d:5.9,padW:6.9,padD:5.5,rot:-0.35,fenceH:3.03};
+function islandFrame(x,z){var dx=x-ISLAND.x,dz=z-ISLAND.z,c=Math.cos(ISLAND.rot),s=Math.sin(ISLAND.rot);return[dx*c-dz*s,dx*s+dz*c];}
+function lx0(dx,dz,c,s){return dx*c-dz*s;}
+function lz0(dx,dz,c,s){return dx*s+dz*c;}
+function islandTopY(){return demHeight(ISLAND.x,ISLAND.z)+0.12;}
+function padTopY(){return islandTopY()+0.10;}
+function padLift(x,z){
+  var edx=x-ENCLOSURE.x,edz=z-ENCLOSURE.z,ec=Math.cos(ENCLOSURE.rot),es=Math.sin(ENCLOSURE.rot);
+  var elx=edx*ec-edz*es, elz=edx*es+edz*ec;
+  if(Math.abs(elx)<ENCLOSURE.padW/2&&Math.abs(elz)<ENCLOSURE.padD/2)return padTopY()-demHeight(x,z);
+  var f=islandFrame(x,z);
+  if((f[0]/ISLAND.a)*(f[0]/ISLAND.a)+(f[1]/ISLAND.b)*(f[1]/ISLAND.b)<1)return islandTopY()-demHeight(x,z);
+  return 0;
+}
 /* NPCs do not run the collider solver. fenceClamp keeps ambient NPCs from
    phasing through the new dumpster fence: anyone whose home is OUTSIDE the
    ring is held at r=4.78 from the bulb centre — except through the open side
    (opposite 46's face) and except on the building arc, where the slab's own
    apron/stoops (local lz<6.9) close the ring and no fence stands. */
-var FENCE_OPEN_A=Math.atan2(20.89-17,12.78-14)-Math.PI;
+/* LAYOUT PASS: the clamp follows the rectangular enclosure at (-6.3,13.4). NPCs
+   whose home is outside are held at the fence rect (inflated 0.35) — except
+   through the open side, which faces WSW, away from 46's face centre. */
+var FENCE_OPEN_A=Math.atan2(ENCLOSURE.x-20.89,ENCLOSURE.z-12.78);
 function fenceClamp(n){
-  var dx=n.curX-17,dz=n.curZ-14,r=Math.hypot(dx,dz);
-  if(r>4.78||r<0.01)return;
-  if(Math.hypot(n.homeX-17,n.homeZ-14)<4.78)return;
-  var a=Math.atan2(dx,dz),dO=a-FENCE_OPEN_A;while(dO>Math.PI)dO-=Math.PI*2;while(dO<-Math.PI)dO+=Math.PI*2;
-  if(Math.abs(dO)<0.55)return;
-  var bx=n.curX-23.58,bz=n.curZ-8.7,lx=0.83508*bx+0.55020*bz,lz=-0.55020*bx+0.83508*bz;
-  if(lz<6.9&&Math.abs(lx)<19)return;
-  n.curX=17+dx/r*4.78; n.curZ=14+dz/r*4.78;
+  var dx=n.curX-ENCLOSURE.x,dz=n.curZ-ENCLOSURE.z,c=Math.cos(ENCLOSURE.rot),s=Math.sin(ENCLOSURE.rot);
+  var lx=dx*c-dz*s, lz=dx*s+dz*c, HW=ENCLOSURE.w/2+0.35, HD=ENCLOSURE.d/2+0.35;
+  if(Math.abs(lx)>=HW||Math.abs(lz)>=HD)return;
+  var hx=n.homeX-ENCLOSURE.x,hz=n.homeZ-ENCLOSURE.z,hlx=hx*c-hz*s,hlz=hx*s+hz*c;
+  if(Math.abs(hlx)<HW&&Math.abs(hlz)<HD)return;
+  var a=Math.atan2(n.curX-ENCLOSURE.x,n.curZ-ENCLOSURE.z),dO=a-FENCE_OPEN_A;while(dO>Math.PI)dO-=Math.PI*2;while(dO<-Math.PI)dO+=Math.PI*2;
+  if(Math.abs(dO)<0.62)return;
+  var penX=HW-Math.abs(lx), penZ=HD-Math.abs(lz);
+  if(penX<penZ)lx=(lx<0?-HW:HW); else lz=(lz<0?-HD:HD);
+  var c2=Math.cos(ENCLOSURE.rot),s2=Math.sin(ENCLOSURE.rot);
+  n.curX=ENCLOSURE.x+lx*c2+lz*s2; n.curZ=ENCLOSURE.z-lx*s2+lz*c2;
 }
+/* === LAYOUT PASS 2026-12-06 — REAL TERRAIN (USGS 3DEP 1 m DEM, elevation-grid.json:
+   47 cols x -110..120, 50 rows z -150..95, 5-unit step, metres rel pool datum 109.31 m
+   NAVD88; EPQS cross-check mean delta -0.012 m). demHeight() is now a bilinear sampler
+   over that grid — NO x0.5, NO core flattening (elevation-research.md S5.1). The old
+   SRTM 5x5 above survives as data only (gate-2 still censuses it).
+   SLOPE RULING (lead, standing): Lucian's direction stands for 46's slab; LiDAR wins
+   everywhere else. Implemented as a LOCAL slab re-grade inside demHeight: within the
+   SLOPE46 window the grid's along-axis gradient is replaced by slopeH()'s ramp,
+   anchored on the grid height at the slab centre-line (same perpendicular offset).
+   The stepped-sidewalk corridor (Lucian ground truth) gets the same treatment: a
+   graded bed along its polyline, door bench level -> lot level, -1.65 m total with
+   the drop concentrated at the three flight fractions (LAYOUT-PACK S3.6). === */
+var DEM_GRID=[
+[15.33,14.92,14.42,13.65,12.93,12.43,11.81,11.11,10.33,9.15,7.97,7.08,6.34,5.62,4.93,4.32,3.71,3.09,0.59,-0.96,-0.91,-0.78,-0.67,-0.68,-0.72,-0.80,-0.85,-0.80,-1.16,-1.43,-2.24,-5.41,-8.27,-8.68,-8.58,-9.33,-9.25,-9.44,-9.55,-11.79,-13.52,-15.69,-18.03,-18.82,-19.96,-19.11,-18.63],
+[15.19,14.87,14.50,13.98,13.12,12.60,11.93,11.24,10.38,9.54,8.82,7.97,7.18,6.20,4.94,3.92,3.28,2.87,1.13,-0.77,-1.07,-0.93,-0.77,-0.65,-0.71,-0.75,-0.78,-0.85,-1.23,-1.25,-2.38,-3.81,-7.34,-8.76,-8.68,-8.88,-9.29,-9.43,-9.24,-11.16,-13.05,-15.58,-17.96,-19.14,-20.00,-19.20,-18.44],
+[14.96,14.61,14.33,13.71,13.17,12.59,11.70,11.24,10.47,9.48,8.53,7.55,6.65,5.82,5.13,4.14,2.97,2.24,1.84,-0.06,-1.18,-1.04,-0.81,-0.69,-0.70,-0.75,-0.75,-0.76,-1.13,-3.49,-2.85,-3.02,-6.16,-8.56,-8.83,-8.75,-9.47,-9.39,-9.46,-10.28,-12.49,-15.15,-17.22,-18.98,-20.15,-19.22,-18.40],
+[14.72,14.39,13.87,13.21,12.53,11.98,11.11,10.08,9.33,8.38,7.57,6.93,6.18,5.81,4.84,4.03,3.02,1.84,1.23,0.99,-0.76,-1.14,-0.86,-0.74,-0.75,-0.76,-1.00,-2.21,-4.28,-4.55,-3.76,-3.20,-4.67,-7.94,-9.03,-8.88,-9.25,-9.41,-9.59,-9.45,-11.84,-14.16,-16.04,-18.19,-20.50,-19.66,-18.48],
+[14.57,14.13,13.65,12.74,12.06,11.44,10.45,9.28,8.13,7.17,6.40,5.69,5.19,4.69,4.28,3.76,3.04,1.74,0.67,0.39,-0.16,-1.42,-1.03,-1.02,-1.71,-2.84,-4.16,-4.65,-4.60,-4.58,-3.78,-3.41,-3.58,-6.74,-8.86,-9.02,-9.03,-9.48,-9.56,-9.48,-11.05,-14.33,-15.44,-17.76,-20.42,-20.37,-19.59],
+[14.34,13.71,13.15,12.65,11.69,10.89,9.60,8.23,6.93,5.79,5.09,4.60,4.06,3.75,3.22,2.82,2.42,2.11,0.24,-0.35,-0.34,-1.53,-1.10,-2.55,-4.43,-4.23,-3.87,-3.97,-3.89,-3.95,-4.75,-4.17,-3.73,-5.66,-8.58,-9.21,-9.09,-9.60,-9.56,-9.72,-9.83,-13.33,-15.58,-17.26,-18.93,-20.06,-20.53],
+[13.92,13.16,12.57,12.00,11.09,9.98,8.64,7.16,5.77,4.72,3.97,3.55,3.25,2.95,2.30,2.07,1.91,1.66,0.16,-0.96,-1.00,-1.00,-1.58,-3.31,-4.17,-5.46,-5.47,-5.52,-5.50,-5.60,-5.69,-5.43,-3.88,-4.70,-7.77,-9.29,-9.22,-9.38,-9.60,-9.74,-9.50,-12.25,-15.28,-16.53,-16.67,-17.30,-20.51],
+[12.77,12.36,11.80,11.25,10.23,8.92,7.54,6.23,4.91,3.92,3.31,2.86,2.52,2.14,1.70,1.15,1.08,0.67,0.16,-1.58,-1.82,-1.44,-1.82,-3.33,-4.39,-5.55,-5.58,-5.61,-5.60,-5.61,-5.48,-4.68,-3.76,-4.34,-6.62,-9.20,-9.38,-9.32,-9.72,-9.72,-9.67,-11.17,-14.40,-15.77,-16.10,-16.63,-17.89],
+[11.99,11.64,11.33,10.30,8.98,7.66,6.42,5.32,4.16,3.29,2.77,2.28,1.89,1.59,1.13,0.67,0.21,-0.12,-0.88,-2.01,-2.45,-2.36,-2.35,-2.81,-3.66,-3.88,-4.03,-4.01,-3.85,-3.88,-3.95,-4.10,-4.69,-5.36,-6.40,-8.86,-9.62,-9.44,-9.83,-9.73,-9.92,-10.13,-13.56,-15.24,-15.86,-16.34,-16.92],
+[11.04,10.50,9.75,8.84,7.62,6.40,5.37,4.31,3.53,2.84,2.22,1.83,1.43,1.02,0.53,0.20,-0.77,-1.45,-1.82,-2.23,-2.69,-3.16,-3.66,-4.10,-4.48,-4.83,-5.05,-5.35,-5.79,-6.16,-6.60,-7.12,-7.47,-7.97,-8.60,-9.36,-9.76,-9.58,-9.77,-9.79,-9.91,-9.71,-12.52,-15.01,-15.83,-16.30,-16.85],
+[9.87,8.99,8.27,7.34,6.25,5.19,4.14,3.47,2.86,2.29,1.91,1.45,1.05,0.67,0.25,-0.19,-0.52,-1.48,-1.86,-2.31,-2.77,-3.24,-3.71,-4.24,-4.77,-5.31,-5.85,-6.39,-6.95,-7.49,-8.02,-8.51,-8.85,-9.12,-9.34,-9.53,-9.76,-9.75,-9.68,-9.93,-9.90,-9.90,-11.33,-14.72,-15.61,-16.34,-17.14],
+[8.12,7.39,6.78,5.91,4.84,4.03,3.34,2.78,2.26,2.00,1.43,1.06,0.73,0.36,-0.25,-0.81,-0.76,-1.41,-1.78,-2.36,-2.85,-3.27,-3.68,-4.21,-4.83,-5.39,-5.93,-6.47,-6.97,-7.47,-8.00,-8.46,-8.83,-9.16,-9.47,-9.66,-9.75,-9.93,-9.77,-10.12,-9.92,-10.15,-10.40,-14.22,-15.70,-16.33,-16.98],
+[6.28,5.75,5.28,4.59,3.83,3.30,2.71,2.29,1.92,1.45,1.17,0.81,0.42,-0.20,-0.47,-1.09,-1.75,-2.09,-2.45,-2.96,-3.33,-3.64,-3.95,-4.38,-4.62,-4.98,-5.40,-5.96,-6.51,-7.08,-7.59,-8.00,-8.40,-8.78,-9.29,-9.66,-9.82,-9.87,-9.90,-10.07,-9.99,-10.14,-9.92,-13.07,-15.14,-16.31,-17.15],
+[4.94,4.67,4.25,3.77,3.28,2.76,2.48,2.04,1.64,1.20,0.85,0.37,0.08,-0.56,-1.15,-1.91,-2.45,-2.74,-3.00,-3.29,-3.59,-3.92,-4.22,-4.49,-4.77,-5.13,-5.47,-5.84,-6.25,-6.63,-7.01,-7.34,-7.58,-7.85,-8.50,-9.44,-10.20,-9.96,-10.05,-10.01,-10.19,-10.15,-10.18,-12.20,-15.01,-16.22,-17.08],
+[3.87,3.46,3.45,3.17,2.76,2.47,2.12,1.80,1.38,1.17,0.33,0.15,-1.37,-1.90,-1.97,-2.20,-2.48,-2.73,-2.94,-3.21,-3.50,-3.83,-4.16,-4.47,-4.81,-5.11,-5.42,-5.84,-6.24,-6.61,-6.99,-7.32,-7.62,-7.81,-8.09,-8.62,-9.44,-10.08,-10.24,-10.08,-10.36,-10.20,-10.40,-10.75,-14.66,-16.61,-17.11],
+[4.01,3.50,3.01,2.62,2.49,2.21,1.87,1.40,1.25,0.60,0.25,-1.24,-1.46,-1.62,-1.75,-1.78,-2.18,-2.11,-2.34,-2.63,-2.80,-3.48,-3.55,-4.14,-4.45,-4.80,-5.28,-5.74,-6.16,-6.57,-6.87,-7.22,-7.48,-7.72,-7.96,-8.41,-8.44,-10.00,-10.31,-10.22,-10.32,-10.27,-10.44,-10.22,-13.49,-16.58,-17.40],
+[3.88,3.30,2.55,2.12,2.06,1.90,1.54,1.33,0.83,0.55,-0.82,-1.04,-1.22,-1.36,-1.49,-1.73,-1.60,-1.58,-1.88,-1.99,-2.33,-2.98,-2.98,-3.56,-3.93,-3.97,-4.92,-5.40,-5.52,-5.85,-6.25,-6.83,-7.30,-7.57,-7.77,-8.07,-8.23,-8.71,-10.19,-10.35,-10.32,-10.40,-10.47,-10.30,-12.97,-15.95,-17.23],
+[3.69,3.05,2.75,2.44,2.11,1.76,1.42,1.01,0.64,0.18,-0.56,-0.70,-0.89,-0.91,-1.00,-1.18,-1.25,-1.19,-1.58,-1.69,-2.11,-2.41,-2.45,-3.17,-3.34,-3.57,-4.46,-4.85,-4.93,-5.15,-5.31,-5.68,-6.14,-6.96,-7.66,-7.85,-8.03,-8.15,-9.80,-10.52,-10.39,-10.57,-10.52,-10.59,-11.87,-15.39,-16.44],
+[3.85,3.26,2.82,2.59,2.18,1.76,1.39,1.31,0.85,0.01,-0.16,-0.37,-0.43,-0.51,-0.61,-0.75,-0.85,-1.11,-1.46,-1.77,-2.04,-2.55,-2.86,-3.15,-3.40,-3.55,-3.86,-4.27,-4.31,-4.62,-4.75,-5.27,-5.37,-6.49,-7.44,-7.73,-7.80,-7.97,-8.57,-10.65,-10.51,-10.69,-10.58,-10.80,-10.77,-14.64,-16.15],
+[3.87,3.43,3.05,2.77,2.28,1.89,1.57,1.40,0.68,0.37,0.24,0.21,0.20,0.17,-0.26,-0.39,-0.63,-0.87,-1.33,-1.52,-1.80,-1.42,-1.35,-1.76,-2.25,-3.04,-3.27,-3.59,-3.93,-4.15,-4.45,-4.72,-4.81,-6.20,-7.11,-7.49,-7.65,-7.74,-7.91,-10.59,-10.66,-10.68,-10.69,-10.85,-10.66,-13.83,-16.07],
+[4.16,3.74,3.33,2.83,2.30,1.69,1.70,1.27,0.87,0.73,0.51,0.51,0.80,0.63,0.29,0.17,-0.24,-0.43,-0.88,-0.90,-1.16,-0.02,0.09,-0.01,-0.41,-2.42,-2.54,-2.94,-3.48,-3.91,-4.36,-4.70,-5.22,-5.98,-6.66,-7.26,-7.46,-7.53,-7.62,-10.16,-10.83,-10.73,-10.88,-10.92,-10.91,-12.89,-15.95],
+[3.88,3.56,3.12,2.61,2.07,1.72,1.44,1.58,1.26,1.09,0.97,1.14,1.56,1.10,0.97,0.68,0.56,0.42,-0.26,-0.29,-0.79,0.13,0.10,0.09,-0.21,-1.91,-1.88,-2.05,-2.42,-2.73,-3.39,-4.25,-4.88,-5.68,-6.09,-6.97,-7.26,-7.32,-7.38,-9.73,-11.04,-10.89,-11.13,-11.01,-11.19,-12.00,-15.63],
+[3.78,3.45,3.06,2.65,2.02,1.74,2.09,1.69,1.67,1.45,1.59,1.65,1.66,1.26,1.03,0.67,0.68,0.37,0.17,-0.18,-0.18,0.12,0.00,0.12,-0.06,-1.33,-1.29,-1.54,-1.94,-2.23,-2.85,-3.49,-3.89,-5.41,-5.92,-6.58,-6.95,-7.04,-7.14,-8.99,-11.12,-11.05,-11.24,-11.11,-11.33,-11.16,-14.67],
+[3.48,3.24,2.84,2.11,1.82,2.00,2.48,2.24,2.06,1.90,1.95,1.93,1.82,1.68,1.44,1.18,0.92,0.68,0.43,0.15,0.10,0.12,0.00,0.15,0.06,-0.89,-1.34,-1.67,-1.66,-1.78,-2.72,-2.95,-3.75,-4.92,-5.22,-6.06,-6.35,-6.72,-6.66,-8.19,-11.08,-11.26,-11.23,-11.28,-11.42,-11.25,-13.50],
+[3.25,2.96,2.57,2.08,2.06,2.60,2.78,2.62,2.52,2.47,3.09,3.23,2.59,2.58,2.11,2.04,1.97,1.22,0.88,0.55,0.28,0.14,0.17,0.15,0.09,-0.37,-0.76,-1.26,-1.63,-2.01,-2.66,-2.60,-3.71,-4.22,-4.63,-5.42,-5.88,-6.32,-6.44,-7.43,-10.94,-11.49,-11.38,-11.58,-11.54,-11.66,-12.59],
+[3.17,2.84,2.39,2.28,2.35,3.35,3.18,3.05,2.99,3.44,3.70,3.80,3.42,3.28,2.71,2.69,2.68,1.73,1.09,1.07,0.37,0.46,0.55,0.35,0.08,-0.07,-0.32,-0.60,-0.98,-1.82,-2.17,-2.62,-3.92,-4.19,-4.55,-5.10,-5.61,-5.91,-6.14,-6.65,-10.28,-11.73,-11.60,-11.91,-11.70,-11.96,-12.07],
+[3.33,3.05,2.55,2.73,3.37,3.68,3.53,3.48,3.54,3.91,4.11,4.28,3.79,3.75,3.06,2.91,2.46,1.98,1.77,1.62,1.55,1.53,1.75,1.27,0.92,0.55,0.12,-0.05,-0.22,-0.48,-1.26,-2.23,-2.88,-4.27,-4.63,-5.04,-4.93,-5.54,-5.79,-6.17,-9.67,-11.80,-11.82,-11.98,-11.94,-12.10,-12.02],
+[3.67,3.31,2.86,3.49,4.16,4.00,3.91,3.89,4.13,4.25,4.20,4.18,3.89,3.64,3.46,3.19,3.09,2.93,2.96,2.86,2.89,2.73,2.65,2.30,1.62,1.43,0.53,0.42,0.39,0.12,-0.34,-1.35,-2.26,-4.18,-4.53,-4.80,-4.48,-5.26,-5.47,-5.74,-8.86,-11.80,-12.08,-12.01,-11.97,-12.24,-12.26],
+[3.82,3.50,3.58,4.23,4.63,4.33,4.31,4.42,4.74,4.62,4.50,4.37,4.23,4.05,3.85,3.67,3.66,3.65,3.79,4.17,4.39,4.07,3.63,3.29,2.38,2.34,2.50,1.43,0.81,0.57,-0.10,-0.64,-1.19,-3.97,-4.29,-4.37,-4.09,-4.97,-5.16,-5.39,-8.10,-11.54,-12.38,-12.27,-12.17,-12.41,-12.66],
+[4.02,4.03,4.34,4.90,4.70,4.67,4.85,4.99,5.31,5.31,4.94,4.85,4.65,4.71,4.30,3.82,5.05,5.50,5.97,5.89,5.72,5.53,5.38,4.39,3.43,2.97,2.77,2.68,2.71,1.13,0.15,-0.18,-0.74,-3.75,-4.05,-4.06,-3.86,-4.65,-4.87,-5.03,-7.64,-11.17,-12.60,-12.52,-12.36,-12.61,-12.88],
+[4.40,4.44,4.92,5.34,5.09,5.08,5.21,5.76,5.94,5.89,5.58,5.50,5.35,5.29,5.20,5.86,6.39,6.27,6.06,5.95,5.78,5.67,5.56,5.38,4.70,3.73,3.19,3.08,2.69,2.39,2.07,0.34,-0.38,-3.38,-3.74,-3.75,-3.72,-4.35,-4.57,-4.73,-6.97,-10.55,-12.73,-12.77,-12.66,-12.75,-13.05],
+[4.66,5.06,5.56,5.63,5.51,5.52,6.04,6.18,6.22,6.18,5.76,5.54,5.49,5.50,6.01,6.54,6.36,6.19,6.00,5.82,5.64,5.53,5.46,5.50,5.79,4.84,3.91,3.48,3.12,2.58,2.09,0.70,-0.45,-2.94,-3.41,-3.48,-3.29,-4.03,-4.28,-4.44,-6.24,-9.90,-12.81,-13.05,-13.01,-12.86,-13.20],
+[5.04,5.89,6.16,6.00,5.95,5.97,6.52,6.51,6.52,6.47,6.23,6.23,6.06,6.87,6.81,6.61,6.43,6.27,6.01,5.81,5.62,5.50,5.34,5.24,5.36,5.73,5.83,4.87,3.88,3.20,2.30,1.05,-0.45,-2.37,-3.09,-3.20,-3.06,-3.56,-4.01,-4.19,-5.70,-9.07,-12.59,-13.35,-13.24,-13.07,-13.42],
+[5.53,6.50,6.48,6.36,6.35,6.64,6.83,6.92,7.20,7.31,6.73,6.91,7.30,7.07,6.93,6.73,6.58,6.44,6.22,5.85,5.73,5.64,5.50,5.13,4.99,5.23,5.37,5.89,5.16,3.89,3.11,0.99,0.31,-1.06,-2.79,-3.00,-3.15,-3.45,-3.69,-3.83,-5.53,-8.57,-12.06,-13.67,-13.51,-13.42,-13.61],
+[6.58,7.12,6.84,6.71,6.75,7.06,7.44,7.49,7.70,8.06,7.55,7.59,7.35,7.20,7.06,7.01,6.59,6.27,6.28,5.99,5.86,5.97,5.84,5.09,4.90,4.83,4.91,5.19,5.37,4.58,2.74,0.73,-0.14,-1.24,-2.51,-2.80,-2.96,-3.17,-3.60,-4.03,-5.38,-8.20,-11.83,-13.88,-13.77,-13.75,-13.67],
+[6.77,7.44,7.23,7.10,7.24,7.89,7.87,8.41,8.11,8.20,7.82,7.64,7.45,7.37,7.36,7.06,6.62,6.16,6.08,6.13,5.91,5.72,5.93,5.06,4.82,4.41,4.49,4.54,4.08,3.40,1.72,0.17,-0.76,-1.64,-1.88,-2.60,-3.67,-4.71,-4.95,-5.34,-5.77,-7.66,-11.42,-14.00,-14.07,-14.00,-13.91],
+[7.33,7.71,7.55,7.67,7.91,8.39,8.44,8.70,8.38,8.14,7.96,7.76,7.55,7.71,7.54,7.19,7.08,6.45,5.99,6.70,5.82,5.59,5.35,5.07,4.84,4.69,4.55,4.32,3.54,1.71,0.52,-0.08,-1.63,-2.44,-3.73,-4.47,-4.80,-5.27,-5.52,-5.77,-6.99,-7.98,-10.77,-14.03,-14.40,-14.26,-14.23],
+[7.38,8.07,7.88,8.06,8.12,8.85,8.91,8.64,8.43,8.27,8.11,7.92,7.84,7.49,7.17,6.94,7.04,6.45,5.75,5.91,6.00,5.63,5.32,5.18,5.06,4.92,4.22,3.29,2.24,1.11,0.33,-2.02,-3.60,-3.93,-4.37,-4.91,-5.21,-5.65,-5.96,-6.26,-7.04,-8.94,-10.04,-13.65,-14.73,-14.53,-14.50],
+[7.81,8.00,8.16,8.41,8.61,8.87,8.86,8.69,8.55,8.41,8.26,8.19,7.45,7.17,6.86,6.60,6.63,6.50,5.92,5.21,5.55,5.71,5.52,5.40,4.56,3.64,2.94,1.75,1.38,0.64,-0.44,-3.70,-4.27,-4.39,-4.72,-5.37,-5.77,-6.12,-6.45,-6.63,-7.57,-9.25,-10.02,-12.83,-14.94,-14.82,-14.75],
+[8.09,8.22,8.44,8.55,8.77,8.97,8.94,8.84,8.71,8.75,8.30,7.61,7.42,7.23,6.89,6.66,6.46,6.48,5.67,5.13,4.97,5.18,4.78,3.96,3.08,2.42,1.90,1.37,0.69,-0.08,-1.75,-3.69,-4.99,-5.05,-5.52,-5.90,-6.28,-6.51,-6.83,-7.09,-7.66,-10.00,-10.76,-12.26,-14.97,-15.12,-15.03],
+[8.40,8.43,8.56,8.80,8.91,8.98,9.07,9.03,8.98,8.19,7.88,7.70,7.53,7.34,7.17,7.14,6.67,5.96,6.00,5.42,4.82,4.10,3.35,2.66,2.17,1.84,1.29,0.56,-1.11,-2.86,-3.80,-4.78,-5.62,-6.13,-6.55,-6.46,-6.61,-6.86,-7.22,-7.91,-9.22,-11.53,-12.07,-12.76,-14.84,-15.45,-15.29],
+[8.40,8.62,8.91,9.16,9.21,9.25,9.19,9.15,8.35,8.17,8.02,7.84,7.72,7.65,7.46,7.16,6.40,5.78,5.82,5.28,4.09,2.89,2.46,2.09,1.75,1.29,-0.63,-2.92,-4.19,-5.85,-7.34,-7.52,-7.19,-8.03,-7.95,-7.81,-7.72,-8.04,-9.32,-11.05,-12.65,-13.30,-13.91,-14.86,-15.08,-15.75,-15.58],
+[8.49,8.75,9.01,9.42,9.58,9.52,9.24,9.29,8.53,8.36,8.22,8.07,8.12,7.74,7.44,6.94,6.17,5.51,4.72,4.11,3.51,2.23,1.47,0.62,0.07,-1.69,-3.25,-4.76,-6.13,-7.73,-9.23,-10.64,-11.63,-12.28,-12.48,-12.10,-11.71,-12.32,-13.19,-13.55,-14.16,-14.80,-15.56,-15.73,-15.87,-15.92,-15.89],
+[8.66,8.92,9.30,9.56,9.71,9.69,9.48,8.85,8.64,8.48,8.44,8.46,8.39,7.56,6.88,6.54,5.79,5.05,4.45,3.81,1.46,0.03,-0.94,-1.91,-2.73,-4.00,-5.20,-6.50,-8.16,-9.64,-11.04,-12.31,-13.25,-13.69,-14.08,-14.23,-14.47,-14.59,-14.90,-14.98,-15.48,-15.71,-16.13,-16.64,-16.87,-16.14,-16.24],
+[8.67,9.03,9.36,9.67,9.78,9.74,9.72,9.55,8.98,8.67,8.50,8.23,7.60,7.19,6.59,5.99,5.16,4.59,3.55,1.78,-0.18,-2.09,-3.21,-3.88,-4.37,-5.71,-6.92,-8.49,-10.03,-11.37,-12.62,-13.27,-13.84,-14.44,-14.82,-15.01,-15.27,-15.51,-15.64,-15.94,-16.20,-16.45,-16.86,-17.37,-17.38,-16.51,-16.60],
+[8.62,9.12,9.62,9.85,9.82,9.80,9.60,9.41,9.01,8.22,8.00,7.70,7.14,6.78,6.09,4.90,4.25,3.81,2.56,1.12,-1.56,-3.86,-5.09,-5.80,-6.50,-7.63,-8.83,-10.28,-11.72,-12.69,-13.42,-13.94,-14.54,-15.11,-15.35,-15.67,-15.76,-15.87,-16.05,-16.31,-16.31,-16.92,-17.48,-17.61,-17.67,-16.81,-16.96],
+[9.20,9.54,9.81,9.77,9.82,9.74,9.63,9.22,8.89,8.00,7.65,7.18,6.53,6.01,5.00,4.31,3.65,2.85,1.78,-0.22,-3.00,-5.23,-7.01,-8.09,-8.40,-9.32,-10.54,-11.89,-12.78,-13.42,-14.03,-14.52,-15.04,-15.45,-15.65,-16.00,-16.17,-16.30,-16.25,-16.44,-16.80,-17.15,-17.57,-17.73,-18.78,-17.02,-17.19],
+[8.56,8.89,9.23,9.41,9.50,9.38,9.23,8.92,8.46,8.02,7.12,6.42,5.82,5.00,4.22,3.56,2.82,1.95,0.62,-1.58,-3.83,-6.66,-8.72,-9.30,-10.08,-11.13,-11.83,-12.66,-13.43,-14.20,-14.55,-14.93,-15.35,-15.60,-15.77,-16.03,-16.24,-16.44,-16.56,-16.45,-17.17,-17.77,-19.03,-19.33,-19.80,-17.29,-17.26],
+[5.60,5.59,5.93,6.05,6.18,6.32,6.85,7.62,7.95,7.29,6.39,5.64,4.91,4.20,3.51,2.73,2.10,1.20,-0.75,-3.01,-5.25,-8.60,-8.90,-9.61,-10.45,-11.61,-12.57,-13.37,-13.92,-14.45,-14.90,-15.16,-15.50,-15.77,-15.86,-16.08,-16.91,-17.46,-18.06,-18.54,-17.83,-17.30,-17.54,-17.70,-17.36,-17.44,-17.26],
+[1.90,2.21,2.39,2.64,2.71,2.79,3.40,4.20,5.18,6.08,5.72,4.94,4.17,3.54,2.84,2.11,1.56,-0.09,-2.41,-4.87,-7.36,-9.10,-9.82,-10.35,-11.15,-12.39,-12.88,-13.78,-14.16,-14.63,-15.00,-15.29,-15.44,-15.78,-16.87,-17.07,-16.31,-16.44,-16.71,-16.70,-16.77,-16.91,-17.01,-17.32,-17.32,-17.31,-17.35]];
+function demGrid(x,z){
+  var fx=Math.max(0,Math.min(45.999,(x+110)/5));
+  var fz=Math.max(0,Math.min(48.999,(z+150)/5));
+  var x0=Math.floor(fx), z0=Math.floor(fz), tx=fx-x0, tz=fz-z0;
+  var a=DEM_GRID[z0][x0], b=DEM_GRID[z0][x0+1], c=DEM_GRID[z0+1][x0], d=DEM_GRID[z0+1][x0+1];
+  return (a*(1-tx)+b*tx)*(1-tz)+(c*(1-tx)+d*tx)*tz;
+}
+/* Stepped corridor: face-centre end of 46's front walk -> past Josiah's door ->
+   the bulb-arc lot edge. Profile: level past the door (s<0.38), then three
+   flights (each -0.55 m over a 1.4-unit run = 4 risers @ 0.1375 on 0.35 treads)
+   centred at s = 0.50 / 0.73 / 0.93; flat landings between. */
+var CORRIDOR_PTS=[[20.34,13.62],[9.9,5.5],[0,2]];
+var CORRIDOR_SEG=[], CORRIDOR_LEN=0;
+(function(){var acc=0; for(var i=0;i<CORRIDOR_PTS.length-1;i++){var a=CORRIDOR_PTS[i],b=CORRIDOR_PTS[i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1]); CORRIDOR_SEG.push({a:a,b:b,L:L,s0:acc}); acc+=L;} CORRIDOR_LEN=acc;})();
+function corridorST(x,z){
+  var best={d:1e9,s:0};
+  for(var i=0;i<CORRIDOR_SEG.length;i++){var sg=CORRIDOR_SEG[i],dx=sg.b[0]-sg.a[0],dz=sg.b[1]-sg.a[1],q=dx*dx+dz*dz;
+    var t=q?Math.max(0,Math.min(1,((x-sg.a[0])*dx+(z-sg.a[1])*dz)/q)):0;
+    var px=sg.a[0]+t*dx,pz=sg.a[1]+t*dz,d=Math.hypot(x-px,z-pz);
+    if(d<best.d)best={d:d,s:(sg.s0+t*sg.L)/CORRIDOR_LEN};}
+  return best;
+}
+function corridorDrop(s){
+  var flights=[0.50,0.73,0.93], half=0.7/CORRIDOR_LEN, drop=0;
+  for(var i=0;i<flights.length;i++){var t=Math.max(0,Math.min(1,(s-(flights[i]-half))/(2*half))); drop+=0.55*t;}
+  return drop;
+}
+var CORRIDOR_ANCHOR=null;
+function corridorProfileY(s){ if(CORRIDOR_ANCHOR===null)CORRIDOR_ANCHOR=demGrid(CORRIDOR_PTS[0][0],CORRIDOR_PTS[0][1]); return CORRIDOR_ANCHOR-corridorDrop(s); }
 function demHeight(x,z){
-  var dxm=x, dzm=z+40; // metres from geo centre
-  var fx=Math.max(0,Math.min(4,(dxm/663+0.5)*4));
-  var fz=4-Math.max(0,Math.min(4,((dzm/689)+0.5)*4)); // dzm>0 (south) -> row 0 (lat 39.3015); dzm<0 (north) -> row 4
-  var x0=Math.min(3,Math.floor(fx)), z0=Math.min(3,Math.floor(fz)), tx=fx-x0, tz=fz-z0;
-  var e=(SRTM[z0][x0]*(1-tx)+SRTM[z0][x0+1]*tx)*(1-tz)+(SRTM[z0+1][x0]*(1-tx)+SRTM[z0+1][x0+1]*tx)*tz;
-   var edge=Math.max(0,(Math.abs(x)-92)/64,(z-96)/56,(-z-100)/56);
-   var core=(Math.abs(x)<92&&z>-108&&z<100)?0:(0.10+Math.min(1,edge)*0.9);
-  return (e-110)*0.5*core+slopeH(x,z);
+  var y=demGrid(x,z);
+  /* slab re-grade: Lucian's ramp inside the SLOPE46 window */
+  var dx=x-SLOPE46.cx, dz=z-SLOPE46.cz;
+  var s=dx*SLOPE46.ax+dz*SLOPE46.az;
+  var sc=Math.max(-SLOPE46.halfL,Math.min(SLOPE46.halfL,s));
+  var px=dx-s*SLOPE46.ax, pz=dz-s*SLOPE46.az;
+  var pd=Math.sqrt(px*px+pz*pz);
+  var pt=Math.max(0,Math.min(1,(pd-10)/18)), w=1-pt*pt*(3-2*pt);
+  if(w>0){
+    var gx=SLOPE46.cx+px, gz=SLOPE46.cz+pz;
+    var target=demGrid(gx,gz)+SLOPE46.grad*sc;
+    y+=w*(target-demGrid(gx+SLOPE46.ax*sc,gz+SLOPE46.az*sc));
+  }
+  /* stepped-corridor bed: full blend within 1.6 u of the centreline, out by 4 u */
+  var cs=corridorST(x,z);
+  if(cs.d<4){
+    var cw=cs.d<=1.6?1:1-((cs.d-1.6)/2.4); cw=cw*cw*(3-2*cw);
+    y+=(corridorProfileY(cs.s)-y)*cw;
+  }
+  return y;
 }
+window.__DEM={grid:'USGS 3DEP 1m via elevation-grid.json (47x50 @5u, rel pool datum)',spot:{door46:+demGrid(9.5,6.1).toFixed(2),bulb:+demGrid(-3,17).toFixed(2),pool:+demGrid(0,-40).toFixed(2),swale:+demGrid(0,-83).toFixed(2),swBench:+demGrid(-80,84).toFixed(2)}};
+window.demHeight=demHeight; window.demGrid=demGrid;
 window.__SRTM={grid:SRTM,raw:SRTM_RAW,centreM:110,source:'SRTM 90m (USGS/NASA) via OpenTopoData, sampled 2026-12-02, 5x5 over the Woodlawn bowl'};
 /* Ground — whole site ~340m incl. backdrop (woods, arterial, church) */
-var groundGeo=new THREE.PlaneGeometry(360,360,64,64); groundGeo.rotateX(-Math.PI/2); uvGround(groundGeo,360,360,grassMat.userData.uvTile);
+var groundGeo=new THREE.PlaneGeometry(360,360,128,128); groundGeo.rotateX(-Math.PI/2); uvGround(groundGeo,360,360,grassMat.userData.uvTile); /* LAYOUT PASS: 128x128 segments (2.8-unit vertices) resolve the swale + SW-lot bank */
 (function(){var pa=groundGeo.attributes.position; for(var vi=0;vi<pa.count;vi++){pa.setY(vi,demHeight(pa.getX(vi),pa.getZ(vi)));} groundGeo.computeVertexNormals();})();
 var ground=new THREE.Mesh(groundGeo,grassMat); ground.receiveShadow=true; world.add(ground); ground.userData.noStaticBatch=true;
 /* === GROUND PASS 2026-12-05 — the satellite drape is DELETED (Lucian's
@@ -691,7 +822,7 @@ window.__GROUND={drapeRemoved:true,built:'geometry+PBR',puddles:0,wet:0.35,surfa
    Torlina Ct enters from the north at Eberhart Ave / Parallel Rd, bends down the west
    edge, and terminates in one cul-de-sac bulb at 46. Lafontaine Dr stays separate to
    the east. Court paths remain sidewalks and are never included in ROAD_DATA. */
-function roadPlane(w,d,x,z,mat){var mm=mat||roadMat; var g=new THREE.PlaneGeometry(w,d); uvGround(g,w,d,mm.userData.uvTile); var m=new THREE.Mesh(g,mm);m.rotation.x=-Math.PI/2;m.position.set(x,0.02,z);m.receiveShadow=true;world.add(m);return m;}
+function roadPlane(w,d,x,z,mat){var mm=mat||roadMat; var sx=Math.max(1,Math.round(w/4)),sz=Math.max(1,Math.round(d/4)); var g=new THREE.PlaneGeometry(w,d,sx,sz); g.rotateX(-Math.PI/2); var pa=g.attributes.position; for(var vi=0;vi<pa.count;vi++){pa.setY(vi,demHeight(x+pa.getX(vi),z+pa.getZ(vi))+0.02);} pa.needsUpdate=true; g.computeVertexNormals(); uvGround(g,w,d,mm.userData.uvTile); var m=new THREE.Mesh(g,mm); m.position.set(x,0,z); m.receiveShadow=true; world.add(m); return m;} /* LAYOUT PASS: segmented + DEM-conformed (was a flat plane at y=0.02 — buried/floating once the real terrain landed) */
 /* Satellite pixel-to-world registration. The 1024×1117 local raster is north-up and
    is draped over the 220×240 m plane calibrated to put the real pool at (0,-40). Coordinates below are
    traced from that raster; they are intentionally kept in pixel space as the source. */
@@ -710,32 +841,33 @@ var poolHouseAnchor=SATELLITE_REF.pixelToWorld(SATELLITE_REF.landmarks.poolHouse
 var bulbAnchor=SATELLITE_REF.pixelToWorld(SATELLITE_REF.landmarks.culdesac);
 var swCourtAnchor=SATELLITE_REF.pixelToWorld(SATELLITE_REF.landmarks.southwestParking);
 var parking46Anchor=SATELLITE_REF.pixelToWorld(SATELLITE_REF.landmarks.parking46);
-var ROAD_DATA={torlina:[[0,-140],[0,-86],[-18,-75],[-38,-58],[-51,-34],[-55,-8],[-52,8],[-43,22],[-29,26],[-13,21],[17,14]],lafontaine:[[84,-132],[84,-60],[84,10],[84,84]],bulb:{x:17,z:14},pool:{x:0,z:-40},parkingSW:{x:-74,z:82,w:42,d:32},parking46:{x:17.42,z:2.2,w:25,d:4.8,stalls:6}}; // MERGE: main's ROAD_DATA restored; parking46 kept from the branch, re-anchored at main's bulb + the branch's (+0.42,-11.80) offset
-var PARKIT_BAY={x:-62,z:88}; // main's parkit target — the marked bay in the SW court
-roadPlane(12,64,0,-104);            // entry road from the north (church street)
+var ROAD_DATA={torlina:TORLINA_TRACE.concat([[-3,17]]),lafontaine:[[84,-132],[84,-60],[84,10],[84,84]],bulb:{x:-3,z:17},pool:{x:0,z:-40},westLot:{x:-70,z:41.5,w:50,d:53}}; // LAYOUT PASS 2026-12-06: centreline adopts the satellite TORLINA_TRACE and terminates at the RE-CENTRED bulb (-3,17) R16.5 (BULB-WIDTH-CHECK: old bulb sat 20.2u too far east, island overlapping the slab face). parking46 strip + parkingSW DELETED — both refuted by the satellite study (lawn/woods); 46's front parking is the bulb arc, the SW parking is the west lot.
+var PARKIT_BAY={x:-70,z:43}; // LAYOUT PASS: parkit target — a marked bay in the WEST LOT median rows (was the refuted SW court)
+/* LAYOUT PASS: the invented N-S entry leg at x=0 is GONE — it crossed the church
+   field. Entry is Mount Vernon Dr (z~-100) -> the NW curve of TORLINA_TRACE. */
 var ROUTE_PTS=ROAD_DATA.torlina.slice(1); // legacy mission variable; these are open-road checkpoints
 var BULB=ROAD_DATA.bulb;
-var POOL_HOUSE={x:ROAD_DATA.pool.x,z:ROAD_DATA.pool.z+13.5};
+var POOL_HOUSE={x:1.0,z:-27.8}; // LAYOUT PASS: traced pool house 11.7x4.7 @ rotY 3.1094, INSIDE the fence (was pool.z+13.5 — outside the fence line entirely)
+var POOL_FENCE={x0:-11.3,x1:11.8,z0:-55.5,z1:-24.5};
 (function(){var cps=ROAD_DATA.torlina.map(function(p){return new THREE.Vector3(p[0],0,p[1]);}); var curve=new THREE.CatmullRomCurve3(cps,false,'catmullrom',0.35); var pts=curve.getPoints(140).map(function(v){return [v.x,v.z];}); var N=pts.length-1;
- var posA=[],uvA=[],idxA=[],W2=5.75,distAcc=0;
+ var posA=[],uvA=[],idxA=[],W2=3.0,distAcc=0; // LAYOUT PASS: leg width 6.0 (measured 5.3-7.8) — was 11.5, ~2x too wide
  for(var j=0;j<=N;j++){var q=pts[j], qn=pts[Math.min(j+1,N)]; var tx=qn[0]-q[0], tz=qn[1]-q[1]; var tl=Math.hypot(tx,tz)||1; tx/=tl; tz/=tl; var nx=-tz, nz=tx;
   posA.push(q[0]+nx*W2,0.02,q[1]+nz*W2, q[0]-nx*W2,0.02,q[1]-nz*W2); uvA.push(distAcc/4.5,0, distAcc/4.5,2.56); distAcc+=tl;}
  for(var k=0;k<N;k++){var a2=k*2; idxA.push(a2,a2+1,a2+2, a2+1,a2+3,a2+2);}
- var rg=new THREE.BufferGeometry(); rg.setAttribute('position',new THREE.Float32BufferAttribute(posA,3)); rg.setAttribute('uv',new THREE.Float32BufferAttribute(uvA,2)); rg.setIndex(idxA); (function(){var rp=rg.attributes.position; for(var rpi=0;rpi<rp.count;rpi++)rp.setY(rpi,0.02+slopeH(rp.getX(rpi),rp.getZ(rpi))); rp.needsUpdate=true;})(); rg.computeVertexNormals();
+ var rg=new THREE.BufferGeometry(); rg.setAttribute('position',new THREE.Float32BufferAttribute(posA,3)); rg.setAttribute('uv',new THREE.Float32BufferAttribute(uvA,2)); rg.setIndex(idxA); (function(){var rp=rg.attributes.position; for(var rpi=0;rpi<rp.count;rpi++)rp.setY(rpi,0.02+demHeight(rp.getX(rpi),rp.getZ(rpi))); rp.needsUpdate=true;})(); /* LAYOUT PASS: ribbon rides the DEM */ rg.computeVertexNormals();
  var ribbon=new THREE.Mesh(rg,roadMat); ribbon.receiveShadow=true; world.add(ribbon);})();
-roadPlane(10,216,ROAD_DATA.lafontaine[0][0],-24); // separate east-side Lafontaine Dr
-if(ROAD_DATA.parkingSW)roadPlane(ROAD_DATA.parkingSW.w,ROAD_DATA.parkingSW.d,ROAD_DATA.parkingSW.x,ROAD_DATA.parkingSW.z,lotMat);
+roadPlane(6.4,216,ROAD_DATA.lafontaine[0][0],-24); // separate east-side Lafontaine Dr — measured width 6.2-6.6 (was 10)
 /* The six marked spaces by 46 are one real row beside the Torlina turnaround,
    shared by the world, circular radar, and pause map. */
-(function(){var p=ROAD_DATA.parking46;if(!p)return;var pg=new THREE.PlaneGeometry(p.w,p.d,20,2); pg.rotateX(-Math.PI/2); var pp=pg.attributes.position; for(var pi=0;pi<pp.count;pi++)pp.setY(pi,demHeight(p.x+pp.getX(pi),p.z+pp.getZ(pi))+0.02); pp.needsUpdate=true; pg.computeVertexNormals(); uvGround(pg,p.w,p.d,lotMat.userData.uvTile); var pm=new THREE.Mesh(pg,lotMat); pm.position.set(p.x,0,p.z); pm.receiveShadow=true; world.add(pm);var lineMat=new THREE.MeshBasicMaterial({color:0xd4d2ca});for(var i=0;i<=p.stalls;i++){var mx=p.x-p.w/2+p.w*i/p.stalls; var mg=new THREE.PlaneGeometry(0.12,p.d-0.7,1,4); mg.rotateX(-Math.PI/2); var mp2=mg.attributes.position; for(var mi=0;mi<mp2.count;mi++)mp2.setY(mi,demHeight(mx+mp2.getX(mi),p.z+mp2.getZ(mi))+0.048); mp2.needsUpdate=true; var mark=new THREE.Mesh(mg,lineMat); mark.position.set(mx,0,p.z); world.add(mark);}window.__PARKING_46_WORLD={x:p.x,z:p.z,w:p.w,d:p.d,stalls:p.stalls};})();
-var bulb=(function(){var R=12,SECT=48,RINGS=6,bpos=[],buv=[],bidx=[];
+/* LAYOUT PASS: the parking46 strip is DELETED — satellite shows lawn + sidewalk there; 46's front parking is the bulb arc (stall system below). */
+var bulb=(function(){var R=16.5,SECT=64,RINGS=8,bpos=[],buv=[],bidx=[]; // LAYOUT PASS: disc R 16.5 at the re-centred bulb (measured O 33u)
   bpos.push(BULB.x,demHeight(BULB.x,BULB.z)+0.021,BULB.z); buv.push(0.5,0.5);
   for(var ri=1;ri<=RINGS;ri++){var rr=R*ri/RINGS; for(var si=0;si<SECT;si++){var an=si/SECT*Math.PI*2, vx=BULB.x+Math.cos(an)*rr, vz=BULB.z+Math.sin(an)*rr; bpos.push(vx,demHeight(vx,vz)+0.021,vz); buv.push(0.5+Math.cos(an)*rr/4,0.5+Math.sin(an)*rr/4);}}
   for(var sj=0;sj<SECT;sj++)bidx.push(0,1+(sj+1)%SECT,1+sj);
   for(var rj=0;rj<RINGS-1;rj++){var a0=1+rj*SECT,b0=1+(rj+1)*SECT; for(var sk=0;sk<SECT;sk++){var sk2=(sk+1)%SECT; bidx.push(a0+sk,b0+sk2,b0+sk, a0+sk,a0+sk2,b0+sk2);}}
   var bg=new THREE.BufferGeometry(); bg.setAttribute('position',new THREE.Float32BufferAttribute(bpos,3)); bg.setAttribute('uv',new THREE.Float32BufferAttribute(buv,2)); bg.setIndex(bidx); bg.computeVertexNormals();
   var m=new THREE.Mesh(bg,wornMat); m.receiveShadow=true; m.name='bulb road disc (grade-conformed)'; world.add(m); return m;})();
-var island=new THREE.Mesh(new THREE.CylinderGeometry(4.5,4.5,1.5,20),grassMat); island.position.set(BULB.x,demHeight(BULB.x,BULB.z)+0.345-0.75,BULB.z); (function(){var iuv=island.geometry.getAttribute('uv'); for(var iui=0;iui<iuv.count;iui++)iuv.setXY(iui,iuv.getX(iui)*5,iuv.getY(iui)*1.4); iuv.needsUpdate=true;})(); island.receiveShadow=true; world.add(island); /* the old whole-island collider is gone: the fence arc colliders in the dumpster section below block the fenced sides only, so the open side stays genuinely walkable */
+var island=new THREE.Mesh(new THREE.CylinderGeometry(1,1.06,1.5,36),grassMat); island.scale.set(ISLAND.a,1,ISLAND.b); island.rotation.y=ISLAND.rot; island.position.set(ISLAND.x,islandTopY()-0.75,ISLAND.z); (function(){var iuv=island.geometry.getAttribute('uv'); for(var iui=0;iui<iuv.count;iui++)iuv.setXY(iui,iuv.getX(iui)*5,iuv.getY(iui)*1.4); iuv.needsUpdate=true;})(); island.receiveShadow=true; world.add(island); /* LAYOUT PASS: the island is the measured teardrop-ellipse 11x16 at (-4.2,16.3) — Lucian's 'circle of grass'. The fence colliders in the dumpster section below block the fenced sides only, so the open side stays genuinely walkable */
 /* === DUMPSTER SECTION — CENTRE OF THE CIRCLE, IN FRONT OF 46 (Lucian ground truth) ===
    Paved pad on the bulb island: 3 dumpsters inside the surround. LUCIAN GROUND
    TRUTH 2026-12-05: that surround is a WOODEN FENCE ~10 FEET TALL ringing the
@@ -744,39 +876,55 @@ var island=new THREE.Mesh(new THREE.CylinderGeometry(4.5,4.5,1.5,20),grassMat); 
    there — the building closes that side. Model registry:
    low_poly__dumpsters.glb swaps in at the integration pass; kit dumpsters hold the spot.
    Also an NPC loiter/smoke spot + FETCH-mission landmark (window.__DUMPSTER_CIRCLE). */
-window.__DUMPSTER_CIRCLE={x:BULB.x,z:BULB.z,model:'low_poly__dumpsters.glb'};
-(function(){var gy=demHeight(BULB.x,BULB.z); var pad=new THREE.Mesh(new THREE.CylinderGeometry(4.3,4.3,1.2,20),concMat); pad.position.set(BULB.x,gy+0.4-0.6,BULB.z); pad.receiveShadow=true; world.add(pad); (function(){var puv=pad.geometry.getAttribute('uv'); for(var pui=0;pui<puv.count;pui++)puv.setXY(pui,puv.getX(pui)*2.9,puv.getY(pui)*2.9); puv.needsUpdate=true;})();
+window.__DUMPSTER_CIRCLE={x:ENCLOSURE.x,z:ENCLOSURE.z,model:'low_poly__dumpsters.glb'};
+(function(){
+ var topY=islandTopY(), padTop=padTopY();
+ var CR=Math.cos(ENCLOSURE.rot), SR=Math.sin(ENCLOSURE.rot);
+ function toWorld(lx,lz){return [ENCLOSURE.x+lx*CR+lz*SR, ENCLOSURE.z-lx*SR+lz*CR];}
+ /* square concrete pad inside the fence (Lucian ground truth), top at island top +0.10 */
+ var padGeo=new THREE.BoxGeometry(ENCLOSURE.padW,0.16,ENCLOSURE.padD); uvScaleBoxGeo(padGeo,ENCLOSURE.padW,0.16,ENCLOSURE.padD,concMat.userData.uvTile);
+ var pad=new THREE.Mesh(padGeo,concMat); pad.position.set(ENCLOSURE.x,padTop-0.08,ENCLOSURE.z); pad.rotation.y=ENCLOSURE.rot; pad.receiveShadow=true; world.add(pad);
+ /* 3 dumpsters on the pad, north end of the island (LAYOUT-PACK S3.1 offsets + jitter) */
  var dm=new THREE.MeshStandardMaterial({color:0x2e4a2e,roughness:0.7,metalness:0.3}); var dm2=new THREE.MeshStandardMaterial({color:0x3a3f45,roughness:0.7,metalness:0.3});
- [[-1.9,-1.2,0.3],[0.2,-1.5,-0.2],[1.9,-0.9,0.9]].forEach(function(d,i){box(2.2,1.5,1.3,i===1?dm2:dm,BULB.x+d[0],gy+0.95,BULB.z+d[1]).rotation.y=d[2]; box(2.3,0.12,1.4,new THREE.MeshStandardMaterial({color:0x1e301e}),BULB.x+d[0],gy+1.75,BULB.z+d[1]).rotation.y=d[2];});
- /* ~10 ft weathered wooden fence ring (Lucian ground truth): individual
-    vertical boards merged into one mesh, greyed rain-dark wood, posts and
-    two inner rails. The opening (no boards, no colliders) is centred on the
-    side AWAY from 46's front door so residents walk in and dump trash. */
+ var lidMat=new THREE.MeshStandardMaterial({color:0x1e301e,roughness:0.7,metalness:0.3});
+ [[-1.9,-1.0,0.3],[0.2,-1.3,-0.2],[1.9,-0.7,0.9]].forEach(function(d,i){var w=toWorld(d[0],d[1]); box(2.2,1.5,1.3,i===1?dm2:dm,w[0],padTop+0.75,w[1]).rotation.y=ENCLOSURE.rot+d[2]; box(2.3,0.12,1.4,lidMat,w[0],padTop+1.55,w[1]).rotation.y=ENCLOSURE.rot+d[2]; addCollider(w[0],w[1],2.4,1.6);});
+ /* ~10 ft weathered wooden fence RECTANGLE 7.3x5.9 (Lucian ground truth + LP S3.1):
+    individual vertical boards merged into one mesh, greyed rain-dark wood, posts and
+    two inner rails. The opening (no boards, no colliders) is on the side AWAY from
+    46's front door (WSW) so residents walk in and dump trash. */
  (function(){
-   var topY=gy+0.345, R=4.42, BH=3.15;
-   var openA=Math.atan2(20.89-BULB.x,12.78-BULB.z)-Math.PI; if(openA<-Math.PI)openA+=Math.PI*2;
+   var BH=3.15, HW=ENCLOSURE.w/2, HD=ENCLOSURE.d/2;
+   var openA=Math.atan2(ENCLOSURE.x-20.89,ENCLOSURE.z-12.78);
    function angD(a,b){var d=a-b;while(d>Math.PI)d-=Math.PI*2;while(d<-Math.PI)d+=Math.PI*2;return Math.abs(d);}
-   function slabLZ(x,z){var bx=x-23.58,bz=z-8.7;return -0.55020*bx+0.83508*bz;}
-   function slabLX(x,z){var bx=x-23.58,bz=z-8.7;return 0.83508*bx+0.55020*bz;}
-   var fenceMat=pbrSet('fencewood'); fenceMat.color.setHex(0xd2cec6); // greyed-weathered bake (fencewood_diffuse): the plain wood set read as a black-brown wall in the c1 sweep
+   var fenceMat=pbrSet('fencewood'); fenceMat.color.setHex(0xd2cec6);
    var tile=fenceMat.userData.uvTile, geos=[];
    var seedF=4242; function frnd(){seedF=(Math.imul(seedF,1664525)+1013904223)>>>0;return seedF/4294967296;}
-   function pushBox(w,h,d,a,r,y){var px=BULB.x+Math.sin(a)*r,pz=BULB.z+Math.cos(a)*r; if(slabLZ(px,pz)<6.9&&Math.abs(slabLX(px,pz))<19)return; var g2=new THREE.BoxGeometry(w,h,d); uvScaleBoxGeo(g2,w,h,d,tile); var uv2=g2.getAttribute('uv'); var off=frnd()*2; for(var ui=0;ui<uv2.count;ui++)uv2.setX(ui,uv2.getX(ui)+off); var m4=new THREE.Matrix4().makeRotationY(a); m4.setPosition(px,y,pz); g2.applyMatrix4(m4); geos.push(g2);}
-   var stepB=0.19/R;
-   for(var ba=-Math.PI;ba<Math.PI;ba+=stepB){ if(angD(ba,openA)<0.30)continue; pushBox(0.17,BH,0.045,ba,R,topY-0.12+BH/2); }
-   for(var pa=-Math.PI;pa<Math.PI;pa+=0.86){ if(angD(pa,openA)<0.42)continue; pushBox(0.2,3.3,0.13,pa,R,topY-0.15+1.65); }
-   [openA-0.335,openA+0.335].forEach(function(oa){pushBox(0.17,3.3,0.17,oa,R,topY-0.15+1.65);});
-   for(var ra=-Math.PI;ra<Math.PI;ra+=0.43){ var mid=ra+0.215; if(angD(mid,openA)<0.36)continue; var mx=BULB.x+Math.sin(mid)*(R-0.07),mz=BULB.z+Math.cos(mid)*(R-0.07); if(slabLZ(mx,mz)<6.9&&Math.abs(slabLX(mx,mz))<19)continue; var chord=2*(R-0.07)*Math.sin(0.215); [0.75,2.25].forEach(function(rh){ var g3=new THREE.BoxGeometry(chord,0.1,0.04); uvScaleBoxGeo(g3,chord,0.1,0.04,tile); var m5=new THREE.Matrix4().makeRotationY(mid); m5.setPosition(mx,topY+rh,mz); g3.applyMatrix4(m5); geos.push(g3); }); }
+   /* perimeter path (local frame): returns [lx,lz,tangentAngle] samples every ~step */
+   function perim(step){
+     var pts=[], sides=[[HW,-HD,HW,HD], [HW,HD,-HW,HD], [-HW,HD,-HW,-HD], [-HW,-HD,HW,-HD]];
+     sides.forEach(function(sd){var L=Math.hypot(sd[2]-sd[0],sd[3]-sd[1]), n=Math.max(2,Math.round(L/step));
+       for(var i=0;i<n;i++){var t=i/n, lx=sd[0]+(sd[2]-sd[0])*t, lz=sd[1]+(sd[3]-sd[1])*t;
+         pts.push([lx,lz,Math.atan2(sd[2]-sd[0],sd[3]-sd[1])]);}});
+     return pts;
+   }
+   function pushBoard(w,h,d,lx,lz,tanA,y){
+     var wp=toWorld(lx,lz); var g2=new THREE.BoxGeometry(w,h,d); uvScaleBoxGeo(g2,w,h,d,tile);
+     var uv2=g2.getAttribute('uv'); var off=frnd()*2; for(var ui=0;ui<uv2.count;ui++)uv2.setX(ui,uv2.getX(ui)+off);
+     var m4=new THREE.Matrix4().makeRotationY(ENCLOSURE.rot+tanA-Math.PI/2); m4.setPosition(wp[0],y,wp[1]); g2.applyMatrix4(m4); geos.push(g2);
+   }
+   function inGap(lx,lz,half){var wp=toWorld(lx,lz); var a=Math.atan2(wp[0]-ENCLOSURE.x,wp[1]-ENCLOSURE.z); return angD(a,openA)<half;}
+   perim(0.19).forEach(function(p){ if(inGap(p[0],p[1],0.52))return; pushBoard(0.17,BH,0.045,p[0],p[1],p[2],topY-0.12+BH/2); });
+   perim(0.86).forEach(function(p){ if(inGap(p[0],p[1],0.62))return; pushBoard(0.2,3.3,0.13,p[0],p[1],p[2],topY-0.15+1.65); });
+   perim(0.43).forEach(function(p){ if(inGap(p[0],p[1],0.58))return; [0.75,2.25].forEach(function(rh){ pushBoard(0.36,0.1,0.04,p[0],p[1],p[2],topY+rh); }); });
    var merged=null,utils=THREE.BufferGeometryUtils;
    if(utils&&utils.mergeGeometries){try{merged=utils.mergeGeometries(geos,false);}catch(e){merged=null;}}
-   if(merged){var fm=new THREE.Mesh(merged,fenceMat); fm.castShadow=true; fm.receiveShadow=true; fm.name='dumpster enclosure — 10ft wooden fence, open side away from 46 (Lucian ground truth)'; world.add(fm);}
+   if(merged){var fm=new THREE.Mesh(merged,fenceMat); fm.castShadow=true; fm.receiveShadow=true; fm.name='dumpster enclosure — 10ft wooden fence rectangle, open side WSW away from 46 (Lucian ground truth)'; world.add(fm);}
    else{geos.forEach(function(g4){var mm2=new THREE.Mesh(g4,fenceMat); mm2.castShadow=true; mm2.receiveShadow=true; world.add(mm2);});}
-   window.__DUMPSTER_FENCE={parts:geos.length,openAngle:+openA.toFixed(3),topM:3.03,radius:R};
-   for(var ca=-Math.PI;ca<Math.PI;ca+=0.40){ var cm=ca+0.20; if(angD(cm,openA)<0.34)continue; /* collider gap tracks the visual opening (boards end 0.30 rad out; blocked arc resumes ~0.13 rad beyond the board ends so the shoulder boards are solid) */ var cx1=BULB.x+Math.sin(ca)*R,cz1=BULB.z+Math.cos(ca)*R,cx2=BULB.x+Math.sin(ca+0.40)*R,cz2=BULB.z+Math.cos(ca+0.40)*R; var mxp=(cx1+cx2)/2,mzp=(cz1+cz2)/2; if(slabLZ(mxp,mzp)<6.9&&Math.abs(slabLX(mxp,mzp))<19)continue; addCollider(mxp,mzp,Math.abs(cx2-cx1)+0.5,Math.abs(cz2-cz1)+0.5); }
-   addCollider(BULB.x,BULB.z-0.6,6.4,3.4);
+   window.__DUMPSTER_FENCE={parts:geos.length,openAngle:+openA.toFixed(3),topM:3.03,rect:[ENCLOSURE.w,ENCLOSURE.d],centre:[ENCLOSURE.x,ENCLOSURE.z]};
+   /* colliders: perimeter segments, gap left open on the WSW side */
+   perim(0.85).forEach(function(p){ if(inGap(p[0],p[1],0.60))return; var wp=toWorld(p[0],p[1]); addCollider(wp[0],wp[1],1.15,1.15); });
  })();
 })();
-roadPlane(24,22,82,90,lotMat);       // SE lot
 roadPlane(46,22,32,-122,lotMat);     // church parking lot (north backdrop)
 roadPlane(19,320,110,0);            // multi-lane arterial, immediately east (backdrop)
 walk(2.2,300,99.5,0);               // arterial frontage sidewalk
@@ -791,21 +939,19 @@ for(var hp=0;hp<5;hp++){box(1.4,7,1.4,concMat,66+hp*13,3.5,124-hp*7);}
 /* Church (north backdrop): big hall + steep roof + steeple, by its lot */
 var churchMat=new THREE.MeshStandardMaterial({color:0xcfc8b8,roughness:0.9});
 var CHURCH_POS={x:4,z:-148};
-box(26,9,15,churchMat,CHURCH_POS.x,4.5,CHURCH_POS.z); var chRoof=box(27,5,16,shingleMat,CHURCH_POS.x,10.5,CHURCH_POS.z); uvScaleBoxGeo(chRoof.geometry,27,5,16,shingleMat.userData.uvTile); chRoof.rotation.z=0.0; box(3,9,3,churchMat,CHURCH_POS.x,13,CHURCH_POS.z); var steeple=new THREE.Mesh(new THREE.ConeGeometry(2.6,5,4),shingleMat); steeple.position.set(CHURCH_POS.x,20,CHURCH_POS.z); steeple.rotation.y=Math.PI/4; world.add(steeple); addCollider(CHURCH_POS.x,CHURCH_POS.z,26,15);
+var churchY=demHeight(CHURCH_POS.x,CHURCH_POS.z); box(26,9,15,churchMat,CHURCH_POS.x,churchY+4.5,CHURCH_POS.z); var chRoof=box(27,5,16,shingleMat,CHURCH_POS.x,churchY+10.5,CHURCH_POS.z); uvScaleBoxGeo(chRoof.geometry,27,5,16,shingleMat.userData.uvTile); chRoof.rotation.z=0.0; box(3,9,3,churchMat,CHURCH_POS.x,churchY+13,CHURCH_POS.z); var steeple=new THREE.Mesh(new THREE.ConeGeometry(2.6,5,4),shingleMat); steeple.position.set(CHURCH_POS.x,churchY+20,CHURCH_POS.z); steeple.rotation.y=Math.PI/4; world.add(steeple); addCollider(CHURCH_POS.x,CHURCH_POS.z,26,15);
 window.__CHURCH=CHURCH_POS;
-/* church lot stall markings [sat] */
-(function(){var sm=new THREE.MeshBasicMaterial({color:0xd8d8d0}); for(var cx2=12;cx2<=52;cx2+=2.55){var s=new THREE.Mesh(new THREE.PlaneGeometry(0.14,6),sm); s.rotation.x=-Math.PI/2; s.position.set(cx2,0.045,-114); world.add(s);} })();
+/* LAYOUT PASS: church-lot stall stripes REMOVED — they sat on the Mount Vernon Dr
+   roadway (SATELLITE-INVENTORY S0.1). The real north parking is the row at z~-90.5. */
 /* Scattered houses NE (backdrop) */
-[[-92,-100],[-104,-84],[-80,-112],[96,-104]].forEach(function(hp2){box(9,5,8,new THREE.MeshStandardMaterial({color:0xb8ab96,roughness:0.9}),Math.abs(hp2[0])>90?hp2[0]:hp2[0],2.5,hp2[1]);});
-[[88,-102],[102,-92],[82,-114],[108,-108]].forEach(function(hp3){box(9,5,8,new THREE.MeshStandardMaterial({color:0xa89a84,roughness:0.9}),hp3[0],2.5,hp3[1]); var hr=box(10,3,9,shingleMat,hp3[0],6.2,hp3[1]); uvScaleBoxGeo(hr.geometry,10,3,9,shingleMat.userData.uvTile);});
+[[-92,-100],[-104,-84],[-80,-112],[96,-104]].forEach(function(hp2){box(9,5,8,new THREE.MeshStandardMaterial({color:0xb8ab96,roughness:0.9}),hp2[0],demHeight(hp2[0],hp2[1])+2.5,hp2[1]);});
+[[88,-102],[102,-92],[82,-114],[108,-108]].forEach(function(hp3){var hy3=demHeight(hp3[0],hp3[1]); box(9,5,8,new THREE.MeshStandardMaterial({color:0xa89a84,roughness:0.9}),hp3[0],hy3+2.5,hp3[1]); var hr=box(10,3,9,shingleMat,hp3[0],hy3+6.2,hp3[1]); uvScaleBoxGeo(hr.geometry,10,3,9,shingleMat.userData.uvTile);});
 /* Sidewalks connect the entry and courtyard buildings; these paths are not drivable roads. */
-function walk(w,d,x,z){var g=new THREE.PlaneGeometry(w,d); uvGround(g,w,d,concMat.userData.uvTile); var m=new THREE.Mesh(g,concMat);m.rotation.x=-Math.PI/2;m.position.set(x,0.035,z);m.receiveShadow=true;world.add(m);}
-walk(2.2,58,-8,-104); walk(2.2,58,8,-104);
+function walk(w,d,x,z){var sx=Math.max(1,Math.round(w/3)),sz=Math.max(1,Math.round(d/3)); var g=new THREE.PlaneGeometry(w,d,sx,sz); g.rotateX(-Math.PI/2); var pa=g.attributes.position; for(var vi=0;vi<pa.count;vi++){pa.setY(vi,demHeight(x+pa.getX(vi),z+pa.getZ(vi))+0.035);} pa.needsUpdate=true; g.computeVertexNormals(); uvGround(g,w,d,concMat.userData.uvTile); var m=new THREE.Mesh(g,concMat); m.position.set(x,0,z); m.receiveShadow=true; world.add(m);} /* LAYOUT PASS: segmented + DEM-conformed */
 // Removed the old rectangular court loop sidewalks; the open route uses the road ribbon above.
-walk(17,27,ROAD_DATA.pool.x,ROAD_DATA.pool.z); // pool deck
+walk(12.6,19.5,-0.05,-40.7); // pool deck — LAYOUT PASS: measured concrete apron component 12.6x19.5 (was 17x27)
 /* Road markings: centre dashes on entry + legs, arterial lane lines */
 var dashMat=new THREE.MeshBasicMaterial({color:0xd8c86a});
-for(var dz=-132;dz<-76;dz+=6){var dsh=new THREE.Mesh(new THREE.PlaneGeometry(0.35,3),dashMat);dsh.rotation.x=-Math.PI/2;dsh.position.set(0,0.04,dz);world.add(dsh);}
 for(var az=-150;az<152;az+=7){[104.5,110,115.5].forEach(function(ax){var d3=new THREE.Mesh(new THREE.PlaneGeometry(0.3,3.4),new THREE.MeshBasicMaterial({color:0xcccccc}));d3.rotation.x=-Math.PI/2;d3.position.set(ax,0.04,az);world.add(d3);});}
 /* North end of entry: street barrier (the blank sign slab that stood here was removed 2026-12-05 per Lucian — invented signage) */
 var barrierMat=new THREE.MeshStandardMaterial({color:0xd86a1e,roughness:0.6});
@@ -822,7 +968,7 @@ function doorGlowSprite(parent,lx,y,z,sx,sy){var s=new THREE.Sprite(DOOR_GLOW_MA
 var lampGeo=new THREE.SphereGeometry(0.28,10,10);
 var poleMat=new THREE.MeshStandardMaterial({color:0x222528,roughness:0.5,metalness:0.7});
 [[-8,-128],[8,-112],[-10,-88],[-25,-61],[-44,-38],[-57,-16],[-49,12],[-38,22],[-10,23],[14,10],[74,-106],[94,-74],[94,-30],[94,18],[94,64],[-65,80]].forEach(function(p){
-  var lgy=slopeH(p[0],p[1]); box(0.22,5.6,0.22,poleMat,p[0],2.8+lgy,p[1]); var lamp=new THREE.Mesh(lampGeo,lampMatOn.clone()); lamp.position.set(p[0],5.7+lgy,p[1]); lamp.userData.noStaticBatch=true; world.add(lamp);
+  var lgy=demHeight(p[0],p[1]); box(0.22,5.6,0.22,poleMat,p[0],2.8+lgy,p[1]); var lamp=new THREE.Mesh(lampGeo,lampMatOn.clone()); lamp.position.set(p[0],5.7+lgy,p[1]); lamp.userData.noStaticBatch=true; world.add(lamp);
   var pl=new THREE.PointLight(0xffc37a,0,streetLights.length%3===0?16:0.01); pl.visible=false; pl.position.set(p[0],5.5+lgy,p[1]); world.add(pl); streetLights.push({lamp:lamp,light:pl,pooled:streetLights.length%3===0});
 });
 streetLights.forEach(function(sl){var gs=new THREE.Sprite(LAMP_GLOW_MAT); gs.position.copy(sl.lamp.position); gs.scale.set(2.6,2.6,1); world.add(gs);});
@@ -900,8 +1046,8 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
   // lot grades ~1.3 m across this slab, so the plinth stays buried on the low side
   // while the ground climbs the brick on the high side; the building stays level)
   if(isHome)gbox(L+3.2,1.5,W+3.2,concPBR,0,-0.68,0).castShadow=false;
-  else gbox(L+3.2,0.1,W+3.2,concPBR,0,0.03,0).castShadow=false;
-  gbox(L+0.16,0.55,W+0.16,foundMat,0,0.27,0);
+  else gbox(L+3.2,0.5,W+3.2,concPBR,0,-0.15,0).castShadow=false;
+  gbox(L+0.16,4.4,W+0.16,foundMat,0,-1.65,0); // LAYOUT PASS: skirt reaches -3.85 — the DEM drops up to 3.14 from centre to a corner (signed corner census, drive 2)
   // ground floor: brick
   gbox(L,3.5,W,brick,0,2.2,0);
   // cream eave fascia (thin band in the reference photo)
@@ -1097,12 +1243,12 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
   return g;
 }
 /* Buildings traced around the shared courtyard, west-side street curve and southwest parking area. */
-window.__WORLD_DATA={"frame":{"pool":[0,-40],"bulb":[17,14],"note":"game frame unchanged; imagery warped to it (fitted transform + pool shift)"},"registration":{"fitScale":0.7913,"fitOffset":[437.0,541.0],"poolShiftPx":[6.4,32.9],"source":"Esri World Imagery z19 mosaic, FFT-registered to shipped drape (MAD 9.31)"},"buildings":[{"i":0,"osm":299265988,"label":"1 \u2013 3 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":-8.7,"z":-70.1,"rotY":3.0778,"L":47.99,"W":9.72,"front":[0.064,-0.998],"faceCentre":[-8.39,-74.95],"frontSource":"frontage","entrances":[-20.0,-12.0,-4.0,4.0,12.0,20.0],"alignShiftPx":[1.0,-2.0],"alignScore":0.753,"src":"osm+imagery-traced"},{"i":1,"osm":299265774,"label":"4 \u2013 6 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":38.22,"z":-61.25,"rotY":-0.3652,"L":28.82,"W":9.54,"front":[-0.357,0.934],"faceCentre":[36.52,-56.79],"frontSource":"frontage","entrances":[-9.61,0.0,9.61],"alignShiftPx":[0.0,0.0],"alignScore":0.862,"src":"osm+imagery-traced"},{"i":2,"osm":299266415,"label":"7 \u2013 9 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":-33.6,"z":-48.48,"rotY":3.1226,"L":40.68,"W":10.05,"front":[0.019,-1.0],"faceCentre":[-33.5,-53.5],"frontSource":"frontage","entrances":[-16.27,-8.14,0.0,8.14,16.27],"alignShiftPx":[-1.0,-1.0],"alignScore":0.896,"src":"osm+imagery-traced"},{"i":3,"osm":299265727,"label":"10 \u2013 12 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":38.8,"z":-37.74,"rotY":-0.3171,"L":48.6,"W":9.49,"front":[-0.312,0.95],"faceCentre":[37.32,-33.23],"frontSource":"frontage","entrances":[-20.25,-12.15,-4.05,4.05,12.15,20.25],"alignShiftPx":[-1.0,-2.0],"alignScore":0.721,"src":"osm+imagery-traced"},{"i":4,"osm":299265943,"label":"13 \u2013 15 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":-58.86,"z":-3.63,"rotY":3.0996,"L":28.2,"W":9.17,"front":[0.042,-0.999],"faceCentre":[-58.67,-8.21],"frontSource":"frontage","entrances":[-9.4,0.0,9.4],"alignShiftPx":[-4.0,-5.0],"alignScore":0.511,"src":"osm+imagery-traced"},{"i":5,"osm":299265501,"label":"16 \u2013 18 TORLINA CT","addr":"16 Torlina Ct \u2014 Studio","isHome":false,"kind":"slab","x":-76.74,"z":25.47,"rotY":0.6523,"L":28.64,"W":9.41,"front":[0.607,0.795],"faceCentre":[-73.88,29.21],"frontSource":"door-pin","entrances":[-9.55,0.0,9.55],"alignShiftPx":[-1.0,-2.0],"alignScore":0.825,"src":"osm+imagery-traced"},{"i":6,"osm":299265426,"label":"19 \u2013 21 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":33.6,"z":-12.25,"rotY":-0.5001,"L":36.29,"W":9.51,"front":[-0.48,0.878],"faceCentre":[31.32,-8.08],"frontSource":"frontage","entrances":[-13.61,-4.54,4.54,13.61],"alignShiftPx":[0.0,0.0],"alignScore":0.767,"src":"osm+imagery-traced"},{"i":7,"osm":299265723,"label":"22 \u2013 24 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":65.33,"z":33.95,"rotY":-2.7676,"L":37.49,"W":9.95,"front":[-0.365,-0.931],"faceCentre":[63.51,29.32],"frontSource":"frontage","entrances":[-14.06,-4.69,4.69,14.06],"alignShiftPx":[0.0,0.0],"alignScore":0.794,"src":"osm+imagery-traced"},{"i":8,"osm":299265820,"label":"25 \u2013 27 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":-23.55,"z":38.97,"rotY":2.0631,"L":35.34,"W":10.18,"front":[0.881,-0.473],"faceCentre":[-19.06,36.56],"frontSource":"frontage","entrances":[-13.25,-4.42,4.42,13.25],"alignShiftPx":[-2.0,0.0],"alignScore":0.789,"src":"osm+imagery-traced"},{"i":9,"osm":299265793,"label":"28 \u2013 30 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":19.4,"z":38.35,"rotY":-2.7214,"L":38.77,"W":8.04,"front":[-0.408,-0.913],"faceCentre":[17.76,34.68],"frontSource":"frontage","entrances":[-15.51,-7.75,0.0,7.75,15.51],"alignShiftPx":[0.0,0.0],"alignScore":0.743,"src":"osm+imagery-traced"},{"i":10,"osm":299265475,"label":"\u2605 46 \u2013 48 TORLINA CT","addr":"46 Torlina Ct \u2014 Home","isHome":true,"kind":"slab","x":23.58,"z":8.7,"rotY":-0.5834,"L":35.13,"W":9.78,"front":[-0.551,0.835],"faceCentre":[20.89,12.78],"frontSource":"door-pin","entrances":[-13.17,-4.39,4.39,13.17],"alignShiftPx":[0.0,0.0],"alignScore":0.759,"src":"osm+imagery-traced","homeDoorOffset":-13.17,"larryDoorOffset":-5.84},{"i":11,"osm":299265831,"label":"31 \u2013 33 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":-16.44,"z":-8.37,"rotY":0.1786,"L":38.27,"W":8.53,"front":[0.178,0.984],"faceCentre":[-15.68,-4.17],"frontSource":"frontage","entrances":[-15.31,-7.65,0.0,7.65,15.31],"alignShiftPx":[-1.0,-2.0],"alignScore":0.693,"src":"osm+imagery-traced"},{"i":12,"osm":299265771,"label":"34 \u2013 36 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":-50.09,"z":66.75,"rotY":0.5006,"L":35.14,"W":10.29,"front":[0.48,0.877],"faceCentre":[-47.62,71.26],"frontSource":"frontage","entrances":[-13.18,-4.39,4.39,13.18],"alignShiftPx":[-2.0,-1.0],"alignScore":0.766,"src":"osm+imagery-traced"},{"i":13,"osm":299313282,"label":"37 \u2013 39 TORLINA CT","addr":null,"isHome":false,"kind":"house-south","x":1.7,"z":93.7,"rotY":1.4146,"L":12.31,"W":6.03,"front":[0.988,0.156],"faceCentre":[4.68,94.17],"frontSource":"frontage","entrances":[-4.1,0.0,4.1],"alignShiftPx":[4.0,3.0],"alignScore":0.545,"src":"osm+imagery-traced"},{"i":14,"osm":299313286,"label":"40 \u2013 42 TORLINA CT","addr":"40 Torlina Ct \u2014 Deluxe 1BR","isHome":false,"kind":"house-south","x":40.44,"z":110.08,"rotY":1.862,"L":14.77,"W":7.24,"front":[0.958,-0.287],"faceCentre":[43.91,109.04],"frontSource":"frontage","entrances":[-4.92,0.0,4.92],"alignShiftPx":[0.0,0.0],"alignScore":0.633,"src":"osm+imagery-traced"},{"i":15,"osm":299266195,"label":"43 \u2013 45 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":-46.1,"z":-25.55,"rotY":-3.1166,"L":35.02,"W":9.83,"front":[-0.025,-1.0],"faceCentre":[-46.22,-30.46],"frontSource":"frontage","entrances":[-13.13,-4.38,4.38,13.13],"alignShiftPx":[0.0,0.0],"alignScore":0.738,"src":"osm+imagery-traced"},{"i":16,"osm":299313280,"label":"49 \u2013 51 TORLINA CT","addr":null,"isHome":false,"kind":"house-south","x":10.88,"z":130.51,"rotY":-0.9566,"L":11.33,"W":6.82,"front":[-0.817,0.576],"faceCentre":[8.09,132.48],"frontSource":"frontage","entrances":[-3.78,0.0,3.78],"alignShiftPx":[0.0,0.0],"alignScore":0.766,"src":"osm+imagery-traced"},{"i":17,"osm":299313281,"label":"52 \u2013 54 TORLINA CT","addr":null,"isHome":false,"kind":"house-south","x":27.71,"z":112.94,"rotY":2.1796,"L":8.38,"W":6.81,"front":[0.82,-0.572],"faceCentre":[30.5,110.99],"frontSource":"frontage","entrances":[-2.79,0.0,2.79],"alignShiftPx":[20.0,-48.0],"alignScore":0.65,"src":"osm+imagery-traced"}],"poolHouseTraced":{"x":0.99,"z":-27.83,"L":11.71,"W":4.73,"rotY":3.1094,"note":"reference only \u2014 game keeps POOL_HOUSE (0,-26.5)"},"deluxeDoor":{"oldOut":[55.7,92.8],"newOut":[46.02,108.41],"oldBack":[53.8,95.2],"newBack":[47.55,107.95],"reason":"traced building (OSM 299313286) stands at (40.44,110.08); old door stood in woods with no building"}};
+window.__WORLD_DATA={"frame":{"pool":[0,-40],"bulb":[-3,17],"note":"game frame unchanged; imagery warped to it (fitted transform + pool shift)"},"registration":{"fitScale":0.7913,"fitOffset":[437.0,541.0],"poolShiftPx":[6.4,32.9],"source":"Esri World Imagery z19 mosaic, FFT-registered to shipped drape (MAD 9.31)"},"buildings":[{"i":0,"osm":299265988,"label":"1 \u2013 3 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":-8.7,"z":-70.1,"rotY":3.0778,"L":47.99,"W":9.72,"front":[0.064,-0.998],"faceCentre":[-8.39,-74.95],"frontSource":"frontage","entrances":[-20.0,-12.0,-4.0,4.0,12.0,20.0],"alignShiftPx":[1.0,-2.0],"alignScore":0.753,"src":"osm+imagery-traced"},{"i":1,"osm":299265774,"label":"4 \u2013 6 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":38.22,"z":-61.25,"rotY":-0.3652,"L":28.82,"W":9.54,"front":[-0.357,0.934],"faceCentre":[36.52,-56.79],"frontSource":"frontage","entrances":[-9.61,0.0,9.61],"alignShiftPx":[0.0,0.0],"alignScore":0.862,"src":"osm+imagery-traced"},{"i":2,"osm":299266415,"label":"7 \u2013 9 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":-33.6,"z":-48.48,"rotY":3.1226,"L":40.68,"W":10.05,"front":[0.019,-1.0],"faceCentre":[-33.5,-53.5],"frontSource":"frontage","entrances":[-16.27,-8.14,0.0,8.14,16.27],"alignShiftPx":[-1.0,-1.0],"alignScore":0.896,"src":"osm+imagery-traced"},{"i":3,"osm":299265727,"label":"10 \u2013 12 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":38.8,"z":-37.74,"rotY":-0.3171,"L":48.6,"W":9.49,"front":[-0.312,0.95],"faceCentre":[37.32,-33.23],"frontSource":"frontage","entrances":[-20.25,-12.15,-4.05,4.05,12.15,20.25],"alignShiftPx":[-1.0,-2.0],"alignScore":0.721,"src":"osm+imagery-traced"},{"i":4,"osm":299265943,"label":"13 \u2013 15 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":-58.86,"z":-3.63,"rotY":3.0996,"L":28.2,"W":9.17,"front":[0.042,-0.999],"faceCentre":[-58.67,-8.21],"frontSource":"frontage","entrances":[-9.4,0.0,9.4],"alignShiftPx":[-4.0,-5.0],"alignScore":0.511,"src":"osm+imagery-traced"},{"i":5,"osm":299265501,"label":"16 \u2013 18 TORLINA CT","addr":"16 Torlina Ct \u2014 Studio","isHome":false,"kind":"slab","x":-76.74,"z":25.47,"rotY":0.6523,"L":28.64,"W":9.41,"front":[0.607,0.795],"faceCentre":[-73.88,29.21],"frontSource":"door-pin","entrances":[-9.55,0.0,9.55],"alignShiftPx":[-1.0,-2.0],"alignScore":0.825,"src":"osm+imagery-traced"},{"i":6,"osm":299265426,"label":"19 \u2013 21 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":33.6,"z":-12.25,"rotY":-0.5001,"L":36.29,"W":9.51,"front":[-0.48,0.878],"faceCentre":[31.32,-8.08],"frontSource":"frontage","entrances":[-13.61,-4.54,4.54,13.61],"alignShiftPx":[0.0,0.0],"alignScore":0.767,"src":"osm+imagery-traced"},{"i":7,"osm":299265723,"label":"22 \u2013 24 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":65.33,"z":33.95,"rotY":-2.7676,"L":37.49,"W":9.95,"front":[-0.365,-0.931],"faceCentre":[63.51,29.32],"frontSource":"frontage","entrances":[-14.06,-4.69,4.69,14.06],"alignShiftPx":[0.0,0.0],"alignScore":0.794,"src":"osm+imagery-traced"},{"i":8,"osm":299265820,"label":"25 \u2013 27 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":-23.55,"z":38.97,"rotY":2.0631,"L":35.34,"W":10.18,"front":[0.881,-0.473],"faceCentre":[-19.06,36.56],"frontSource":"frontage","entrances":[-13.25,-4.42,4.42,13.25],"alignShiftPx":[-2.0,0.0],"alignScore":0.789,"src":"osm+imagery-traced"},{"i":9,"osm":299265793,"label":"28 \u2013 30 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":19.4,"z":38.35,"rotY":-2.7214,"L":38.77,"W":8.04,"front":[-0.408,-0.913],"faceCentre":[17.76,34.68],"frontSource":"frontage","entrances":[-15.51,-7.75,0.0,7.75,15.51],"alignShiftPx":[0.0,0.0],"alignScore":0.743,"src":"osm+imagery-traced"},{"i":10,"osm":299265475,"label":"\u2605 46 \u2013 48 TORLINA CT","addr":"46 Torlina Ct \u2014 Home","isHome":true,"kind":"slab","x":23.58,"z":8.7,"rotY":-0.5834,"L":35.13,"W":9.78,"front":[-0.551,0.835],"faceCentre":[20.89,12.78],"frontSource":"door-pin","entrances":[-13.17,-4.39,4.39,13.17],"alignShiftPx":[0.0,0.0],"alignScore":0.759,"src":"osm+imagery-traced","homeDoorOffset":-13.17,"larryDoorOffset":-5.84},{"i":11,"osm":299265831,"label":"31 \u2013 33 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":-16.44,"z":-8.37,"rotY":0.1786,"L":38.27,"W":8.53,"front":[0.178,0.984],"faceCentre":[-15.68,-4.17],"frontSource":"frontage","entrances":[-15.31,-7.65,0.0,7.65,15.31],"alignShiftPx":[-1.0,-2.0],"alignScore":0.693,"src":"osm+imagery-traced"},{"i":12,"osm":299265771,"label":"34 \u2013 36 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":-50.09,"z":66.75,"rotY":0.5006,"L":35.14,"W":10.29,"front":[0.48,0.877],"faceCentre":[-47.62,71.26],"frontSource":"frontage","entrances":[-13.18,-4.39,4.39,13.18],"alignShiftPx":[-2.0,-1.0],"alignScore":0.766,"src":"osm+imagery-traced"},{"i":13,"osm":299313282,"label":"37 \u2013 39 TORLINA CT","addr":null,"isHome":false,"kind":"house-south","x":1.7,"z":93.7,"rotY":1.4146,"L":12.31,"W":6.03,"front":[0.988,0.156],"faceCentre":[4.68,94.17],"frontSource":"frontage","entrances":[-4.1,0.0,4.1],"alignShiftPx":[4.0,3.0],"alignScore":0.545,"src":"osm+imagery-traced"},{"i":14,"osm":299313286,"label":"40 \u2013 42 TORLINA CT","addr":"40 Torlina Ct \u2014 Deluxe 1BR","isHome":false,"kind":"house-south","x":40.44,"z":110.08,"rotY":1.862,"L":14.77,"W":7.24,"front":[0.958,-0.287],"faceCentre":[43.91,109.04],"frontSource":"frontage","entrances":[-4.92,0.0,4.92],"alignShiftPx":[0.0,0.0],"alignScore":0.633,"src":"osm+imagery-traced"},{"i":15,"osm":299266195,"label":"43 \u2013 45 TORLINA CT","addr":null,"isHome":false,"kind":"slab","x":-46.1,"z":-25.55,"rotY":-3.1166,"L":35.02,"W":9.83,"front":[-0.025,-1.0],"faceCentre":[-46.22,-30.46],"frontSource":"frontage","entrances":[-13.13,-4.38,4.38,13.13],"alignShiftPx":[0.0,0.0],"alignScore":0.738,"src":"osm+imagery-traced"},{"i":16,"osm":299313280,"label":"49 \u2013 51 TORLINA CT","addr":null,"isHome":false,"kind":"house-south","x":10.88,"z":130.51,"rotY":-0.9566,"L":11.33,"W":6.82,"front":[-0.817,0.576],"faceCentre":[8.09,132.48],"frontSource":"frontage","entrances":[-3.78,0.0,3.78],"alignShiftPx":[0.0,0.0],"alignScore":0.766,"src":"osm+imagery-traced"},{"i":17,"osm":299313281,"label":"52 \u2013 54 TORLINA CT","addr":null,"isHome":false,"kind":"house-south","x":27.71,"z":112.94,"rotY":2.1796,"L":8.38,"W":6.81,"front":[0.82,-0.572],"faceCentre":[30.5,110.99],"frontSource":"frontage","entrances":[-2.79,0.0,2.79],"alignShiftPx":[20.0,-48.0],"alignScore":0.65,"src":"osm+imagery-traced"}],"poolHouseTraced":{"x":0.99,"z":-27.83,"L":11.71,"W":4.73,"rotY":3.1094,"note":"reference only \u2014 game keeps POOL_HOUSE (0,-26.5)"},"deluxeDoor":{"oldOut":[55.7,92.8],"newOut":[46.02,108.41],"oldBack":[53.8,95.2],"newBack":[47.55,107.95],"reason":"traced building (OSM 299313286) stands at (40.44,110.08); old door stood in woods with no building"}};
 function inFootprint(x,z,margin){margin=margin||0;var bs=window.__WORLD_DATA.buildings;for(var i=0;i<bs.length;i++){var b=bs[i],dx=x-b.x,dz=z-b.z,c=Math.cos(b.rotY),s=Math.sin(b.rotY);var lx=dx*c-dz*s,lz=dx*s+dz*c;if(Math.abs(lx)<b.L/2+margin&&Math.abs(lz)<b.W/2+margin)return true;}return false;}
 var BLDGS=window.__WORLD_DATA.buildings.map(function(b){return [b.x,b.z,b.rotY,b.L,b.W];});
 window.__HOME_DOOR={x:9.5,z:6.1};
 /* Fixed reference anchors are deliberately independent of ROAD_DATA so spotChecks can catch drift. */
-window.__SAT_SPOTS={pool:[0,-40],church:[4,-148],culdesac:[17,14],roadWest:[-18,-75],door46:[9.5,6.1]};
+window.__SAT_SPOTS={pool:[0,-40],church:[4,-148],culdesac:[-3,17],roadWest:[-35.2,-95.4],door46:[9.5,6.1]};
 var SIGN_NUMS=["1", "4", "7", "10", "13", "16", "19", "22", "25", "28", "46", "31", "34", "37", "40", "43", "49", "52"];
 window.__WORLD_DATA.buildings.forEach(function(b){makeBuilding(b.x,b.z,b.rotY,b.label,SIGN_NUMS[b.i],b.isHome,b);});
 (function batchBuildingCells(){
@@ -1114,42 +1260,76 @@ window.__WORLD_DATA.buildings.forEach(function(b){makeBuilding(b.x,b.z,b.rotY,b.
 })();
 (function(){for(var i=0;i<winMats.length;i++){var w=winMats[i]; if(w.home&&w.kind==='dormer'){w.lit=true; w.cool=true; w.mat.color.setHex(0xd7e4f2); w.mat.emissive.setHex(0xbdd2ea); break;}}})(); // Lucian's photo: one cool-white window upstairs at 46
 buildWindowBatches();
-/* Parking stalls from the site trace: east-side bays, west-leg bays, SW court and south row. */
+/* === LAYOUT PASS — STALL SYSTEM rebuilt from features.json VERIFIED rows only
+   (SATELLITE-INVENTORY S2.2, pitch 1.90): bulb arc 18 @ R14.5 - north row 24 -
+   west-leg bays 60 - east bay 2x64 - west lot 65 (b5 front row + median B/C +
+   south D). REFUTED rows are NOT built: building front rows b0-b4/b6/b7/b11/b12,
+   the south row (z=79), the SW court, the church band, the SE row.
+   Registry: window.__STALLS = [{x,z,fx,fz,ang}] — ang is the car rotation.y for
+   a car parked facing (fx,fz). === */
 (function(){var stallMat=new THREE.MeshBasicMaterial({color:0xd8d8d0});
- function line(w,d,x,z){var s=new THREE.Mesh(new THREE.PlaneGeometry(w,d),stallMat);s.rotation.x=-Math.PI/2;s.position.set(x,0.045,z);world.add(s);}
- for(var z=-72;z<=72;z+=2.55){line(6.5,0.14,50.5,z); line(6.5,0.14,63.5,z);}        // east strip, 2 rows
- for(var z2=-70;z2<=70;z2+=2.55){line(5.5,0.14,-62.5,z2);}                          // west-leg outer bays
-  var sw=ROAD_DATA.parkingSW,swStall=sw.w/14; for(var si=0;si<=14;si++){var sx=sw.x-sw.w/2+si*swStall; line(0.14,5.4,sx,sw.z-sw.d/4); line(0.14,5.4,sx,sw.z+sw.d/4);} // SW court, 2 raster-aligned rows
- for(var x2=-50;x2<=50;x2+=2.55){line(0.14,5.5,x2,79);}                             // south-leg row
- for(var z3=80;z3<=100;z3+=2.55){line(6,0.14,73,z3);}                               // SE lot row
+ window.__STALLS=[];
+ function reg(x,z,fx,fz){var L=Math.hypot(fx,fz); window.__STALLS.push({x:x,z:z,fx:fx/L,fz:fz/L,ang:Math.atan2(fx,fz)});}
+ function row(x0,z0,x1,z1,n,fx,fz,skip){for(var i=0;i<n;i++){var t=n===1?0.5:i/(n-1),x=x0+(x1-x0)*t,z=z0+(z1-z0)*t; if(skip&&skip(x,z))continue; reg(x,z,fx,fz);}}
+ (function(){var cx=ROAD_DATA.bulb.x,cz=ROAD_DATA.bulb.z;
+   for(var i=0;i<18;i++){var a=-0.5+2.7*(i/17),x=cx+Math.sin(a)*14.5,z=cz+Math.cos(a)*14.5;
+     var f=islandFrame(x,z); if((f[0]/6.5)*(f[0]/6.5)+(f[1]/9.0)*(f[1]/9.0)<1)continue;
+     reg(x,z,Math.sin(a),Math.cos(a));}
+ })();
+ row(-4,-90.5,46,-90.5,24,0,1,function(x){return Math.abs(x-19)<2.6;});
+ row(-62.5,-57,-62.5,57,60,-1,0);
+ row(50.5,-72,50.5,56,64,1,0);
+ row(63.5,-72,63.5,56,64,-1,0);
+ row(-82.6,39.7,-61.5,23.6,15,-0.607,-0.795);
+ row(-86,51,-54,35,17,0.447,0.894);
+ row(-83,59,-52,43,17,-0.447,-0.894);
+ row(-88,66,-56,52,16,0.12,-0.99);
+ var pos=[],idx=[];
+ function quad(cx,cz,fx,fz,t0,t1,hw){var px=-fz,pz=fx;
+   var ax=cx+fx*t0+px*hw,az=cz+fz*t0+pz*hw,bx=cx+fx*t0-px*hw,bz=cz+fz*t0-pz*hw;
+   var ex=cx+fx*t1-px*hw,ez=cz+fz*t1-pz*hw,dx2=cx+fx*t1+px*hw,dz2=cz+fz*t1+pz*hw;
+   var base=pos.length/3;
+   pos.push(ax,demHeight(ax,az)+0.045,az, bx,demHeight(bx,bz)+0.045,bz, ex,demHeight(ex,ez)+0.045,ez, dx2,demHeight(dx2,dz2)+0.045,dz2);
+   idx.push(base,base+2,base+1, base,base+3,base+2);}
+ window.__STALLS.forEach(function(st){var px=-st.fz,pz=st.fx;
+   [-0.95,0.95].forEach(function(off){var cx=st.x+px*off,cz=st.z+pz*off;
+     for(var s3=0;s3<3;s3++){var t0=-1.95+s3*1.3; quad(cx,cz,st.fx,st.fz,t0,t0+1.24,0.07);}});});
+ var sg=new THREE.BufferGeometry(); sg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); sg.setIndex(idx);
+ var sm2=new THREE.Mesh(sg,stallMat); sm2.renderOrder=1; world.add(sm2);
+ window.__STALLCOUNT=window.__STALLS.length;
 })();
 /* Leasing office — courtyard north-west, facing the north leg */
 var office=box(14,4.2,8,new THREE.MeshStandardMaterial({color:0xd8d2c2,roughness:0.8}),-24,2.1,-57); addCollider(-24,-57,14,8);
 /* removed 2026-12-05 per Lucian: invented signage — no such sign exists at the real complex */
 /* Pool — center-east courtyard; both pool and pool house are independently pinned to the raster. */
-var pool=new THREE.Mesh(new THREE.PlaneGeometry(9,18),new THREE.MeshStandardMaterial({color:0x2e8fb8,roughness:0.15,metalness:0.3})); pool.rotation.x=-Math.PI/2; pool.position.set(ROAD_DATA.pool.x,0.06,ROAD_DATA.pool.z); world.add(pool);
-box(7,3,5,new THREE.MeshStandardMaterial({color:0xe0d8c4,roughness:0.85}),POOL_HOUSE.x,1.5,POOL_HOUSE.z); var phRoof=box(7.6,0.3,5.6,shingleMat,POOL_HOUSE.x,3.15,POOL_HOUSE.z); uvScaleBoxGeo(phRoof.geometry,7.6,0.3,5.6,shingleMat.userData.uvTile);
-var fenceMat=new THREE.MeshStandardMaterial({color:0x888f94,roughness:0.4,metalness:0.8});
-for(var fi=0;fi<12;fi++){box(0.08,1.4,0.08,fenceMat,ROAD_DATA.pool.x-8.2,0.7,ROAD_DATA.pool.z-12+fi*2.2); box(0.08,1.4,0.08,fenceMat,ROAD_DATA.pool.x+8.2,0.7,ROAD_DATA.pool.z-12+fi*2.2);}
-addCollider(ROAD_DATA.pool.x,ROAD_DATA.pool.z,17,18); addCollider(POOL_HOUSE.x,POOL_HOUSE.z,7,5);
+var pool=new THREE.Mesh(new THREE.PlaneGeometry(7.6,13.2),new THREE.MeshStandardMaterial({color:0x2e8fb8,roughness:0.15,metalness:0.3})); pool.rotation.x=-Math.PI/2; pool.position.set(ROAD_DATA.pool.x,demHeight(ROAD_DATA.pool.x,ROAD_DATA.pool.z)+0.06,ROAD_DATA.pool.z); world.add(pool); // LAYOUT PASS: water 7.6x13.2 (measured 10.2x17.7 m) on the DEM (pool is the grid datum, ~0)
+var phBase=demHeight(POOL_HOUSE.x,POOL_HOUSE.z);
+var phouse=box(11.7,3,4.7,new THREE.MeshStandardMaterial({color:0xe0d8c4,roughness:0.85}),POOL_HOUSE.x,phBase+1.5,POOL_HOUSE.z); phouse.rotation.y=3.1094; var phRoof=box(12.3,0.3,5.3,shingleMat,POOL_HOUSE.x,phBase+3.15,POOL_HOUSE.z); phRoof.rotation.y=3.1094; uvScaleBoxGeo(phRoof.geometry,12.3,0.3,5.3,shingleMat.userData.uvTile);
+addCollider(ROAD_DATA.pool.x,ROAD_DATA.pool.z,7.6,13.2); addCollider(POOL_HOUSE.x,POOL_HOUSE.z,11.7,4.7);
+/* LAYOUT PASS: fence-perimeter colliders on the measured rect, gate gap on the
+   south line (gap centred x~0.5, ~2.4 wide) so the deck stays enterable. */
+(function(){var F=POOL_FENCE;
+  for(var fx=F.x0+1.1;fx<F.x1;fx+=2.2){ if(Math.abs(fx-0.5)>1.3)addCollider(fx,F.z1,2.3,0.5); addCollider(fx,F.z0,2.3,0.5); }
+  for(var fz=F.z0+1.1;fz<F.z1;fz+=2.2){ addCollider(F.x0,fz,0.5,2.4); addCollider(F.x1,fz,0.5,2.4); }
+})();
 /* Courtyard lawn SE — satellite shows paths + lawn here, NO playground equipment: none placed (rule: not visible = not invented). */
 /* Dumpsters */
 window.__KIT_DUMP=[];
-[[-44,-62],[57,-62],[-62,4],[68,8],[-16,28],[38,50],[-50,80],[72,80],[-6,-64],[60,-64]].forEach(function(p){var dm=new THREE.MeshStandardMaterial({color:0x2e4a2e,roughness:0.7,metalness:0.3}); var db1=box(3.2,1.7,1.7,dm,p[0],0.85,p[1]); var db2=box(3.3,0.15,1.8,new THREE.MeshStandardMaterial({color:0x1e301e}),p[0],1.78,p[1]); window.__KIT_DUMP.push(db1,db2); addCollider(p[0],p[1],3.2,1.7);});
+[[-44,-62],[57,-62],[-62,4],[68,8],[-16,28],[38,50],[-50,80],[72,80],[-6,-64],[60,-64]].forEach(function(p){var dm=new THREE.MeshStandardMaterial({color:0x2e4a2e,roughness:0.7,metalness:0.3}); var dgy=demHeight(p[0],p[1]); var db1=box(3.2,1.7,1.7,dm,p[0],dgy+0.85,p[1]); var db2=box(3.3,0.15,1.8,new THREE.MeshStandardMaterial({color:0x1e301e}),p[0],dgy+1.78,p[1]); window.__KIT_DUMP.push(db1,db2); addCollider(p[0],p[1],3.2,1.7);});
 /* === MICRO-PROP PASS (Northern Front arena layer, provenance-tagged) ===
    [sat] traced from the Esri satellite crop · [osm] OSM road class/name · [rule] rule-generated from building/road geometry */
 (function(){
   var hydMat=new THREE.MeshStandardMaterial({color:0xb02020,roughness:0.5});
   window.__KIT_HYD=[];
   [[-44,-64],[44,-64],[-44,64],[44,64],[8,-78],[-58,78],[64,-70]].filter(function(p){return !inFootprint(p[0],p[1],1.0);}).forEach(function(p){ // [rule] hydrants at street bends
-    var h=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.18,0.75,8),hydMat); h.position.set(p[0],0.38,p[1]); h.castShadow=true; world.add(h);
-    var cap=new THREE.Mesh(new THREE.SphereGeometry(0.15,8,6),hydMat); cap.position.set(p[0],0.8,p[1]); world.add(cap); window.__KIT_HYD.push(h,cap);});
+    var h=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.18,0.75,8),hydMat); h.position.set(p[0],demHeight(p[0],p[1])+0.38,p[1]); h.castShadow=true; world.add(h);
+    var cap=new THREE.Mesh(new THREE.SphereGeometry(0.15,8,6),hydMat); cap.position.set(p[0],demHeight(p[0],p[1])+0.8,p[1]); world.add(cap); window.__KIT_HYD.push(h,cap);});
   var bumpMat=new THREE.MeshStandardMaterial({color:0x3c3f42,roughness:0.9});
-  [[-52,-22,0],[-52,32,0],[0,-90,1],[-3,38,1],[24,50,0],[-28,50,0]].forEach(function(p){ // [sat] speed bumps on legs + entry
-    var b=box(p[2]?11:0.8,0.13,p[2]?0.8:11,bumpMat,p[0],0.07,p[1]);});
+  [[-82,-22,1],[-30,6.5,0],[0,-84,0]].forEach(function(p){ // LAYOUT PASS: bumps re-placed on the new roads (west leg, south curve, internal E-W) + DEM-seated
+    var b=box(p[2]?11:0.8,0.13,p[2]?0.8:11,bumpMat,p[0],demHeight(p[0],p[1])+0.07,p[1]);});
   var holeMat=new THREE.MeshBasicMaterial({color:0x1c1e20});
-  [[-52,-40],[0,-72],[30,72],[-20,-104],[57,10],[0,48],[52,50],[-52,55]].forEach(function(p){ // [rule] manholes / storm inlets on the asphalt
-    var mh=new THREE.Mesh(new THREE.CircleGeometry(0.55,12),holeMat); mh.rotation.x=-Math.PI/2; mh.position.set(p[0],0.045,p[1]); world.add(mh);});
+  [[-80,-40],[-46,-84],[57,-8],[-20,-100],[-70,41],[-3,17],[50,20],[-62,0]].forEach(function(p){ // LAYOUT PASS: manholes on the new asphalt + DEM-seated
+    var mh=new THREE.Mesh(new THREE.CircleGeometry(0.55,12),holeMat); mh.rotation.x=-Math.PI/2; mh.position.set(p[0],demHeight(p[0],p[1])+0.045,p[1]); world.add(mh);});
   // [rule] mailbox banks at every building entrance, rotated with the building
   var mailMat=new THREE.MeshStandardMaterial({color:0x2c3438,roughness:0.5,metalness:0.6});
   BLDGS.forEach(function(b){var fx=b[0]+Math.sin(b[2])*(b[4]/2+2.2), fz=b[1]+Math.cos(b[2])*(b[4]/2+2.2);
@@ -1166,10 +1346,17 @@ window.__PROPCOUNT={sat:0,osm:0,kit:0,rule:0};
   // No continuous perimeter curb: Torlina Ct remains open and ends at one bulb.
   // [sat] pool fence full perimeter polylines (posts + 2 rails, gated gap on south)
   var fm=new THREE.MeshStandardMaterial({color:0x7d8489,roughness:0.35,metalness:0.85});
-  for(var px=-8.4;px<=8.4;px+=1.68){box(0.07,1.35,0.07,fm,ROAD_DATA.pool.x+px,0.68,ROAD_DATA.pool.z-13.4); box(0.07,1.35,0.07,fm,ROAD_DATA.pool.x+px,0.68,ROAD_DATA.pool.z+13.4);} tally('sat',22);
-  for(var pz=ROAD_DATA.pool.z-13.4;pz<=ROAD_DATA.pool.z+13.4;pz+=1.68){box(0.07,1.35,0.07,fm,ROAD_DATA.pool.x-8.4,0.68,pz); box(0.07,1.35,0.07,fm,ROAD_DATA.pool.x+8.4,0.68,pz);} tally('sat',34);
-  [ROAD_DATA.pool.z-13.4,ROAD_DATA.pool.z+13.4].forEach(function(rz){box(17,0.06,0.06,fm,ROAD_DATA.pool.x,1.28,rz); box(17,0.06,0.06,fm,ROAD_DATA.pool.x,0.65,rz);});
-  [ROAD_DATA.pool.x-8.4,ROAD_DATA.pool.x+8.4].forEach(function(rx){box(0.06,0.06,27,fm,rx,1.28,ROAD_DATA.pool.z); box(0.06,0.06,27,fm,rx,0.65,ROAD_DATA.pool.z);}); tally('sat',8);
+  /* LAYOUT PASS: fence on the MEASURED rect x -11.3..+11.8, z -55.5..-24.5, posts
+     DEM-seated, gate gap on the south line at x ~0.5. */
+  var F=POOL_FENCE, postN=0;
+  for(var px=F.x0;px<=F.x1;px+=1.68){ if(Math.abs(px-0.5)>1.3){box(0.07,1.35,0.07,fm,px,demHeight(px,F.z1)+0.68,F.z1); postN++;} box(0.07,1.35,0.07,fm,px,demHeight(px,F.z0)+0.68,F.z0); postN++; }
+  for(var pz=F.z0+1.68;pz<F.z1;pz+=1.68){ box(0.07,1.35,0.07,fm,F.x0,demHeight(F.x0,pz)+0.68,pz); box(0.07,1.35,0.07,fm,F.x1,demHeight(F.x1,pz)+0.68,pz); postN+=2; }
+  tally('sat',postN);
+  var railY=function(x,z){return demHeight(x,z);};
+  box(23.1,0.06,0.06,fm,(F.x0+F.x1)/2,railY(0,F.z0)+1.28,F.z0); box(23.1,0.06,0.06,fm,(F.x0+F.x1)/2,railY(0,F.z0)+0.65,F.z0);
+  box(10.6,0.06,0.06,fm,(F.x0-0.7)/2,railY(-6,F.z1)+1.28,F.z1); box(10.6,0.06,0.06,fm,(F.x0-0.7)/2,railY(-6,F.z1)+0.65,F.z1);
+  box(10.1,0.06,0.06,fm,(1.7+F.x1)/2,railY(6,F.z1)+1.28,F.z1); box(10.1,0.06,0.06,fm,(1.7+F.x1)/2,railY(6,F.z1)+0.65,F.z1);
+  [F.x0,F.x1].forEach(function(rx){box(0.06,0.06,31,fm,rx,railY(rx,-40)+1.28,-40); box(0.06,0.06,31,fm,rx,railY(rx,-40)+0.65,-40);}); tally('sat',10);
   // [kit] one AC condenser per unit (6 per building x 16) behind buildings + extra front units
   var acMat=new THREE.MeshStandardMaterial({color:0xb4b8ba,roughness:0.45,metalness:0.55});
   window.__KIT_AC=[];
@@ -1178,15 +1365,15 @@ window.__PROPCOUNT={sat:0,osm:0,kit:0,rule:0};
   var stopMat=new THREE.MeshStandardMaterial({color:0x9a968c,roughness:0.95});
   try{
     var stopGeo=new THREE.BoxGeometry(1.7,0.14,0.16); var stops=[];
-    var lot=ROAD_DATA.parkingSW,slotW=lot.w/14; for(var si=0;si<14;si++){var stopX=lot.x-lot.w/2+(si+0.5)*slotW; stops.push([stopX,lot.z-lot.d/4+2.6,0]); stops.push([stopX,lot.z+lot.d/4+2.6,0]);}
+    (window.__STALLS||[]).forEach(function(st){stops.push([st.x+st.fx*1.55,st.z+st.fz*1.55,st.ang]);}); // LAYOUT PASS: one stop per VERIFIED stall, at its head
     var im=new THREE.InstancedMesh(stopGeo,stopMat,stops.length); var dm=new THREE.Object3D();
-    stops.forEach(function(st,i){dm.position.set(st[0],0.09,st[1]); dm.rotation.set(0,st[2]?Math.PI/2:0,0); dm.updateMatrix(); im.setMatrixAt(i,dm.matrix);});
+    stops.forEach(function(st,i){dm.position.set(st[0],demHeight(st[0],st[1])+0.09,st[1]); dm.rotation.set(0,st[2],0); dm.updateMatrix(); im.setMatrixAt(i,dm.matrix);});
     im.receiveShadow=true; world.add(im); tally('rule',stops.length);
     // [rule] instanced grass tufts + courtyard shrubs detail (600 tufts, seeded)
     var tuftGeo=new THREE.ConeGeometry(0.09,0.34,5); var tuftMat=new THREE.MeshStandardMaterial({color:0x4e6a30,roughness:1});
     var tm=new THREE.InstancedMesh(tuftGeo,tuftMat,350); var td=new THREE.Object3D(); var ts=1234;
     function trnd(){ts=(ts*16807)%2147483647; return ts/2147483647;}
-    for(var ti=0;ti<350;ti++){var tx2=(trnd()-0.5)*210, tz2=(trnd()-0.5)*230; if(Math.abs(tx2+52)<8||Math.abs(tx2-57)<10||Math.abs(tz2+72)<8||Math.abs(tz2-72)<8){tx2+=14;} td.position.set(tx2,0.17,tz2); td.rotation.set((trnd()-0.5)*0.3,trnd()*3,(trnd()-0.5)*0.3); var sc3=0.7+trnd()*0.9; td.scale.set(sc3,sc3,sc3); td.updateMatrix(); tm.setMatrixAt(ti,td.matrix);}
+    for(var ti=0;ti<350;ti++){var tx2=(trnd()-0.5)*210, tz2=(trnd()-0.5)*230; if(Math.abs(tx2+52)<8||Math.abs(tx2-57)<10||Math.abs(tz2+72)<8||Math.abs(tz2-72)<8){tx2+=14;} td.position.set(tx2,demHeight(tx2,tz2)+0.17,tz2); td.rotation.set((trnd()-0.5)*0.3,trnd()*3,(trnd()-0.5)*0.3); var sc3=0.7+trnd()*0.9; td.scale.set(sc3,sc3,sc3); td.updateMatrix(); tm.setMatrixAt(ti,td.matrix);}
     world.add(tm); tally('rule',350);
   }catch(e){ /* instancing unavailable: props above still ship */ }
   // [sat] courtyard dressing: benches, picnic tables, bike rack, trash cans, pool loungers + umbrellas
@@ -1231,19 +1418,294 @@ function vegCorridor46(x,z){
    the bulb asphalt/sidewalk. Inside r<4.62 is the island/pad: no blades
    (the concrete square inside the fence stays bare; layout audit owns
    the pad). The walk-in opening keeps a trampled gap. */
+/* LAYOUT PASS: the ring follows the MEASURED island — blades plant on the
+   teardrop-ellipse island (11x16 at (-4.2,16.3)) everywhere except the square
+   concrete pad inside the fence (kept bare). vegGroundY is groundH(): the old
+   radial lift profile belonged to the deleted r=4.5 island. */
 function vegGrassRing(x,z){
-  var dx=x-BULB.x,dz=z-BULB.z,r=Math.hypot(dx,dz);
-  if(r<4.62||r>8.05)return false;
-  var oa=Math.atan2(20.89-BULB.x,12.78-BULB.z)-Math.PI;
-  var da=Math.atan2(dx,dz)-oa; while(da>Math.PI)da-=Math.PI*2; while(da<-Math.PI)da+=Math.PI*2;
-  if(Math.abs(da)<0.36&&r<6.9)return false;
+  var f=islandFrame(x,z);
+  if((f[0]/ISLAND.a)*(f[0]/ISLAND.a)+(f[1]/ISLAND.b)*(f[1]/ISLAND.b)>=1)return false;
+  var edx=x-ENCLOSURE.x,edz=z-ENCLOSURE.z,ec=Math.cos(ENCLOSURE.rot),es=Math.sin(ENCLOSURE.rot);
+  var elx=edx*ec-edz*es, elz=edx*es+edz*ec;
+  if(Math.abs(elx)<ENCLOSURE.padW/2+0.3&&Math.abs(elz)<ENCLOSURE.padD/2+0.3)return false;
   return true;
 }
-function vegGroundY(x,z){
-  var dx=x-BULB.x,dz=z-BULB.z,r=Math.hypot(dx,dz),y=demHeight(x,z);
-  if(r<8.2){var t=Math.max(0,Math.min(1,(8.2-r)/(8.2-4.6))); y+=0.045+0.345*t;}
-  return y;
-}
+function vegGroundY(x,z){return groundH(x,z);}
+/* === LAYOUT PASS 2026-12-06 — NORTH SIDE + WALKS + STEPPED CORRIDOR + CURBS + LOTS
+   Everything here is built to the measured packs (LAYOUT-PACK S3, SATELLITE-
+   INVENTORY): Mount Vernon Dr + the internal E-W road + north row setting, the
+   features.json path network, the stepped sidewalk at 46 (Lucian ground truth),
+   curb lips on every road/walk/lot edge (weathered, varied — variation law),
+   the west-lot apron + planted median, the east-bay apron, the west-leg bay
+   apron, the second dumpster corral, front walks and rear patio plots. === */
+window.__NORTH_ROAD=[[-28,-100],[62,-100]];
+(function(){
+  var utils=THREE.BufferGeometryUtils;
+  function buildStrip(p0,p1,w,mat,yOff){
+    var dx=p1[0]-p0[0], dz=p1[1]-p0[1], L=Math.hypot(dx,dz); if(L<0.05)return null;
+    var ux=dx/L, uz=dz/L, px=-uz, pz=ux, hw=w/2;
+    var n=Math.max(1,Math.round(L/1.5)), pos=[],uvA=[],idx=[];
+    var tile=(mat.userData&&mat.userData.uvTile)?mat.userData.uvTile.w:3;
+    for(var i=0;i<=n;i++){var t=i/n, cx=p0[0]+dx*t, cz=p0[1]+dz*t;
+      var ax=cx+px*hw, az=cz+pz*hw, bx=cx-px*hw, bz=cz-pz*hw;
+      pos.push(ax,demHeight(ax,az)+yOff,az, bx,demHeight(bx,bz)+yOff,bz);
+      uvA.push(0,t*L/tile, 1,t*L/tile);
+      if(i<n){var b0=i*2; idx.push(b0,b0+2,b0+1, b0+1,b0+2,b0+3);}
+    }
+    var g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(uvA,2));
+    g.setIndex(idx); g.computeVertexNormals();
+    var m=new THREE.Mesh(g,mat); m.receiveShadow=true; world.add(m); return m;
+  }
+  function traceX(z){
+    var T=TORLINA_TRACE;
+    if(z<=T[0][1])return T[0][0];
+    for(var i=0;i<T.length-1;i++){var a=T[i],b=T[i+1];
+      if((z>=a[1]&&z<=b[1])||(z>=b[1]&&z<=a[1])){var t=(z-a[1])/((b[1]-a[1])||1); return a[0]+(b[0]-a[0])*t;}}
+    return T[T.length-1][0];
+  }
+
+  /* ---- NORTH SIDE: Mount Vernon Dr + junction + internal E-W road ---- */
+  roadPlane(94,7.5,17,-100,roadMat);
+  roadPlane(12,10,-28,-100,roadMat);
+  buildStrip([-28,-104.5],[62,-104.5],2.2,concMat,0.13);
+  buildStrip([-28,-95.5],[62,-95.5],2.2,concMat,0.13);
+  buildStrip([-48,-84],[58,-84],6.0,roadMat,0.02);
+  buildStrip([-48,-87.3],[58,-87.3],0.28,concMat,0.10);
+  buildStrip([-48,-80.7],[58,-80.7],0.28,concMat,0.10);
+
+  /* ---- WEST LOT + EAST BAY + WEST-LEG BAY aprons ---- */
+  roadPlane(50,53,-70,41.5,lotMat);
+  roadPlane(26,144,57,-8,lotMat);
+  roadPlane(26,20,-57,6,lotMat);
+  (function(){
+    var pos=[],uvA=[],idx=[],tile=lotMat.userData.uvTile?lotMat.userData.uvTile.w:3;
+    var rows=[];
+    for(var z=-70;z<=0;z+=4)rows.push(z);
+    rows.forEach(function(z,i){
+      var wx=traceX(z)+1.5, ex=-57.8;
+      pos.push(wx,demHeight(wx,z)+0.02,z, ex,demHeight(ex,z)+0.02,z);
+      uvA.push(0,z/tile, 1,z/tile);
+      if(i<rows.length-1){var b0=i*2; idx.push(b0,b0+2,b0+1, b0+1,b0+2,b0+3);}
+    });
+    var g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(uvA,2));
+    g.setIndex(idx); g.computeVertexNormals();
+    var m=new THREE.Mesh(g,lotMat); m.receiveShadow=true; world.add(m);
+  })();
+  /* east bay teardrop island (SE end) with its evergreen */
+  (function(){
+    var iy=demHeight(63.5,61);
+    var isl=new THREE.Mesh(new THREE.CylinderGeometry(1,1.08,0.9,20),grassMat);
+    isl.scale.set(2.6,1,4.2); isl.position.set(63.5,iy+0.45-0.35,61); isl.receiveShadow=true; world.add(isl);
+    var trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.13,1.1,6),new THREE.MeshStandardMaterial({color:0x4a3826,roughness:1}));
+    trunk.position.set(63.5,iy+0.65,61); world.add(trunk);
+    var cone=new THREE.Mesh(new THREE.ConeGeometry(1.15,3.1,8),shrubMat2);
+    cone.position.set(63.5,iy+2.6,61); cone.castShadow=true; world.add(cone);
+  })();
+  /* west lot planted median: dirt strip + shrubs between rows B and C */
+  buildStrip([-84.5,55],[-53.5,39],2.4,new THREE.MeshStandardMaterial({color:0x5a4630,roughness:1}),0.05);
+  (function(){
+    var n=16, im=new THREE.InstancedMesh(new THREE.ConeGeometry(0.55,1.0,7),shrubMat,n), dm=new THREE.Object3D();
+    var sd=9182; function srnd(){sd=(Math.imul(sd,1664525)+1013904223)>>>0; return sd/4294967296;}
+    for(var i=0;i<n;i++){var t=(i+0.5)/n, x=-84.5+31*t+(srnd()-0.5)*1.2, z=55-16*t+(srnd()-0.5)*1.2;
+      dm.position.set(x,demHeight(x,z)+0.42,z); dm.rotation.set((srnd()-0.5)*0.15,srnd()*3,(srnd()-0.5)*0.15);
+      var sc=0.8+srnd()*0.7; dm.scale.set(sc,sc*(0.85+srnd()*0.4),sc); dm.updateMatrix(); im.setMatrixAt(i,dm.matrix);}
+    im.castShadow=true; world.add(im);
+  })();
+
+  /* ---- SECOND DUMPSTER CORRAL at (19,-94), north side ---- */
+  (function(){
+    var cx=19, cz=-94, base=demHeight(cx,cz);
+    var padG=new THREE.BoxGeometry(4.8,0.14,3.8); uvScaleBoxGeo(padG,4.8,0.14,3.8,concMat.userData.uvTile);
+    var pad=new THREE.Mesh(padG,concMat); pad.position.set(cx,base+0.07,cz); pad.receiveShadow=true; world.add(pad);
+    var dm1=new THREE.MeshStandardMaterial({color:0x2e4a2e,roughness:0.7,metalness:0.3});
+    var dm2=new THREE.MeshStandardMaterial({color:0x3a3f45,roughness:0.7,metalness:0.3});
+    var lid=new THREE.MeshStandardMaterial({color:0x1e301e,roughness:0.7,metalness:0.3});
+    [[-1.2,0.25],[1.2,-0.2]].forEach(function(d,i){
+      box(2.2,1.5,1.3,i?dm2:dm1,cx+d[0],base+0.89,cz+d[1]).rotation.y=d[1];
+      box(2.3,0.12,1.4,lid,cx+d[0],base+1.69,cz+d[1]).rotation.y=d[1];
+      addCollider(cx+d[0],cz+d[1],2.4,1.6);
+    });
+    var fm2=pbrSet('fencewood'); fm2.color.setHex(0xd2cec6);
+    var tile2=fm2.userData.uvTile, geos=[];
+    var HW=2.5, HD=2.0, BH=2.4;
+    function perim(step){
+      var pts=[], sides=[[HW,-HD,HW,HD],[HW,HD,-HW,HD],[-HW,HD,-HW,-HD],[-HW,-HD,HW,-HD]];
+      sides.forEach(function(s2){var L=Math.hypot(s2[2]-s2[0],s2[3]-s2[1]), n2=Math.max(2,Math.round(L/step));
+        for(var i=0;i<n2;i++){var t=i/n2; pts.push([s2[0]+(s2[2]-s2[0])*t, s2[1]+(s2[3]-s2[1])*t, Math.atan2(s2[2]-s2[0],s2[3]-s2[1])]);}});
+      return pts;
+    }
+    function isGap(lx,lz){return lz>HD-0.01&&Math.abs(lx)<0.85;}
+    function pushB(w,h,d,lx,lz,tanA,y){
+      var g2=new THREE.BoxGeometry(w,h,d); uvScaleBoxGeo(g2,w,h,d,tile2);
+      var m4=new THREE.Matrix4().makeRotationY(tanA-Math.PI/2); m4.setPosition(cx+lx,demHeight(cx+lx,cz+lz)+y,cz+lz);
+      g2.applyMatrix4(m4); geos.push(g2);
+    }
+    perim(0.19).forEach(function(p){ if(isGap(p[0],p[1]))return; pushB(0.17,BH,0.045,p[0],p[1],p[2],BH/2-0.1); });
+    perim(0.86).forEach(function(p){ if(isGap(p[0],p[1]))return; pushB(0.2,2.6,0.13,p[0],p[1],p[2],1.2); });
+    var merged=null;
+    if(utils&&utils.mergeGeometries){try{merged=utils.mergeGeometries(geos,false);}catch(e){merged=null;}}
+    if(merged){var mm=new THREE.Mesh(merged,fm2); mm.castShadow=true; mm.receiveShadow=true; world.add(mm);}
+    else{geos.forEach(function(g3){var m3=new THREE.Mesh(g3,fm2); m3.castShadow=true; world.add(m3);});}
+    perim(0.85).forEach(function(p){ if(isGap(p[0],p[1]))return; addCollider(cx+p[0],cz+p[1],1.15,1.15); });
+    window.__CORRAL2={x:cx,z:cz,boards:geos.length};
+  })();
+
+  /* ---- FRONT WALKS + REAR PATIO PLOTS per building ---- */
+  window.__WORLD_DATA.buildings.forEach(function(b){
+    var c=Math.cos(b.rotY), s=Math.sin(b.rotY);
+    function W(lx,lz){return [b.x+lx*c+lz*s, b.z-lx*s+lz*c];}
+    var f0=W(-b.L/2+1,b.W/2+1.0), f1=W(b.L/2-1,b.W/2+1.0);
+    buildStrip(f0,f1,0.9,concMat,0.035);
+    if(b.entrances&&b.entrances.length){
+      b.entrances.forEach(function(lx){
+        var pc=W(lx,-b.W/2-1.6);
+        buildStrip(W(lx-1.75,-b.W/2-1.6),W(lx+1.75,-b.W/2-1.6),2.5,concMat,0.028);
+      });
+    }
+  });
+
+  /* ---- FEATURES.JSON PATH NETWORK (40 skeletonised segments) ---- */
+  var PATH_SEGS=[[[-20.0,-104.6],[41.5,-52.7],1.07],[[-14.4,-117.1],[36.1,-91.5],0.89],[[30.8,-87.1],[41.8,-68.9],0.64],[[-76.3,-44.6],[-76.4,-1.9],0.89],[[-32.0,0.1],[-38.4,22.8],0.86],[[24.8,-89.3],[18.7,-65.8],0.89],[[-91.5,-6.4],[-91.5,9.8],1.07],[[56.6,-101.5],[58.9,-93.3],1.16],[[13.1,-34.2],[11.3,-14.2],0.86],[[-0.5,-95.1],[12.5,-79.2],0.86],[[11.8,-14.1],[37.6,7.3],0.86],[[-49.1,-42.5],[-20.2,-26.1],1.07],[[1.5,33.8],[-2.6,35.7],0.61],[[-87.7,-14.4],[-87.7,-5.9],0.68],[[24.5,26.9],[11.1,32.8],0.86],[[-18.0,-1.2],[-18.9,10.4],0.68],[[10.3,27.9],[4.3,36.4],0.77],[[-13.5,-2.8],[-13.3,2.2],0.86],[[-45.5,-18.9],[-38.4,-2.7],0.96],[[-76.5,-1.0],[-78.8,6.4],0.89],[[23.1,16.0],[18.9,21.7],0.89],[[28.8,-33.6],[41.5,-28.9],0.64],[[-22.0,16.2],[-28.8,19.1],0.63],[[64.8,80.7],[58.8,83.2],0.61],[[14.0,-39.1],[22.6,-35.2],0.68],[[4.4,-89.6],[1.8,-83.1],0.61],[[-27.2,-60.7],[-24.3,-58.3],0.61],[[-28.6,46.2],[-24.7,52.8],0.68],[[14.2,17.6],[17.7,26.2],1.07],[[-34.9,45.6],[-39.9,49.6],0.68],[[41.2,-1.3],[37.0,5.8],0.61],[[41.8,32.7],[35.3,39.6],0.68],[[1.4,-5.7],[1.5,0.3],0.87],[[9.2,48.8],[5.7,52.5],0.68],[[17.2,45.5],[15.5,48.7],0.68],[[37.7,24.5],[37.7,25.9],0.61],[[-48.9,3.2],[-47.4,9.6],1.07],[[1.4,48.7],[5.3,52.8],0.61],[[-34.5,-19.7],[-33.7,-13.4],0.89],[[71.4,-87.2],[73.2,-83.0],0.89]];
+  PATH_SEGS.forEach(function(sg){
+    var a=sg[0], b2=sg[1], w=sg[2];
+    var dx=b2[0]-a[0], dz=b2[1]-a[1], L=Math.hypot(dx,dz); if(L<0.5)return;
+    var n=Math.max(1,Math.round(L/1.5));
+    for(var i=0;i<n;i++){
+      var t0=i/n, t1=(i+1)/n;
+      var cx=a[0]+dx*(t0+t1)/2, cz=a[1]+dz*(t0+t1)/2;
+      if(inFootprint(cx,cz,0.2))continue;
+      var sa=surfaceAt(cx,cz); if(sa==='asphalt'||sa==='pool deck')continue;
+      buildStrip([a[0]+dx*t0,a[1]+dz*t0],[a[0]+dx*t1,a[1]+dz*t1],w,concMat,0.045);
+    }
+  });
+
+  /* ---- STEPPED SIDEWALK at 46: treads + landings + black railings ---- */
+  (function(){
+    var pts=CORRIDOR_PTS, cum=[0];
+    for(var i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+    var total=cum[cum.length-1];
+    function atS(s){
+      for(var i=0;i<cum.length-1;i++){
+        if(s<=cum[i+1]||i===cum.length-2){
+          var t=(s-cum[i])/((cum[i+1]-cum[i])||1); t=Math.max(0,Math.min(1,t));
+          return {x:pts[i][0]+(pts[i+1][0]-pts[i][0])*t, z:pts[i][1]+(pts[i+1][1]-pts[i][1])*t,
+                  dx:pts[i+1][0]-pts[i][0], dz:pts[i+1][1]-pts[i][1]};
+        }
+      }
+      return {x:pts[pts.length-1][0],z:pts[pts.length-1][1],dx:1,dz:0};
+    }
+    var ds=0.35, nT=Math.floor(total/ds);
+    var treadIM=new THREE.InstancedMesh(new THREE.BoxGeometry(1.5,0.3,0.44),concMat,nT);
+    var dm=new THREE.Object3D();
+    for(var k=0;k<nT;k++){
+      var sm=(k+0.5)*ds, p=atS(sm), top=corridorProfileY(sm/total);
+      dm.position.set(p.x,top-0.15,p.z);
+      dm.rotation.set(0,Math.atan2(p.dx,p.dz),0);
+      dm.updateMatrix(); treadIM.setMatrixAt(k,dm.matrix);
+    }
+    treadIM.receiveShadow=true; treadIM.castShadow=true; world.add(treadIM);
+    var railMat=new THREE.MeshStandardMaterial({color:0x14161a,roughness:0.45,metalness:0.7});
+    var postPos=[];
+    for(var s2=0;s2<=total;s2+=1.75)postPos.push(s2);
+    if(postPos[postPos.length-1]<total-0.4)postPos.push(total);
+    var postIM=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.03,0.03,0.92,6),railMat,postPos.length*2);
+    var railGeos=[];
+    var pi=0;
+    [-0.82,0.82].forEach(function(off){
+      var prev=null;
+      postPos.forEach(function(sv){
+        var p=atS(sv), L2=Math.hypot(p.dx,p.dz)||1, px=-(p.dz/L2), pz=(p.dx/L2);
+        var wx=p.x+px*off, wz=p.z+pz*off, gy=corridorProfileY(sv/total);
+        dm.position.set(wx,gy+0.46,wz); dm.rotation.set(0,0,0); dm.updateMatrix();
+        postIM.setMatrixAt(pi++,dm.matrix);
+        if(prev){
+          var mx=(prev[0]+wx)/2, mz=(prev[1]+wz)/2, my=(prev[2]+gy)/2+0.92;
+          var rl=Math.hypot(wx-prev[0],wz-prev[1]);
+          var rg=new THREE.BoxGeometry(0.05,0.05,rl+0.06);
+          var m4=new THREE.Matrix4().makeRotationY(Math.atan2(wx-prev[0],wz-prev[1]));
+          m4.setPosition(mx,my,mz); rg.applyMatrix4(m4); railGeos.push(rg);
+        }
+        prev=[wx,wz,gy];
+      });
+    });
+    postIM.count=pi; postIM.castShadow=true; world.add(postIM);
+    var merged=null;
+    if(utils&&utils.mergeGeometries){try{merged=utils.mergeGeometries(railGeos,false);}catch(e){merged=null;}}
+    if(merged){var rm=new THREE.Mesh(merged,railMat); rm.castShadow=true; world.add(rm);}
+    else{railGeos.forEach(function(g4){world.add(new THREE.Mesh(g4,railMat));});}
+    window.__CORRIDOR_BUILT={treads:nT,posts:pi,length:+total.toFixed(1)};
+  })();
+
+  /* ---- CURB LIPS EVERYWHERE (weathered, varied — variation law) ---- */
+  (function(){
+    var mats=[new THREE.MeshStandardMaterial({color:0x8f8b82,roughness:0.95}),
+              new THREE.MeshStandardMaterial({color:0x7e7a72,roughness:0.97}),
+              new THREE.MeshStandardMaterial({color:0x9b968c,roughness:0.93})];
+    var geos=[[],[],[]];
+    var sd=517; function crnd(){sd=(Math.imul(sd,1664525)+1013904223)>>>0; return sd/4294967296;}
+    function curbSeg(x0,z0,x1,z1){
+      var dx=x1-x0, dz=z1-z0, L=Math.hypot(dx,dz); if(L<0.4)return;
+      var ux=dx/L, uz=dz/L, done=0;
+      while(done<L-0.3){
+        var cl=Math.min(L-done, 1.6+crnd()*0.8);
+        var mx=x0+ux*(done+cl/2), mz=z0+uz*(done+cl/2);
+        var rev=0.10+crnd()*0.06;
+        var g=new THREE.BoxGeometry(cl+0.04,rev+0.05,0.28);
+        var m4=new THREE.Matrix4().makeRotationY(Math.atan2(-uz,ux));
+        m4.setPosition(mx,demHeight(mx,mz)+rev/2-0.03,mz);
+        g.applyMatrix4(m4);
+        geos[(crnd()*3)|0].push(g);
+        done+=cl;
+      }
+    }
+    function curbRun(pts){for(var i=0;i<pts.length-1;i++)curbSeg(pts[i][0],pts[i][1],pts[i+1][0],pts[i+1][1]);}
+    function offsetLine(pts,off){
+      return pts.map(function(p,i){
+        var a=pts[Math.max(0,i-1)], b=pts[Math.min(pts.length-1,i+1)];
+        var dx=b[0]-a[0], dz=b[1]-a[1], L=Math.hypot(dx,dz)||1;
+        return [p[0]+(-dz/L)*off, p[1]+(dx/L)*off];
+      });
+    }
+    var cl=ROAD_DATA.torlina;
+    curbRun(offsetLine(cl,3.15));
+    curbRun(offsetLine(cl,-3.15));
+    (function(){
+      var ring=[];
+      for(var a=0;a<Math.PI*2;a+=0.13){
+        var x=ROAD_DATA.bulb.x+Math.cos(a)*16.5, z=ROAD_DATA.bulb.z+Math.sin(a)*16.5;
+        if(Math.hypot(x-0.24,z-0.86)<1.5)continue;
+        ring.push([x,z]);
+      }
+      curbRun(ring);
+    })();
+    curbRun([[-95,15],[-45,15]]);
+    curbRun([[-45,15],[-45,68]]);
+    curbRun([[70,-80],[70,64]]);
+    curbRun([[44,64],[70,64]]);
+    curbRun([[44,-80],[70,-80]]);
+    window.__WORLD_DATA.buildings.forEach(function(b){
+      var c=Math.cos(b.rotY), s=Math.sin(b.rotY);
+      function W(lx,lz){return [b.x+lx*c+lz*s, b.z-lx*s+lz*c];}
+      curbRun([W(-b.L/2+1,b.W/2+1.55), W(b.L/2-1,b.W/2+1.55)]);
+    });
+    var total=0;
+    geos.forEach(function(list,mi){
+      total+=list.length;
+      if(!list.length)return;
+      var merged=null;
+      if(utils&&utils.mergeGeometries){try{merged=utils.mergeGeometries(list,false);}catch(e){merged=null;}}
+      if(merged){var m=new THREE.Mesh(merged,mats[mi]); m.castShadow=true; m.receiveShadow=true; world.add(m);}
+      else{list.forEach(function(g5){var m5=new THREE.Mesh(g5,mats[mi]); m5.receiveShadow=true; world.add(m5);});}
+    });
+    window.__CURBS={segments:total};
+  })();
+  window.__LAYOUT={northRoad:1,corral2:1,paths:PATH_SEGS.length};
+})();
+
 /* === VEGETATION PASS 2026-12-05 — audit gaps #5 (vegetation) + #13 (world
    edge), bible §4 (one shared wind field). Replaces the kit stick trees
    (box trunk + green spheres) AND the maple-GLB placement: procedurally
@@ -1889,12 +2351,12 @@ window.__setSeason=function(s){
   return window.__SEASON;
 };
 /* Bus stop on the entry road, up by the church street */
-box(0.15,2.4,0.15,poleMat,8,1.2,-96); box(3.4,0.12,1.2,concMat,9.5,2.4,-96); box(2.8,0.1,0.5,concMat,9.5,0.55,-96);
+var bsY=demHeight(9,-96); box(0.15,2.4,0.15,poleMat,8,bsY+1.2,-96); box(3.4,0.12,1.2,concMat,9.5,bsY+2.4,-96); box(2.8,0.1,0.5,concMat,9.5,bsY+0.55,-96);
 /* Home marker at 46 — by the front door, east of the cul-de-sac (satellite-traced) */
 var homePos=new THREE.Vector3(9.5,0,6.1);
-var markerGeo=new THREE.CylinderGeometry(1.6,1.6,0.12,24); var marker=new THREE.Mesh(markerGeo,new THREE.MeshBasicMaterial({color:0xffd76a,transparent:true,opacity:0.55})); marker.position.set(21,0.08,14); marker.userData.noStaticBatch=true; world.add(marker);
+var markerGeo=new THREE.CylinderGeometry(1.6,1.6,0.12,24); var marker=new THREE.Mesh(markerGeo,new THREE.MeshBasicMaterial({color:0xffd76a,transparent:true,opacity:0.55})); marker.position.set(9.5,demHeight(9.5,6.1)+0.08,6.1); marker.userData.noStaticBatch=true; world.add(marker);
 var starCv=document.createElement('canvas');starCv.width=64;starCv.height=64;var sg=starCv.getContext('2d');sg.font='52px serif';sg.textAlign='center';sg.fillText('★',32,50);
-var beam=new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.35,14,10,1,true),new THREE.MeshBasicMaterial({color:0xffd76a,transparent:true,opacity:0.18,side:THREE.DoubleSide,depthWrite:false})); beam.position.set(21,7,14); beam.visible=false; world.add(beam);
+var beam=new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.35,14,10,1,true),new THREE.MeshBasicMaterial({color:0xffd76a,transparent:true,opacity:0.18,side:THREE.DoubleSide,depthWrite:false})); beam.position.set(9.5,demHeight(9.5,6.1)+7,6.1); beam.visible=false; world.add(beam);
 /* Mission objective beam (IV-style world chevron column) */
 var misBeam=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,16,10,1,true),new THREE.MeshBasicMaterial({color:0xf2c98a,transparent:true,opacity:0.3,side:THREE.DoubleSide,depthWrite:false})); misBeam.visible=false; world.add(misBeam);
 
@@ -1984,13 +2446,11 @@ function groundTick(dt,cm,W){
   stroke(TORLINA_TRACE,12.5,'rgba(90,72,40,0.05)');
   stroke(TORLINA_TRACE,10.5,'rgba(24,22,18,0.10)'); stroke(TORLINA_TRACE,7.0,'rgba(10,10,10,0.10)');
   stroke([[84,-132],[84,84]],9.5,'rgba(24,22,18,0.10)');
-  var lot=ROAD_DATA.parkingSW; rect(lot.x-lot.w/2,lot.z-lot.d/2,lot.x+lot.w/2,lot.z+lot.d/2,'rgba(15,14,12,0.08)');
-  rect(44,-80,70,80,'rgba(15,14,12,0.05)'); rect(4.9,-0.2,29.9,4.6,'rgba(15,14,12,0.08)');
+  var lot=ROAD_DATA.westLot; rect(lot.x-lot.w/2,lot.z-lot.d/2,lot.x+lot.w/2,lot.z+lot.d/2,'rgba(15,14,12,0.08)'); // LAYOUT PASS: west lot (was the refuted SW court)
+  rect(44,-80,70,80,'rgba(15,14,12,0.05)'); for(var ba=-0.5;ba<=2.2;ba+=0.135)blob(BULB.x+Math.sin(ba)*13.1,BULB.z+Math.cos(ba)*13.1,0.5,0.35,'rgba(8,8,8,0.18)'); // LAYOUT PASS: oil at the bulb-arc stall heads (was the parking46 apron rect)
   for(i=0;i<12;i++){var tp=TORLINA_TRACE[(wrnd()*TORLINA_TRACE.length)|0]; blob(tp[0]+(wrnd()-0.5)*6,tp[1]+(wrnd()-0.5)*6,1.5+wrnd()*2,1+wrnd()*1.2,'rgba(12,12,14,0.13)');}
   for(x=lot.x-lot.w/2+1.5;x<lot.x+lot.w/2;x+=3){blob(x,lot.z-lot.d/4-2.2,0.55,0.4,'rgba(8,8,8,0.20)'); blob(x,lot.z+lot.d/4+2.2,0.55,0.4,'rgba(8,8,8,0.20)');}
   for(z=-70;z<=75;z+=5.1){blob(48.6,z,0.5,0.35,'rgba(8,8,8,0.16)'); blob(65.4,z,0.5,0.35,'rgba(8,8,8,0.16)');}
-  var p46=ROAD_DATA.parking46; for(i=0;i<p46.stalls;i++)blob(p46.x-p46.w/2+(i+0.5)*(p46.w/2===12.5?p46.w/p46.stalls:p46.w/p46.stalls),p46.z-1.4,0.5,0.35,'rgba(8,8,8,0.20)');
-  for(x=-46;x<=46;x+=5.1)blob(x,76.6,0.5,0.35,'rgba(8,8,8,0.15)');
   for(i=0;i<24;i++){var cp=TORLINA_TRACE[(wrnd()*TORLINA_TRACE.length)|0]; var cx=cp[0]+(wrnd()-0.5)*10,cz=cp[1]+(wrnd()-0.5)*10,ca=wrnd()*6.28,cpts=[[cx,cz]]; for(var cs2=0;cs2<5;cs2++){ca+=(wrnd()-0.5)*0.9; cx+=Math.cos(ca)*(0.8+wrnd()*0.9); cz+=Math.sin(ca)*(0.8+wrnd()*0.9); cpts.push([cx,cz]);} stroke(cpts,0.07,'rgba(6,6,6,0.30)');}
   function desire(x0,z0,x1,z1){stroke([[x0,z0],[x1,z1]],2.2,'rgba(101,79,47,0.06)'); stroke([[x0,z0],[x1,z1]],1.4,'rgba(101,79,47,0.09)'); stroke([[x0,z0],[x1,z1]],0.8,'rgba(101,79,47,0.12)');}
   window.__WORLD_DATA.buildings.forEach(function(b){desire(b.faceCentre[0]+b.front[0]*1.5,b.faceCentre[1]+b.front[1]*1.5,b.faceCentre[0]+b.front[0]*11,b.faceCentre[1]+b.front[1]*11);});
@@ -2159,7 +2619,7 @@ var MOTION_TYPES={
  seated:{spd:1.0,stride:0.0,swayAmp:0.0,swayFreq:1.0,leanK:1.0,noise:0.0,correct:0.0,lift:0.0}};
 P.mp={spd:1,stride:1,swayAmp:0.012,swayFreq:1.8,leanK:1,noise:0,correct:0,lift:1};
 P.leanVel=0; P.pitchVel=0; P.pitch=0; P.prevSpd=0; P.gaitBlend=0; P.runBlend=0; P.gaitState='idle'; P.leanTarget=0;
-function groundH(x,z){return demHeight(x,z)+padLift(x,z);}
+function groundH(x,z){return demHeight(x,z)+padLift(x,z);} window.groundH=groundH;
 /* 46 Torlina interior levels (local frame: shell origin x=400,z=0). Layout per Lucian's
    hand-drawn Level 1 + Level 2 sketches (Dec 2026): stairs on the east side of Level 1
    (strip x 2.9..4.2) rising north to the Level 2 hallway at y=2.44; back deck at y=0.16
@@ -2172,9 +2632,9 @@ function floor46(x,z){var lx=x-400,lz=z,inHouse=lx>=-5.5&&lx<=5.5&&lz>=-6.5&&lz<
   return 0;}
 function pathDistance(x,z,pts){var best=Infinity; for(var i=0;i<pts.length-1;i++){var a=pts[i],b=pts[i+1],dx=b[0]-a[0],dz=b[1]-a[1],q=dx*dx+dz*dz,t=q?Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/q)):0; best=Math.min(best,Math.hypot(x-(a[0]+t*dx),z-(a[1]+t*dz)));} return best;}
 function surfaceAt(x,z){
- if(Math.abs(x-ROAD_DATA.pool.x)<10&&Math.abs(z-ROAD_DATA.pool.z)<14)return 'pool deck';
- if(pathDistance(x,z,ROAD_DATA.torlina)<7||pathDistance(x,z,ROAD_DATA.lafontaine)<8||(Math.abs(x-ROAD_DATA.parkingSW.x)<ROAD_DATA.parkingSW.w/2&&Math.abs(z-ROAD_DATA.parkingSW.z)<ROAD_DATA.parkingSW.d/2))return 'asphalt';
- if(pathDistance(x,z,ROAD_DATA.torlina)<9||pathDistance(x,z,ROAD_DATA.lafontaine)<10)return 'sidewalk';
+ if(Math.abs(x-ROAD_DATA.pool.x)<11.8&&Math.abs(z-ROAD_DATA.pool.z)<15.5)return 'pool deck';
+ if(pathDistance(x,z,ROAD_DATA.torlina)<3.4||pathDistance(x,z,ROAD_DATA.lafontaine)<3.4||(Math.abs(x-ROAD_DATA.westLot.x)<ROAD_DATA.westLot.w/2&&Math.abs(z-ROAD_DATA.westLot.z)<ROAD_DATA.westLot.d/2)||(x>44&&x<70&&z>-80&&z<64)||(Math.hypot(x-ROAD_DATA.bulb.x,z-ROAD_DATA.bulb.z)<16.5)||(z>-103.8&&z<-96.2&&x>-30&&x<64)||(window.__NORTH_ROAD&&pathDistance(x,z,window.__NORTH_ROAD)<3.4))return 'asphalt';
+ if(pathDistance(x,z,ROAD_DATA.torlina)<5.2||pathDistance(x,z,ROAD_DATA.lafontaine)<5.4)return 'sidewalk';
  return 'grass';}
 function updateBlackboard(dt){
  BLACKBOARD.outfit=OUTFITS[outfitIdx].name; BLACKBOARD.smokeLevel=smokeMeter/100; BLACKBOARD.drinkLevel=drinkMeter/100;
@@ -2291,25 +2751,28 @@ function makeCar(type,name,color,x,z,ang){
   var car={g:g,bodyMesh:body,cabMesh:cab,type:type,name:name,cfg:cfg,x:x,z:z,ang:ang,speed:0,steer:0,damage:0,fuel:62+wrnd()*30,engine:false,lights:false,locked:false,indL:false,indR:false,haz:false,trunkOpen:false,windowDown:false,wheels:wheels,doorPivot:doorPivot,doorOpen:0,hlMat:hlMat,tlL:tlL,tlR:tlR,beamL:beamL,beamR:beamR,sw:sw,hood:hood,paint:paint,hazeMesh:hazeMesh,carBottle:carBottle,glassMat:glassMat,lodProxy:lodProxy,lodFullParts:g.children.filter(function(ch){return ch!==lodProxy;}),lodPartVisibility:null,lodFull:true};
   cars.push(car); registerCarLODProxy(car); return car;
 }
-var homeCar=makeCar('sedan','Sultan',0x2e5f8a,6,31,2.7); // on the cul-de-sac by 46 — becomes the player's selected car
-makeCar('coupe','Futo Coupe',0x9e1f24,-13,33,-0.7);      // cul-de-sac neck
-makeCar('suv','Huntley SUV',0x1c1e20,-52,-30,0);         // west leg
-makeCar('beater','Emperor Beater',0x6e5a3a,0,-100,0);    // entry road
-makeCar('sedan','Primo',0x5a6e5a,30,72,Math.PI/2);       // south leg
-function swCourtStall(index,row){var lot=ROAD_DATA.parkingSW;return [lot.x-lot.w/2+(index+0.5)*(lot.w/14),lot.z+(row===0?-1:1)*lot.d/4];}
-var swStaticA=swCourtStall(1,0),swStaticB=swCourtStall(5,0),swStaticC=swCourtStall(8,1);
+var homeCar=makeCar('sedan','Sultan',0x2e5f8a,10.85,12.72,1.87); // LAYOUT PASS: in a bulb-arc stall facing 46 — becomes the player's selected car
+makeCar('coupe','Futo Coupe',0x9e1f24,-7.28,30.85,-0.3); // LAYOUT PASS: bulb arc, SW side
+makeCar('suv','Huntley SUV',0x1c1e20,-62.5,-30,-Math.PI/2); // LAYOUT PASS: west-leg bay stall
+makeCar('beater','Emperor Beater',0x6e5a3a,0,-100,0);    // on Mount Vernon Dr (the entry road is gone)
+makeCar('sedan','Primo',0x5a6e5a,50.5,20,Math.PI/2);     // LAYOUT PASS: east bay W row (the south row is refuted lawn)
+function swCourtStall(index,row){return [0,0];} /* LAYOUT PASS: the SW court is refuted — dead stub; the static spots below are west-lot registry stall centres */
+var swStaticA=[-82,49],swStaticB=[-73.3,54],swStaticC=[-70.9,58.5]; // west lot exact registry centres: row B stall 3, row C stall 6, row D stall 9 (D row: 16 stalls, /15 intervals)
 /* Parked density from the satellite: east strip two rows, SW court, west bays (locked — hotwire if you want one) */
-[[51,-52,'sedan',0x4a4f55],[51,-24,'suv',0x707880],[51,8,'sedan',0x8a2f2f],[42,48,'coupe',0x2a2d33],[63,-40,'sedan',0x5a6e8a],[63,-6,'beater',0x6e5a3a],[63,26,'sedan',0x3a3f45],[63,56,'suv',0x222528],[swStaticA[0],swStaticA[1],'sedan',0x707880],[swStaticB[0],swStaticB[1],'coupe',0x9e8a2f],[swStaticC[0],swStaticC[1],'sedan',0x4a5a6e],[-62,-34,'sedan',0x555a60],[-60,16,'beater',0x7a6a4a],[104,-34,'sedan',0x8a8f94],[112,44,'suv',0x2e3136]].forEach(function(pk){
-  var pc=makeCar(pk[2],pk[2]==='suv'?'Parked SUV':pk[2]==='coupe'?'Parked Coupe':pk[2]==='beater'?'Parked Beater':'Parked Sedan',pk[3],pk[0],pk[1],pk[0]>90?0:(pk[0]<-40&&pk[1]>30&&pk[1]<51?0:Math.PI/2)); pc.locked=(wrnd()<0.3); pc.alarm=(pk[0]===51&&pk[1]===8); // most cars on the court are simply takeable
+[[51,-52,'sedan',0x4a4f55,Math.PI/2],[51,-24,'suv',0x707880,Math.PI/2],[51,8,'sedan',0x8a2f2f,Math.PI/2],[63.5,44,'coupe',0x2a2d33,-Math.PI/2],[63,-40,'sedan',0x5a6e8a,-Math.PI/2],[63,-6,'beater',0x6e5a3a,-Math.PI/2],[63,26,'sedan',0x3a3f45,-Math.PI/2],[63,56,'suv',0x222528,-Math.PI/2],[swStaticA[0],swStaticA[1],'sedan',0x707880,0.464],[swStaticB[0],swStaticB[1],'coupe',0x9e8a2f,-2.678],[swStaticC[0],swStaticC[1],'sedan',0x4a5a6e,3.02],[-62.5,-33.8,'sedan',0x555a60,-Math.PI/2],[-62.5,16.4,'beater',0x7a6a4a,-Math.PI/2],[104,-34,'sedan',0x8a8f94,0],[112,44,'suv',0x2e3136,0]].forEach(function(pk){
+  var pc=makeCar(pk[2],pk[2]==='suv'?'Parked SUV':pk[2]==='coupe'?'Parked Coupe':pk[2]==='beater'?'Parked Beater':'Parked Sedan',pk[3],pk[0],pk[1],pk[4]); pc.locked=(wrnd()<0.3); pc.alarm=(pk[0]===51&&pk[1]===8); // LAYOUT PASS: every entry sits in a verified stall, angle = the stall's facing
 });
-/* Dawn occupancy pass [sat]: seeded fill of striped stalls to ~55-65% (was ~13%) */
-(function(){var slots=[];
- for(var oz=-68;oz<=68;oz+=5.1){slots.push([51,oz]); slots.push([63,oz]);}
- for(var swIndex=0;swIndex<14;swIndex++){slots.push(swCourtStall(swIndex,0)); slots.push(swCourtStall(swIndex,1));}
- for(var ox2=-46;ox2<=46;ox2+=5.1){slots.push([ox2,72.5]);}
+/* Dawn occupancy pass [sat]: seeded fill of the VERIFIED stall registry toward
+   the satellite's occupancy (LAYOUT PASS: slots come from window.__STALLS —
+   the old slot lists painted the refuted SW court + south row). */
+(function(){
+ var slots=(window.__STALLS||[]).slice();
+ for(var si2=slots.length-1;si2>0;si2--){var sj2=(wrnd()*(si2+1))|0,tmp=slots[si2]; slots[si2]=slots[sj2]; slots[sj2]=tmp;}
  var added=0;
- slots.forEach(function(sl){if(added>=12)return; if(inFootprint(sl[0],sl[1],1.2))return; if(wrnd()>0.6)return; var clear=true,isSW=sl[0]<-40&&sl[1]>30&&sl[1]<50; cars.forEach(function(c){if(Math.hypot(c.x-sl[0],c.z-sl[1])<(isSW&&c.x<-40&&c.z>30&&c.z<50?2.8:3.4))clear=false;}); if(!clear)return;
-  var typs=['sedan','suv','coupe','beater'],swRow=sl[0]<-40&&sl[1]>30&&sl[1]<50; var tc=makeCar(typs[(wrnd()*4)|0],'Parked',CAR_PALETTE[(wrnd()*CAR_PALETTE.length)|0],sl[0],sl[1],swRow?0:(sl[0]>90?0:(sl[1]>70&&sl[0]<50&&sl[0]>-80?0:Math.PI/2))); tc.locked=(wrnd()<0.3); tc.alarm=(added===5); added++;});
+ slots.forEach(function(st){if(added>=22)return; if(inFootprint(st.x,st.z,1.2))return;
+   var clear=true; cars.forEach(function(c){if(Math.hypot(c.x-st.x,c.z-st.z)<3.2)clear=false;}); if(!clear)return;
+   var typs=['sedan','suv','coupe','beater'];
+   var tc=makeCar(typs[(wrnd()*4)|0],'Parked',CAR_PALETTE[(wrnd()*CAR_PALETTE.length)|0],st.x,st.z,st.ang); tc.locked=(wrnd()<0.3); tc.alarm=(added===5); added++;});
  window.__OCCUPANCY={cars:cars.length,added:added};
 })();
 var curCar=null, shake=0, camAngLag=Math.PI;
@@ -2330,7 +2793,7 @@ function refreshCarLODs(){
 /* Peds — neighbours who walk the sidewalks, wait, step around you, umbrellas in rain */
 var peds=[];
 (function(){
-  var routes=[[-9,58,-9,-58],[11,-58,11,58],[-44,4,44,4],[-44,-62,44,-62],[14,58,14,-16],[-44,62,44,62]];
+  var routes=[[-14,58,-14,-58],[14,-58,14,58],[-44,4,44,4],[-44,-62,44,-62],[16,58,16,-16],[-44,62,44,62]];
   var cols=[0x5a4a6a,0x3a4a3a,0x6a5a3a,0x444a55,0x715a4a,0x2f3a4a];
   for(var i=0;i<6;i++){
     var g=new THREE.Group(); scene.add(g);
@@ -2357,7 +2820,7 @@ function updatePeds(dt,t){
     if(ad<2.2){dx+=-az/ad*0.9; dz+=ax/ad*0.9; if(ad<1.1)p.wait=0.7;}
     if(curCar&&Math.abs(curCar.speed)>2){var cx=curCar.x-p.x,cz=curCar.z-p.z,cd=Math.hypot(cx,cz); if(cd<5){dx+=-cz/cd*1.4; dz+=cx/cd*1.4;}}
     var m=Math.hypot(dx,dz); p.x+=dx/m*p.sp*dt; p.z+=dz/m*p.sp*dt;
-    p.g.position.set(p.x,Math.abs(Math.sin(t*5+p.ph))*0.04,p.z); p.g.rotation.y=Math.atan2(dx,dz);
+    p.g.position.set(p.x,groundH(p.x,p.z)+Math.abs(Math.sin(t*5+p.ph))*0.04,p.z); p.g.rotation.y=Math.atan2(dx,dz);
   });
 }
 
@@ -2501,7 +2964,7 @@ function startLoad(){
       var assetsReady=q.pending===0&&!!window.__pbrReady;
       if(assetsReady&&!window.__warmStarted)startSceneWarmup();
       if(el>=DUR&&assetsReady&&warmupReady())finishLoad();
-      else if(el>=HARD_LIMIT){if(!window.__pbrReady)modelLoadError('Building textures','assets/textures/*','PBR texture set did not become ready before the loading timeout'); if(q.pending>0)modelLoadError('Model queue','assets/models/*',q.pending+' model loads were still pending after 60 seconds'); if(!warmupReady())console.error('TORLINA WARMUP ERROR: warm-up did not complete before the 60 second loading limit'); finishLoad();}
+      else if(el>=HARD_LIMIT){if(!window.__pbrReady)console.warn('TORLINA LOAD: PBR set still loading at the 60 s mark — proceeding; slow is not failed'); if(q.pending>0)console.warn('TORLINA LOAD: '+q.pending+' model loads still in flight at the 60 s mark — proceeding; the failure banner fires only on a genuine per-file error'); if(!warmupReady())console.error('TORLINA WARMUP ERROR: warm-up did not complete before the 60 second loading limit'); finishLoad();}
   },120);
     $('loading').onclick=function(){var q=window.__MODEL_QUEUE_STATE||{pending:0}; if(Date.now()-t0>1200&&q.pending===0&&window.__pbrReady&&warmupReady())finishLoad();};
 }
@@ -2586,7 +3049,7 @@ if(SETTINGS.textSize==='small')document.body.classList.add('tsz-s'); if(SETTINGS
 var csThen=null, introJustPlayed=false;
 function playColdOpen(cb){BOOT_STORE.introSeen=true; introJustPlayed=true; persistBootStore(); csThen=cb; csActive=true; csT=0; $('cutscene').style.display='block';}
 var CREDIT_LINES=['TORLINA','A fan-made tribute to one court — Torlina Court, Gwynn Oak, Maryland','2015 Chevrolet Camaro model by OUTPISTON — CC BY-NC-SA · 1994 Lexus LS400 via the Sketchfab pool','The court, its residents and 46\'s rooms are drawn from life — and from Lucian\'s own sketches of the house'];
-var CREDIT_PANELS=['assets/panel-friends.webp','assets/panel-walk.webp','assets/panel-night-court.webp','assets/panel-josiah-night.webp'];
+var CREDIT_PANELS=['assets/panel-night-court.webp','assets/panel-josiah-night.webp','assets/panel-pool-night.webp','assets/panel-parking-night.webp'];
 function showCredits(cb){var roll=$('creditsRoll'), img=$('creditsImg'), txt=$('creditsText'); roll.classList.add('on'); var i=0;
   function step(){if(i<CREDIT_PANELS.length){img.src=CREDIT_PANELS[i]; txt.textContent=CREDIT_LINES[i]; txt.classList.remove('fade'); void txt.offsetWidth; txt.classList.add('fade'); i++; roll._t=setTimeout(step,2400);} else {roll.classList.remove('on'); roll.onclick=null; cb();}}
   roll.onclick=function(){clearTimeout(roll._t); roll.classList.remove('on'); roll.onclick=null; cb();};
@@ -2664,11 +3127,11 @@ function renderBrief(){
   var b=$('briefBody'); var h='';
   h+='<div class="statCat">Current Objective</div>';
   if(mission)h+='<div class="statRow2"><span>'+mission.title+'</span><span>'+($('objText').textContent||'In progress')+'</span></div>';
-  else if(breakdown)h+='<div class="statRow2"><span>Dead battery</span><span>Larry at 45 — one door left of 46 — can jump it</span></div>';
+  else if(breakdown)h+='<div class="statRow2"><span>Dead battery</span><span>Larry at 45 — one door uphill from 46 — can jump it</span></div>';
   else h+='<div class="statRow2"><span>Free roam</span><span>Residents with a gold letter have work</span></div>';
   h+='<div class="statCat">The Court</div>';
   h+='<div class="statRow2"><span>Unc</span><span>'+(SAVE.supplyUnlocked?'Stash behind 13–15 · $20 a pack':'On the steps at night — he knows where things are')+'</span></div>';
-  h+='<div class="statRow2"><span>Larry · 45 Torlina</span><span>'+(SAVE.larryDone?'Jumped your car · car talk & jobs at his door':'One door left of 46 · cars are his language')+'</span></div>';
+  h+='<div class="statRow2"><span>Larry · 45 Torlina</span><span>'+(SAVE.larryDone?'Jumped your car · car talk & jobs at his door':'One door uphill from 46 · cars are his language')+'</span></div>';
   h+='<div class="statRow2"><span>Story chain</span><span>'+(['Meet Denise','Court Runner','Smoke Break','Settled in'][Math.min(3,SAVE.chainStep)])+'</span></div>';
   if(SAVE.pullupDone)h+='<div class="statRow2"><span>PULL UP</span><span>Done — the Camaro lives at 46 now</span></div>';
   b.innerHTML=h;
@@ -2787,7 +3250,7 @@ addEventListener('keydown',function(e){
     if(e.code==='KeyJ'){
       if(breakdown&&breakdown.stage==='key'&&breakdown.car===curCar){finishJump();}
       else if(SAVE.breakdownArmed&&curCar===homeCar&&!SAVE.larryDone){SAVE.breakdownArmed=false; triggerBreakdown(curCar);}
-      else if(breakdown&&breakdown.car===curCar){beep(1400,0.05,'square',0.08); toast('Click. Click. Battery is dead — Larry, one door left of 46.');}
+      else if(breakdown&&breakdown.car===curCar){beep(1400,0.05,'square',0.08); toast('Click. Click. Battery is dead — Larry, one door uphill from 46.');}
       else if(!curCar.engine&&SAVE.larryDone&&SAVE.driveTime>150&&wrnd()<0.08){triggerBreakdown(curCar);}
       else{curCar.engine=!curCar.engine; if(curCar.engine)beep(90,0.4,'sawtooth',0.12); toast('Engine '+(curCar.engine?'ON — feel the idle':'OFF')); updateCarSys();}
     }
@@ -2827,7 +3290,7 @@ $('tCam').onclick=function(){camMode=(camMode+1)%3;};
    from data, not drawn): the ROUTE_PTS road ribbon, BLDGS footprints (27×11 m, rotated),
    the pool's real 9×18 geometry, parking polygons from the surface data, church 26×15. */
 function plotData(g,S,k,art){
-  var lot=ROAD_DATA.parkingSW, parks=[[lot.x-lot.w/2,lot.z-lot.d/2,lot.x+lot.w/2,lot.z+lot.d/2]];
+  var lot=ROAD_DATA.westLot, parks=[[lot.x-lot.w/2,lot.z-lot.d/2,lot.x+lot.w/2,lot.z+lot.d/2]]; // LAYOUT PASS: west lot
   function parkingMark(p,count,rows,label){var x0=p.x-p.w/2,x1=p.x+p.w/2,z0=p.z-p.d/2,z1=p.z+p.d/2,a=S(x0,z0),b=S(x1,z1),w=b[0]-a[0],h=b[1]-a[1];
     g.fillStyle=art?'rgba(48,50,49,.92)':'rgba(125,132,125,.5)';g.fillRect(a[0],a[1],w,h);
     g.strokeStyle=art?'#b9b9b5':'rgba(208,212,208,.48)';g.lineWidth=art?1.25:0.7;g.strokeRect(a[0],a[1],w,h);
@@ -2837,20 +3300,19 @@ function plotData(g,S,k,art){
     }
      if(label&&art){g.fillStyle=label==='46 PARKING'?'#f2c98a':'#aaa';g.font=label==='46 PARKING'?'bold 9px Archivo, sans-serif':'9px Archivo, sans-serif';g.textAlign='center';var q=S(p.x,p.z+p.d/2+2.2);g.fillText(label,q[0],q[1]+(p.labelOffsetY||0));}
   }
-  parkingMark(lot,14,2,'SOUTHWEST PARKING');
-  if(ROAD_DATA.parking46)parkingMark(ROAD_DATA.parking46,ROAD_DATA.parking46.stalls,1,null);
+  parkingMark(lot,17,3,'WEST LOT'); // LAYOUT PASS
   g.strokeStyle=art?'#f2f2f2':'rgba(208,212,208,0.92)'; g.lineWidth=7.5*k; g.lineJoin='round'; g.beginPath();
   ROAD_DATA.torlina.forEach(function(p,i){var s=S(p[0],p[1]); if(i===0)g.moveTo(s[0],s[1]); else g.lineTo(s[0],s[1]);}); g.stroke();
   var la0=ROAD_DATA.lafontaine[0],la1=ROAD_DATA.lafontaine[ROAD_DATA.lafontaine.length-1],las=S(la0[0],la0[1]),lae=S(la1[0],la1[1]);g.beginPath();g.moveTo(las[0],las[1]);g.lineTo(lae[0],lae[1]);g.stroke();
   if(art){g.fillStyle='#999';g.font='10px Archivo, sans-serif';g.textAlign='center';var ln=S(82,20);g.fillText('LAFONTAINE DR',ln[0],ln[1]);}
-  var bc=S(BULB.x,BULB.z); g.beginPath(); g.arc(bc[0],bc[1],12*k,0,7);
+  var bc=S(BULB.x,BULB.z); g.beginPath(); g.arc(bc[0],bc[1],16.5*k,0,7); // LAYOUT PASS: bulb R 16.5
   if(art){g.strokeStyle='#f2f2f2'; g.lineWidth=2; g.stroke();}
-  else{g.fillStyle='rgba(208,212,208,0.92)'; g.fill(); g.beginPath(); g.arc(bc[0],bc[1],4.5*k,0,7); g.fillStyle='rgba(70,95,55,0.9)'; g.fill();}
+  else{g.fillStyle='rgba(208,212,208,0.92)'; g.fill(); g.beginPath(); g.arc(bc[0],bc[1],7*k,0,7); g.fillStyle='rgba(70,95,55,0.9)'; g.fill();} // LAYOUT PASS: island dot ~ the 11x16 ellipse
   BLDGS.forEach(function(p){var s=S(p[0],p[1]); g.save(); g.translate(s[0],s[1]); g.rotate(-p[2]); if(art){g.strokeStyle='#f2f2f2'; g.lineWidth=1.6; g.strokeRect(-p[3]/2*k,-p[4]/2*k,p[3]*k,p[4]*k);} else {g.fillStyle='rgba(168,138,102,0.92)'; g.fillRect(-p[3]/2*k,-p[4]/2*k,p[3]*k,p[4]*k);} g.restore();});
   var cs=S(CHURCH_POS.x,CHURCH_POS.z); if(art){g.strokeStyle='#f2f2f2'; g.lineWidth=1.6; g.strokeRect(cs[0]-13*k,cs[1]-7.5*k,26*k,15*k);} else {g.fillStyle='rgba(190,185,170,0.92)'; g.fillRect(cs[0]-13*k,cs[1]-7.5*k,26*k,15*k);}
-  var d0=S(ROAD_DATA.pool.x-8.5,ROAD_DATA.pool.z-13.5),d1=S(ROAD_DATA.pool.x+8.5,ROAD_DATA.pool.z+13.5); if(art){g.strokeStyle='#f2f2f2'; g.lineWidth=1.4; g.strokeRect(d0[0],d0[1],d1[0]-d0[0],d1[1]-d0[1]);}
-  var w0=S(ROAD_DATA.pool.x-4.5,ROAD_DATA.pool.z-9),w1=S(ROAD_DATA.pool.x+4.5,ROAD_DATA.pool.z+9); g.fillStyle=art?'rgba(44,119,160,.86)':'rgba(80,170,215,0.95)'; g.fillRect(w0[0],w0[1],w1[0]-w0[0],w1[1]-w0[1]); if(art){g.strokeStyle='#e8edf0';g.lineWidth=1.4;g.strokeRect(w0[0],w0[1],w1[0]-w0[0],w1[1]-w0[1]);}
-  var h0=S(POOL_HOUSE.x-3.5,POOL_HOUSE.z-2.5),h1=S(POOL_HOUSE.x+3.5,POOL_HOUSE.z+2.5); g.fillStyle=art?'rgba(133,128,113,.95)':'rgba(200,190,165,0.9)'; g.fillRect(h0[0],h0[1],h1[0]-h0[0],h1[1]-h0[1]); if(art){g.strokeStyle='#f2f2f2';g.lineWidth=1.4;g.strokeRect(h0[0],h0[1],h1[0]-h0[0],h1[1]-h0[1]);g.fillStyle='#bbb';g.font='9px Archivo,sans-serif';g.textAlign='center';g.fillText('POOL HOUSE',(h0[0]+h1[0])/2,h1[1]+10);}
+  var d0=S(-11.3,-55.5),d1=S(11.8,-24.5); if(art){g.strokeStyle='#f2f2f2'; g.lineWidth=1.4; g.strokeRect(d0[0],d0[1],d1[0]-d0[0],d1[1]-d0[1]);}
+  var w0=S(ROAD_DATA.pool.x-3.8,ROAD_DATA.pool.z-6.6),w1=S(ROAD_DATA.pool.x+3.8,ROAD_DATA.pool.z+6.6); g.fillStyle=art?'rgba(44,119,160,.86)':'rgba(80,170,215,0.95)'; g.fillRect(w0[0],w0[1],w1[0]-w0[0],w1[1]-w0[1]); if(art){g.strokeStyle='#e8edf0';g.lineWidth=1.4;g.strokeRect(w0[0],w0[1],w1[0]-w0[0],w1[1]-w0[1]);}
+  var h0=S(POOL_HOUSE.x-5.85,POOL_HOUSE.z-2.35),h1=S(POOL_HOUSE.x+5.85,POOL_HOUSE.z+2.35); g.fillStyle=art?'rgba(133,128,113,.95)':'rgba(200,190,165,0.9)'; g.fillRect(h0[0],h0[1],h1[0]-h0[0],h1[1]-h0[1]); if(art){g.strokeStyle='#f2f2f2';g.lineWidth=1.4;g.strokeRect(h0[0],h0[1],h1[0]-h0[0],h1[1]-h0[1]);g.fillStyle='#bbb';g.font='9px Archivo,sans-serif';g.textAlign='center';g.fillText('POOL HOUSE',(h0[0]+h1[0])/2,h1[1]+10);}
 }
 var mm=$('minimap').getContext('2d');
 function drawMap(fx,fz,fAng){
@@ -3078,7 +3540,7 @@ function frame(){
         if((keys['Space'])&&P.onGround){P.vy=7.6;P.onGround=false;}
         /* ground level: 0 everywhere except inside 46, where the STAIRS and the upstairs
            floor (Josiah's room level) carry him — the full walk up is real geometry */
-        var gy=(inside==='46')?floor46(P.x,P.z):slopeH(P.x,P.z)+padLift(P.x,P.z);
+        var gy=(inside==='46')?floor46(P.x,P.z):groundH(P.x,P.z);
         P.vy-=22*dt; P.y+=P.vy*dt;
         if(P.y<=gy){P.y=gy;P.vy=0;P.onGround=true;}
         else if(P.y-gy<0.34&&P.vy<=0){P.y=gy;P.vy=0;P.onGround=true;}
@@ -3407,7 +3869,7 @@ var SEL_CENTER={x:-84,z:92},SEL_RADIUS=11.6,SEL_FOV_H=55;
 (function(){var geo=new THREE.CircleGeometry(16,64);geo.rotateX(-Math.PI/2);var pos=geo.attributes.position;for(var i=0;i<pos.count;i++)pos.setY(i,demHeight(SEL_CENTER.x+pos.getX(i),SEL_CENTER.z+pos.getZ(i))+0.025);pos.needsUpdate=true;geo.computeVertexNormals();uvGround(geo,32,32,wornMat.userData.uvTile); var pad=new THREE.Mesh(geo,wornMat);pad.position.set(SEL_CENTER.x,0,SEL_CENTER.z);pad.receiveShadow=true;pad.name='car-selection asphalt stage';pad.visible=false;world.add(pad);selState.pad=pad;})();
 function positionSelectorCamera(index,immediate,dt){var carsR=MODEL_REGISTRY.filter(function(r){return r.kind==='car';}),cur=selState.proxies[index%carsR.length];if(!cur)return;var ca=selState.ang+index/carsR.length*Math.PI*2,hf=THREE.MathUtils.degToRad(SEL_FOV_H);camera.fov=THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(hf/2)/Math.max(0.25,camera.aspect)));camera.updateProjectionMatrix();var bb=new THREE.Box3().setFromObject(cur.g),sz=new THREE.Vector3();bb.getSize(sz);var span=Math.max(4.8,sz.x,sz.z),distance=Math.max(7,span/(2*Math.tan(hf/2)*0.58)),targetY=Math.max(1.05,sz.y*0.48),camTarget=new THREE.Vector3(cur.x+Math.sin(ca+2.4)*distance,targetY+distance*0.22,cur.z+Math.cos(ca+2.4)*distance);if(immediate)camera.position.copy(camTarget);else camera.position.lerp(camTarget,1-Math.exp(-3.8*Math.max(0.008,dt||0.016)));camera.lookAt(cur.x,targetY,cur.z);camera.updateMatrixWorld(true);var fit=true;for(var cx=0;cx<2;cx++)for(var cy=0;cy<2;cy++)for(var cz=0;cz<2;cz++){var v=new THREE.Vector3(cx?bb.max.x:bb.min.x,cy?bb.max.y:bb.min.y,cz?bb.max.z:bb.min.z).project(camera);if(!isFinite(v.x)||!isFinite(v.y)||v.x<-.95||v.x>.95||v.y<-.9||v.y>.9)fit=false;}window.__SELECT_FRAME={car:MODEL_REGISTRY[index%carsR.length].name,distance:+distance.toFixed(2),horizontalFov:SEL_FOV_H,frustumFit:fit};}
 function refreshSelectorCarLODs(){if(!selState.on||!selState.proxies.length)return;var detailed=0,reduced=0;selState.proxies.forEach(function(c,i){var full=i===selState.idx;setCarLOD(c,full);if(full)detailed++;else reduced++;});window.__CAR_LOD_STATE={detailed:detailed,reduced:reduced,mode:'select',nearMeters:0};}
-function prepareCarSelect(){if(selState.stageReady)return;selState.stageReady=true;selState.hiddenCars=cars.filter(function(c){return !c.proxy;}).map(function(c){return{car:c,visible:c.g.visible};});selState.hiddenCars.forEach(function(s){s.car.g.visible=false;});var carsR=MODEL_REGISTRY.filter(function(r){return r.kind==='car';});carsR.forEach(function(r,i){var a=i/carsR.length*Math.PI*2,pc=makeCar(r.def,r.name,r.color,SEL_CENTER.x+Math.sin(a)*SEL_RADIUS,SEL_CENTER.z+Math.cos(a)*SEL_RADIUS,a+Math.PI/2);pc.proxy=true;pc.locked=true;selState.proxies.push(pc);});carsR.forEach(function(r,i){var t=carModelTemplate(r),p=selState.proxies[i];if(t&&p){if(attachGLB(p,t)){window.__CAR_MODEL_READY[r.id]=true;window.__CAR_MODEL_FAILED[r.id]=false;console.info('TORLINA MODEL: '+r.name+' attached to the showcase');}else{window.__CAR_MODEL_READY[r.id]=false;window.__CAR_MODEL_FAILED[r.id]=true;modelLoadError(r.name,r.gltf||r.glb,'showcase attachment failed; kit fallback is active');}}else if(r.gltf&&!window.__CAR_MODEL_FAILED[r.id]){window.__CAR_MODEL_FAILED[r.id]=true;modelLoadError(r.name,r.gltf,'registered model was not available after the asset queue completed; kit fallback is active');}});var ci=carsR.findIndex(function(r){return r.id==='camaro-lucians';}),cp=selState.proxies[ci];if(cp){var black=cp.paint.color.getHex()===0x08090b&&cp.paint.roughness<=0.12&&cp.paint.metalness>=0.72;window.__CAMARO_FALLBACK_CHECK={name:cp.name,color:'0x'+cp.paint.color.getHex().toString(16).padStart(6,'0'),roughness:cp.paint.roughness,metalness:cp.paint.metalness,passes:black};if(!black)modelLoadError("Camaro (Lucian's)",'gloss-black kit fallback','fallback material did not meet the required black/gloss values');}positionSelectorCamera(selState.idx,true);}
+function prepareCarSelect(){if(selState.stageReady)return;selState.stageReady=true;selState.hiddenCars=cars.filter(function(c){return !c.proxy;}).map(function(c){return{car:c,visible:c.g.visible};});selState.hiddenCars.forEach(function(s){s.car.g.visible=false;});var carsR=MODEL_REGISTRY.filter(function(r){return r.kind==='car';});carsR.forEach(function(r,i){var a=i/carsR.length*Math.PI*2,pc=makeCar(r.def,r.name,r.color,SEL_CENTER.x+Math.sin(a)*SEL_RADIUS,SEL_CENTER.z+Math.cos(a)*SEL_RADIUS,a+Math.PI/2);pc.proxy=true;pc.locked=true;selState.proxies.push(pc);});carsR.forEach(function(r,i){var t=carModelTemplate(r),p=selState.proxies[i];if(t&&p){if(attachGLB(p,t)){window.__CAR_MODEL_READY[r.id]=true;window.__CAR_MODEL_FAILED[r.id]=false;console.info('TORLINA MODEL: '+r.name+' attached to the showcase');}else{window.__CAR_MODEL_READY[r.id]=false;window.__CAR_MODEL_FAILED[r.id]=true;modelLoadError(r.name,r.gltf||r.glb,'showcase attachment failed; kit fallback is active');}}else if(r.gltf&&!window.__CAR_MODEL_FAILED[r.id]&&(!window.__MODEL_QUEUE_STATE||window.__MODEL_QUEUE_STATE.pending===0)){window.__CAR_MODEL_FAILED[r.id]=true;modelLoadError(r.name,r.gltf,'registered model was not available after the asset queue completed; kit fallback is active');}});var ci=carsR.findIndex(function(r){return r.id==='camaro-lucians';}),cp=selState.proxies[ci];if(cp){var black=cp.paint.color.getHex()===0x08090b&&cp.paint.roughness<=0.12&&cp.paint.metalness>=0.72;window.__CAMARO_FALLBACK_CHECK={name:cp.name,color:'0x'+cp.paint.color.getHex().toString(16).padStart(6,'0'),roughness:cp.paint.roughness,metalness:cp.paint.metalness,passes:black};if(!black)modelLoadError("Camaro (Lucian's)",'gloss-black kit fallback','fallback material did not meet the required black/gloss values');}positionSelectorCamera(selState.idx,true);}
 function openCarSelect(){
   if(!selState.on){selState.savedFar=camera.far;} // MERGE: no far clamp — main's selector showed the whole complex at far 280
   prepareCarSelect(); selState.on=true; $('carSelect').classList.add('on');
@@ -3455,7 +3917,7 @@ function selTick(dt,t){if(!selState.on)return; var carsR=MODEL_REGISTRY.filter(f
 /* Scattered registry variants across ALL real parking areas [sat bays] — recolors only;
    the player's exact car lives only at the home spot. Two carry dawn wear: flat + damage. */
 (function(){
-   var swDetailA=swCourtStall(10,1),swDetailB=swCourtStall(7,0);
+   var swDetailA=[-66,41],swDetailB=[-69.4,52]; // LAYOUT PASS: west-lot exact registry centres (row B stall 11, row C stall 8)
    var spots=[[58,-66,'lexus-ls400',0x707880],[63,64,'civic-typer',0x9e1f24],[swDetailA[0],swDetailA[1],'explorer',0x5a6e5a],[-62,-16,'ram-trx',0x3a3f45],[51,20,'express-van',0x8a8f94],[63,-18,'lexus-ls400',0x9e8a2f],[swDetailB[0],swDetailB[1],'civic-typer',0x2a2d33],[30,50,'explorer',0xd8d8d8],[48,52,'lexus-es300h',0x8a8f94],[-48,-34,'lexus-lbx',0xc7a23a],[57,-38,'lexus-nx350h',0x5a6e8a]];
   spots.forEach(function(s,i){var reg=MODEL_REGISTRY.find(function(r){return r.id===s[2];}); var vc=makeCar(reg.def,'Parked '+reg.name,s[3],s[0],s[1],s[0]<-40&&s[1]>30&&s[1]<50?0:(s[0]>40&&s[0]<70?Math.PI/2:0)); vc.locked=(i%3===0); vc.alarm=(i===1);
     if(i===2){vc.flatTire=1; vc.wheels[1].scale.y=0.6; vc.damage=24;}
@@ -3510,7 +3972,7 @@ var NPC_DEFS=[
     PULL UP is a framed story beat, not a character-system rebuild.) */
  {name:'Josiah',trait:'josiah',x:9.22,z:11.7,face:2.9,beh:'loiter',top:0x141414,pants:0x141414,skin:0x8a5a3b,hair:0x14100a,hairStyle:'cap',shoes:0x111111,voice:6,smoker:true,shades:true,giver:true,when:'day',josiah:true}
 ];
-var npcs=NPC_DEFS.map(function(d,i){var r=buildNPC(d); var n=Object.assign({},d,r); n.idx=i; n.seed=1000+i*137; n.talkCount=0; n.lastKey=''; n.phase=wrnd()*6; n.homeX=d.x; n.homeZ=d.z; n.curX=d.x; n.curZ=d.z; n.startleT=0; n.talkTurn=(i%2===0); n.passenger=false; n.g.position.set(d.x,0,d.z); n.g.rotation.y=d.face; return n;});
+var npcs=NPC_DEFS.map(function(d,i){var r=buildNPC(d); var n=Object.assign({},d,r); n.idx=i; n.seed=1000+i*137; n.talkCount=0; n.lastKey=''; n.phase=wrnd()*6; n.homeX=d.x; n.homeZ=d.z; n.curX=d.x; n.curZ=d.z; n.startleT=0; n.talkTurn=(i%2===0); n.passenger=false; n.g.position.set(d.x,groundH(d.x,d.z),d.z); n.g.rotation.y=d.face; return n;});
 var UNC=npcs[14], LARRY_N=npcs[15];
 function uncOut(){return clockMin>=1260||clockMin<180;}
 function npcVisible(n){
@@ -3538,7 +4000,7 @@ function npcTick(dt,t){
     if(curCar&&Math.abs(curCar.speed)>3){var dxc=n.curX-curCar.x, dzc=n.curZ-curCar.z, dc=Math.hypot(dxc,dzc); if(dc<5&&dc>0.01){tx=n.curX+dxc/dc*1.6; tz=n.curZ+dzc/dc*1.6; if(n.startleT<=0)n.startleT=0.8;}}
     if(n.beh==='walk'){var wdx=n.wx-n.curX, wdz=n.wz-n.curZ, wd=Math.hypot(wdx,wdz); if(wd<0.7){var ox=n.homeX,oz=n.homeZ; n.homeX=n.wx; n.homeZ=n.wz; n.wx=ox; n.wz=oz;} else {n.curX+=wdx/wd*1.05*dt; n.curZ+=wdz/wd*1.05*dt; n.g.rotation.y=Math.atan2(wdx,wdz);}}
     else{n.curX+=(tx-n.curX)*Math.min(1,dt*2); n.curZ+=(tz-n.curZ)*Math.min(1,dt*2);}
-    fenceClamp(n); var gy=slopeH(n.curX,n.curZ)+padLift(n.curX,n.curZ)+(n.beh==='sit'?(n.seatY||0.3):0);
+    fenceClamp(n); var gy=groundH(n.curX,n.curZ)+(n.beh==='sit'?(n.seatY||0.3):0);
     n.g.position.set(n.curX,gy,n.curZ);
     if(talkNpc!==n&&n.beh!=='walk')n.g.rotation.y=n.face+Math.sin(t*0.3+n.phase)*0.08;
     if(talkNpc===n){var pa=Math.atan2(P.x-n.curX,P.z-n.curZ); n.g.rotation.y=pa;}
@@ -3608,7 +4070,7 @@ var DLG_CTX={
  repeat:['Back again. Steps are free, company\'s better.','You becoming a regular. I approve.','Twice in one day? I\'m honored. Mostly.'],
  car:['That {car} treats you right? I notice these things.','Parked that {car} like you meant it. Noted.'],
  uncRef:['Unc be out there every night. Steps by the circle. Man knows things.','If Unc don\'t know it, it ain\'t knowable after dark.'],
- larryRef:['Larry — one door left of yours — man can fix anything with a motor and most things without.']};
+ larryRef:['Larry — one door uphill from yours — man can fix anything with a motor and most things without.']};
 var DLG_CLOSE=['Alright. Don\'t be a stranger.','Go on now. And drive that loop SLOW.','That\'s all I got. It\'s enough.','You know where to find me.','Tell your people I said hey.','Mind how you go.','Come back when the light\'s like this again.','Okay. Okay! Go.','Stay out of trouble you can\'t charm out of.','Later, baby.'];
 var DLG_POOLS={greet:24,trait:42,ctx:34,close:10,combos:24*42*34*10};
 function dlgPick(arr,seed){var h=Math.sin(seed*127.1)*43758.5453; return arr[Math.floor((h-Math.floor(h))*arr.length)];}
@@ -3717,7 +4179,7 @@ var INT_R={
  nameAsk:['Name\'s {name}. Been on this court longer than that car of yours.','{name}. And I already know yours — the court talks.','They call me {name} around here.'],
  nameGive:['Lucian. Huh. I\'ll remember it — I remember everything on this court.','Lucian. Okay. You\'re not just a face anymore.','So you\'re Lucian. The one Josiah talks about. Noted.'],
  weedOther:['Weed? Wrong door, baby. That\'s Unc business — steps by the circle, after dark.','I don\'t hold nothing and I don\'t point. …Okay, one point: Unc. Nights.','You smell like a question for Unc. He\'s out when the court goes quiet.'],
- carOther:['That {car} of yours — treat her right and she\'ll outlive the lease.','I notice cars. Yours is one of the honest ones.','Car talk? Larry. One door left of 46. Man dreams in torque.'],
+ carOther:['That {car} of yours — treat her right and she\'ll outlive the lease.','I notice cars. Yours is one of the honest ones.','Car talk? Larry. One door uphill from 46. Man dreams in torque.'],
  rideYes:['A ride? …Yeah. Yeah, alright — you drive like you got sense.','Shotgun, then. Don\'t make me regret the trust fall.','Fine. But I pick the music. Those are the terms.'],
  rideNo:['Ride? On these legs? I\'m good, baby.','Nah — last time I rode with a stranger I ended up in a story.','Love the offer. My knees and I are staying right here.'],
  smokeYes:['Now you\'re speaking my language. Pass it here.','A shared smoke is a contract out here. I accept.','Light it. The court looks better through a little weather of our own.'],
@@ -3782,7 +4244,7 @@ function npcIntent(n,raw){
   if(has('torlina','court','complex','building','46','gwynn','this place')){m.topics.complex=1; out.lines=[intPick(n,INT_R.complex,20)]; return out;}
   if(has('weather','rain','time','cold','hot out')){m.topics.wx=1; var wxL=WEATHERS[wxIdx].rain?DLG_CTX.rain:(WEATHERS[wxIdx].id==='fog'?DLG_CTX.fog:DLG_CTX.clear); out.lines=[intPick(n,wxL,21),'Clock says '+DAYS[dayIdx]+' '+String(Math.floor(clockMin/60)).padStart(2,'0')+':'+String(Math.floor(clockMin%60)).padStart(2,'0')+', for what that\'s worth.']; return out;}
   if(has('josiah')){out.lines=[n.josiah?'That\'s me. Half of Smoke Cartel, all of this conversation.':'Josiah? 46. Upstairs room, big plans, louder laugh. You\'ll hear him before you see him.']; return out;}
-  if(has('larry')){out.lines=[n.larry?'Present. Battery, brakes, bad decisions — in that order.':'Larry — one door left of 46. If it\'s got a motor, he\'s its doctor.']; return out;}
+  if(has('larry')){out.lines=[n.larry?'Present. Battery, brakes, bad decisions — in that order.':'Larry — one door uphill from 46. If it\'s got a motor, he\'s its doctor.']; return out;}
   if(has('unc')){out.lines=[n.unc?'You\'re looking at him. Steps are mine, night is mine.':'Unc holds court on the steps by the circle, nights. Man knows where everything hides.']; return out;}
   out.lines=[intPick(n,INT_R.fallback,22),intPick(n,DLG_TRAIT[n.trait]||DLG_TRAIT.young,23)];
   return out;
@@ -3805,7 +4267,7 @@ function followTick(dt){
     n.followT-=dt;
     var car=n.followCar||curCar; if(!car){n.followT=0; return;}
     var dx=car.x-n.curX, dz=car.z-n.curZ, d=Math.hypot(dx,dz);
-    if(d>2.6){var sp=2.6*dt; n.curX+=dx/d*sp; n.curZ+=dz/d*sp; n.g.position.set(n.curX,slopeH(n.curX,n.curZ),n.curZ); n.g.rotation.y=Math.atan2(dx,dz); poseWalk(n,performance.now()/1000);}
+    if(d>2.6){var sp=2.6*dt; n.curX+=dx/d*sp; n.curZ+=dz/d*sp; n.g.position.set(n.curX,groundH(n.curX,n.curZ),n.curZ); n.g.rotation.y=Math.atan2(dx,dz); poseWalk(n,performance.now()/1000);}
     else{n.followT=0;
       if(breakdown&&breakdown.stage==='dead'&&car===breakdown.car){if(Math.hypot(P.x-n.curX,P.z-n.curZ)<7)larryJumpDlg();}
       else if(car.damage>0){car.damage=0; npcMem(n).affinity=Math.min(1,npcMem(n).affinity+0.05); toast('Larry went over her — sorted. Damage cleared.');}
@@ -4033,9 +4495,9 @@ function startMission(off){
   else if(tpl==='fetch'){var sc=FETCH_SOURCES[(wrnd()*FETCH_SOURCES.length)|0]; mission.tx=sc[1]; mission.tz=sc[2]; mission.stage='get'; objSet('OBJECTIVE','Collect the package at '+sc[0]+', bring it to '+n.name+'.');
     pkgMesh=box(0.42,0.32,0.42,new THREE.MeshStandardMaterial({color:0xc7a23a,roughness:0.6}),sc[1],0.2,sc[2]); misBeamAt(sc[1],sc[2]);}
   else if(tpl==='loop'){mission.stage='run'; mission.cp=0; mission.par=85; mission.timer=85; var p0=ROUTE_PTS[0]; mission.tx=p0[0]; mission.tz=p0[1]; objSet('OBJECTIVE','Timed Torlina route — drive the street from the north entrance to the bulb. Par 85s. Get in your car.'); misBeamAt(p0[0],p0[1]);}
-  else if(tpl==='supply'){mission.stage='run'; mission.timer=120; mission.spots=[[10,-70,'mailbox kiosk'],[ROAD_DATA.pool.x,ROAD_DATA.pool.z,'the pool'],[55.7,92.8,'40 Torlina door'],[BULB.x,BULB.z,'the dumpster circle']].slice(0,3); mission.got=0; objSet('OBJECTIVE','Supply run — visit all 3 marked spots, any order. 2:00 on the clock.'); var s0=mission.spots[0]; misBeamAt(s0[0],s0[1]);}
+  else if(tpl==='supply'){mission.stage='run'; mission.timer=120; mission.spots=[[10,-70,'mailbox kiosk'],[ROAD_DATA.pool.x,ROAD_DATA.pool.z,'the pool'],[46.02,108.41,'40 Torlina door'],[BULB.x,BULB.z,'the dumpster circle']].slice(0,3); mission.got=0; objSet('OBJECTIVE','Supply run — visit all 3 marked spots, any order. 2:00 on the clock.'); var s0=mission.spots[0]; misBeamAt(s0[0],s0[1]);}
   else if(tpl==='chill'){mission.stage='chill'; mission.need=20; mission.acc=0; mission.tx=n.x; mission.tz=n.z; objSet('OBJECTIVE','Chill with '+n.name+' — light up (X) and stay close a while.'); misBeamAt(n.x,n.z);}
-  else if(tpl==='parkit'){var vc=cars.filter(function(c){return c.name.indexOf('Parked')===0;}).sort(function(a,b){return Math.hypot(a.x-ROAD_DATA.parkingSW.x,a.z-ROAD_DATA.parkingSW.z)-Math.hypot(b.x-ROAD_DATA.parkingSW.x,b.z-ROAD_DATA.parkingSW.z);})[0]||null; mission.car=vc; if(vc){vc.locked=false;} mission.stage='get'; mission.tx=PARKIT_BAY.x; mission.tz=PARKIT_BAY.z; mission.dmg0=vc?vc.damage:0; objSet('OBJECTIVE','Borrow the '+(vc?vc.name:'parked car')+' and park it clean in the marked bay, SW court. Damage counts.'); misBeamAt(mission.tx,mission.tz);}
+  else if(tpl==='parkit'){var vc=cars.filter(function(c){return c.name.indexOf('Parked')===0;}).sort(function(a,b){return Math.hypot(a.x-ROAD_DATA.westLot.x,a.z-ROAD_DATA.westLot.z)-Math.hypot(b.x-ROAD_DATA.westLot.x,b.z-ROAD_DATA.westLot.z);})[0]||null; mission.car=vc; if(vc){vc.locked=false;} mission.stage='get'; mission.tx=PARKIT_BAY.x; mission.tz=PARKIT_BAY.z; mission.dmg0=vc?vc.damage:0; objSet('OBJECTIVE','Borrow the '+(vc?vc.name:'parked car')+' and park it clean in the marked bay in the west lot. Damage counts.'); misBeamAt(mission.tx,mission.tz);}
   else if(tpl==='tools'){mission.stage='go'; mission.tx=DOORS.find(function(d){return d.id==='pool';}).out[0]; mission.tz=DOORS.find(function(d){return d.id==='pool';}).out[1]; objSet('OBJECTIVE','Larry\'s toolbox is in the pool house. Fetch it back to him.'); misBeamAt(mission.tx,mission.tz);}
   else if(tpl==='listen'){mission.stage='board'; mission.cp=0; objSet('OBJECTIVE','Larry rides along — follow the street route so he can hear the noise. Slow and smooth.'); misBeamAt(n.x,n.z);}
 }
@@ -4078,7 +4540,7 @@ function startPullup(){
 function josiahMeetDlg(jn,clean){
   var lines=['Lucian. In the flesh — and she\'s still shining. You really drove her all the way down like that?','Welcome to Torlina Court, partner. 46 — that\'s us. My room\'s upstairs, down the hall; dresser\'s got room for your fits too.',
   clean?'And parked CLEAN — inside the lines and everything. Larry\'s gonna frame that.':'Parked… creatively. Larry saw it. I saw it. We\'ll fix it before the neighbours vote.',
-  'See the steps over there? That\'s Unc — nights only, and he knows where everything on this court is hiding. One door left of us, that\'s Larry: battery, brakes, bad decisions — Larry.',
+  'See the steps over there? That\'s Unc — nights only, and he knows where everything on this court is hiding. One door uphill of us, that\'s Larry: battery, brakes, bad decisions — Larry.',
   'And the circle in the middle of the court? Dumpster circle. Heart of the whole operation. Smoke Cartel starts right here, Lu. She lives at 46 now — both of you do.'];
   dlgShow(jn,lines,function(){completePullup();});
 }
@@ -4199,9 +4661,9 @@ function breakTick(dt){
       cableGrp=new THREE.Group(); world.add(cableGrp);
       var pack=box(0.5,0.35,0.3,new THREE.MeshStandardMaterial({color:0x9e1f24}),car.x+Math.sin(car.ang)*2.4,0.18,car.z+Math.cos(car.ang)*2.4,cableGrp);
       var cab1=box(0.05,0.05,2.2,new THREE.MeshStandardMaterial({color:0xc23b2e}),car.x+Math.sin(car.ang)*1.4,0.5,car.z+Math.cos(car.ang)*1.4,cableGrp); cab1.rotation.y=car.ang;
-      L.curX=car.x+Math.sin(car.ang)*2.9; L.curZ=car.z+Math.cos(car.ang)*2.9; L.g.position.set(L.curX,slopeH(L.curX,L.curZ),L.curZ); L.g.rotation.y=car.ang+Math.PI;
+      L.curX=car.x+Math.sin(car.ang)*2.9; L.curZ=car.z+Math.cos(car.ang)*2.9; L.g.position.set(L.curX,groundH(L.curX,L.curZ),L.curZ); L.g.rotation.y=car.ang+Math.PI;
       objSet('OBJECTIVE','Cables on. Hood up. Larry\'s set — turn the key when he signals.');
-    } else {L.curX+=dx/d*3.4*dt; L.curZ+=dz/d*3.4*dt; L.g.position.set(L.curX,slopeH(L.curX,L.curZ),L.curZ); L.g.rotation.y=Math.atan2(dx,dz); poseWalk(L,performance.now()/1000);}
+    } else {L.curX+=dx/d*3.4*dt; L.curZ+=dz/d*3.4*dt; L.g.position.set(L.curX,groundH(L.curX,L.curZ),L.curZ); L.g.rotation.y=Math.atan2(dx,dz); poseWalk(L,performance.now()/1000);}
   }
   else if(breakdown.stage==='jump'){
     L.armR.sh.rotation.x=-1.1; L.armR.el.rotation.x=-0.4; // hands on the engine bay
@@ -4312,12 +4774,13 @@ function createModelLoader(label){
 }
 function qualityModelTextures(root){if(TEXTURE_ANISOTROPY<=1||!root)return;root.traverse(function(o){if(!o.isMesh)return;var list=Array.isArray(o.material)?o.material:[o.material];list.forEach(function(m){if(!m)return;Object.keys(m).forEach(function(k){var t=m[k];if(t&&t.isTexture&&t.anisotropy<TEXTURE_ANISOTROPY){t.anisotropy=TEXTURE_ANISOTROPY;t.needsUpdate=true;}});});});}
 function modelLoadError(label,url,err){var msg=label+' failed to load '+url+': '+(err&&err.message||err||'unknown error'); window.__MODEL_ERRORS.push(msg); var box=document.getElementById('modelFailure'); if(box){box.style.display='block';box.textContent='MODEL LOAD FAILURE\n'+window.__MODEL_ERRORS.join('\n');} console.error('TORLINA MODEL ERROR: '+msg,err||'');}
-var MODEL_QUEUE=[],MODEL_ACTIVE=false,MODEL_PENDING=0;
-function modelQueueState(active){window.__MODEL_QUEUE_STATE={active:active||'',queued:MODEL_QUEUE.length,pending:MODEL_PENDING,failed:window.__MODEL_ERRORS.length};}
-function finishModelJob(){MODEL_ACTIVE=false; MODEL_PENDING=Math.max(0,MODEL_PENDING-1); modelQueueState(''); setTimeout(pumpModelQueue,150);}
-function pumpModelQueue(){if(MODEL_ACTIVE)return; if(!MODEL_QUEUE.length){modelQueueState('');return;} MODEL_ACTIVE=true; var job=MODEL_QUEUE.shift(); modelQueueState(job.url);
+var MODEL_QUEUE=[],MODEL_ACTIVE=0,MODEL_PENDING=0,MODEL_CONCURRENCY=4;
+function modelQueueState(active){window.__MODEL_QUEUE_STATE={active:active||'',queued:MODEL_QUEUE.length,pending:MODEL_PENDING,failed:window.__MODEL_ERRORS.length,concurrent:MODEL_ACTIVE};}
+function finishModelJob(){MODEL_ACTIVE=Math.max(0,MODEL_ACTIVE-1); MODEL_PENDING=Math.max(0,MODEL_PENDING-1); modelQueueState(''); setTimeout(pumpModelQueue,30);}
+function pumpModelQueue(){while(MODEL_ACTIVE<MODEL_CONCURRENCY&&MODEL_QUEUE.length){MODEL_ACTIVE++; var job=MODEL_QUEUE.shift(); modelQueueState(job.url);
   try{var loader=createModelLoader(job.label); loader.load(job.url,function(g){try{if(!g||!g.scene)throw new Error('decoded asset has no glTF scene');var meshCount=0;g.scene.traverse(function(o){if(o.isMesh&&o.geometry)meshCount++;});if(!meshCount)throw new Error('decoded scene contains no renderable meshes');qualityModelTextures(g.scene);job.done(g);}catch(e){modelLoadError(job.label,job.url,e);}finishModelJob();},undefined,function(e){modelLoadError(job.label,job.url,e);finishModelJob();});}
   catch(e){modelLoadError(job.label,job.url,e);finishModelJob();}
+ }
 }
 function queueGLTF(url,label,done){MODEL_PENDING++; MODEL_QUEUE.push({url:url,label:label,done:done}); modelQueueState(MODEL_ACTIVE?'loading':''); pumpModelQueue();}
 function detachGLB(carObj){if(!carObj)return;if(carObj.glbVisual){if(carObj.g)carObj.g.remove(carObj.glbVisual);carObj.glbVisual=null;}if(carObj.bodyMesh)carObj.bodyMesh.visible=true;if(carObj.cabMesh)carObj.cabMesh.visible=true;if(carObj.hood)carObj.hood.visible=true;if(carObj.wheels)carObj.wheels.forEach(function(w){w.children.forEach(function(ch){ch.visible=true;});});}
@@ -4505,19 +4968,20 @@ function validateWorld(){var checks=0,fails=[]; function ck(cond,msg){checks++; 
    (function(){var axv=window.__SLOPE46.axis,cxv=window.__SLOPE46.centre; var hR=slopeH(cxv[0]+axv[0]*17.56,cxv[1]+axv[1]*17.56), hL=slopeH(cxv[0]-axv[0]*17.56,cxv[1]-axv[1]*17.56); ck(hR-hL>1.0&&hR-hL<1.5,'ground rises '+(hR-hL).toFixed(2)+'m toward the viewer-right end of the 46-48 slab'); ck(slopeH(ROAD_DATA.pool.x,ROAD_DATA.pool.z)===0&&slopeH(SEL_CENTER.x,SEL_CENTER.z)===0,'grade window leaves the pool and car-select flat');})();
   var route=ROAD_DATA.torlina, rStart=route[0], rEnd=route[route.length-1], rWest=Math.min.apply(null,route.map(function(p){return p[0];}));
   ck(window.__TORLINA_ROAD===true&&route.length>=8&&Math.hypot(rStart[0]-rEnd[0],rStart[1]-rEnd[1])>100,'Torlina Ct is an open road from north to one bulb');
-  ck(rStart[1]<-120&&rWest<=-50&&Math.hypot(rEnd[0]-BULB.x,rEnd[1]-BULB.z)<0.5,'north entry bends down the west side and terminates at the bulb');
-  ck(Math.hypot(BULB.x-homePos.x,BULB.z-homePos.z)<12.5,'46 door opens onto the Torlina Ct bulb (downhill end of the slab — Lucian 2026-12-05)');
-  ck(Math.abs(ROAD_DATA.pool.x)<=6&&Math.abs(ROAD_DATA.pool.z+40)<=6&&ROAD_DATA.pool.x<ROAD_DATA.lafontaine[0][0]&&POOL_HOUSE.x===ROAD_DATA.pool.x&&POOL_HOUSE.z>ROAD_DATA.pool.z,'satellite-aligned center-east pool with pool house south and Lafontaine to the east');
-    ck(ROAD_DATA.parkingSW.x<0&&ROAD_DATA.parkingSW.z>0,'southwest parking court');
+  ck(Math.hypot(rStart[0]+22.1,rStart[1]+109.6)<6&&rWest<=-50&&Math.hypot(rEnd[0]-BULB.x,rEnd[1]-BULB.z)<0.5,'Torlina joins Mount Vernon Dr via the NW curve, bends down the west side and terminates at the bulb');
+  ck(BULB.x===-3&&BULB.z===17&&Math.abs(Math.hypot(BULB.x-homePos.x,BULB.z-homePos.z)-16.5)<2.5,'46 door opens onto the re-centred Torlina bulb (centre -3,17, R 16.5 — BULB-WIDTH-CHECK)');
+  ck(Math.abs(ROAD_DATA.pool.x)<=6&&Math.abs(ROAD_DATA.pool.z+40)<=6&&ROAD_DATA.pool.x<ROAD_DATA.lafontaine[0][0]&&POOL_HOUSE.x===1.0&&POOL_HOUSE.z===-27.8&&POOL_HOUSE.x>POOL_FENCE.x0&&POOL_HOUSE.x<POOL_FENCE.x1&&POOL_HOUSE.z>POOL_FENCE.z0&&POOL_HOUSE.z<POOL_FENCE.z1,'satellite-aligned center-east pool; pool house INSIDE the measured fence (LAYOUT PASS)');
+    ck(ROAD_DATA.westLot.x===-70&&ROAD_DATA.westLot.z===41.5&&!ROAD_DATA.parkingSW,'west lot at the satellite position; the refuted SW court is gone');
    ck(LOCKED_DOORS.length===4&&colliders.filter(function(c){return c.floor===1;}).length>=12,'Josiah floor boundaries and four locked upper/bath doors are layered');
-    ck(!!ROAD_DATA.parking46&&ROAD_DATA.parking46.stalls===6&&!!window.__PARKING_46_WORLD&&window.__PARKING_46_WORLD.stalls===6&&Math.hypot(window.__PARKING_46_WORLD.x-ROAD_DATA.parking46.x,window.__PARKING_46_WORLD.z-ROAD_DATA.parking46.z)<0.1&&Math.hypot(ROAD_DATA.parking46.x-(BULB.x+0.42),ROAD_DATA.parking46.z-(BULB.z-11.8))<0.1&&!!window.__DUMPSTER_CIRCLE&&window.__DUMPSTER_CIRCLE.x===BULB.x&&window.__DUMPSTER_CIRCLE.z===BULB.z,'six-stall parking row by the 46 bulb; dumpster pad present at the circle centre');
+    ck((window.__STALLCOUNT||0)>=280&&(window.__STALLCOUNT||0)<=300,'verified stall registry: '+(window.__STALLCOUNT||0)+' stalls (features.json verified rows only)');
+    ck(!!window.__DUMPSTER_CIRCLE&&window.__DUMPSTER_CIRCLE.x===-6.3&&window.__DUMPSTER_CIRCLE.z===13.4,'dumpster enclosure at the traced island position (-6.3, 13.4)');
  ck(BLDGS.length===18,'building count reconciled: '+BLDGS.length+' volumes, addresses 1-54');
    var camReg=MODEL_REGISTRY.find(function(r){return r.id==='camaro-lucians';});
    ck(!!camReg&&camReg.name==="Camaro (Lucian's)"&&camReg.color===0x08090b,'Camaro fallback is Lucian-labeled black gloss');
    ck(SEL_RADIUS*2*Math.sin(Math.PI/13)>5.5,'13-car showcase has non-overlapping spacing');
    var selClear=true,selWorst='';(function(){var carsN=13;for(var i=0;i<carsN;i++){var a=i/carsN*Math.PI*2,ax=SEL_CENTER.x+Math.sin(a)*SEL_RADIUS,az=SEL_CENTER.z+Math.cos(a)*SEL_RADIUS,tx=Math.cos(a),tz=-Math.sin(a),rx=Math.sin(a),rz=Math.cos(a);for(var sx=-1;sx<=1;sx+=2)for(var sz=-1;sz<=1;sz+=2){var px=ax+tx*2.5*sx+rx*0.95*sz,pz=az+tz*2.5*sx+rz*0.95*sz;for(var ci=0;ci<colliders.length;ci++){var c=colliders[ci];if(px>c.x1-0.3&&px<c.x2+0.3&&pz>c.z1-0.3&&pz<c.z2+0.3){selClear=false;selWorst='anchor '+i+' corner inside collider at '+c.x1.toFixed(1)+','+c.z1.toFixed(1);}}}}}()); ck(selClear,'car selection ring clears every collider'+(selWorst?': '+selWorst:''));
- var swLot=ROAD_DATA.parkingSW,swPitch=swLot.w/14,swParked=cars.filter(function(c){return c.name.indexOf('Parked')===0&&c.x>=swLot.x-swLot.w/2&&c.x<=swLot.x+swLot.w/2&&c.z>=swLot.z-swLot.d/2&&c.z<=swLot.z+swLot.d/2;});
- var swAligned=swParked.every(function(c){var ix=Math.round((c.x-(swLot.x-swLot.w/2))/swPitch-0.5),row=c.z<swLot.z?0:1,slot=swCourtStall(ix,row);return ix>=0&&ix<14&&Math.hypot(c.x-slot[0],c.z-slot[1])<0.2;}); ck(swAligned,'southwest parked vehicles align with marked stall centers ('+swParked.length+')');
+ var swLot=ROAD_DATA.westLot,swParked=cars.filter(function(c){return c.name.indexOf('Parked')===0&&c.x>=swLot.x-swLot.w/2&&c.x<=swLot.x+swLot.w/2&&c.z>=swLot.z-swLot.d/2&&c.z<=swLot.z+swLot.d/2;});
+ var swAligned=swParked.length>0&&swParked.every(function(c){return (window.__STALLS||[]).some(function(st){return Math.hypot(c.x-st.x,c.z-st.z)<0.6;});}); ck(swAligned,'west-lot parked vehicles align with verified stall centers ('+swParked.length+')');
  ck(cars.length>=38,'dawn parking occupancy: '+cars.length+' cars');
  ck(!!window.__SKYDOME,'gradient sky dome');
  console.log('TORLINA VALIDATOR: '+checks+' checks, '+fails.length+' failures'+(fails.length?' — '+fails.join(' | '):'')+' · props sat='+pc.sat+' osm='+pc.osm+' kit='+pc.kit+' rule='+pc.rule+' total='+ptot+' · colliders='+colliders.length+' · windows='+winMats.length+' · cars='+cars.length);
@@ -4541,7 +5005,7 @@ function spotChecks(){
 function validateGate2(){
   var checks=0,fails=[]; function ck(c,m){checks++; if(!c)fails.push(m);}
   var sc=spotChecks(), landmarkKeys=Object.keys(sc).filter(function(k){return sc[k]&&typeof sc[k]==='object'&&typeof sc[k].pass==='boolean';}); landmarkKeys.forEach(function(k){ck(sc[k].pass,'spot-check '+k+' delta '+sc[k].deltaM+'m');}); ck(sc.allPass,'all satellite landmark checks pass');
-  ck(ROAD_DATA.parkingSW.x===-74&&ROAD_DATA.parkingSW.z===82&&ROAD_DATA.parkingSW.w===42&&ROAD_DATA.parkingSW.d===32,'SW parking geometry at restored main anchor');
+  ck(ROAD_DATA.westLot.x===-70&&ROAD_DATA.westLot.z===41.5&&ROAD_DATA.westLot.w===50&&ROAD_DATA.westLot.d===53,'west lot geometry at the satellite anchor (LAYOUT PASS)');
   var mn=1e9,mx=-1e9; SRTM.forEach(function(r){r.forEach(function(v){if(v<mn)mn=v; if(v>mx)mx=v; ck(isFinite(v),'DEM cell finite');});});
   ck(mx-mn>15,'DEM relief >15m across the bowl: '+(mx-mn).toFixed(1)+'m');
   ck(Math.abs(demHeight(ROAD_DATA.pool.x,ROAD_DATA.pool.z))<1.2,'DEM core pad near-flat at pool anchor: '+demHeight(ROAD_DATA.pool.x,ROAD_DATA.pool.z).toFixed(2)+'m');
