@@ -3309,6 +3309,83 @@ addEventListener('keydown',function(e){
   if(e.code==='KeyE')interactKey();
 });
 addEventListener('keyup',function(e){keys[e.code]=false;});
+/* ================= GAMEPAD (MOVEMENT PASS) =================
+   Standard-mapping Gamepad API, polled once per frame from frame() and merged
+   with the keyboard: digital actions reuse the exact keydown paths (E/F/P),
+   analog sticks feed PAD, which the walk/drive blocks read alongside keys/joy.
+   On foot: LS move (magnitude = walk->run, L3/RT also sprint), RS camera,
+   A interact/talk (E), Y enter/exit car (F), X jump, Start pause, B back.
+   Driving: LS steer, RT throttle, LT brake/reverse, A handbrake, Y exit.
+   Pause menu: d-pad / LS move focus, A activates, B or Start resumes. */
+var PAD={active:false,moveX:0,moveY:0,mag:0,run:false,steer:0,throttle:0,brake:0,hand:false};
+var GP={prev:[],virtual:null,wasActive:false,focus:-1,lastPanel:null,stickDir:0};
+addEventListener('gamepadconnected',function(e){toast('🎮 Gamepad connected — '+(((e.gamepad&&e.gamepad.id)||'controller')+'').slice(0,44));});
+addEventListener('gamepaddisconnected',function(){toast('🎮 Gamepad disconnected');});
+window.__GAMEPAD={setVirtual:function(s){GP.virtual=s||null;},state:function(){return {active:PAD.active,mag:+PAD.mag.toFixed(2),run:PAD.run,focus:GP.focus,virtual:!!GP.virtual};}};
+function padMenuItems(){
+  var p=document.querySelector('.panel.on'); if(!p)return [];
+  return Array.prototype.filter.call(p.querySelectorAll('button, .tabs span'),function(el){return el.offsetParent!==null;});
+}
+function padFocusApply(items){
+  items.forEach(function(el,i){el.style.outline=(i===GP.focus)?'2px solid #F0C850':'';});
+  if(items[GP.focus])items[GP.focus].focus();
+}
+function pollGamepad(dt){
+  var gp=null;
+  try{ if(navigator.getGamepads){var gs=navigator.getGamepads(); for(var gi=0;gi<gs.length;gi++){if(gs[gi]&&gs[gi].connected){gp=gs[gi];break;}}}}catch(e){}
+  if(!gp&&GP.virtual)gp=GP.virtual;
+  PAD.active=!!gp;
+  if(!gp){PAD.mag=0;PAD.moveX=0;PAD.moveY=0;PAD.throttle=0;PAD.brake=0;PAD.hand=false;GP.wasActive=false;return;}
+  GP.wasActive=true;
+  function btn(i){var b=gp.buttons&&gp.buttons[i]; if(b==null)return {p:false,v:0};
+    if(typeof b==='boolean')return {p:b,v:b?1:0};
+    if(typeof b==='number')return {p:b>0.25,v:b};
+    return {p:!!b.pressed,v:(typeof b.value==='number'?b.value:(b.pressed?1:0))};}
+  function dz(v){v=+v||0; return Math.abs(v)<0.16?0:v;}
+  var ax=gp.axes||[];
+  PAD.moveX=dz(ax[0]); PAD.moveY=dz(ax[1]);
+  PAD.mag=Math.min(1,Math.hypot(PAD.moveX,PAD.moveY));
+  PAD.steer=PAD.moveX;
+  PAD.throttle=btn(7).v; PAD.brake=btn(6).v; PAD.hand=btn(0).p;
+  PAD.run=PAD.mag>0.92||btn(10).p||btn(7).p;
+  var cur=[]; for(var bi=0;bi<16;bi++)cur[bi]=btn(bi).p;
+  function pressed(i){return !!cur[i]&&!GP.prev[i];}
+  var typing=document.activeElement===$('dlgInput');
+  if(started&&!typing){
+    if(paused){
+      var panel=document.querySelector('.panel.on');
+      var pid=panel?panel.id:null;
+      if(pid!==GP.lastPanel){GP.lastPanel=pid; GP.focus=0;}
+      var items=padMenuItems();
+      var nav=0;
+      if(pressed(14)||pressed(12))nav=-1;
+      if(pressed(15)||pressed(13))nav=1;
+      var sd=PAD.moveY<-0.55?-1:(PAD.moveY>0.55?1:0);
+      if(sd!==0&&GP.stickDir===0)nav=sd;
+      GP.stickDir=sd;
+      if(nav!==0&&items.length){GP.focus=((GP.focus+nav)%items.length+items.length)%items.length; padFocusApply(items);}
+      if(pressed(0)&&items.length&&items[GP.focus]){items[GP.focus].click();}
+      if(pressed(1)||pressed(9)){paused=false; openPanel(null);}
+    } else {
+      var anyPanel=document.querySelector('.panel.on');
+      if(anyPanel){ if(pressed(1))openPanel(null); }
+      else if(pressed(9)){paused=true; openPanel('pausePanel'); drawPauseMap();}
+      else if(pressed(3)){ensureAudio(); if(curCar)exitCar(); else tryEnterCar(nearestCar());}
+      else if(pressed(0)){ensureAudio(); interactKey();}
+      else if(pressed(1)){if(dlg.open)dlgClose();}
+      else if(pressed(2)){if(!curCar&&P.onGround){P.vy=7.6;P.onGround=false;}}
+      if(!selState.on){
+        var rx=dz(ax[2]), ry=dz(ax[3]);
+        if(rx||ry){
+          if(curCar&&camMode===3){carLookYaw=Math.max(-1.25,Math.min(1.25,carLookYaw-rx*dt*2.4)); carLookPitch=Math.max(-0.5,Math.min(0.6,carLookPitch+ry*dt*1.8));}
+          else{camYaw-=rx*dt*2.8; camPitch=Math.max(0.08,Math.min(1.1,camPitch+ry*dt*1.7));}
+        }
+      }
+    }
+  }
+  GP.prev=cur;
+}
+
 /* Mouse orbit */
 var dragging=false,lx=0,ly=0;
 canvas.addEventListener('pointerdown',function(e){dragging=true;lx=e.clientX;ly=e.clientY;ensureAudio();});
@@ -3422,6 +3499,7 @@ function frame(){
   if(renderDue){renderAccumulatorMs-=TARGET_FRAME_MS;if(renderAccumulatorMs>=TARGET_FRAME_MS)renderAccumulatorMs%=TARGET_FRAME_MS;}
   try{
     var dt=Math.min(clockT.getDelta(),0.05); var t=clockT.elapsedTime;
+    pollGamepad(dt);
     if(started&&!paused&&!$('loading').classList.contains('on')){
       if(t-lastCarLodAt>0.35){lastCarLodAt=t;refreshCarLODs();}
       var W=WEATHERS[wxIdx];
@@ -3470,7 +3548,7 @@ function frame(){
       var smk=smokeMeter/100, drk=drinkMeter/100;
       canvas.style.filter='saturate('+(0.95+smk*0.3)+') contrast(1.05) brightness('+((1.0+smk*0.02)*SETTINGS.bright).toFixed(3)+') sepia('+(smk*0.18)+')'+(drinkMeter>25?' blur('+((drinkMeter-25)/75*0.9).toFixed(2)+'px)':'');
       if(deadT>0)canvas.style.filter='grayscale(1) contrast(1.03)'; // IV death drain wins over every other grade
-      camera.fov=62+Math.sin(t*0.9)*smk*2.4+drk*1.6; camera.updateProjectionMatrix();
+      camera.fov=62+Math.sin(t*0.9)*smk*2.4+drk*1.6+(P.fovKick||0); camera.updateProjectionMatrix();
       $('vignette').style.opacity=Math.max(smk>0.18?(0.25+smk*0.35)*(1+Math.sin(t*1.4)*0.12):0, drk>0.2?drk*0.55:0);
       $('vignette').style.background=drk>smk?'radial-gradient(ellipse at center,transparent 38%,rgba(30,10,50,.6) 100%)':'radial-gradient(ellipse at center,transparent 52%,rgba(40,20,60,.55) 100%)';
       var useU=OUTFITS[outfitIdx].use;
@@ -3492,14 +3570,15 @@ function frame(){
         if(keys['KeyW']||keys['ArrowUp'])throttle=1;
         if(joy.y<-0.25)throttle=1; if(joy.y>0.25)brake=1;
         if(keys['KeyS']||keys['ArrowDown'])brake=1;
-        var steerIn=0; if(keys['KeyA']||keys['ArrowLeft'])steerIn=1; if(keys['KeyD']||keys['ArrowRight'])steerIn=-1; if(Math.abs(joy.x)>0.25)steerIn=-joy.x;
-        var handbrake=keys['Space'];
+        if(PAD.active){if(PAD.throttle>0.1)throttle=Math.max(throttle,PAD.throttle); if(PAD.brake>0.1)brake=Math.max(brake,PAD.brake);}
+        var steerIn=0; if(keys['KeyA']||keys['ArrowLeft'])steerIn=1; if(keys['KeyD']||keys['ArrowRight'])steerIn=-1; if(Math.abs(joy.x)>0.25)steerIn=-joy.x; if(PAD.active&&Math.abs(PAD.steer)>0.16)steerIn=-PAD.steer;
+        var handbrake=keys['Space']||(PAD.active&&PAD.hand);
         if(c.coughT>0)c.coughT-=dt;
         if(smoking&&cabinHaze>0.65&&c.coughT<=0&&wrnd()<dt*0.3){c.coughT=1.1; beep(130,0.11,'sawtooth',0.14); setTimeout(function(){beep(110,0.13,'sawtooth',0.12);},150); toast('😮‍💨 Coughing fit — coasting, no throttle…');}
         if(c.coughT>0)throttle=0; // cough-while-driving coast
         if(c.engine&&c.fuel>0){
-          if(throttle)c.speed+=c.cfg.accel*(1-Math.abs(c.speed)/ (c.cfg.top*0.62)) *dt*(1-c.damage/160);
-          if(brake){ if(c.speed>0.6)c.speed-=13.5*dt; else c.speed=Math.max(-9,c.speed-7*dt); } // long GTA IV braking distances
+          if(throttle)c.speed+=c.cfg.accel*throttle*(1-Math.abs(c.speed)/ (c.cfg.top*0.62)) *dt*(1-c.damage/160);
+          if(brake){ if(c.speed>0.6)c.speed-=13.5*brake*dt; else c.speed=Math.max(-9,c.speed-7*brake*dt); } // long GTA IV braking distances
           c.fuel=Math.max(0,c.fuel-Math.abs(c.speed)*dt*0.012);
         }
         c.speed-=c.speed*dt*(handbrake?1.4:0.55); if(!throttle&&!brake)c.speed-=c.speed*dt*0.35;
@@ -3559,12 +3638,13 @@ function frame(){
         else if(camMode===1){camera.position.set(c.x+Math.sin(c.ang)*0.2,c.g.position.y+1.19,c.z+Math.cos(c.ang)*0.2); var lx2=c.x+Math.sin(c.ang)*20, lz2=c.z+Math.cos(c.ang)*20; camera.lookAt(lx2,c.g.position.y+1.02,lz2);}
         else{var dist=camMode===2?13:8.5; var da2=c.ang-camAngLag; while(da2>Math.PI)da2-=Math.PI*2; while(da2<-Math.PI)da2+=Math.PI*2; camAngLag+=da2*Math.min(1,dt*2.6); // lagging yaw
           var cx=c.x-Math.sin(camAngLag)*dist+Math.cos(camAngLag)*-1.3, cz=c.z-Math.cos(camAngLag)*dist-Math.sin(camAngLag)*-1.3; // offset slightly LEFT, low
-          camera.position.lerp(new THREE.Vector3(cx,c.g.position.y+2.57+(camMode===2?1.4:0),cz),0.09); if(shake>0){camera.position.x+=(wrnd()-0.5)*shake;camera.position.y+=(wrnd()-0.5)*shake;shake-=dt;} camera.lookAt(c.x+Math.sin(c.ang)*2,c.g.position.y+0.97,c.z+Math.cos(c.ang)*2);}
+          camera.position.lerp(new THREE.Vector3(cx,c.g.position.y+2.57+(camMode===2?1.4:0),cz),Math.min(1,dt*5.4)); if(shake>0){camera.position.x+=(wrnd()-0.5)*shake;camera.position.y+=(wrnd()-0.5)*shake;shake-=dt;} camera.lookAt(c.x+Math.sin(c.ang)*2,c.g.position.y+0.97,c.z+Math.cos(c.ang)*2);}
         drawMap(c.x,c.z,c.ang);
       } else {
         /* --- WALK --- */
         var run=keys['ShiftLeft']||keys['ShiftRight'];
         var spd=(run?6.4:3.4)*(P.mp?P.mp.spd:1); // Motion Type scales gait speed (blackboard-selected)
+        if(PAD.active&&PAD.mag>0.18){run=PAD.run; spd=(PAD.run?6.4:3.4*Math.max(0.3,PAD.mag))*(P.mp?P.mp.spd:1);} // gamepad: stick magnitude = pace
         if(fallT>0){fallT-=dt; P.vx*=0.75; P.vz*=0.75;}
         else if(drinkMeter>85&&wrnd()<dt*0.22){fallT=1.25; toast('You stumbled — too much.');}
         var mx=0,mz=0;
@@ -3574,9 +3654,10 @@ function frame(){
         if(keys['KeyA']||keys['ArrowLeft']){mx-=cos;mz+=sin;}
         if(keys['KeyD']||keys['ArrowRight']){mx+=cos;mz-=sin;}
         if(Math.abs(joy.x)>0.15||Math.abs(joy.y)>0.15){mx=joy.x*cos-joy.y*sin*1; mx=( -joy.y*-sin)+joy.x*cos; mz=(-joy.y*-cos)+joy.x*-sin; mx=-joy.y*sin+joy.x*cos; mz=-joy.y*cos-joy.x*sin; mx*=-1;mz*=-1;}
+        if(PAD.active&&PAD.mag>0.18){var pf=-PAD.moveY, pr2=PAD.moveX; mx=pf*-sin+pr2*cos; mz=pf*-cos+pr2*-sin;} // gamepad stick, camera-relative
         var ml=Math.hypot(mx,mz); var moving=ml>0.1;
         // GTA IV inertia: velocity builds and bleeds — several steps to stop from a sprint
-        var accel=moving?(run?14:20):(P.onGround?7:2);
+        var accel=moving?(run?10.5:14):(P.onGround?5.5:2); // MOVEMENT PASS: weightier IV-style ramp (was run 14 / walk 20 / decel 7)
         P.vx+= ((moving?mx/Math.max(ml,0.001)*spd:0)-P.vx)*Math.min(1,dt*accel*0.42);
         P.vz+= ((moving?mz/Math.max(ml,0.001)*spd:0)-P.vz)*Math.min(1,dt*accel*0.42);
         var spdNow=Math.hypot(P.vx,P.vz); moving=spdNow>0.35;
@@ -3623,6 +3704,7 @@ function frame(){
         if(smoking||drinking){var fcy=(t%4.2); var fr=fcy<1.5?Math.sin(Math.min(1,fcy/1.5)*Math.PI):0;
           armR.rotation.x=sw2*0.8+(-2.12-sw2*0.8)*fr; armRe.rotation.x=-0.2-0.5*fr; armR.rotation.z=-0.06-0.2*fr; headG.rotation.x=-0.05*fr;}
         else{armR.rotation.x=sw2*0.8; armRe.rotation.x=-0.22-Math.max(0,-sw2)*0.45; armR.rotation.z=-0.06; headG.rotation.x=0;}
+        var fkT=(run&&spdNow>4.2)?3.2:0; P.fovKick=(P.fovKick||0)+(fkT-(P.fovKick||0))*Math.min(1,dt*3); // sprint FOV ease
         var bob=moving?Math.abs(Math.sin(P.walkPhase))*0.07:Math.sin(t*1.8)*0.015;
         player.position.set(P.x,P.y+bob,P.z); player.rotation.y=P.angle;
         /* lean spring: velocity controller leans into turns + acceleration (VI patent: procedural lean) */
@@ -3660,7 +3742,7 @@ function frame(){
         headG.visible=true;
         var cdist=camMode===1?3.2:camMode===2?10:6.5;
         var cx2=P.x+Math.sin(camYaw)*cdist, cz2=P.z+Math.cos(camYaw)*cdist;
-        camera.position.lerp(new THREE.Vector3(cx2,(fallT>0?0.7:P.y+1.7+camPitch*3.4),cz2),0.12);
+        camera.position.lerp(new THREE.Vector3(cx2,(fallT>0?0.7:P.y+1.7+camPitch*3.4),cz2),Math.min(1,dt*7.2));
         camera.lookAt(P.x,P.y+1.45,P.z);
         camera.rotation.z+=Math.sin(t*1.9)*(drinkMeter/100)*0.055+Math.sin(t*0.7)*(smokeMeter/100)*0.012; // drunk camera roll / high drift
         }
