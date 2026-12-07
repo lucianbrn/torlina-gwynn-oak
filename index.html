@@ -63,8 +63,6 @@ button{min-height:40px;cursor:pointer}
 .bootStage.on{display:block}
 /* BOOT PASS — intro video stage: Lucian's portrait video, contain, never cropped */
 #introVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
-#btnVideoSkip{position:absolute;right:22px;bottom:20px;background:rgba(0,0,0,.7);color:#eee;border:1px solid #555;padding:9px 14px;font-family:var(--f-ui);font-size:13px;cursor:pointer;z-index:3}
-#btnVideoSkip:hover{border-color:#eee}
 /* BOOT PASS — menu: cover art + wordmark + GTA-manner text buttons */
 #bootMenu{background:url('assets/torlina-cover-16x9.webp') center/cover no-repeat,#080a09}
 #menuShade{position:absolute;inset:0;background:linear-gradient(0deg,rgba(8,10,9,.92) 0%,rgba(8,10,9,.08) 52%,rgba(8,10,9,.18) 100%),linear-gradient(90deg,rgba(8,10,9,.86) 0%,rgba(8,10,9,.24) 46%,rgba(8,10,9,0) 76%)}
@@ -215,7 +213,6 @@ body.tsz-l #dlgText{font-size:19px} body.tsz-l #subLine{font-size:18px} body.tsz
 <div id="boot">
   <div class="bootStage on" id="bootVideo">
     <video id="introVideo" src="assets/boot-intro.mp4" autoplay muted playsinline preload="auto"></video>
-    <button id="btnVideoSkip">Skip ▸</button>
   </div>
   <div class="bootStage" id="bootMenu">
     <div id="menuShade"></div>
@@ -3313,15 +3310,20 @@ function tryStartMusic(){if(!menuMusicWanted)return; var m=$('menuMusic'); if(!m
   if(m.readyState>=1)begin(); else m.addEventListener('loadedmetadata',begin,{once:true});}
 document.addEventListener('pointerdown',function(){var m=$('menuMusic'); if(menuMusicWanted&&m&&m.paused)tryStartMusic();});
 function fadeMenuMusic(p){var m=$('menuMusic'); if(!m)return; m.volume=menuMusicBase*(1-p); if(p>=1){m.pause(); menuMusicWanted=false;}}
-/* ---------- the intro video: first thing at boot, every boot ---------- */
-var introVideoOn=true, introUnmuted=false;
-function skipIntroVideo(){if(!introVideoOn)return; var v=$('introVideo'); afterVideo(v?Math.max(0,v.currentTime||0):40.8);}
+/* ---------- the intro video: first thing at boot, every boot — MANDATORY
+   (Lucian 2026-12-06): it plays IN FULL on every boot and cannot be clicked
+   or keyed through. There is no skip button, clicks on the stage do nothing,
+   and the keydown handler swallows keys while it plays. The flow advances
+   ONLY on the video's natural 'ended' event (the error / no-source watchdog
+   fallbacks below fire only if the file cannot play at all). The one
+   remaining shortcut is window.__BOOT.skipVideo — console-only, no in-page
+   click or key reaches it; it exists for verification drives. ---------- */
+var introVideoOn=true;
+function skipIntroVideo(){if(!introVideoOn)return; var v=$('introVideo'); afterVideo(v?Math.max(0,v.currentTime||0):40.8);} /* console-hook path only (__BOOT.skipVideo) — never bound to any player input */
 function afterVideo(off){if(!introVideoOn)return; introVideoOn=false; var v=$('introVideo'); if(v){try{v.pause();}catch(e){}} startMenuMusic(off);
   if(!SETTINGS.done){wizStep(0); bootShow('bootWizard');} else showMenu();}
 $('introVideo').addEventListener('ended',function(){afterVideo(40.8);});
 $('introVideo').addEventListener('error',function(){if(introVideoOn)afterVideo(40.8);});
-$('bootVideo').addEventListener('click',function(){var v=$('introVideo'); if(!introVideoOn||!v)return; if(v.paused){var pr=v.play(); if(pr&&pr.catch)pr.catch(function(){});} if(!introUnmuted){introUnmuted=true; v.muted=false; v.volume=1;}});
-$('btnVideoSkip').addEventListener('click',function(e){e.stopPropagation(); skipIntroVideo();});
 setTimeout(function(){var v=$('introVideo'); if(introVideoOn&&v&&v.readyState===0&&v.networkState===3)afterVideo(40.8);},30000);
 /* ---------- the menu (cover art + wordmark + text buttons; it is a doorway, not a destination) ---------- */
 var entryMode=null;
@@ -3574,7 +3576,7 @@ addEventListener('keydown',function(e){
   if(e.code==='Tab'){e.preventDefault(); return;}
   if(document.activeElement===$('dlgInput')){if(e.code==='Enter'){e.preventDefault(); sendTyped();} if(e.code==='Escape')$('dlgInput').blur(); e.stopPropagation(); return;}
   keys[e.code]=true;
-  if(introVideoOn){skipIntroVideo(); return;}
+  if(introVideoOn){return;} // mandatory intro video (Lucian 2026-12-06): keys are swallowed while it plays — no key can skip it
   if(!started)return; // boot stages are click-driven; there is no menu to keyboard through
   if(e.code==='KeyP'||e.code==='Escape'){if(started){paused=!paused; openPanel(paused?'pausePanel':null); if(paused)drawPauseMap();} return;}
   if(!started||paused)return;
