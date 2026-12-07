@@ -752,7 +752,7 @@ function corridorDrop(s){
 }
 var CORRIDOR_ANCHOR=null;
 function corridorProfileY(s){ if(CORRIDOR_ANCHOR===null)CORRIDOR_ANCHOR=demGrid(CORRIDOR_PTS[0][0],CORRIDOR_PTS[0][1]); return CORRIDOR_ANCHOR-corridorDrop(s); }
-function demHeight(x,z){
+function demBase(x,z){
   var y=demGrid(x,z);
   /* slab re-grade: Lucian's ramp inside the SLOPE46 window */
   var dx=x-SLOPE46.cx, dz=z-SLOPE46.cz;
@@ -774,8 +774,102 @@ function demHeight(x,z){
   }
   return y;
 }
+/* === HILLFIX EXPANSION 2026-12-06 — FUNCTIONAL FLATS (Lucian 18:47: "the
+   dumpster area should be flat bc theres cars there — use that logic").
+   Areas whose real use is flat are graded flat inside demHeight itself, so
+   EVERY consumer (ground mesh, buildings, scatter, cars, groundH) agrees:
+   LEVEL zones (target = demBase at the zone centre): the pool deck (fence
+   rect), dumpster corral 2 + its apron, the west parking lot. The bulb
+   turnaround is a fitted PLANE (least squares over demBase): flat for
+   turning/parking, still draining with the hill, and it meets the stepped
+   corridor's lot-level end without a cliff. Each zone blends out over its
+   margin (smoothstep) — no cliff seams, hills elsewhere untouched. The
+   east bay + west-leg bay stay graded aisles (long falls); everything
+   seated on them is corrected by surfY instead. === */
+var FLATS=[
+ {x0:-11.3,x1:11.8,z0:-55.5,z1:-24.5,cx:0,cz:-40,m:3.5,mode:'level'},
+ {x0:13.5,x1:24.5,z0:-99,z1:-89,cx:19,cz:-94,m:3.0,mode:'level'},
+ {x0:-96,x1:-44,z0:14,z1:69,cx:-70,cz:41.5,m:4.0,mode:'level'},
+ {x0:-16,x1:8,z0:2,z1:28,cx:-3,cz:17,m:3.5,mode:'plane'}
+];
+function flatTarget(F){
+  if(F.t!==undefined)return F.t;
+  if(F.mode==='level'){F.t=demBase(F.cx,F.cz); return F.t;}
+  var n=0,sx=0,sz=0,sy=0,sxx=0,szz=0,sxz=0,sxy=0,szy=0;
+  for(var gx=F.x0;gx<=F.x1;gx+=2)for(var gz=F.z0;gz<=F.z1;gz+=2){
+    var gy=demBase(gx,gz); n++; sx+=gx; sz+=gz; sy+=gy; sxx+=gx*gx; szz+=gz*gz; sxz+=gx*gz; sxy+=gx*gy; szy+=gz*gy;
+  }
+  var mx=sx/n, mz=sz/n, my=sy/n;
+  var cxx=sxx/n-mx*mx, czz=szz/n-mz*mz, cxz=sxz/n-mx*mz, cxy=sxy/n-mx*my, czy=szy/n-mz*my;
+  var det=cxx*czz-cxz*cxz, a=0, b=0;
+  if(Math.abs(det)>1e-6){a=(cxy*czz-czy*cxz)/det; b=(czy*cxx-cxy*cxz)/det;}
+  F.pl={a:a,b:b,mx:mx,mz:mz,my:my}; F.t=1; return F.t;
+}
+function demHeight(x,z){
+  var y=demBase(x,z);
+  for(var fi=0;fi<FLATS.length;fi++){
+    var F=FLATS[fi];
+    var dxo=Math.max(F.x0-x,0,x-F.x1), dzo=Math.max(F.z0-z,0,z-F.z1);
+    var d=Math.max(dxo,dzo);
+    if(d>=F.m)continue;
+    var w=1-(d/F.m); w=w*w*(3-2*w);
+    flatTarget(F);
+    var t=(F.mode==='level')?F.t:(F.pl.my+F.pl.a*(x-F.pl.mx)+F.pl.b*(z-F.pl.mz));
+    y+=(t-y)*w;
+  }
+  return y;
+}
 window.__DEM={grid:'USGS 3DEP 1m via elevation-grid.json (47x50 @5u, rel pool datum)',spot:{door46:+demGrid(9.5,6.1).toFixed(2),bulb:+demGrid(-3,17).toFixed(2),pool:+demGrid(0,-40).toFixed(2),swale:+demGrid(0,-83).toFixed(2),swBench:+demGrid(-80,84).toFixed(2)}};
 window.demHeight=demHeight; window.demGrid=demGrid;
+/* === HILLFIX EXPANSION — meshHeight + surfY: the RENDERED-surface oracle.
+   The ground mesh is a 128x128-segment plane (2.8125 u facets) with vertices
+   at demHeight; between vertices the rendered surface is the FACET, not
+   demHeight (they differ up to ~0.5 m on banks — the floating-grass
+   disease). meshHeight() reproduces the facet surface exactly (three.js
+   buildPlane triangulation (a,b,d),(b,c,d) over the same vertex grid).
+   surfY() returns the topmost authored surface at a point (dumpster pad,
+   bulb island, corral-2 pad, the conformed lot/road/deck planes, the bulb
+   disc) falling back to meshHeight. Scatter, parked cars and props seat on
+   surfY so they sit on what the player actually sees. === */
+function meshHeight(x,z){
+  if(x<-180||x>180||z<-180||z>180)return demHeight(x,z);
+  var S=2.8125, fi=(x+180)/S, fj=(180-z)/S;
+  var i=Math.min(127,Math.floor(fi)), j=Math.min(127,Math.floor(fj));
+  var u=fi-i, v=fj-j;
+  var X0=-180+i*S, ZT=180-j*S;
+  var ha=demHeight(X0,ZT), hb=demHeight(X0,ZT-S), hc=demHeight(X0+S,ZT-S), hd=demHeight(X0+S,ZT);
+  if(u+v<=1)return ha*(1-u-v)+hb*v+hd*u;
+  return hb*(1-u)+hc*(u+v-1)+hd*(1-v);
+}
+window.meshHeight=meshHeight;
+var SURF_PLANES=[
+ [-70,41.5,50,53,0.02,2],[57,-8,26,144,0.02,2],[-57,6,26,20,0.02,2],[32,-122,46,22,0.02,2],
+ [110,0,19,320,0.02,2],[17,-100,94,7.5,0.02,2],[86,94,11,48,0.02,2],[5,116,170,11,0.02,2],
+ [86,-79,64,10,0.02,2],[102,-98,10,46,0.02,2],[84,-24,6.4,216,0.02,2],[-0.05,-40.7,12.6,19.5,0.035,2]
+];
+function surfPlaneH(P,x,z){
+  var w=P[2], d=P[3], cx=P[0], cz=P[1];
+  var sx=Math.max(1,Math.round(w/P[5])), sz=Math.max(1,Math.round(d/P[5]));
+  var lx=x-cx+w/2, lz=cz+d/2-z; if(lx<0||lx>w||lz<0||lz>d)return null;
+  var cw=w/sx, cd=d/sz, i=Math.min(sx-1,Math.floor(lx/cw)), j=Math.min(sz-1,Math.floor(lz/cd));
+  var u=lx/cw-i, v=lz/cd-j;
+  var X0=cx-w/2+i*cw, ZT=cz+d/2-j*cd;
+  var ha=meshHeight(X0,ZT)+P[4], hb=meshHeight(X0,ZT-cd)+P[4], hc=meshHeight(X0+cw,ZT-cd)+P[4], hd=meshHeight(X0+cw,ZT)+P[4];
+  if(u+v<=1)return ha*(1-u-v)+hb*v+hd*u;
+  return hb*(1-u)+hc*(u+v-1)+hd*(1-v);
+}
+function surfY(x,z){
+  var edx=x-ENCLOSURE.x, edz=z-ENCLOSURE.z, ec=Math.cos(ENCLOSURE.rot), es=Math.sin(ENCLOSURE.rot);
+  var elx=edx*ec-edz*es, elz=edx*es+edz*ec;
+  if(Math.abs(elx)<ENCLOSURE.padW/2&&Math.abs(elz)<ENCLOSURE.padD/2)return padTopY();
+  var f=islandFrame(x,z);
+  if((f[0]/ISLAND.a)*(f[0]/ISLAND.a)+(f[1]/ISLAND.b)*(f[1]/ISLAND.b)<1)return islandTopY();
+  if(Math.abs(x-19)<2.4&&Math.abs(z+94)<1.9)return demHeight(19,-94)+0.14;
+  for(var i=0;i<SURF_PLANES.length;i++){var P=SURF_PLANES[i]; if(Math.abs(x-P[0])<=P[2]/2&&Math.abs(z-P[1])<=P[3]/2){var h=surfPlaneH(P,x,z); if(h!==null)return h;}}
+  if(Math.hypot(x-ROAD_DATA.bulb.x,z-ROAD_DATA.bulb.z)<16.5)return meshHeight(x,z)+0.021;
+  return meshHeight(x,z);
+}
+window.surfY=surfY;
 window.__SRTM={grid:SRTM,raw:SRTM_RAW,centreM:110,source:'SRTM 90m (USGS/NASA) via OpenTopoData, sampled 2026-12-02, 5x5 over the Woodlawn bowl'};
 /* Ground — whole site ~340m incl. backdrop (woods, arterial, church) */
 var groundGeo=new THREE.PlaneGeometry(360,360,128,128); groundGeo.rotateX(-Math.PI/2); uvGround(groundGeo,360,360,grassMat.userData.uvTile); /* LAYOUT PASS: 128x128 segments (2.8-unit vertices) resolve the swale + SW-lot bank */
@@ -793,7 +887,7 @@ window.__GROUND={drapeRemoved:true,built:'geometry+PBR',puddles:0,wet:0.35,surfa
    Torlina Ct enters from the north at Eberhart Ave / Parallel Rd, bends down the west
    edge, and terminates in one cul-de-sac bulb at 46. Lafontaine Dr stays separate to
    the east. Court paths remain sidewalks and are never included in ROAD_DATA. */
-function roadPlane(w,d,x,z,mat){var mm=mat||roadMat; var sx=Math.max(1,Math.round(w/4)),sz=Math.max(1,Math.round(d/4)); var g=new THREE.PlaneGeometry(w,d,sx,sz); g.rotateX(-Math.PI/2); var pa=g.attributes.position; for(var vi=0;vi<pa.count;vi++){pa.setY(vi,demHeight(x+pa.getX(vi),z+pa.getZ(vi))+0.02);} pa.needsUpdate=true; g.computeVertexNormals(); uvGround(g,w,d,mm.userData.uvTile); var m=new THREE.Mesh(g,mm); m.position.set(x,0,z); m.receiveShadow=true; world.add(m); return m;} /* LAYOUT PASS: segmented + DEM-conformed (was a flat plane at y=0.02 — buried/floating once the real terrain landed) */
+function roadPlane(w,d,x,z,mat){var mm=mat||roadMat; var sx=Math.max(1,Math.round(w/2)),sz=Math.max(1,Math.round(d/2)); var g=new THREE.PlaneGeometry(w,d,sx,sz); g.rotateX(-Math.PI/2); var pa=g.attributes.position; for(var vi=0;vi<pa.count;vi++){pa.setY(vi,meshHeight(x+pa.getX(vi),z+pa.getZ(vi))+0.02);} pa.needsUpdate=true; g.computeVertexNormals(); uvGround(g,w,d,mm.userData.uvTile); var m=new THREE.Mesh(g,mm); m.position.set(x,0,z); m.receiveShadow=true; world.add(m); return m;} /* LAYOUT PASS: segmented + DEM-conformed (was a flat plane at y=0.02 — buried/floating once the real terrain landed) — HILLFIX EXPANSION: segments /4 -> /2 so the plane's facets track the ground mesh (poke-through/float roughly quartered) */
 /* Satellite pixel-to-world registration. The 1024×1117 local raster is north-up and
    is draped over the 220×240 m plane calibrated to put the real pool at (0,-40). Coordinates below are
    traced from that raster; they are intentionally kept in pixel space as the source. */
@@ -825,15 +919,15 @@ var POOL_FENCE={x0:-11.3,x1:11.8,z0:-55.5,z1:-24.5};
  for(var j=0;j<=N;j++){var q=pts[j], qn=pts[Math.min(j+1,N)]; var tx=qn[0]-q[0], tz=qn[1]-q[1]; var tl=Math.hypot(tx,tz)||1; tx/=tl; tz/=tl; var nx=-tz, nz=tx;
   posA.push(q[0]+nx*W2,0.02,q[1]+nz*W2, q[0]-nx*W2,0.02,q[1]-nz*W2); uvA.push(distAcc/4.5,0, distAcc/4.5,2.56); distAcc+=tl;}
  for(var k=0;k<N;k++){var a2=k*2; idxA.push(a2,a2+1,a2+2, a2+1,a2+3,a2+2);}
- var rg=new THREE.BufferGeometry(); rg.setAttribute('position',new THREE.Float32BufferAttribute(posA,3)); rg.setAttribute('uv',new THREE.Float32BufferAttribute(uvA,2)); rg.setIndex(idxA); (function(){var rp=rg.attributes.position; for(var rpi=0;rpi<rp.count;rpi++)rp.setY(rpi,0.02+demHeight(rp.getX(rpi),rp.getZ(rpi))); rp.needsUpdate=true;})(); /* LAYOUT PASS: ribbon rides the DEM */ rg.computeVertexNormals();
+ var rg=new THREE.BufferGeometry(); rg.setAttribute('position',new THREE.Float32BufferAttribute(posA,3)); rg.setAttribute('uv',new THREE.Float32BufferAttribute(uvA,2)); rg.setIndex(idxA); (function(){var rp=rg.attributes.position; for(var rpi=0;rpi<rp.count;rpi++)rp.setY(rpi,0.02+meshHeight(rp.getX(rpi),rp.getZ(rpi))); rp.needsUpdate=true;})(); /* LAYOUT PASS: ribbon rides the DEM */ rg.computeVertexNormals();
  var ribbon=new THREE.Mesh(rg,roadMat); ribbon.receiveShadow=true; world.add(ribbon);})();
 roadPlane(6.4,216,ROAD_DATA.lafontaine[0][0],-24); // separate east-side Lafontaine Dr — measured width 6.2-6.6 (was 10)
 /* The six marked spaces by 46 are one real row beside the Torlina turnaround,
    shared by the world, circular radar, and pause map. */
 /* LAYOUT PASS: the parking46 strip is DELETED — satellite shows lawn + sidewalk there; 46's front parking is the bulb arc (stall system below). */
 var bulb=(function(){var R=16.5,SECT=64,RINGS=8,bpos=[],buv=[],bidx=[]; // LAYOUT PASS: disc R 16.5 at the re-centred bulb (measured O 33u)
-  bpos.push(BULB.x,demHeight(BULB.x,BULB.z)+0.021,BULB.z); buv.push(0.5,0.5);
-  for(var ri=1;ri<=RINGS;ri++){var rr=R*ri/RINGS; for(var si=0;si<SECT;si++){var an=si/SECT*Math.PI*2, vx=BULB.x+Math.cos(an)*rr, vz=BULB.z+Math.sin(an)*rr; bpos.push(vx,demHeight(vx,vz)+0.021,vz); buv.push(0.5+Math.cos(an)*rr/4,0.5+Math.sin(an)*rr/4);}}
+  bpos.push(BULB.x,meshHeight(BULB.x,BULB.z)+0.021,BULB.z); buv.push(0.5,0.5);
+  for(var ri=1;ri<=RINGS;ri++){var rr=R*ri/RINGS; for(var si=0;si<SECT;si++){var an=si/SECT*Math.PI*2, vx=BULB.x+Math.cos(an)*rr, vz=BULB.z+Math.sin(an)*rr; bpos.push(vx,meshHeight(vx,vz)+0.021,vz); buv.push(0.5+Math.cos(an)*rr/4,0.5+Math.sin(an)*rr/4);}}
   for(var sj=0;sj<SECT;sj++)bidx.push(0,1+(sj+1)%SECT,1+sj);
   for(var rj=0;rj<RINGS-1;rj++){var a0=1+rj*SECT,b0=1+(rj+1)*SECT; for(var sk=0;sk<SECT;sk++){var sk2=(sk+1)%SECT; bidx.push(a0+sk,b0+sk2,b0+sk, a0+sk,a0+sk2,b0+sk2);}}
   var bg=new THREE.BufferGeometry(); bg.setAttribute('position',new THREE.Float32BufferAttribute(bpos,3)); bg.setAttribute('uv',new THREE.Float32BufferAttribute(buv,2)); bg.setIndex(bidx); bg.computeVertexNormals();
@@ -858,7 +952,8 @@ window.__DUMPSTER_CIRCLE={x:ENCLOSURE.x,z:ENCLOSURE.z,model:'low_poly__dumpsters
  /* 3 dumpsters on the pad, north end of the island (LAYOUT-PACK S3.1 offsets + jitter) */
  var dm=new THREE.MeshStandardMaterial({color:0x2e4a2e,roughness:0.55,metalness:0}); var dm2=new THREE.MeshStandardMaterial({color:0x3a3f45,roughness:0.55,metalness:0});
  var lidMat=new THREE.MeshStandardMaterial({color:0x1e301e,roughness:0.55,metalness:0});
- [[-1.9,-1.0,0.3],[0.2,-1.3,-0.2],[1.9,-0.7,0.9]].forEach(function(d,i){var w=toWorld(d[0],d[1]); box(2.2,1.5,1.3,i===1?dm2:dm,w[0],padTop+0.75,w[1]).rotation.y=ENCLOSURE.rot+d[2]; box(2.3,0.12,1.4,lidMat,w[0],padTop+1.55,w[1]).rotation.y=ENCLOSURE.rot+d[2]; addCollider(w[0],w[1],2.4,1.6);});
+ window.__KIT_DUMP_PAD=[];
+ [[-1.9,-1.0,0.3],[0.2,-1.3,-0.2],[1.9,-0.7,0.9]].forEach(function(d,i){var w=toWorld(d[0],d[1]); var kb=box(2.2,1.5,1.3,i===1?dm2:dm,w[0],padTop+0.75,w[1]); kb.rotation.y=ENCLOSURE.rot+d[2]; var kl=box(2.3,0.12,1.4,lidMat,w[0],padTop+1.55,w[1]); kl.rotation.y=ENCLOSURE.rot+d[2]; window.__KIT_DUMP_PAD.push(kb,kl); addCollider(w[0],w[1],2.4,1.6);});
  /* ~10 ft weathered wooden fence RECTANGLE 7.3x5.9 (Lucian ground truth + LP S3.1):
     individual vertical boards merged into one mesh, greyed rain-dark wood, posts and
     two inner rails. The opening (no boards, no colliders) is on the side AWAY from
@@ -918,15 +1013,15 @@ window.__CHURCH=CHURCH_POS;
 [[-92,-100],[-104,-84],[-80,-112],[96,-104]].forEach(function(hp2){box(9,5,8,new THREE.MeshStandardMaterial({color:0xb8ab96,roughness:0.9}),hp2[0],demHeight(hp2[0],hp2[1])+2.5,hp2[1]);});
 [[88,-102],[102,-92],[82,-114],[108,-108]].forEach(function(hp3){var hy3=demHeight(hp3[0],hp3[1]); box(9,5,8,new THREE.MeshStandardMaterial({color:0xa89a84,roughness:0.9}),hp3[0],hy3+2.5,hp3[1]); var hr=box(10,3,9,shingleMat,hp3[0],hy3+6.2,hp3[1]); uvScaleBoxGeo(hr.geometry,10,3,9,shingleMat.userData.uvTile);});
 /* Sidewalks connect the entry and courtyard buildings; these paths are not drivable roads. */
-function walk(w,d,x,z){var sx=Math.max(1,Math.round(w/3)),sz=Math.max(1,Math.round(d/3)); var g=new THREE.PlaneGeometry(w,d,sx,sz); g.rotateX(-Math.PI/2); var pa=g.attributes.position; for(var vi=0;vi<pa.count;vi++){pa.setY(vi,demHeight(x+pa.getX(vi),z+pa.getZ(vi))+0.035);} pa.needsUpdate=true; g.computeVertexNormals(); uvGround(g,w,d,concMat.userData.uvTile); var m=new THREE.Mesh(g,concMat); m.position.set(x,0,z); m.receiveShadow=true; world.add(m);} /* LAYOUT PASS: segmented + DEM-conformed */
+function walk(w,d,x,z){var sx=Math.max(1,Math.round(w/2)),sz=Math.max(1,Math.round(d/2)); var g=new THREE.PlaneGeometry(w,d,sx,sz); g.rotateX(-Math.PI/2); var pa=g.attributes.position; for(var vi=0;vi<pa.count;vi++){pa.setY(vi,meshHeight(x+pa.getX(vi),z+pa.getZ(vi))+0.035);} pa.needsUpdate=true; g.computeVertexNormals(); uvGround(g,w,d,concMat.userData.uvTile); var m=new THREE.Mesh(g,concMat); m.position.set(x,0,z); m.receiveShadow=true; world.add(m);} /* LAYOUT PASS: segmented + DEM-conformed — HILLFIX EXPANSION: segments /3 -> /2 (facet tracking) */
 // Removed the old rectangular court loop sidewalks; the open route uses the road ribbon above.
 walk(12.6,19.5,-0.05,-40.7); // pool deck — LAYOUT PASS: measured concrete apron component 12.6x19.5 (was 17x27)
 /* Road markings: centre dashes on entry + legs, arterial lane lines */
 var dashMat=new THREE.MeshBasicMaterial({color:0xd8c86a});
-for(var az=-150;az<152;az+=7){[104.5,110,115.5].forEach(function(ax){var d3=new THREE.Mesh(new THREE.PlaneGeometry(0.3,3.4),new THREE.MeshBasicMaterial({color:0xcccccc}));d3.rotation.x=-Math.PI/2;d3.position.set(ax,0.04,az);world.add(d3);});}
+for(var az=-150;az<152;az+=7){[104.5,110,115.5].forEach(function(ax){var d3=new THREE.Mesh(new THREE.PlaneGeometry(0.3,3.4),new THREE.MeshBasicMaterial({color:0xcccccc}));d3.rotation.x=-Math.PI/2;d3.position.set(ax,Math.min(surfY(ax,az-1.7),surfY(ax,az+1.7))+0.045,az);world.add(d3);});} /* HILLFIX EXPANSION: dashes were flat y=0.04 across a +15..-19 m hillside (floated up to 20 m / buried) — now seated at the lower end height so they never float */
 /* North end of entry: street barrier (the blank sign slab that stood here was removed 2026-12-05 per Lucian — invented signage) */
 var barrierMat=new THREE.MeshStandardMaterial({color:0xd86a1e,roughness:0.6});
-for(var bx=-6;bx<=6;bx+=3){box(2.4,1,0.6,barrierMat,bx,0.5,-134);}
+for(var bx=-6;bx<=6;bx+=3){box(2.4,1,0.6,barrierMat,bx,surfY(bx,-134)+0.5,-134);} /* HILLFIX EXPANSION: was fixed y=0.5 — floated ~1 m on the north hill */
 /* Streetlights */
 var streetLights=[], lampMatOn=new THREE.MeshBasicMaterial({color:0xffd9a0});
 /* NIGHT PASS registries: porch lights at every main entrance + warm glow
@@ -939,8 +1034,8 @@ function doorGlowSprite(parent,lx,y,z,sx,sy){var s=new THREE.Sprite(DOOR_GLOW_MA
 var lampGeo=new THREE.SphereGeometry(0.28,10,10);
 var poleMat=new THREE.MeshStandardMaterial({color:0x222528,roughness:0.5,metalness:0.7});
 [[-8,-128],[8,-112],[-10,-88],[-25,-61],[-44,-38],[-57,-16],[-49,12],[-38,22],[-10,23],[14,10],[74,-106],[94,-74],[94,-30],[94,18],[94,64],[-65,80]].forEach(function(p){
-  var lgy=demHeight(p[0],p[1]); box(0.22,5.6,0.22,poleMat,p[0],2.8+lgy,p[1]); var lamp=new THREE.Mesh(lampGeo,lampMatOn.clone()); lamp.position.set(p[0],5.7+lgy,p[1]); lamp.userData.noStaticBatch=true; world.add(lamp);
-  var pl=new THREE.PointLight(0xffc37a,0,streetLights.length%3===0?16:0.01); pl.visible=false; pl.position.set(p[0],5.5+lgy,p[1]); world.add(pl); streetLights.push({lamp:lamp,light:pl,pooled:streetLights.length%3===0});
+  var lgy=demHeight(p[0],p[1]); var pole=box(0.22,5.6,0.22,poleMat,p[0],2.8+lgy,p[1]); var lamp=new THREE.Mesh(lampGeo,lampMatOn.clone()); lamp.position.set(p[0],5.7+lgy,p[1]); lamp.userData.noStaticBatch=true; world.add(lamp);
+  var pl=new THREE.PointLight(0xffc37a,0,streetLights.length%3===0?16:0.01); pl.visible=false; pl.position.set(p[0],5.5+lgy,p[1]); world.add(pl); streetLights.push({lamp:lamp,light:pl,pole:pole,pooled:streetLights.length%3===0});
 });
 streetLights.forEach(function(sl){var gs=new THREE.Sprite(LAMP_GLOW_MAT); gs.position.copy(sl.lamp.position); gs.scale.set(2.6,2.6,1); world.add(gs);});
 /* HAMLET WEST — 18 buildings, 1-54 Torlina Ct, units A-F per building.
@@ -1019,6 +1114,31 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
   if(isHome)gbox(L+3.2,1.5,W+3.2,concPBR,0,-0.68,0).castShadow=false;
   else gbox(L+3.2,0.5,W+3.2,concPBR,0,-0.15,0).castShadow=false;
   gbox(L+0.16,4.4,W+0.16,foundMat,0,-1.65,0); // LAYOUT PASS: skirt reaches -3.85 — the DEM drops up to 3.14 from centre to a corner (signed corner census, drive 2)
+  /* HILLFIX PASS 2026-12-06 (Lucian 18:15: Josiah's building "literally
+     floating", porches "a flat surface" while the hill declines): STEPPED
+     FOUNDATIONS. The skirt above underlies only the building rect — the apron
+     rim (1.52 m wider on every side), the front stoops and the rear patio
+     pads had nothing under them where the DEM falls away. Now the apron
+     footprint is sliced along local X into <=4 m sections and each section
+     gets a foundMat block from the apron underside down to 0.40 m BELOW the
+     lowest terrain sampled under that section, so the foundation reads as
+     steps descending the hill and meets the ground along the building's
+     whole length. Stoops and patio pads get matching piers (added at their
+     gbox calls below). The building stays level; nothing above the pad line
+     changes; no colliders added (door entry is proximity-based). */
+  var hfCY=demHeight(x,z), hfC=Math.cos(rotY), hfS=Math.sin(rotY);
+  function hfTerr(lx,lz){return demHeight(x+hfC*lx+hfS*lz, z-hfS*lx+hfC*lz)-hfCY;}
+  function hfBlock(x0,x1,z0,z1,topY){
+    var tMin=1e9;
+    for(var hx2=x0;;hx2+=0.8){for(var hz2=z0;;hz2+=0.8){var ht=hfTerr(Math.min(hx2,x1),Math.min(hz2,z1)); if(ht<tMin)tMin=ht; if(hz2>=z1)break;} if(hx2>=x1)break;}
+    var bot=tMin-0.40;
+    if(bot>=topY-0.05)return;
+    var bm=gbox(x1-x0, topY-bot, z1-z0, foundMat, (x0+x1)/2, (topY+bot)/2, (z0+z1)/2);
+    bm.castShadow=false;
+  }
+  var hfApBot=(isHome?-1.43:-0.40), hfHalfL=(L+3.2)/2, hfHalfW=(W+3.2)/2;
+  var hfNS=Math.max(1,Math.ceil((L+3.2)/4.0));
+  for(var hsi=0;hsi<hfNS;hsi++){hfBlock(-hfHalfL+(L+3.2)*hsi/hfNS, -hfHalfL+(L+3.2)*(hsi+1)/hfNS, -hfHalfW, hfHalfW, hfApBot+0.06);}
   // ground floor: brick
   gbox(L,3.5,W,brick,0,2.2,0);
   // cream eave fascia (thin band in the reference photo)
@@ -1113,6 +1233,7 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
     gbox(isMain?3.3:2.7,0.13,1.95,trimMat,lx,3.48,W/2+0.95);
     if(isMain){gbox(0.1,3.0,0.1,trimMat,lx-1.55,1.97,W/2+1.8); gbox(0.1,3.0,0.1,trimMat,lx+1.55,1.97,W/2+1.8);}
     gbox(isMain?3.4:2.7,0.3,2.7,concPBR,lx,0.32,W/2+1.3);
+    hfBlock(lx-(isMain?1.7:1.35), lx+(isMain?1.7:1.35), W/2-0.05, W/2+2.65, 0.20); // HILLFIX: pier under the stoop — it cantilevers past the apron edge over falling ground
     if(isMain){
       /* the ONLY address marking at the real complex: a thin black house
          number up next to the top of the door (Lucian 2026-12-05 22:20) */
@@ -1131,6 +1252,7 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
     // top deck at the dormer door — light weathered wood throughout
     var bw=3.4; ENTS.forEach(function(e3){if(e3!==lx)bw=Math.min(bw,Math.abs(e3-lx)*0.94);}); bw=Math.min(bw,2*(L/2-0.3-Math.abs(lx))); bw=Math.max(1.8,bw);
     gbox(3.2,0.14,1.8,concPBR,lx,0.1,-W/2-0.9);
+    hfBlock(lx-1.6, lx+1.6, -W/2-1.8, -W/2, 0.06); // HILLFIX: pier under the rear patio pad
     var sd=new THREE.Mesh(new THREE.PlaneGeometry(1.7,2.1),vestGlassMat); sd.rotation.y=Math.PI; sd.position.set(lx,1.6,-W/2-0.06); sd.userData.noStaticBatch=true; g.add(sd);
     gbox(bw,1.75,0.05,woodlightV,lx,1.02,-W/2-1.82);
     gbox(0.05,1.75,1.8,woodlightV,lx-(bw/2-0.02),1.02,-W/2-0.92); gbox(0.05,1.75,1.8,woodlightV,lx+(bw/2-0.02),1.02,-W/2-0.92);
@@ -1267,7 +1389,7 @@ buildWindowBatches();
    var ax=cx+fx*t0+px*hw,az=cz+fz*t0+pz*hw,bx=cx+fx*t0-px*hw,bz=cz+fz*t0-pz*hw;
    var ex=cx+fx*t1-px*hw,ez=cz+fz*t1-pz*hw,dx2=cx+fx*t1+px*hw,dz2=cz+fz*t1+pz*hw;
    var base=pos.length/3;
-   pos.push(ax,demHeight(ax,az)+0.045,az, bx,demHeight(bx,bz)+0.045,bz, ex,demHeight(ex,ez)+0.045,ez, dx2,demHeight(dx2,dz2)+0.045,dz2);
+   pos.push(ax,meshHeight(ax,az)+0.045,az, bx,meshHeight(bx,bz)+0.045,bz, ex,meshHeight(ex,ez)+0.045,ez, dx2,meshHeight(dx2,dz2)+0.045,dz2);
    for(var cq=0;cq<4;cq++)colA.push(wear,wear,wear);
    idx.push(base,base+2,base+1, base,base+3,base+2);}
  window.__STALLS.forEach(function(st,si){var px=-st.fz,pz=st.fx;
@@ -1312,7 +1434,7 @@ function asphaltAt(x,z){
 }
 window.__asphaltAt=asphaltAt;
 /* Leasing office — courtyard north-west, facing the north leg */
-var office=box(14,4.2,8,new THREE.MeshStandardMaterial({color:0xd8d2c2,roughness:0.8}),-24,2.1,-57); addCollider(-24,-57,14,8);
+var office=box(14,4.2,8,new THREE.MeshStandardMaterial({color:0xd8d2c2,roughness:0.8}),-24,surfY(-24,-57)+2.1,-57); addCollider(-24,-57,14,8); /* HILLFIX EXPANSION: was fixed y=2.1 (flat-era) — floated 1.06 m */
 /* removed 2026-12-05 per Lucian: invented signage — no such sign exists at the real complex */
 /* Pool — center-east courtyard; both pool and pool house are independently pinned to the raster. */
 var pool=new THREE.Mesh(new THREE.PlaneGeometry(7.6,13.2),new THREE.MeshStandardMaterial({color:0x2e8fb8,roughness:0.15,metalness:0})); // GRAPHICS PACK SS3: pool water metalness 0.3 -> 0 pool.rotation.x=-Math.PI/2; pool.position.set(ROAD_DATA.pool.x,demHeight(ROAD_DATA.pool.x,ROAD_DATA.pool.z)+0.06,ROAD_DATA.pool.z); world.add(pool); // LAYOUT PASS: water 7.6x13.2 (measured 10.2x17.7 m) on the DEM (pool is the grid datum, ~0)
@@ -1380,29 +1502,29 @@ window.__PROPCOUNT={sat:0,osm:0,kit:0,rule:0};
     var stopGeo=new THREE.BoxGeometry(1.7,0.14,0.16); var stops=[];
     (window.__STALLS||[]).forEach(function(st){stops.push([st.x+st.fx*1.55,st.z+st.fz*1.55,st.ang]);}); // LAYOUT PASS: one stop per VERIFIED stall, at its head
     var im=new THREE.InstancedMesh(stopGeo,stopMat,stops.length); var dm=new THREE.Object3D();
-    stops.forEach(function(st,i){dm.position.set(st[0],demHeight(st[0],st[1])+0.09,st[1]); dm.rotation.set(0,st[2],0); dm.updateMatrix(); im.setMatrixAt(i,dm.matrix);});
+    stops.forEach(function(st,i){dm.position.set(st[0],surfY(st[0],st[1])+0.09,st[1]); dm.rotation.set(0,st[2],0); dm.updateMatrix(); im.setMatrixAt(i,dm.matrix);});
     im.receiveShadow=true; world.add(im); tally('rule',stops.length);
     // [rule] instanced grass tufts + courtyard shrubs detail (600 tufts, seeded)
     var tuftGeo=new THREE.ConeGeometry(0.09,0.34,5); var tuftMat=new THREE.MeshStandardMaterial({color:0x4e6a30,roughness:1});
     var tm=new THREE.InstancedMesh(tuftGeo,tuftMat,350); var td=new THREE.Object3D(); var ts=1234;
     function trnd(){ts=(ts*16807)%2147483647; return ts/2147483647;}
-    for(var ti=0;ti<350;ti++){var tx2=(trnd()-0.5)*210, tz2=(trnd()-0.5)*230; if(Math.abs(tx2+52)<8||Math.abs(tx2-57)<10||Math.abs(tz2+72)<8||Math.abs(tz2-72)<8){tx2+=14;} if(asphaltAt(tx2,tz2)){ti--;continue;} td.position.set(tx2,demHeight(tx2,tz2)+0.17,tz2); td.rotation.set((trnd()-0.5)*0.3,trnd()*3,(trnd()-0.5)*0.3); var sc3=0.7+trnd()*0.9; td.scale.set(sc3,sc3,sc3); td.updateMatrix(); tm.setMatrixAt(ti,td.matrix);}
+    for(var ti=0;ti<350;ti++){var tx2=(trnd()-0.5)*210, tz2=(trnd()-0.5)*230; if(Math.abs(tx2+52)<8||Math.abs(tx2-57)<10||Math.abs(tz2+72)<8||Math.abs(tz2-72)<8){tx2+=14;} if(asphaltAt(tx2,tz2)){ti--;continue;} td.position.set(tx2,surfY(tx2,tz2)+0.17,tz2); td.rotation.set((trnd()-0.5)*0.3,trnd()*3,(trnd()-0.5)*0.3); var sc3=0.7+trnd()*0.9; td.scale.set(sc3,sc3,sc3); td.updateMatrix(); tm.setMatrixAt(ti,td.matrix);}
     world.add(tm); tally('rule',350);
   }catch(e){ /* instancing unavailable: props above still ship */ }
   // [sat] courtyard dressing: benches, picnic tables, bike rack, trash cans, pool loungers + umbrellas
   var benchMat=new THREE.MeshStandardMaterial({color:0x5e4630,roughness:0.9});
   window.__KIT_BENCH=[];
   [[-14,-20],[14,-58],[-30,16],[30,44],[6,20],[-6,-8]].filter(function(p){return !inFootprint(p[0],p[1],1.0);}).filter(function(p){return !inFootprint(p[0],p[1],1.0);}).forEach(function(bp){var bb1=box(1.9,0.09,0.5,benchMat,bp[0],0.48,bp[1]); var bb2=box(1.9,0.09,0.14,benchMat,bp[0],0.85,bp[1]-0.28); var bb3=box(0.12,0.48,0.45,poleMat,bp[0]-0.8,0.24,bp[1]); var bb4=box(0.12,0.48,0.45,poleMat,bp[0]+0.8,0.24,bp[1]); window.__KIT_BENCH.push(bb1,bb2,bb3,bb4); tally('sat',4);});
-  [[-18,30],[18,-18]].forEach(function(tp){box(1.8,0.08,0.9,benchMat,tp[0],0.72,tp[1]); box(0.14,0.72,0.8,poleMat,tp[0]-0.7,0.36,tp[1]); box(0.14,0.72,0.8,poleMat,tp[0]+0.7,0.36,tp[1]); box(1.8,0.07,0.32,benchMat,tp[0],0.42,tp[1]-0.75); box(1.8,0.07,0.32,benchMat,tp[0],0.42,tp[1]+0.75); tally('sat',5);});
-  for(var br2=0;br2<5;br2++){var hoop=new THREE.Mesh(new THREE.TorusGeometry(0.42,0.035,6,14,Math.PI),poleMat); hoop.position.set(-20+br2*0.85,0.42,-60); world.add(hoop); tally('sat',1);}
-  [[-10,-30],[10,-50],[-36,-4],[36,28],[0,58],[-58,-58]].forEach(function(tc){var can=new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.3,0.85,10),new THREE.MeshStandardMaterial({color:0x2e4034,roughness:0.6,metalness:0.4})); can.position.set(tc[0],0.43,tc[1]); can.castShadow=true; world.add(can); tally('sat',1);});
-  for(var lg=0;lg<6;lg++){var lz2=-50+lg*3.6; [-6.8,6.8].forEach(function(lx2){box(0.62,0.12,1.7,new THREE.MeshStandardMaterial({color:0xe4e0d2,roughness:0.6}),lx2,0.32,lz2); box(0.62,0.5,0.12,new THREE.MeshStandardMaterial({color:0xe4e0d2,roughness:0.6}),lx2,0.5,lz2-0.85); tally('sat',2);});}
-  [[-6.8,-44],[6.8,-34]].forEach(function(ub){var um2=new THREE.Mesh(new THREE.ConeGeometry(1.5,0.45,8),new THREE.MeshStandardMaterial({color:0x2e6e8e,roughness:0.7})); um2.position.set(ub[0],2.05,ub[1]); um2.castShadow=true; world.add(um2); box(0.06,2,0.06,poleMat,ub[0],1,ub[1]); tally('sat',2);});
+  [[-18,30],[18,-18]].forEach(function(tp){var tb=surfY(tp[0],tp[1]); box(1.8,0.08,0.9,benchMat,tp[0],tb+0.72,tp[1]); box(0.14,0.72,0.8,poleMat,tp[0]-0.7,tb+0.36,tp[1]); box(0.14,0.72,0.8,poleMat,tp[0]+0.7,tb+0.36,tp[1]); box(1.8,0.07,0.32,benchMat,tp[0],tb+0.42,tp[1]-0.75); box(1.8,0.07,0.32,benchMat,tp[0],tb+0.42,tp[1]+0.75); tally('sat',5);}); /* HILLFIX EXPANSION: picnic tables were fixed y~0 — buried up to 6.2 m; now terrain-seated */
+  for(var br2=0;br2<5;br2++){var hoop=new THREE.Mesh(new THREE.TorusGeometry(0.42,0.035,6,14,Math.PI),poleMat); hoop.position.set(-20+br2*0.85,surfY(-20+br2*0.85,-60)+0.42,-60); world.add(hoop); tally('sat',1);} /* HILLFIX EXPANSION: bike hoops were fixed y=0.42 — floated 1.6 m */
+  [[-10,-30],[10,-50],[-36,-4],[36,28],[0,58],[-58,-58]].forEach(function(tc){var can=new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.3,0.85,10),new THREE.MeshStandardMaterial({color:0x2e4034,roughness:0.6,metalness:0.4})); can.position.set(tc[0],surfY(tc[0],tc[1])+0.43,tc[1]); can.castShadow=true; world.add(can); tally('sat',1);}); /* HILLFIX EXPANSION: trash cans were fixed y=0.43 — buried up to 4.6 m */
+  for(var lg=0;lg<6;lg++){var lz2=-50+lg*3.6; [-6.8,6.8].forEach(function(lx2){var lb=surfY(lx2,lz2); box(0.62,0.12,1.7,new THREE.MeshStandardMaterial({color:0xe4e0d2,roughness:0.6}),lx2,lb+0.07,lz2); box(0.62,0.5,0.12,new THREE.MeshStandardMaterial({color:0xe4e0d2,roughness:0.6}),lx2,lb+0.31,lz2-0.85); tally('sat',2);});} /* HILLFIX EXPANSION: pool loungers were fixed y~0.3 with no legs — floated up to 0.78 m; now deck-seated, seat dropped to the deck */
+  [[-6.8,-44],[6.8,-34]].forEach(function(ub){var ub2=surfY(ub[0],ub[1]); var um2=new THREE.Mesh(new THREE.ConeGeometry(1.5,0.45,8),new THREE.MeshStandardMaterial({color:0x2e6e8e,roughness:0.7})); um2.position.set(ub[0],ub2+2.05,ub[1]); um2.castShadow=true; world.add(um2); box(0.06,2,0.06,poleMat,ub[0],ub2+1,ub[1]); tally('sat',2);}); /* HILLFIX EXPANSION: umbrellas terrain-seated with the loungers */
   // [osm] arterial guardrail + bus-stop sign + fire-lane kerb paint on the access streets
-  for(var gr2=-120;gr2<130;gr2+=3.2){box(0.08,0.55,3.1,new THREE.MeshStandardMaterial({color:0xa8adb0,roughness:0.35,metalness:0.8}),99,0.75,gr2); tally('osm',1);}
+  for(var gr2=-120;gr2<130;gr2+=3.2){box(0.08,0.55,3.1,new THREE.MeshStandardMaterial({color:0xa8adb0,roughness:0.35,metalness:0.8}),99,surfY(99,gr2)+0.75,gr2); tally('osm',1);} /* HILLFIX EXPANSION: guardrail was fixed y=0.75 — floated up to 18 m / buried along the arterial hillside; now steps with the terrain */
   /* removed 2026-12-05 per Lucian: invented signage — no such sign exists at the real complex */
   var flMat=new THREE.MeshBasicMaterial({color:0xc23b2e});
-  for(var fl=-64;fl<66;fl+=4){var flm=new THREE.Mesh(new THREE.PlaneGeometry(2.6,0.28),flMat); flm.rotation.x=-Math.PI/2; flm.position.set(fl,0.045,-65.6); world.add(flm); tally('osm',1);}
+  for(var fl=-64;fl<66;fl+=4){var flm=new THREE.Mesh(new THREE.PlaneGeometry(2.6,0.28),flMat); flm.rotation.x=-Math.PI/2; flm.position.set(fl,Math.min(surfY(fl-1.3,-65.6),surfY(fl+1.3,-65.6))+0.045,-65.6); world.add(flm); tally('osm',1);} /* HILLFIX EXPANSION: fire-lane paint was flat y=0.045 — floated up to 7.9 m at the east end; now seated per segment */
 })();
 /* Front parking band test (Lucian 2026-12-05 22:16): rows of parking +
    cars run along the FRONT of every building by the sidewalks — nothing
@@ -1443,7 +1565,7 @@ function vegGrassRing(x,z){
   if(Math.abs(elx)<ENCLOSURE.padW/2+0.3&&Math.abs(elz)<ENCLOSURE.padD/2+0.3)return false;
   return true;
 }
-function vegGroundY(x,z){return groundH(x,z);}
+function vegGroundY(x,z){return padLift(x,z)>0?groundH(x,z):surfY(x,z);} /* HILLFIX EXPANSION: blades seat on the RENDERED facet (meshHeight), not demHeight — the island/pad keep groundH (their authored tops) */
 /* === LAYOUT PASS 2026-12-06 — NORTH SIDE + WALKS + STEPPED CORRIDOR + CURBS + LOTS
    Everything here is built to the measured packs (LAYOUT-PACK S3, SATELLITE-
    INVENTORY): Mount Vernon Dr + the internal E-W road + north row setting, the
@@ -1461,7 +1583,7 @@ window.__NORTH_ROAD=[[-28,-100],[62,-100]];
     var tile=(mat.userData&&mat.userData.uvTile)?mat.userData.uvTile.w:3;
     for(var i=0;i<=n;i++){var t=i/n, cx=p0[0]+dx*t, cz=p0[1]+dz*t;
       var ax=cx+px*hw, az=cz+pz*hw, bx=cx-px*hw, bz=cz-pz*hw;
-      pos.push(ax,demHeight(ax,az)+yOff,az, bx,demHeight(bx,bz)+yOff,bz);
+      pos.push(ax,meshHeight(ax,az)+yOff,az, bx,meshHeight(bx,bz)+yOff,bz);
       uvA.push(0,t*L/tile, 1,t*L/tile);
       if(i<n){var b0=i*2; idx.push(b0,b0+2,b0+1, b0+1,b0+2,b0+3);}
     }
@@ -1498,7 +1620,7 @@ window.__NORTH_ROAD=[[-28,-100],[62,-100]];
     for(var z=-70;z<=0;z+=4)rows.push(z);
     rows.forEach(function(z,i){
       var wx=traceX(z)+1.5, ex=-57.8;
-      pos.push(wx,demHeight(wx,z)+0.02,z, ex,demHeight(ex,z)+0.02,z);
+      pos.push(wx,meshHeight(wx,z)+0.02,z, ex,meshHeight(ex,z)+0.02,z);
       uvA.push(0,z/tile, 1,z/tile);
       if(i<rows.length-1){var b0=i*2; idx.push(b0,b0+2,b0+1, b0+1,b0+2,b0+3);}
     });
@@ -1511,8 +1633,8 @@ window.__NORTH_ROAD=[[-28,-100],[62,-100]];
   /* east bay teardrop island (SE end) with its evergreen */
   (function(){
     var iy=demHeight(63.5,61);
-    var isl=new THREE.Mesh(new THREE.CylinderGeometry(1,1.08,0.9,20),grassMat);
-    isl.scale.set(2.6,1,4.2); isl.position.set(63.5,iy+0.45-0.35,61); isl.receiveShadow=true; world.add(isl);
+    var isl=new THREE.Mesh(new THREE.CylinderGeometry(1,1.08,2.4,20),grassMat);
+    isl.scale.set(2.6,1,4.2); isl.position.set(63.5,iy+0.55-1.2,61); isl.receiveShadow=true; world.add(isl); /* HILLFIX EXPANSION: skirt deepened (0.9 -> 2.4, same top) so the rim can't hang over the falling east ground */
     var trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.13,1.1,6),new THREE.MeshStandardMaterial({color:0x4a3826,roughness:1}));
     trunk.position.set(63.5,iy+0.65,61); world.add(trunk);
     var cone=new THREE.Mesh(new THREE.ConeGeometry(1.15,3.1,8),shrubMat2);
@@ -1524,7 +1646,7 @@ window.__NORTH_ROAD=[[-28,-100],[62,-100]];
     var n=16, im=new THREE.InstancedMesh(new THREE.ConeGeometry(0.55,1.0,7),shrubMat,n), dm=new THREE.Object3D();
     var sd=9182; function srnd(){sd=(Math.imul(sd,1664525)+1013904223)>>>0; return sd/4294967296;}
     for(var i=0;i<n;i++){var t=(i+0.5)/n, x=-84.5+31*t+(srnd()-0.5)*1.2, z=55-16*t+(srnd()-0.5)*1.2;
-      dm.position.set(x,demHeight(x,z)+0.42,z); dm.rotation.set((srnd()-0.5)*0.15,srnd()*3,(srnd()-0.5)*0.15);
+      dm.position.set(x,meshHeight(x,z)+0.47,z); dm.rotation.set((srnd()-0.5)*0.15,srnd()*3,(srnd()-0.5)*0.15);
       var sc=0.8+srnd()*0.7; dm.scale.set(sc,sc*(0.85+srnd()*0.4),sc); dm.updateMatrix(); im.setMatrixAt(i,dm.matrix);}
     im.castShadow=true; world.add(im);
   })();
@@ -2278,7 +2400,7 @@ var VEG_SPOTS_NEW=[[-8,34,'maple',11],[36,-47,'oak',13],[-30,-44,'pine',12],[44,
     var m4=new THREE.Matrix4().makeRotationY(-ang).setPosition((x0+x1)/2,0,(z0+z1)/2);
     g.applyMatrix4(m4);
     var pos=g.getAttribute('position');
-    for(var i=0;i<pos.count;i++)pos.setY(i,demHeight(pos.getX(i),pos.getZ(i))+0.05);
+    for(var i=0;i<pos.count;i++)pos.setY(i,meshHeight(pos.getX(i),pos.getZ(i))+0.05);
     g.computeVertexNormals();
     var mesh=new THREE.Mesh(g,woodsFloorMat); mesh.userData.noStaticBatch=true; mesh.receiveShadow=true; world.add(mesh);
   }
@@ -2367,7 +2489,7 @@ function inForest(x,z){
     var g=new THREE.PlaneGeometry(x1-x0,z1-z0,Math.round((x1-x0)/8),Math.round((z1-z0)/8)); g.rotateX(-Math.PI/2);
     g.translate((x0+x1)/2,0,(z0+z1)/2);
     var pos=g.getAttribute('position');
-    for(var i=0;i<pos.count;i++)pos.setY(i,demHeight(pos.getX(i),pos.getZ(i))+0.05);
+    for(var i=0;i<pos.count;i++)pos.setY(i,meshHeight(pos.getX(i),pos.getZ(i))+0.05);
     g.computeVertexNormals();
     var mesh=new THREE.Mesh(g,woodsFloorMat); mesh.userData.noStaticBatch=true; mesh.receiveShadow=true; world.add(mesh);
   }
@@ -2398,7 +2520,7 @@ var VEG_MUD=[];
     var s=VEG_MUD[m];
     var g=new THREE.PlaneGeometry(s[2]*2,s[2]*2,5,5); g.rotateX(-Math.PI/2); g.rotateY(m*1.7);
     var pos=g.getAttribute('position'),flex=new Float32Array(pos.count);
-    for(var vi=0;vi<pos.count;vi++){var wx=s[0]+pos.getX(vi),wz=s[1]+pos.getZ(vi); pos.setY(vi,demHeight(wx,wz)+0.028);}
+    for(var vi=0;vi<pos.count;vi++){var wx=s[0]+pos.getX(vi),wz=s[1]+pos.getZ(vi); pos.setY(vi,meshHeight(wx,wz)+0.028);}
     g.setAttribute('aFlex',new THREE.BufferAttribute(flex,1));
     g.computeVertexNormals();
     var ng=g.index?g.toNonIndexed():g; ng.clearGroups(); ng.translate(s[0],0,s[1]);
@@ -2500,7 +2622,7 @@ window.__vegLateInit=function(){
     var w=3.2+((i*29)%10)*0.14,d=2.2+((i*17)%10)*0.1;
     var pg=new THREE.PlaneGeometry(w,d,6,4); pg.rotateX(-Math.PI/2); pg.rotateY(i*0.7);
     var pp=pg.attributes.position;
-    for(var pi=0;pi<pp.count;pi++){var wx=cx+pp.getX(pi),wz=cz+pp.getZ(pi); pp.setY(pi,demHeight(wx,wz)+0.035);}
+    for(var pi=0;pi<pp.count;pi++){var wx=cx+pp.getX(pi),wz=cz+pp.getZ(pi); pp.setY(pi,meshHeight(wx,wz)+0.035);}
     pp.needsUpdate=true; pg.computeVertexNormals();
     var pu=new THREE.Mesh(pg,window.__PUDDLE_MAT); pu.position.set(cx,0,cz); pu.renderOrder=2; pu.visible=false; pu.userData.noStaticBatch=true;
     world.add(pu);
@@ -2526,7 +2648,7 @@ window.__vegLateInit=function(){
   g.computeVertexNormals();
   var uv=g.getAttribute('uv');
   for(var ui=0;ui<uv.count;ui++)uv.setXY(ui,(pos.getX(ui)+R1)/2,(pos.getZ(ui)+R1)/2);
-  var m=new THREE.Mesh(g,grassMat); m.receiveShadow=true; m.userData.noStaticBatch=true; world.add(m);
+  var m=new THREE.Mesh(g,grassMat); m.receiveShadow=true; m.userData.noStaticBatch=true; /* HILLFIX EXPANSION: NOT added to the world — this ring's mesh was never positioned (it rendered at the world ORIGIN with the bulb's heights: a floating grass annulus ~3 m over the lawn at (0,0)). The measured island + its planted blade ring (vegGrassRing) supersede it. */
   VEG.grassRing=1;
 })();
 window.__setSeason=function(s){
@@ -2563,7 +2685,7 @@ var misBeam=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,16,10,1,true),ne
  window.__PUDDLE_MAT=pudMat; window.__PUDDLES=[];
  [[6.4,7.6,4.6,3.0,-0.59],[10.5,23.0,4.2,3.0,0.3],[7.0,2.0,3.6,2.2,0],[-88,94,5.5,3.8,0.2],[-58,68,4.5,3.0,-0.3],[-50,24,4.0,2.6,0.8],[56,-18,4.5,3.0,0],[7.5,-29.5,3.5,2.4,0.2],[3,-98,4.5,3.0,0.1],[-20,74.5,4.0,2.8,0]].forEach(function(pd){
    var pg=new THREE.PlaneGeometry(pd[2],pd[3],6,4); pg.rotateX(-Math.PI/2); pg.rotateY(pd[4]);
-   var pp=pg.attributes.position; for(var pi=0;pi<pp.count;pi++){var wx=pd[0]+pp.getX(pi),wz=pd[1]+pp.getZ(pi); pp.setY(pi,demHeight(wx,wz)+0.035);} pp.needsUpdate=true; pg.computeVertexNormals();
+   var pp=pg.attributes.position; for(var pi=0;pi<pp.count;pi++){var wx=pd[0]+pp.getX(pi),wz=pd[1]+pp.getZ(pi); pp.setY(pi,meshHeight(wx,wz)+0.035);} pp.needsUpdate=true; pg.computeVertexNormals();
    var pu=new THREE.Mesh(pg,pudMat); pu.position.set(pd[0],0,pd[1]); pu.renderOrder=2; pu.visible=false; pu.userData.noStaticBatch=true; world.add(pu);
    window.__PUDDLES.push({mesh:pu,base:0.9+wrnd()*0.25,x:pd[0],z:pd[1]});});
 })();
@@ -2644,7 +2766,7 @@ function groundTick(dt,cm,W){
   desire(8,-26,4,-40);
   var otex=new THREE.CanvasTexture(ocv); if(THREE.SRGBColorSpace!==undefined)otex.colorSpace=THREE.SRGBColorSpace; otex.anisotropy=TEXTURE_ANISOTROPY;
   var ogeo=new THREE.PlaneGeometry(220,240,88,96); ogeo.rotateX(-Math.PI/2);
-  var op=ogeo.attributes.position; for(i=0;i<op.count;i++)op.setY(i,demHeight(SATELLITE_CENTER.x+op.getX(i),SATELLITE_CENTER.z+op.getZ(i))+0.03); op.needsUpdate=true; ogeo.computeVertexNormals();
+  var op=ogeo.attributes.position; for(i=0;i<op.count;i++)op.setY(i,meshHeight(SATELLITE_CENTER.x+op.getX(i),SATELLITE_CENTER.z+op.getZ(i))+0.03); op.needsUpdate=true; ogeo.computeVertexNormals();
   var omat=new THREE.MeshStandardMaterial({map:otex,transparent:true,roughness:0.96,metalness:0,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   var om=new THREE.Mesh(ogeo,omat); om.position.set(SATELLITE_CENTER.x,0,SATELLITE_CENTER.z); om.receiveShadow=true; om.renderOrder=1; om.userData.noStaticBatch=true; om.name='built-ground wear overlay (procedural, layout-driven)'; world.add(om);
   if(window.__GROUND){window.__GROUND.puddles=window.__PUDDLES?window.__PUDDLES.length:0; window.__GROUND.overlay=true;}
@@ -2878,7 +3000,7 @@ function updateCarLODInstances(){
   });group.body.instanceMatrix.needsUpdate=true;group.cab.instanceMatrix.needsUpdate=true;group.wheels.instanceMatrix.needsUpdate=true;});
 }
 function makeCar(type,name,color,x,z,ang){
-  var g=new THREE.Group(); g.position.set(x,demHeight(x,z),z); g.rotation.y=ang; scene.add(g);
+  var g=new THREE.Group(); g.position.set(x,surfY(x,z)-0.02,z); g.rotation.y=ang; scene.add(g); /* HILLFIX EXPANSION: parked cars seat on the rendered surface (surfY), not raw demHeight */
   var cfg=CAR_DEFS[type];
   var isLucianCamaro=name==="Camaro (Lucian's)";
   var paint=new THREE.MeshStandardMaterial({color:color,roughness:isLucianCamaro?0.12:(type==='beater'?0.8:0.3),metalness:isLucianCamaro?0.72:0.6});
@@ -3179,7 +3301,7 @@ function applySavedCarVisuals(){
     personalCar=lc; lc.personal=true; lc.locked=false; window.__APPLIED_CAR_ID=SAVE.carId;
     if(homeCar!==lc&&(Math.abs(homeCar.x-LINEUP_BAY.x)>0.6||Math.abs(homeCar.z-LINEUP_BAY.z)>0.6))moveHomeCarAside();
     lc.x=LINEUP_BAY.x; lc.z=LINEUP_BAY.z; lc.ang=1.87; lc.speed=0;
-    lc.g.position.set(LINEUP_BAY.x,demHeight(LINEUP_BAY.x,LINEUP_BAY.z),LINEUP_BAY.z); lc.g.rotation.y=1.87;
+    lc.g.position.set(LINEUP_BAY.x,surfY(LINEUP_BAY.x,LINEUP_BAY.z)-0.02,LINEUP_BAY.z); lc.g.rotation.y=1.87;
     return;
   }
   skinHomeCar(r); personalCar=homeCar;
@@ -5749,26 +5871,27 @@ FLEET_DEFS.forEach(function(def){
 });
 loadGLB('assets/models/dumpsters/dumpsters.glb',function(scene){
   var pos=[[-44,-62],[48,-62],[-62,4],[68,8],[-16,28],[38,50],[-50,80],[72,80],[-6,-64],[60,-64]];
-  pos.forEach(function(p,i){ var w=fitW(scene.clone(true),3.6); w.position.set(p[0],0,p[1]); w.rotation.y=i*1.7; world.add(w); });
-  var cw=fitW(scene.clone(true),4.6); cw.position.set(BULB.x,0.18,BULB.z); world.add(cw); // the dumpster circle in front of 46
+  pos.forEach(function(p,i){ var w=fitW(scene.clone(true),3.6); w.position.set(p[0],surfY(p[0],p[1]),p[1]); w.rotation.y=i*1.7; world.add(w); }); /* HILLFIX EXPANSION: was y=0 — floated up to 16.2 m / buried 6.5 m */
+  var cw=fitW(scene.clone(true),4.6); cw.position.set(ENCLOSURE.x,padTopY(),ENCLOSURE.z); cw.rotation.y=ENCLOSURE.rot; world.add(cw); /* HILLFIX EXPANSION: the circle set was at (BULB.x, 0.18, BULB.z) — 5.17 m UNDER the island; it belongs on the enclosure pad, replacing the kit boxes */
   hideKit(window.__KIT_DUMP);
+  hideKit(window.__KIT_DUMP_PAD);
   console.log('TORLINA MODEL: real dumpsters at 10 pads + the circle');
 });
 loadGLB('assets/models/lamp/lamp.glb',function(scene){
-  streetLights.forEach(function(sl,i){ var w=fitH(scene.clone(true),5.7); w.position.set(sl.lamp.position.x,0,sl.lamp.position.z); world.add(w); sl.lamp.visible=false; });
+  streetLights.forEach(function(sl,i){ var w=fitH(scene.clone(true),5.7); w.position.set(sl.lamp.position.x,surfY(sl.lamp.position.x,sl.lamp.position.z),sl.lamp.position.z); world.add(w); sl.lamp.visible=false; if(sl.pole)sl.pole.visible=false; }); /* HILLFIX EXPANSION: was y=0 — floated up to 13.1 m / buried 10+ m; kit pole now hidden so the GLB post doesn't double it */
   console.log('TORLINA MODEL: real street lamps on all 16 posts');
 });
 loadGLB('assets/models/ac/ac.glb',function(scene){
-  (window.__KIT_AC||[]).forEach(function(a){ var w=fitW(scene.clone(true),0.95); w.position.set(a.x,0,a.z); w.rotation.y=a.rot; world.add(w); a.m.visible=false; });
+  (window.__KIT_AC||[]).forEach(function(a){ var w=fitW(scene.clone(true),0.95); w.position.set(a.x,surfY(a.x,a.z),a.z); w.rotation.y=a.rot; world.add(w); a.m.visible=false; }); /* HILLFIX EXPANSION: was y=0 */
   console.log('TORLINA MODEL: real AC condensers behind every building');
 });
 loadGLB('assets/models/hydrant/hydrant.glb',function(scene){
-  [[-44,-64],[44,-64],[-44,64],[44,64],[8,-78],[-58,78],[64,-70]].forEach(function(p){ var w=fitH(scene.clone(true),0.78); w.position.set(p[0],0,p[1]); world.add(w); });
+  [[-44,-64],[44,-64],[-44,64],[44,64],[8,-78],[-58,78],[64,-70]].forEach(function(p){ var w=fitH(scene.clone(true),0.78); w.position.set(p[0],surfY(p[0],p[1]),p[1]); world.add(w); }); /* HILLFIX EXPANSION: was y=0 — floated up to 11.7 m / buried 7.6 m */
   hideKit(window.__KIT_HYD);
   console.log('TORLINA MODEL: real hydrants at the loop corners');
 });
 loadGLB('assets/models/bench/bench.glb',function(scene){
-  [[-14,-20],[14,-58],[-30,16],[30,44],[6,20],[-6,-8]].forEach(function(p,i){ var w=fitW(scene.clone(true),1.9); w.position.set(p[0],0,p[1]); w.rotation.y=i*0.9; world.add(w); });
+  [[-14,-20],[14,-58],[-30,16],[30,44],[6,20],[-6,-8]].forEach(function(p,i){ var w=fitW(scene.clone(true),1.9); w.position.set(p[0],surfY(p[0],p[1]),p[1]); w.rotation.y=i*0.9; world.add(w); }); /* HILLFIX EXPANSION: was y=0 — buried up to 6.6 m */
   hideKit(window.__KIT_BENCH);
   console.log('TORLINA MODEL: real park benches in the courtyard');
 });
@@ -5780,7 +5903,7 @@ loadGLB('assets/models/lilac/lilac.glb',function(scene){
     var w;
     if(i<2&&!SOFTWARE_GL){ var g2=new THREE.Group(); g2.add(kids[0].clone(true)); g2.add(kids[1].clone(true)); w=fitH(g2,1.15); }
     else { var src=kids[11+(i%3)]; if(!src)return; w=fitH(src.clone(true),1.05); }
-    w.position.set(p[0],0,p[1]); w.rotation.y=i*1.93; world.add(w);
+    w.position.set(p[0],surfY(p[0],p[1]),p[1]); w.rotation.y=i*1.93; world.add(w); /* HILLFIX EXPANSION: was y=0 — buried up to 5.8 m / floating on the south slopes */
   });
   window.__LILACS=anchors.length;
   console.log('TORLINA MODEL: lilac bushes placed at '+anchors.length+' landscape anchors');
@@ -6791,7 +6914,7 @@ var POLISH={gutter:{active:false,x:0,z:0,op:0},wall:{n:0,front:0},lamps:{lit:0},
   var lampStreaks=[];
   (typeof streetLights!=='undefined'?streetLights:[]).forEach(function(sl,i){
     var m=new THREE.Mesh(flatStreakGeo(1.15,7),new THREE.MeshBasicMaterial({color:0xffc37a,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));
-    m.position.set(sl.lamp.position.x,demHeight(sl.lamp.position.x,sl.lamp.position.z)+0.07,sl.lamp.position.z);
+    m.position.set(sl.lamp.position.x,surfY(sl.lamp.position.x,sl.lamp.position.z)+0.07,sl.lamp.position.z);
     m.scale.z=0.8+((i*37)%10)*0.035; m.visible=false; m.renderOrder=2;
     world.add(m); lampStreaks.push({m:m,x:sl.lamp.position.x,z:sl.lamp.position.z,op:0,hot:false});
   });
