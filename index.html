@@ -2353,6 +2353,15 @@ var VEG_SPOTS_NEW=[[-8,34,'maple',11],[36,-47,'oak',13],[-30,-44,'pine',12],[44,
   plantList(VEG_SPOTS_NEW,false);
   plantList(VEG_SPOTS_SAT,true);
 })();
+/* WIDEN (R-LINEFIX-1): the oak at (-43,21) carries the generic 1.1x1.1 tree
+   collider (half 0.55), but its measured visible trunk radius is 0.473
+   (branch-mesh vertices below 3.2m, widen-pass/probe-tree.py). Trim its
+   collider to the honest trunk footprint 0.95x0.95 — colliders match what
+   the player sees (ramfix precedent). No other tree is touched. */
+window.__WIDEN_TRIM=0;
+for(var wti=0;wti<colliders.length;wti++){var wc=colliders[wti];
+  if(Math.abs((wc.x1+wc.x2)/2+43)<0.01&&Math.abs((wc.z1+wc.z2)/2-21)<0.01&&Math.abs((wc.x2-wc.x1)-1.1)<0.01){
+    wc.x1=-43.475; wc.x2=-42.525; wc.z1=20.525; wc.z2=21.475; window.__WIDEN_TRIM++; break;}}
 /* ---- WORLD EDGE (audit #13): staggered woods rows on a dark woods floor.
    Merged into two draw calls (bark / pine foliage) + underbrush + floors.
    Outside every gameplay/collision area — no colliders out here. ---- */
@@ -5569,30 +5578,37 @@ function gpsBuildGraph(){
      The route now swings west of 25-27's south-west corner to the Torlina
      centreline's south sweep and follows the road east into the bulb. Sampled
      clearance: >=2.97u from every building collider, 11.66u from the (-32,40) tree. */
-  var swing=nid(-40.5,17); edge(apron,swing);
+  var swing=nid(-40.5,16);
+  var w1=nid(-41,26), w2=nid(-38,20);
+  edge(apron,w1); edge(w1,w2); edge(w2,swing);
   var tS=null,tSd=1e9; ROAD_DATA.torlina.forEach(function(p){var dS=Math.hypot(p[0]+39.3,p[1]-6); if(dS<tSd){tSd=dS; tS=p;}});
   edge(swing,nid(tS[0],tS[1]));
   /* LINEFIX D-11/D-12 (playtest round 3): the trace chain's south leg
-     (-19.98,7.69)->(-1.07,8.34) passes 0.72u from the dumpster-enclosure
+     (-19.98,7.69)->(-1.07,8.34) passed 0.72u from the dumpster-enclosure
      fence's SW corner colliders and its continuation into the bulb node
-     (-3,17) runs THROUGH the enclosure's east fence row (bulb node itself
-     sits 0.02u from fence collider #9) — a car following the yellow line
-     wedges ~22.3u short of the bay. The route now leaves the trace at
-     (-19.98,7.69), runs the open corridor south of the enclosure
-     (S1 -11,4.2 -> S2 5.5,10.5 — the line the round-3 Ram proved), and
-     joins the lafontaine-mid node (84,10), whose edge is what the bay
-     target snaps onto. The swing node also moves (-43,18)->(-40.5,17):
-     the old apron->swing leg passed 0.70u from the tree collider at
-     (-43,21) (D-12 — the Ram wedged at (-41.7,23.1); the Civic's line
-     missed it). Assertion v2 (all 239 colliders dumped live, sampled
-     0.1u from all 5 stalls): 0 samples inside any collider, 0 within the
-     1.5u car radius, worst clearance 2.567u (that same tree, on the new
-     apron->swing leg). Colliders are NOT trimmed — the fence squares are
-     conservative vs the visible boards, and the reroute clears even them. */
+     (-3,17) ran THROUGH the enclosure's east fence row — a car following
+     the yellow line wedged ~22.3u short of the bay. The route now leaves
+     the trace at (-19.98,7.69), runs the open corridor south of the
+     enclosure, and joins the lafontaine-mid node (84,10), whose edge is
+     what the bay target snaps onto.
+     WIDEN (R-LINEFIX-1): Design E's margins were too tight for the Ram —
+     the swing leg ran 2.269u from building 25-27's SW face (true value;
+     LINEFIX's assertion under-measured it — its fixed broadphase skipped
+     the big rotated buildings) and 2.567u from the tree at (-43,21),
+     and the S1->S2 turn ran 3.175u from the enclosure's SE fence corner.
+     The west leg now threads apron -> W1 (-41,26) -> W2 (-38,20) ->
+     swing (-40.5,16): west of the building corner first, then east of
+     the tree (whose collider is trimmed to its measured trunk radius
+     0.473 — see the WIDEN trim at the vegetation plant). The south leg
+     runs S1 (-11,2) -> S1B (-2,2.4) -> S2 (5.5,10.5). Assertion v2 with
+     a corrected broadphase (all 239 colliders, 0.1u sampling, routes
+     from all 5 stalls): 0 samples inside any collider; swing corridor
+     worst 3.318u (the apron node itself vs building 25-27 — the road's
+     fixed distance), tree pinch 3.388u, S1 turn 5.466u. */
   var wLeg=nid(-19.9809375,7.6945389435989355), eLeg=nid(-1.0746874999999996,8.339122649955236);
   for(var ei=edges.length-1;ei>=0;ei--){if((edges[ei][0]===wLeg&&edges[ei][1]===eLeg)||(edges[ei][0]===eLeg&&edges[ei][1]===wLeg))edges.splice(ei,1);}
-  var s1=nid(-11,4.2), s2=nid(5.5,10.5);
-  edge(wLeg,s1); edge(s1,s2); edge(s2,nid(84,10));
+  var s1=nid(-11,2), s1b=nid(-2,2.4), s2=nid(5.5,10.5);
+  edge(wLeg,s1); edge(s1,s1b); edge(s1b,s2); edge(s2,nid(84,10));
   edge(nid(ROAD_DATA.torlina[0][0],ROAD_DATA.torlina[0][1]),nid(ROAD_DATA.lafontaine[0][0],ROAD_DATA.lafontaine[0][1])); // north link
   edge(bulb,nid(84,10)); // south link (lafontaine mid)
   return {nodes:nodes,edges:edges};
