@@ -3722,7 +3722,15 @@ function carRoofLocal(c){
   return top;
 }
 function seatYFor(c){ var y=carRoofLocal(c)-0.03-1.71; return Math.max(-0.85,Math.min(0.27,y)); } /* 1.71 = measured seated head top incl. hair curls (cap alone is 1.62); verify1c: drops computed with 1.62 left curl tips +0.061 above the skin, with 1.71 the whole head is under. */
-function enterCar(c){curCar=c; $('prompt').style.display='none'; c.__seatY=seatYFor(c); if(nightFactor(clockMin)>0.4&&!c.lights){c.lights=true; c.beamL.visible=c.beamR.visible=true; c.beamL.intensity=c.beamR.intensity=BEAM_I; c.hlMat.color.setHex(0xfff2c0);} c.doorOpen=1; setSeatedPose(); setTimeout(function(){if(curCar)c.doorOpen=0;},650); $('speedo').style.display='block'; $('phone').classList.add('on'); $('trackName').textContent='Car radio: '+STATIONS[stationIdx].name; $('stationName').textContent=c.name+' · '+STATIONS[stationIdx].sub; locPopup(c.name,true); toast(c.name+' — J engine · H lights · R window · X to '+(OUTFITS[outfitIdx].use==='smoke'?'smoke':'drink')+' in the car'); updateCarSys();
+function enterCar(c){curCar=c; $('prompt').style.display='none'; c.__seatY=seatYFor(c); if(nightFactor(clockMin)>0.4&&!c.lights){c.lights=true; c.beamL.visible=c.beamR.visible=true; c.beamL.intensity=c.beamR.intensity=BEAM_I; c.hlMat.color.setHex(0xfff2c0);} c.doorOpen=1; setSeatedPose(); setTimeout(function(){if(curCar)c.doorOpen=0;},650); $('speedo').style.display='block'; $('phone').classList.add('on'); $('trackName').textContent='Car radio: '+STATIONS[stationIdx].name; $('stationName').textContent=c.name+' · '+STATIONS[stationIdx].sub; locPopup(c.name,true); /* GPSFIX D-5: engine off at entry gets the plain-language start hint, once per
+   entry (auto-start stays Lucian's pending decision — this is a hint only).
+   Delayed 3s: the claim toast fires in the same tick as entry on the claim
+   path and would stomp the hint before it could be read (drive 1 evidence);
+   the guards drop the hint if the player has already started the engine or
+   left the car by the time it lands. */
+if(!c.engine)setTimeout(function(){if(curCar===c&&!c.engine)toast('Press J to start the engine');},3000);
+else toast(c.name+' — J engine · H lights · R window · X to '+(OUTFITS[outfitIdx].use==='smoke'?'smoke':'drink')+' in the car');
+updateCarSys();
   if(c!==personalCar){SAVE.borrowedCar=c.name; ownerComment(c,false);}} // borrowed wheels — the court notices
 /* WORLD-FIRST CARS (GTA rule): every parked car can simply be taken. Most are unlocked.
    A minority are locked — door tug + rattle, no entry, no hotwire trick. A couple carry
@@ -4419,6 +4427,23 @@ function frame(){
         }
         c.speed-=c.speed*dt*(handbrake?1.4:0.55); if(!throttle&&!brake)c.speed-=c.speed*dt*0.35;
         if(Math.abs(c.speed)<0.04&&!throttle&&!brake)c.speed=0;
+        /* GPSFIX D-10: nose-in stall hint — engine on, throttle held, car going
+           nowhere for >1.5s reads as "caged" to a first-time player (round 1's
+           Ram signature); reverse is the designed exit. Detection is by
+           POSITION, not instantaneous speed: at low frame rates a blocked car
+           spikes several u/s inside one frame before the collision resolves,
+           while its position barely changes (drive 1 measured |speed| 3.5 in
+           the stall). The episode anchor is where the car sat when the
+           throttle episode began; the hint latches once per episode and the
+           episode ends when the car has genuinely moved 3u from the anchor,
+           the throttle lifts, or the engine stops. The <1.5u fire gate keeps
+           a slow launch on open ground from tripping it. */
+        if(c.engine&&throttle){
+          if(c.__blkX===undefined){c.__blkX=c.x; c.__blkZ=c.z; c.__blkT=0;}
+          if(Math.hypot(c.x-c.__blkX,c.z-c.__blkZ)>3){c.__blkX=c.x; c.__blkZ=c.z; c.__blkT=0; c.__blkShown=false;}
+          else{c.__blkT=(c.__blkT||0)+dt; if(c.__blkT>1.5&&!c.__blkShown&&Math.hypot(c.x-c.__blkX,c.z-c.__blkZ)<1.5){c.__blkShown=true; toast('Hold S to reverse out');}}
+        }
+        else{c.__blkT=0; c.__blkShown=false; c.__blkX=undefined;}
         var grip=c.cfg.grip*(W.wet>0.8?0.72:1);
         // understeer: steering authority fades hard with speed; handbrake is how you rotate it (and can spin it)
         // INTOXICATED DRIVING — high: calmer but delayed response · drunk: weaving + delayed, overcorrecting inputs
@@ -5534,7 +5559,15 @@ function gpsBuildGraph(){
   chain(ROAD_DATA.torlina); chain(ROAD_DATA.lafontaine);
   var bulb=nid(ROAD_DATA.bulb.x,ROAD_DATA.bulb.z);
   var lot=nid(ROAD_DATA.westLot.x,ROAD_DATA.westLot.z);
-  var apron=nid(-38,30); edge(lot,apron); edge(apron,bulb);
+  var apron=nid(-38,30); edge(lot,apron);
+  /* GPSFIX D-8: the old direct apron->bulb edge drew THE LINEUP's route straight
+     through building 25-27 (10.42u inside its oriented collider, playtest round 2).
+     The route now swings west of 25-27's south-west corner to the Torlina
+     centreline's south sweep and follows the road east into the bulb. Sampled
+     clearance: >=2.97u from every building collider, 11.66u from the (-32,40) tree. */
+  var swing=nid(-43,18); edge(apron,swing);
+  var tS=null,tSd=1e9; ROAD_DATA.torlina.forEach(function(p){var dS=Math.hypot(p[0]+39.3,p[1]-6); if(dS<tSd){tSd=dS; tS=p;}});
+  edge(swing,nid(tS[0],tS[1]));
   edge(nid(ROAD_DATA.torlina[0][0],ROAD_DATA.torlina[0][1]),nid(ROAD_DATA.lafontaine[0][0],ROAD_DATA.lafontaine[0][1])); // north link
   edge(bulb,nid(84,10)); // south link (lafontaine mid)
   return {nodes:nodes,edges:edges};
@@ -5821,13 +5854,18 @@ function interactKey(){
     return;
   }
   if(breakdown&&breakdown.stage==='dead'&&pd(LARRY_N.x,LARRY_N.z)<3){talkTo(LARRY_N); return;}
+  /* GPSFIX D-9: an NPC in talk range wins over a door. Larry stands inside his
+     own door's 2.3u trigger, so door-first priority made E walk into his house
+     instead of talking to him. Doors still fire whenever nobody is in talk
+     range; the breakdown special case below still catches Larry when he is
+     not talkable (passenger/invisible). */
+  var best=null,bd=2.6;
+  npcs.forEach(function(n){if(!n.g.visible||n.passenger)return; var dd=pd(n.curX,n.curZ); if(dd<bd){bd=dd; best=n;}});
+  if(best){talkTo(best); return;}
   var dNear=null,dNearD=2.3; for(var i=0;i<DOORS.length;i++){var ddN=pd(DOORS[i].out[0],DOORS[i].out[1]); if(ddN<dNearD){dNearD=ddN; dNear=DOORS[i];}}
   if(dNear){var d=dNear;
     if(d.id==='larry'&&breakdown&&breakdown.stage==='dead'){talkTo(LARRY_N); return;}
     enterInterior(d); return;}
-  var best=null,bd=2.6;
-  npcs.forEach(function(n){if(!n.g.visible||n.passenger)return; var dd=pd(n.curX,n.curZ); if(dd<bd){bd=dd; best=n;}});
-  if(best){talkTo(best); return;}
   if(SAVE.supplyUnlocked&&pd(STASH.x,STASH.z)<2.4){
     if(SAVE.cash>=20){SAVE.cash-=20; SAVE.smokeSupply+=3; syncMoney(); toast('🤝 +3 smoke supply ('+SAVE.smokeSupply+'). Quiet, quick, gone.');}
     else toast('Need $20. You got $'+SAVE.cash+'. Missions pay.');
@@ -5854,10 +5892,12 @@ function promptOverride(pr){
     if(breakdown&&breakdown.stage==='key'&&pd(breakdown.car.x,breakdown.car.z)<4)txt='🔑 <b>J</b> — Turn the key';
     else if(breakdown&&breakdown.stage==='dead'&&pd(LARRY_N.x,LARRY_N.z)<3)txt='<b>E</b> — Ask Larry for help';
     else{
-      var bdO=2.3,labO=null; for(var i=0;i<DOORS.length;i++){var ddO=pd(DOORS[i].out[0],DOORS[i].out[1]); if(ddO<bdO){bdO=ddO; labO=DOORS[i].label;}}
-      if(labO)txt='<b>E</b> — Enter '+labO;
-      if(!txt){var best=null,bd=2.6; npcs.forEach(function(n){if(!n.g.visible||n.passenger)return; var dd=pd(n.curX,n.curZ); if(dd<bd){bd=dd; best=n;}});
-        if(best)txt='<b>E</b> — Talk to <b>'+best.name+'</b>'+(giverHasOffer(best)?' &nbsp;·&nbsp; <span style="color:#f2c98a">has a job</span>':'');}
+      /* GPSFIX D-9: the talk prompt wins over the door prompt when an NPC is in
+         talk range — mirrors interactKey, so the prompt names what E will do. */
+      var best=null,bd=2.6; npcs.forEach(function(n){if(!n.g.visible||n.passenger)return; var dd=pd(n.curX,n.curZ); if(dd<bd){bd=dd; best=n;}});
+      if(best)txt='<b>E</b> — Talk to <b>'+best.name+'</b>'+(giverHasOffer(best)?' &nbsp;·&nbsp; <span style="color:#f2c98a">has a job</span>':'');
+      if(!txt){var bdO=2.3,labO=null; for(var i=0;i<DOORS.length;i++){var ddO=pd(DOORS[i].out[0],DOORS[i].out[1]); if(ddO<bdO){bdO=ddO; labO=DOORS[i].label;}}
+        if(labO)txt='<b>E</b> — Enter '+labO;}
       if(!txt&&SAVE.supplyUnlocked&&pd(STASH.x,STASH.z)<2.4)txt='<b>E</b> — Buy smoke supply · $20 · you have '+SAVE.smokeSupply;
       if(!txt&&mission&&mission.tpl==='fetch'&&mission.stage==='get'&&pd(mission.tx,mission.tz)<2.4)txt='<b>E</b> — Pick up the package';
     }
