@@ -276,9 +276,9 @@ body.tsz-l #dlgText{font-size:19px} body.tsz-l #subLine{font-size:18px} body.tsz
       <h4>📱 Phone</h4>
       <div id="phoneClock" style="font-family:var(--f-logo);font-size:19px;color:#fff">06:35 · Dawn</div>
       <div id="trackName">Headphones off</div>
-      <div id="stationName" style="font-size:12px;color:#9aa0a3">Press M for headphones</div>
+      <div id="stationName" style="font-size:12px;color:#9aa0a3">Press ↑ for headphones</div>
       <div class="phoneRow">
-        <button id="btnPhones">🎧 Headphones (M)</button><button id="btnNext">Next (N)</button>
+        <button id="btnPhones">🎧 Headphones (↑)</button><button id="btnNext">Next (.)</button>
       </div>
       <div class="phoneRow">
         <button id="btnWeather2">🌦 Weather</button><button id="btnSmoke2">Smoke (X)</button><button id="btnWindow">🪟 Window (R)</button>
@@ -306,11 +306,11 @@ body.tsz-l #dlgText{font-size:19px} body.tsz-l #subLine{font-size:18px} body.tsz
 <span><kbd>Shift</kbd></span><span>Run</span><span><kbd>Space</kbd></span><span>Jump on foot · Handbrake drift in car</span>
 <span><kbd>Mouse drag</kbd></span><span>Orbit camera</span><span><kbd>F</kbd></span><span>Enter / exit car (door opens)</span>
 <span><kbd>X</kbd></span><span>Use — Smoke or Drink, decided by your fit. Works on foot AND in the driver seat: hand cycles to your mouth, cabin haze builds, high/drunk effects apply while driving</span>
-<span><kbd>M</kbd> / <kbd>N</kbd></span><span>Headphones on/off · Next station</span>
-<span><kbd>L</kbd></span><span>Headlights · <kbd>H</kbd> Horn · <kbd>,</kbd> Left indicator · <kbd>.</kbd> Right indicator · <kbd>G</kbd> Hazards</span>
+<span><kbd>↑</kbd> / <kbd>.</kbd> / <kbd>,</kbd></span><span>Headphones on/off · Next / previous station</span>
+<span><kbd>H</kbd></span><span>Headlights · <kbd>E</kbd> Horn (in car) · <kbd>K</kbd> Left indicator · <kbd>L</kbd> Right indicator · <kbd>G</kbd> Hazards</span>
 <span><kbd>J</kbd></span><span>Engine on/off · <kbd>O</kbd> Doors lock · <kbd>U</kbd> Trunk/Hood</span><span><kbd>R</kbd></span><span>Driver window up/down — window down clears cabin smoke haze fast</span>
-<span><kbd>C</kbd></span><span>Camera: chase / hood / far / FIRST PERSON (on foot: eyes + arms + smoke in frame · in car: dash, wheel, hands, look-around with mouse drag)</span><span><kbd>E</kbd></span><span>Talk to residents · enter homes · pick up packages · knock on Larry's door (45, one left of 46)</span><span><kbd>T</kbd> / <kbd>Y</kbd></span><span>Jump time / force weather — the clock (48 min = a day) and weather fronts keep flowing on their own after</span>
-<span><kbd>P</kbd> / <kbd>Esc</kbd></span><span>Pause</span></div><button class="closeBtn" data-close>Done</button></div>
+<span><kbd>V</kbd></span><span>Camera: chase / hood / far / FIRST PERSON (on foot: eyes + arms + smoke in frame · in car: dash, wheel, hands, look-around with mouse drag)</span><span><kbd>E</kbd></span><span>Talk to residents · enter homes · pick up packages · knock on Larry's door (45, one left of 46)</span><span><kbd>T</kbd> / <kbd>Y</kbd></span><span>Jump time / force weather — the clock (48 min = a day) and weather fronts keep flowing on their own after</span>
+<span><kbd>P</kbd> / <kbd>Esc</kbd></span><span>Pause — in panels, arrow keys / WASD move, <kbd>Enter</kbd> selects</span></div><button class="closeBtn" data-close>Done</button></div>
 
 <!-- CUTSCENE -->
 <div id="cutscene"><div class="bar top"></div><div class="bar bot"></div><p id="csText">TORLINA COURT — GWYNN OAK, BALTIMORE</p><button id="btnSkip">Skip ▸</button></div>
@@ -329,15 +329,15 @@ body.tsz-l #dlgText{font-size:19px} body.tsz-l #subLine{font-size:18px} body.tsz
     <span><kbd>F</kbd></span><span>Enter / exit a car — ANY car on the court. Unlocked ones just open; locked ones rattle and stay shut; a couple have alarms</span>
     <span><kbd>E</kbd></span><span>Talk · enter homes · pick things up · sleep &amp; change — both upstairs at 46, in Josiah's room</span>
     <span><kbd>X</kbd></span><span>Use — Smoke or Drink, decided by the fit he is wearing (changed only at the dresser in Josiah's room, upstairs at 46). Smoking works anywhere — house, deck, car, steps.</span>
-    <span><kbd>M</kbd> / <kbd>N</kbd></span><span>Phone / headphones on-off · Next station</span>
-    <span><kbd>J</kbd></span><span>Engine on/off · <kbd>L</kbd> Headlights · <kbd>H</kbd> Horn · <kbd>R</kbd> Driver window · <kbd>O</kbd> Locks · <kbd>U</kbd> Hood/trunk · <kbd>,</kbd> <kbd>.</kbd> Indicators · <kbd>G</kbd> Hazards</span>
-    <span><kbd>C</kbd></span><span>Camera: chase / hood / far / first person</span>
+    <span><kbd>↑</kbd> / <kbd>.</kbd> / <kbd>,</kbd></span><span>Phone / headphones on-off · Next / previous station</span>
+    <span><kbd>J</kbd></span><span>Engine on/off · <kbd>H</kbd> Headlights · <kbd>E</kbd> Horn · <kbd>R</kbd> Driver window · <kbd>O</kbd> Locks · <kbd>U</kbd> Hood/trunk · <kbd>K</kbd> <kbd>L</kbd> Indicators · <kbd>G</kbd> Hazards</span>
+    <span><kbd>V</kbd></span><span>Camera: chase / hood / far / first person</span>
     <span><kbd>T</kbd> / <kbd>Y</kbd></span><span>Set the time / force weather — the clock and fronts keep flowing on their own after</span>
-    <span><kbd>P</kbd> / <kbd>Esc</kbd></span><span>Pause — map, brief, stats, settings and game options all live here</span>
+    <span><kbd>P</kbd> / <kbd>Esc</kbd></span><span>Pause — map, brief, stats, settings and game options all live here · arrow keys / WASD move, <kbd>Enter</kbd> selects</span>
   </div></div>
   <div class="ptab" id="tab-audio">
     <div class="statCat">Music</div>
-    <div class="gameBtns"><button id="btnAudPhones">Headphones / phone on-off (M)</button><button id="btnAudNext">Next station (N)</button></div>
+    <div class="gameBtns"><button id="btnAudPhones">Headphones / phone on-off (↑)</button><button id="btnAudNext">Next station (.)</button></div>
     <label style="font-size:13px;display:block;margin-top:12px">Volume <input id="vol2" type="range" min="0" max="100" value="70" style="width:100%"/></label>
     <div class="statCat">Interface</div>
     <div class="helpGrid"><span>Minimap</span><span id="audMiniState">Dynamic</span><span>Subtitles</span><span id="audSubState">On</span><span>UI text size</span><span id="audTextState">Medium</span></div>
@@ -3677,8 +3677,9 @@ $('btnSaveGame').onclick=function(){if(persistSave('manual'))toast('Saved — '+
 $('btnLoadGame').onclick=function(){var s=readStoredSave(); if(!s){toast('No saved game in this browser yet.'); return;} SAVE_SNAP=s; applySaveData(s); applySavedCarVisuals(); paused=false; openPanel(null); toast('Loaded — '+DAYS[dayIdx]+' '+fmtClock(clockMin)+', $'+SAVE.cash+'.');};
 $('btnRestart').onclick=function(){paused=false;openPanel(null);exitCar(true);P.x=17;P.z=50;P.y=0;toast('Back at 46 Torlina Ct');};
 $('btnNewGame').onclick=function(){paused=false; openPanel(null); exitCar(true); if(mission){mission=null; misBeam.visible=false; objClear();} breakdown=null; resetSave(); clearStoredSave(); P.x=17; P.z=50; P.y=0; applyEnv(); toast('New game — Torlina Court. First: get yourself a car.');};
-function togglePhones(){ensureAudio(); headphones=!headphones; phonesG.visible=headphones; $('phone').classList.toggle('on',headphones||!!curCar); $('trackName').textContent=headphones?STATIONS[stationIdx].name:(curCar?'Car radio: '+STATIONS[stationIdx].name:'Headphones off'); $('stationName').textContent=headphones?STATIONS[stationIdx].sub+' · N for next':'Press M for headphones'; toast(headphones?'🎧 Headphones ON — '+STATIONS[stationIdx].name:'Headphones off');}
+function togglePhones(){ensureAudio(); headphones=!headphones; phonesG.visible=headphones; $('phone').classList.toggle('on',headphones||!!curCar); $('trackName').textContent=headphones?STATIONS[stationIdx].name:(curCar?'Car radio: '+STATIONS[stationIdx].name:'Headphones off'); $('stationName').textContent=headphones?STATIONS[stationIdx].sub+' · . next · , prev':'Press ↑ for headphones'; toast(headphones?'🎧 Headphones ON — '+STATIONS[stationIdx].name:'Headphones off');}
 function nextStation(){stationIdx=(stationIdx+1)%3; if(!headphones&&!curCar)headphones=true,phonesG.visible=true; $('trackName').textContent=STATIONS[stationIdx].name; $('stationName').textContent=STATIONS[stationIdx].sub; toast('♪ '+STATIONS[stationIdx].name);}
+function prevStation(){stationIdx=(stationIdx+2)%3; if(!headphones&&!curCar)headphones=true,phonesG.visible=true; $('trackName').textContent=STATIONS[stationIdx].name; $('stationName').textContent=STATIONS[stationIdx].sub; toast('♪ '+STATIONS[stationIdx].name);}
 /* X = USE — what it does depends on the fit: smoke fits light up, drink fits pour up */
 function toggleSmoke(){
   var inCar=!!curCar;
@@ -3721,7 +3722,7 @@ function carRoofLocal(c){
   return top;
 }
 function seatYFor(c){ var y=carRoofLocal(c)-0.03-1.71; return Math.max(-0.85,Math.min(0.27,y)); } /* 1.71 = measured seated head top incl. hair curls (cap alone is 1.62); verify1c: drops computed with 1.62 left curl tips +0.061 above the skin, with 1.71 the whole head is under. */
-function enterCar(c){curCar=c; c.__seatY=seatYFor(c); if(nightFactor(clockMin)>0.4&&!c.lights){c.lights=true; c.beamL.visible=c.beamR.visible=true; c.beamL.intensity=c.beamR.intensity=BEAM_I; c.hlMat.color.setHex(0xfff2c0);} c.doorOpen=1; setSeatedPose(); setTimeout(function(){if(curCar)c.doorOpen=0;},650); $('speedo').style.display='block'; $('phone').classList.add('on'); $('trackName').textContent='Car radio: '+STATIONS[stationIdx].name; $('stationName').textContent=c.name+' · '+STATIONS[stationIdx].sub; locPopup(c.name,true); toast(c.name+' — J engine · L lights · R window · X to '+(OUTFITS[outfitIdx].use==='smoke'?'smoke':'drink')+' in the car'); updateCarSys();
+function enterCar(c){curCar=c; $('prompt').style.display='none'; c.__seatY=seatYFor(c); if(nightFactor(clockMin)>0.4&&!c.lights){c.lights=true; c.beamL.visible=c.beamR.visible=true; c.beamL.intensity=c.beamR.intensity=BEAM_I; c.hlMat.color.setHex(0xfff2c0);} c.doorOpen=1; setSeatedPose(); setTimeout(function(){if(curCar)c.doorOpen=0;},650); $('speedo').style.display='block'; $('phone').classList.add('on'); $('trackName').textContent='Car radio: '+STATIONS[stationIdx].name; $('stationName').textContent=c.name+' · '+STATIONS[stationIdx].sub; locPopup(c.name,true); toast(c.name+' — J engine · H lights · R window · X to '+(OUTFITS[outfitIdx].use==='smoke'?'smoke':'drink')+' in the car'); updateCarSys();
   if(c!==personalCar){SAVE.borrowedCar=c.name; ownerComment(c,false);}} // borrowed wheels — the court notices
 /* WORLD-FIRST CARS (GTA rule): every parked car can simply be taken. Most are unlocked.
    A minority are locked — door tug + rattle, no entry, no hotwire trick. A couple carry
@@ -3770,13 +3771,15 @@ addEventListener('keydown',function(e){
   if(loadActive||zoomActive||vigActive||walkActive)return; // BOOT V2: input is locked for the whole load-in ceremony — no pause, no car entry, no camera cycle until the walk-in hands over control
   if(!started)return; // boot stages are click-driven; there is no menu to keyboard through
   if(e.code==='KeyP'||e.code==='Escape'){if(started){paused=!paused; openPanel(paused?'pausePanel':null); if(paused)drawPauseMap();} return;}
+  if(paused){panelKeyNav(e); return;}
   if(!started||paused)return;
   ensureAudio();
   if(e.code==='KeyF'){if(curCar)exitCar();else tryEnterCar(nearestCar());}
   if(e.code==='KeyJ'&&breakdown&&breakdown.stage==='key'&&!curCar){finishJump(); return;}
   if(e.code==='KeyX')toggleSmoke();
-  if(e.code==='KeyM')togglePhones();
-  if(e.code==='KeyN')nextStation();
+  if(e.code==='ArrowUp'&&!e.repeat)togglePhones();
+  if(e.code==='Period')nextStation();
+  if(e.code==='Comma')prevStation();
   if(e.code==='KeyT'){timeIdx=(timeIdx+1)%TIMES.length;clockMin=TIME_MIN[timeIdx];applyEnv();toast('Time: '+TIMES[timeIdx].label+' — '+TIMES[timeIdx].clock);}
   if(e.code==='KeyY'){wxIdx=(wxIdx+1)%WEATHERS.length;applyEnv();toast('Weather: '+WEATHERS[wxIdx].label);}
   if(curCar){
@@ -3788,16 +3791,15 @@ addEventListener('keydown',function(e){
       else if(!curCar.engine&&SAVE.larryDone&&SAVE.driveTime>150&&wrnd()<0.08){triggerBreakdown(curCar);}
       else{curCar.engine=!curCar.engine; if(curCar.engine)beep(90,0.4,'sawtooth',0.12); toast('Engine '+(curCar.engine?'ON — feel the idle':'OFF')); updateCarSys();}
     }
-    if(e.code==='KeyL'){curCar.lights=!curCar.lights; curCar.beamL.visible=curCar.beamR.visible=curCar.lights;curCar.beamL.intensity=curCar.beamR.intensity=curCar.lights?BEAM_I:0; curCar.hlMat.color.setHex(curCar.lights?0xfff2c0:0x444444); toast('Headlights '+(curCar.lights?'ON':'OFF')); updateCarSys();}
-    if(e.code==='KeyH')horn();
-    if(e.code==='KeyK'||e.code==='Comma'){curCar.indL=!curCar.indL;if(curCar.indL)curCar.indR=false;updateCarSys();}
-    if(e.code==='Period'){curCar.indR=!curCar.indR;if(curCar.indR)curCar.indL=false;updateCarSys();}
+    if(e.code==='KeyH'){curCar.lights=!curCar.lights; curCar.beamL.visible=curCar.beamR.visible=curCar.lights;curCar.beamL.intensity=curCar.beamR.intensity=curCar.lights?BEAM_I:0; curCar.hlMat.color.setHex(curCar.lights?0xfff2c0:0x444444); toast('Headlights '+(curCar.lights?'ON':'OFF')); updateCarSys();}
+    if(e.code==='KeyK'){curCar.indL=!curCar.indL;if(curCar.indL)curCar.indR=false;updateCarSys();}
+    if(e.code==='KeyL'){curCar.indR=!curCar.indR;if(curCar.indR)curCar.indL=false;updateCarSys();}
     if(e.code==='KeyG'){if(smoking||drinking){curCar.windowDown=!curCar.windowDown; toast(curCar.windowDown?'🪟 Window DOWN (G) — haze clears fast':'🪟 Window UP (G)');}else{curCar.haz=!curCar.haz;} updateCarSys();}
     if(e.code==='KeyO'){curCar.locked=!curCar.locked;beep(curCar.locked?880:660,0.09,'square',0.1);toast(curCar.locked?'🔒 Locked':'🔓 Unlocked');updateCarSys();}
     if(e.code==='KeyU'){curCar.trunkOpen=!curCar.trunkOpen;curCar.hood.rotation.x=curCar.trunkOpen?-0.55:0;toast(curCar.trunkOpen?'Hood / trunk open':'Hood / trunk closed');updateCarSys();}
-    if(e.code==='KeyC'){camMode=(camMode+1)%4;toast('Camera: '+['Chase','Hood','Far chase','Interior — first person'][camMode]);}
-  } else if(e.code==='KeyC'){camMode=(camMode+1)%4; if(camMode!==3)headG.visible=true; toast('Camera: '+['Follow','Close','Far','First person'][camMode]);}
-  if(e.code==='KeyE')interactKey();
+    if(e.code==='KeyV'){camMode=(camMode+1)%4;toast('Camera: '+['Chase','Hood','Far chase','Interior — first person'][camMode]);}
+  } else if(e.code==='KeyV'){camMode=(camMode+1)%4; if(camMode!==3)headG.visible=true; toast('Camera: '+['Follow','Close','Far','First person'][camMode]);}
+  if(e.code==='KeyE'){if(curCar)horn();else interactKey();}
 });
 addEventListener('keyup',function(e){keys[e.code]=false;});
 /* ================= GAMEPAD (MOVEMENT PASS) =================
@@ -3820,6 +3822,21 @@ function padMenuItems(){
 function padFocusApply(items){
   items.forEach(function(el,i){el.style.outline=(i===GP.focus)?'2px solid #F0C850':'';});
   if(items[GP.focus])items[GP.focus].focus();
+}
+/* KEYBOARD PANEL NAV (KEYBIND PASS — GTA V menus take arrows/WASD + Enter):
+   mirrors the gamepad pause nav above (same GP.focus + padMenuItems/padFocusApply
+   machinery), called from the master keydown handler whenever paused is true.
+   Esc/P close is handled by the pause toggle line before this is reached. */
+function panelKeyNav(e){
+  var panel=document.querySelector('.panel.on'); if(!panel)return;
+  if(panel.id!==GP.lastPanel){GP.lastPanel=panel.id; GP.focus=0;}
+  var items=padMenuItems(); if(!items.length)return;
+  if(GP.focus<0||GP.focus>=items.length)GP.focus=0;
+  var nav=0;
+  if(e.code==='ArrowUp'||e.code==='KeyW'||e.code==='ArrowLeft'||e.code==='KeyA')nav=-1;
+  if(e.code==='ArrowDown'||e.code==='KeyS'||e.code==='ArrowRight'||e.code==='KeyD')nav=1;
+  if(nav!==0){e.preventDefault(); GP.focus=((GP.focus+nav)%items.length+items.length)%items.length; padFocusApply(items); return;}
+  if(e.code==='Enter'){e.preventDefault(); padFocusApply(items); if(items[GP.focus])items[GP.focus].click();}
 }
 function pollGamepad(dt){
   var gp=null;
@@ -4382,6 +4399,7 @@ function frame(){
       marker.material.opacity=0.4+Math.sin(t*3)*0.2; beam.rotation.y=t*0.6;
       /* --- DRIVING --- */
       if(curCar){
+        $('prompt').style.display='none'; /* D-4: no on-foot/interior prompt may linger while seated in a car */
         var c=curCar;
         var fwd=(keys['KeyW']||keys['ArrowUp']?-joy.y>0.2?1:0:0)||(keys['KeyW']?1:0); // simplified below
         var throttle=0, brake=0;
@@ -5803,9 +5821,10 @@ function interactKey(){
     return;
   }
   if(breakdown&&breakdown.stage==='dead'&&pd(LARRY_N.x,LARRY_N.z)<3){talkTo(LARRY_N); return;}
-  for(var i=0;i<DOORS.length;i++){var d=DOORS[i]; if(pd(d.out[0],d.out[1])<2.3){
+  var dNear=null,dNearD=2.3; for(var i=0;i<DOORS.length;i++){var ddN=pd(DOORS[i].out[0],DOORS[i].out[1]); if(ddN<dNearD){dNearD=ddN; dNear=DOORS[i];}}
+  if(dNear){var d=dNear;
     if(d.id==='larry'&&breakdown&&breakdown.stage==='dead'){talkTo(LARRY_N); return;}
-    enterInterior(d); return;}}
+    enterInterior(d); return;}
   var best=null,bd=2.6;
   npcs.forEach(function(n){if(!n.g.visible||n.passenger)return; var dd=pd(n.curX,n.curZ); if(dd<bd){bd=dd; best=n;}});
   if(best){talkTo(best); return;}
@@ -5835,7 +5854,8 @@ function promptOverride(pr){
     if(breakdown&&breakdown.stage==='key'&&pd(breakdown.car.x,breakdown.car.z)<4)txt='🔑 <b>J</b> — Turn the key';
     else if(breakdown&&breakdown.stage==='dead'&&pd(LARRY_N.x,LARRY_N.z)<3)txt='<b>E</b> — Ask Larry for help';
     else{
-      for(var i=0;i<DOORS.length;i++){if(pd(DOORS[i].out[0],DOORS[i].out[1])<2.3){txt='<b>E</b> — Enter '+DOORS[i].label; break;}}
+      var bdO=2.3,labO=null; for(var i=0;i<DOORS.length;i++){var ddO=pd(DOORS[i].out[0],DOORS[i].out[1]); if(ddO<bdO){bdO=ddO; labO=DOORS[i].label;}}
+      if(labO)txt='<b>E</b> — Enter '+labO;
       if(!txt){var best=null,bd=2.6; npcs.forEach(function(n){if(!n.g.visible||n.passenger)return; var dd=pd(n.curX,n.curZ); if(dd<bd){bd=dd; best=n;}});
         if(best)txt='<b>E</b> — Talk to <b>'+best.name+'</b>'+(giverHasOffer(best)?' &nbsp;·&nbsp; <span style="color:#f2c98a">has a job</span>':'');}
       if(!txt&&SAVE.supplyUnlocked&&pd(STASH.x,STASH.z)<2.4)txt='<b>E</b> — Buy smoke supply · $20 · you have '+SAVE.smokeSupply;
