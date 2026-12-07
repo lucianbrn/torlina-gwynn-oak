@@ -578,8 +578,13 @@ var roofMat=shingleMat;
 
 /* Colliders. Optional floor tags keep the two 46 levels from blocking one another. */
 var colliders=[]; function addCollider(x,z,w,d,floor){colliders.push({x1:x-w/2,x2:x+w/2,z1:z-d/2,z2:z+d/2,floor:floor});}
-function collide(px,pz,r){var floor=(P&&P.y>1.5)?1:0;for(var i=0;i<colliders.length;i++){var c=colliders[i];if(c.floor!==undefined&&c.floor!==floor)continue;if(px+r>c.x1&&px-r<c.x2&&pz+r>c.z1&&pz-r<c.z2){return c;}}return null;}
-function resolve(px,pz,r){var c=collide(px,pz,r);if(!c)return{x:px,z:pz};var dx1=Math.abs(px-c.x1),dx2=Math.abs(px-c.x2),dz1=Math.abs(pz-c.z1),dz2=Math.abs(pz-c.z2);var m=Math.min(dx1,dx2,dz1,dz2);if(m===dx1)px=c.x1-r;else if(m===dx2)px=c.x2+r;else if(m===dz1)pz=c.z1-r;else pz=c.z2+r;return{x:px,z:pz};}
+/* RAMFIX (D-1/D-2): oriented collider — an exact rotated rectangle. The AABB
+   entry doubles as its broadphase; collide() then runs the exact
+   circle-vs-OBB test in the rect's local frame (same convention as
+   inFootprint: lx=dx*cos-dz*sin, lz=dx*sin+dz*cos). */
+function addColliderR(x,z,hx,hz,rotY,floor){var cc=Math.cos(rotY),ss=Math.sin(rotY);var ex=hx*Math.abs(cc)+hz*Math.abs(ss),ez=hx*Math.abs(ss)+hz*Math.abs(cc);colliders.push({x1:x-ex,x2:x+ex,z1:z-ez,z2:z+ez,floor:floor,rot:{cx:x,cz:z,hx:hx,hz:hz,cos:cc,sin:ss}});}
+function collide(px,pz,r){var floor=(P&&P.y>1.5)?1:0;for(var i=0;i<colliders.length;i++){var c=colliders[i];if(c.floor!==undefined&&c.floor!==floor)continue;if(px+r>c.x1&&px-r<c.x2&&pz+r>c.z1&&pz-r<c.z2){if(!c.rot)return c;var R=c.rot,dx=px-R.cx,dz=pz-R.cz;var ex=Math.max(Math.abs(dx*R.cos-dz*R.sin)-R.hx,0),ez=Math.max(Math.abs(dx*R.sin+dz*R.cos)-R.hz,0);if(ex*ex+ez*ez<r*r)return c;}}return null;}
+function resolve(px,pz,r){var c=collide(px,pz,r);if(!c)return{x:px,z:pz};if(c.rot){var R=c.rot,dx=px-R.cx,dz=pz-R.cz;var lx=dx*R.cos-dz*R.sin,lz=dx*R.sin+dz*R.cos;var ox=(R.hx+r)-Math.abs(lx),oz=(R.hz+r)-Math.abs(lz);if(ox<oz)lx=(lx<0?-1:1)*(R.hx+r);else lz=(lz<0?-1:1)*(R.hz+r);return{x:R.cx+lx*R.cos+lz*R.sin,z:R.cz-lx*R.sin+lz*R.cos};}var dx1=Math.abs(px-c.x1),dx2=Math.abs(px-c.x2),dz1=Math.abs(pz-c.z1),dz2=Math.abs(pz-c.z2);var m=Math.min(dx1,dx2,dz1,dz2);if(m===dx1)px=c.x1-r;else if(m===dx2)px=c.x2+r;else if(m===dz1)pz=c.z1-r;else pz=c.z2+r;return{x:px,z:pz};}
 
 /* ============ WORLD: TORLINA CT ONLY ============ */
 var world=new THREE.Group(); scene.add(world);
@@ -1199,13 +1204,19 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
   for(var shb=0;shb<nshb;shb++)shrubAt(-L/2+1.9+shb*((L-3.8)/Math.max(1,nshb-1))+(srnd()-0.5)*0.6,-W/2-0.5,true);
   /* removed 2026-12-05 per Lucian: invented signage — no such sign exists at the real complex */
   mergeStaticBuildingMeshes(g);
-  // segmented AABB colliders: a chain of small boxes along the long axis hugs the
-  // rotated footprint — a single AABB around a diagonal 40 m slab walls off whole
-  // street corners (it swallowed the 46 spawn point in the rebuild's first drive)
-  var ccA=Math.abs(Math.cos(rotY)), ssA=Math.abs(Math.sin(rotY));
-  var nSeg=Math.max(1,Math.round(L/7)), segL=L/nSeg;
-  for(var sgi=0;sgi<nSeg;sgi++){var lxC=-L/2+segL*(sgi+0.5);
-    addCollider(x+lxC*Math.cos(rotY), z-lxC*Math.sin(rotY), segL*ccA+(W+0.7)*ssA, segL*ssA+(W+0.7)*ccA);}
+  // RAMFIX (D-1/D-2, final form): ONE oriented collider per building, its faces
+  // coincident with the widest VISIBLE structural element at car height — the
+  // foundation skirt box (L+0.16 x W+0.16, y -3.85..+0.55; brick face is at
+  // W/2, skirt face at W/2+0.08). Every AABB scheme bulges past diagonal
+  // corners: the original L/7 chain caged the Ram TRX in its stall (centre
+  // inside the box), and the finer 3.5 m x 3 grid still left ~1.2 m of phantom
+  // overlap against the 1.5 m car radius (Ram retest on the grid: 0.71 u in
+  // 45 s, same bounce signature). An earlier draft of this call used
+  // (W+0.7)/2, which floated the face 0.27 m proud of the visible skirt into
+  // the west-lot stalls/aisle (in-page census: Ram stall centre 2.702 m from
+  // that face vs 2.972 m from the skirt face) — shrunk to the visible face.
+  // Decorative shrubs at W/2+0.55 carry no collider, as before.
+  addColliderR(x,z,(L+0.16)/2,(W+0.16)/2,rotY);
   return g;
 }
 /* Buildings traced around the shared courtyard, west-side street curve and southwest parking area. */
@@ -2764,8 +2775,8 @@ var torsoMesh=torso;
 var P={x:16,z:20,y:0,vy:0,angle:-2.7,walkPhase:0,onGround:true,vx:0,vz:0,lean:0,stagger:0};
 player.position.set(P.x,0,P.z);
 var seated=false;
-function setStandingPose(){seated=false; headG.rotation.set(0,0,0); player.rotation.x=0; player.rotation.z=0; legL.rotation.set(0,0,0); legR.rotation.set(0,0,0); legLk.rotation.set(0,0,0); legRk.rotation.set(0,0,0); armL.rotation.set(0,0,0); armR.rotation.set(0,0,0); armLe.rotation.set(0,0,0); armRe.rotation.set(0,0,0); torsoG.rotation.set(0,0,0); torsoG.position.y=0.84;}
-function setSeatedPose(){seated=true; legL.rotation.x=-1.45; legR.rotation.x=-1.45; legLk.rotation.x=1.35; legRk.rotation.x=1.35; torsoG.rotation.x=0.06; torsoG.position.y=0.8; armL.rotation.x=-0.95; armR.rotation.x=-0.95; armLe.rotation.x=-0.35; armRe.rotation.x=-0.35; armL.rotation.z=0.18; armR.rotation.z=-0.18;}
+function setStandingPose(){seated=false; headG.rotation.set(0,0,0); player.rotation.x=0; player.rotation.z=0; legL.rotation.set(0,0,0); legR.rotation.set(0,0,0); legLk.rotation.set(0,0,0); legRk.rotation.set(0,0,0); armL.rotation.set(0,0,0); armR.rotation.set(0,0,0); armLe.rotation.set(0,0,0); armRe.rotation.set(0,0,0); torsoG.rotation.set(0,0,0); torsoG.position.y=0.84; headG.position.y=1.68; armL.position.y=1.47; armR.position.y=1.47;}
+function setSeatedPose(){seated=true; legL.rotation.x=-1.45; legR.rotation.x=-1.45; legLk.rotation.x=1.35; legRk.rotation.x=1.35; torsoG.rotation.x=0.06; torsoG.position.y=0.45; headG.position.y=1.33; armL.position.y=1.12; armR.position.y=1.12; armL.rotation.x=-0.95; armR.rotation.x=-0.95; armLe.rotation.x=-0.35; armRe.rotation.x=-0.35; armL.rotation.z=0.18; armR.rotation.z=-0.18;} /* RAMFIX (D-1b): seated upper body compresses 0.35 (torso 0.80->0.45, head 1.68->1.33, shoulders 1.47->1.12) — a seated driver is not a standing one; seated head top = 1.33+0.29 = 1.62 above the player origin. */
 function refreshUseLabel(){var u=OUTFITS[outfitIdx].use; $('btnSmoke2').textContent=u==='smoke'?'🚬 Smoke (X)':'🍾 Drink (X)'; $('tSmoke').textContent=u==='smoke'?'SMOKE':'DRINK';}
 function applyOutfit(i){outfitIdx=i;var o=OUTFITS[i];mats.top.color.setHex(o.top);mats.pants.color.setHex(o.pants);mats.shoes.color.setHex(o.shoes);
   fitParts.hood.visible=fitParts.pocket.visible=fitParts.swoosh.visible=fitParts.drawL.visible=fitParts.drawR.visible=(i===0);
@@ -3371,7 +3382,32 @@ function toggleSmoke(){
 }
 /* Car enter/exit */
 function nearestCar(){var best=null,bd=4.2;cars.forEach(function(c){if(c.proxy)return; var d=Math.hypot(P.x-c.x,P.z-c.z);if(d<bd){bd=d;best=c;}});return best;}
-function enterCar(c){curCar=c; if(nightFactor(clockMin)>0.4&&!c.lights){c.lights=true; c.beamL.visible=c.beamR.visible=true; c.beamL.intensity=c.beamR.intensity=BEAM_I; c.hlMat.color.setHex(0xfff2c0);} c.doorOpen=1; setSeatedPose(); setTimeout(function(){if(curCar)c.doorOpen=0;},650); $('speedo').style.display='block'; $('phone').classList.add('on'); $('trackName').textContent='Car radio: '+STATIONS[stationIdx].name; $('stationName').textContent=c.name+' · '+STATIONS[stationIdx].sub; locPopup(c.name,true); toast(c.name+' — J engine · L lights · R window · X to '+(OUTFITS[outfitIdx].use==='smoke'?'smoke':'drink')+' in the car'); updateCarSys();
+/* RAMFIX (D-1b) seat fit: the old placement parked the player origin at
+   carGround+0.27 with a full standing rig (head top +1.97), so the driver
+   poked through EVERY roof — worst in the small cars (Civic roof 1.36,
+   Concept 1.15: ~0.9-1.1 m of head+torso above the skin; Lucian's report).
+   Fix follows the ANIM seat-fit method: compress the seated upper body
+   (setSeatedPose; measured seated head top +1.71 incl. hair curls) AND
+   drop the origin per car so the
+   head lands 0.03 under that car's measured roof. Roof = highest WIDE
+   (sx>=0.8) mesh top of the car's visual — slivers like the LS400's 1.76
+   antenna (real roof 1.43) must not set the height. Kit cars fall back to
+   their cab/body boxes, then CAR_DEFS h+cabH. Not cached while the car
+   still wears its kit body, so a late GLB attach re-measures next entry. */
+function carRoofLocal(c){
+  var top=null;
+  c.g.updateWorldMatrix(true,true); /* fresh matrices even if no frame has rendered since the GLB attached */
+  if(c.glbVisual){
+    c.glbVisual.traverse(function(o){ if(!o.isMesh)return; var b=new THREE.Box3().setFromObject(o); var s=new THREE.Vector3(); b.getSize(s); if(s.x>=0.8){ var y=b.max.y-c.g.position.y; if(top===null||y>top)top=y; } });
+    if(top!==null){ c.__roofLocal=top; return top; }
+  }
+  if(c.__roofLocal!=null)return c.__roofLocal;
+  [c.cabMesh,c.bodyMesh].forEach(function(m){ if(!m)return; var b=new THREE.Box3().setFromObject(m); var y=b.max.y-c.g.position.y; if(top===null||y>top)top=y; });
+  if(top===null)top=(c.cfg?c.cfg.h+c.cfg.cabH:1.5);
+  return top;
+}
+function seatYFor(c){ var y=carRoofLocal(c)-0.03-1.71; return Math.max(-0.85,Math.min(0.27,y)); } /* 1.71 = measured seated head top incl. hair curls (cap alone is 1.62); verify1c: drops computed with 1.62 left curl tips +0.061 above the skin, with 1.71 the whole head is under. */
+function enterCar(c){curCar=c; c.__seatY=seatYFor(c); if(nightFactor(clockMin)>0.4&&!c.lights){c.lights=true; c.beamL.visible=c.beamR.visible=true; c.beamL.intensity=c.beamR.intensity=BEAM_I; c.hlMat.color.setHex(0xfff2c0);} c.doorOpen=1; setSeatedPose(); setTimeout(function(){if(curCar)c.doorOpen=0;},650); $('speedo').style.display='block'; $('phone').classList.add('on'); $('trackName').textContent='Car radio: '+STATIONS[stationIdx].name; $('stationName').textContent=c.name+' · '+STATIONS[stationIdx].sub; locPopup(c.name,true); toast(c.name+' — J engine · L lights · R window · X to '+(OUTFITS[outfitIdx].use==='smoke'?'smoke':'drink')+' in the car'); updateCarSys();
   if(c!==personalCar){SAVE.borrowedCar=c.name; ownerComment(c,false);}} // borrowed wheels — the court notices
 /* WORLD-FIRST CARS (GTA rule): every parked car can simply be taken. Most are unlocked.
    A minority are locked — door tug + rattle, no entry, no hotwire trick. A couple carry
@@ -4087,7 +4123,7 @@ function frame(){
         P.x=c.x;P.z=c.z;
         /* seated Josiah rides in the driver seat — hands on the wheel, use-hand cycles to the mouth */
         var sLX=-0.44,sLZ=0.02,sCA=Math.cos(c.ang),sSA=Math.sin(c.ang);
-        player.position.set(c.x+sLX*sCA+sLZ*sSA,c.g.position.y+0.27,c.z-sLX*sSA+sLZ*sCA); player.rotation.set(0,c.ang,0);
+        player.position.set(c.x+sLX*sCA+sLZ*sSA,c.g.position.y+(c.__seatY!=null?c.__seatY:0.27),c.z-sLX*sSA+sLZ*sCA); player.rotation.set(0,c.ang,0);
         var onWheel=true;
         if(smoking||drinking){var ucy=(t%4.6); var ur=ucy<1.6?Math.sin(Math.min(1,ucy/1.6)*Math.PI):0; if(ur>0.04){onWheel=false; armR.rotation.x=-0.95-1.15*ur; armRe.rotation.x=-0.35-0.5*ur; armR.rotation.z=-0.18-0.22*ur; headG.rotation.x=-0.06*ur;}}
         if(onWheel){armL.rotation.x=-0.95-c.steer*0.18; armR.rotation.x=-0.95+c.steer*0.18; armLe.rotation.x=-0.35; armRe.rotation.x=-0.35; armL.rotation.z=0.18; armR.rotation.z=-0.18; headG.rotation.x=0.02;}
@@ -4230,7 +4266,7 @@ var MODEL_REGISTRY=[
  {id:'lexus-nx350h',kind:'car',name:'2025 Lexus NX 350h Sports Luxury',glb:'2025_lexus_nx_350h_sports_luxury (optimized glTF)',gltf:'assets/models/lexus_nx/lexus_nx.glb',def:'suv',color:0x5a6e8a,blurb:'Mid SUV · REAL MODEL IN BUILD'},
  {id:'civic-typer',kind:'car',name:'1998 Honda Civic Type R',glb:'honda_civic_type_r_-98_free_asset_4_4cma.glb',def:'coupe',color:0xd8d8d8,blurb:'High-rev hatch · loudest thing on the court'},
  {id:'explorer',kind:'car',name:'2011 Ford Explorer',glb:'2011_ford_explorer.glb',def:'suv',color:0x24404e,blurb:'Family SUV · seats everybody'},
- {id:'ram-trx',kind:'car',name:'2021 Ram 1500 TRX',glb:'2021_ram_1500_trx_5_7av0.glb',def:'pickup',color:0x8a2f2f,blurb:'Supercharged pickup · absurd, obviously'},
+ {id:'ram-trx',kind:'car',name:'2021 Ram 1500 TRX',glb:'2021_ram_1500_trx_5_7av0.glb',def:'pickup',color:0xffc400,blurb:'Supercharged pickup · absurd, obviously'},
  {id:'express-van',kind:'car',name:'2003 Chevrolet Express 2500',glb:'2003_chevrolet_express_gmc_savana_2500_cargo_van.glb',def:'van',color:0xb8bcc0,blurb:'Cargo van · Smoke Cartel logistics'},
   {id:'camaro-lucians',kind:'car',name:"Camaro (Lucian's)",glb:'2015 Chevrolet Camaro.glb (OUTPISTON, CC BY-NC-SA)',gltf:'assets/models/camaro_2015/camaro_2015.glb',def:'coupe',color:0x08090b,blurb:"Camaro (Lucian's) · black paint · pulls up in PULL UP"},
  {id:'dumpsters',kind:'prop',name:'Dumpster set',glb:'low_poly__dumpsters.glb',at:'cul-de-sac circle pad'},
@@ -5672,7 +5708,7 @@ function dressFleetCars(def){
     {type:'van',   want:'express', color:0xb8bcc0, name:'Lineup — 2003 Chevrolet Express'},
     {type:'suv',   want:'explorer',color:0x8a2f2f, name:'Lineup — 2011 Ford Explorer'},
     {type:'coupe', want:'civic',   color:0xd8d8d8, name:'Lineup — 1998 Honda Civic Type R'},
-    {type:'pickup',want:'ram',     color:0x2a5f9e, name:'Lineup — 2021 Ram 1500 TRX'},
+    {type:'pickup',want:'ram',     color:0xffc400, name:'Lineup — 2021 Ram 1500 TRX'},
     {type:'coupe', want:'camaro',  color:0x08090b, name:'Lineup — Camaro'}
   ];
   var used=[];
