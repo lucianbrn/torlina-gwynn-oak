@@ -21,6 +21,18 @@ button{min-height:40px;cursor:pointer}
 #cutscene #btnSkip{pointer-events:auto}
 #cutscene .bar{position:absolute;left:0;right:0;height:11vh;background:#000;z-index:2}
 #cutscene .bar.top{top:0}#cutscene .bar.bot{bottom:0}
+/* BOOT V2 — SA letterbox slide: bars start off-screen (.pre, transition off),
+   slide IN 0.6 s ease-out (default state), slide OUT 0.8 s ease-in-out
+   (.barsOut). The legacy cold-open sweep never sets these classes, so its
+   static bars are unchanged. The walk-in hides the skip button and keeps the
+   caption's proper case ('Hamlet West', not the uppercase sweep treatment). */
+#cutscene .bar{transition:transform .6s ease-out}
+#cutscene.pre .bar{transition:none}
+#cutscene.pre .bar.top,#cutscene.barsOut .bar.top{transform:translateY(-105%)}
+#cutscene.pre .bar.bot,#cutscene.barsOut .bar.bot{transform:translateY(105%)}
+#cutscene.barsOut .bar{transition:transform .8s ease-in-out}
+#cutscene.walkin #btnSkip{display:none}
+#cutscene.walkin #csText{text-transform:none;letter-spacing:.18em;opacity:0}
 #cutscene p{position:absolute;bottom:13vh;left:0;right:0;text-align:center;z-index:3;color:#fff;font-family:var(--f-ui);font-weight:600;font-size:17px;letter-spacing:.3em;text-transform:uppercase;margin:0;padding:0 16px;text-shadow:0 1px 4px #000}
 #btnSkip{position:absolute;top:12.5vh;right:14px;z-index:4;background:rgba(0,0,0,.7);color:#eee;border:1px solid #555;padding:9px 14px}
 #topRight{position:absolute;top:10px;right:12px;text-align:right}
@@ -372,10 +384,10 @@ var SAVE={carId:null,cash:247,missionsDone:[],talks:{},supplyUnlocked:false,smok
 /* Boot/wizard settings (session-only, like everything in this build) */
 var SETTINGS={done:false,minimap:'dynamic',textSize:'medium',subtitles:true,bright:1.0};
 /* BOOT PASS: first-boot state persists across page loads (wizard done, intro seen, wizard choices) */
-var BOOT_STORE={done:false,introSeen:false};
-try{var _bs=JSON.parse(localStorage.getItem('gwynn-oak-boot-v1')||'null'); if(_bs){BOOT_STORE.done=!!_bs.done; BOOT_STORE.introSeen=!!_bs.introSeen; if(_bs.settings){SETTINGS.minimap=_bs.settings.minimap||SETTINGS.minimap; SETTINGS.textSize=_bs.settings.textSize||SETTINGS.textSize; SETTINGS.subtitles=_bs.settings.subtitles!==false; SETTINGS.bright=_bs.settings.bright||1;}}}catch(e){}
+var BOOT_STORE={done:false,introSeen:false,loadInSeen:false};
+try{var _bs=JSON.parse(localStorage.getItem('gwynn-oak-boot-v1')||'null'); if(_bs){BOOT_STORE.done=!!_bs.done; BOOT_STORE.introSeen=!!_bs.introSeen; BOOT_STORE.loadInSeen=!!_bs.loadInSeen; if(_bs.settings){SETTINGS.minimap=_bs.settings.minimap||SETTINGS.minimap; SETTINGS.textSize=_bs.settings.textSize||SETTINGS.textSize; SETTINGS.subtitles=_bs.settings.subtitles!==false; SETTINGS.bright=_bs.settings.bright||1;}}}catch(e){}
 SETTINGS.done=BOOT_STORE.done;
-function persistBootStore(){try{localStorage.setItem('gwynn-oak-boot-v1',JSON.stringify({done:SETTINGS.done,introSeen:BOOT_STORE.introSeen,settings:{minimap:SETTINGS.minimap,textSize:SETTINGS.textSize,subtitles:SETTINGS.subtitles,bright:SETTINGS.bright}}));}catch(e){}}
+function persistBootStore(){try{localStorage.setItem('gwynn-oak-boot-v1',JSON.stringify({done:SETTINGS.done,introSeen:BOOT_STORE.introSeen,loadInSeen:!!BOOT_STORE.loadInSeen,settings:{minimap:SETTINGS.minimap,textSize:SETTINGS.textSize,subtitles:SETTINGS.subtitles,bright:SETTINGS.bright}}));}catch(e){}}
 var DAYS=['SUN','MON','TUE','WED','THU','FRI','SAT'];
 var dayIdx=2; // boots on a Tuesday
 var deadT=0; // IV death: grey slow-mo, no "WASTED" word (bible §14)
@@ -3244,9 +3256,11 @@ function startSceneWarmup(){
 function warmupReady(){return window.__warmed||window.__warmStatus==='skipped-software'||window.__warmStatus==='skipped-unsupported'||window.__warmStatus==='failed';}
 function finishLoad(){if(loadTimer){clearInterval(loadTimer);loadTimer=null;} STARTUP_METRICS.gameplayReadyMs=STARTUP_METRICS.gameLoadStartedAt===null?null:+(performance.now()-STARTUP_METRICS.gameLoadStartedAt).toFixed(1); $('boot').style.display='none'; loadActive=false; flashMoney();
   if(pendingCarRestore){pendingCarRestore=false; applySavedCarVisuals();}
-  if(entryMode==='continue'||entryMode==='load'){startVignette();}
-  else if(entryMode==='new'){startVignette();}
-  else {$('hud').classList.add('on'); locPopup('Torlina Ct, Gwynn Oak'); if(!SAVE.carId){startVignette();} else {csActive=true; csT=0; $('cutscene').style.display='block';}}
+  /* BOOT V2: every entry mode runs the same load-in ceremony — stepped zoom
+     onto Josiah at 46's door -> vignettes (first completed load-in only) ->
+     SA walk-in -> control. The old carId-based vignette routing and the
+     dawn-sweep cold open (csActive) no longer run from here. */
+  startLoadIn();
   if(perfGpuHud)perfGpuHud.textContent='GPU '+(SOFTWARE_GL?'software':'hardware')+' · '+window.__GPU_RENDERER+'\nSHADER SUBMIT max '+STARTUP_METRICS.warmupMaxSyncMs.toFixed(1)+' ms · '+STARTUP_METRICS.warmupPasses+' chunks · >50 ms calls '+STARTUP_METRICS.warmupLongCalls; console.info('TORLINA STARTUP: '+JSON.stringify({warmStatus:window.__warmStatus,warmupMs:STARTUP_METRICS.warmupMs,warmupMaxSyncMs:STARTUP_METRICS.warmupMaxSyncMs,warmupLongCalls:STARTUP_METRICS.warmupLongCalls,warmupPasses:STARTUP_METRICS.warmupPasses,gameplayReadyMs:STARTUP_METRICS.gameplayReadyMs}));}
 /* Load wait: polls the local scene/model queue until assets + warmup are ready. */
 function startLoad(){
@@ -3371,11 +3385,177 @@ function showCredits(cb){var roll=$('creditsRoll'), img=$('creditsImg'), txt=$('
   function step(){if(i<CREDIT_PANELS.length){img.src=CREDIT_PANELS[i]; txt.textContent=CREDIT_LINES[i]; txt.classList.remove('fade'); void txt.offsetWidth; txt.classList.add('fade'); i++; roll._t=setTimeout(step,2400);} else {roll.classList.remove('on'); roll.onclick=null; cb();}}
   roll.onclick=function(){clearTimeout(roll._t); roll.classList.remove('on'); roll.onclick=null; cb();};
   step();}
+/* ================= BOOT SEQUENCE V2 — the load-in ceremony =================
+   finishLoad() -> startLoadIn(): Josiah is placed at 46's front door and the
+   GTA V stepped zoom descends onto him there (startZoom targets P), then —
+   on the first completed load-in only — the close-up vignettes, then the
+   San Andreas walk-in hands over control. Nothing in the load-in is
+   player-skippable on any boot; later boots drop content (wizard/legal,
+   vignettes), never ceremony. Test shortcuts are __BOOT console hooks only. */
+var WALK_SPAWN={x:16,z:20};
+var walkActive=false, walkPhase='', walkT=0, walkPath=[], walkSeg=0, walkTravelled=0, walkTotal=1, walkLastX=null, walkLastZ=null, walkCamPos=null, walkCapT=0, walkBarsT=0, walkStallPos=null, walkStallT=0;
+function loadStreamReady(){var q=window.__MODEL_QUEUE_STATE||{pending:0}; return q.pending===0&&!!window.__pbrReady;}
+function placeAtDoor(){
+  var d=DOORS[0];
+  P.x=d.out[0]; P.z=d.out[1]; P.vx=0; P.vz=0; P.vy=0;
+  P.y=groundH(P.x,P.z);
+  P.angle=Math.atan2(WALK_SPAWN.x-P.x,WALK_SPAWN.z-P.z); /* face the court, toward spawn */
+  if(typeof player!=='undefined'&&player)player.position.set(P.x,P.y,P.z);
+  camYaw=0.44; camPitch=0.32; camMode=0;
+}
+function startLoadIn(){
+  placeAtDoor();
+  startZoom();
+  console.info('TORLINA LOAD-IN V2: stepped zoom onto Josiah at 46 door; vignettes '+(BOOT_STORE.loadInSeen?'already seen — skipped':'PENDING (first completed load-in)')+'; walk-in follows');
+}
+function loadInAfterZoom(){
+  if(!BOOT_STORE.loadInSeen){startVignette();}
+  else startWalkIn();
+}
+/* The walk: 46's door -> the doorstep exit point -> a western arc around the
+   bulb island -> a south-eastern final approach -> the spawn point (16,20).
+   Route measured against the collider census: 46's slab runs diagonally
+   EAST from its door (centre 23.58,8.7, rotY -0.5834), so an eastward first
+   leg walks into the slab's own rotated collider and deadlocks on its face
+   (proven in drive A: P pinned at the inflated face line, waypoint inside
+   the box). The western arc stays in open court, and the final leg arrives
+   headed NNW, so the settle onto the exact spawn facing (P.angle -2.7 ==
+   camYaw 0.44) is a small in-place ease during the caption, not a snap.
+   The WALK branch's resolve() still guards every step, and walkPre carries
+   a stall watchdog as a second line of defence. */
+function buildWalkPath(){
+  var d=DOORS[0];
+  var pts=[[d.out[0],d.out[1]],[d.back[0],d.back[1]],[6.5,16],[10,21],[18.6,25.4],[WALK_SPAWN.x,WALK_SPAWN.z]];
+  walkPath=[]; walkTotal=0;
+  for(var i=0;i<pts.length;i++){
+    var p={x:pts[i][0],z:pts[i][1]};
+    if(i>0)walkTotal+=Math.hypot(p.x-walkPath[i-1].x,p.z-walkPath[i-1].z);
+    walkPath.push(p);
+  }
+  if(walkTotal<1)walkTotal=1;
+}
+function startWalkIn(){
+  if(walkActive)return;
+  buildWalkPath();
+  walkActive=true; walkPhase='walk'; walkT=0; walkSeg=1; walkTravelled=0; walkLastX=P.x; walkLastZ=P.z; walkCapT=0; walkBarsT=0; walkStallPos={x:P.x,z:P.z}; walkStallT=0;
+  walkCamPos=camera.position.clone();
+  camMode=0; camPitch=0.32;
+  $('hud').classList.remove('on');
+  var cs=$('cutscene');
+  cs.className='pre walkin';
+  $('csText').textContent='';
+  cs.style.display='block';
+  void cs.offsetWidth; /* commit the off-screen bar state, then slide in (0.6 s) */
+  cs.classList.remove('pre'); cs.classList.add('barsIn');
+  console.info('TORLINA WALK-IN: bars in — Josiah walks 46 door -> spawn ('+walkTotal.toFixed(1)+' u)');
+}
+function walkArrive(){
+  walkPhase='caption'; walkCapT=0;
+  P.vx=0; P.vz=0; /* arrive dead-on: the gait blend decays the stop, no glide past spawn */
+  var cap=$('csText'); cap.textContent='Hamlet West'; cap.style.opacity='0';
+  console.info('TORLINA WALK-IN: arrived at spawn — caption Hamlet West');
+}
+function walkHandoff(){
+  walkActive=false; walkPhase='';
+  var cs=$('cutscene'); cs.style.display='none'; cs.className='';
+  var cap=$('csText'); cap.style.opacity=''; cap.textContent='';
+  /* pin the exact spawn state — the camera the player is looking through is
+     already the camMode-0 gameplay framing (walkCamTick converged to it), so
+     control begins with no cut, pop or reframe */
+  P.x=WALK_SPAWN.x; P.z=WALK_SPAWN.z; P.vx=0; P.vz=0; P.angle=-2.7;
+  camYaw=0.44; camPitch=0.32; camMode=0;
+  $('hud').classList.add('on');
+  locPopup('Torlina Ct, Gwynn Oak');
+  if(introJustPlayed){setTimeout(function(){introJustPlayed=false; if(SAVE.carId||SAVE.lineupDone)misCardShow('Mission','FIRST STEPS');},1200);}
+  entryMode=null;
+  console.info('TORLINA WALK-IN: bars out — control live at spawn');
+}
+/* Per-frame director, called from frame() ahead of the movement branch.
+   INPUT LOCK: every real key / pad input is cleared, then only the synthetic
+   walk input is injected — the game's own WALK branch does the locomotion,
+   gait blending and rig posing, so foot speed and stride match by
+   construction (no foot-sliding). Steering is via camYaw: the branch's
+   W-input forward is (-sin camYaw, -cos camYaw). */
+function walkPre(dt){
+  walkT+=dt;
+  if(walkLastX!==null){walkTravelled+=Math.hypot(P.x-walkLastX,P.z-walkLastZ); walkLastX=P.x; walkLastZ=P.z;}
+  for(var k in keys)keys[k]=false;
+  PAD.active=false; PAD.mag=0;
+  camPitch=0.32; /* the track's game pose is computed from the spawn pitch — a mouse drag must not move it mid-ceremony */
+  if(walkPhase!=='walk')camYaw=0.44; /* during the walk the steering below owns camYaw; after arrival it is pinned to the spawn yaw */
+  if(walkPhase==='walk'){
+    /* stall watchdog: if the player has not moved 0.3 u in 2.5 s of sim time,
+       the current waypoint is blocked (collider face, prop) — a ceremony
+       must never hang on one waypoint, so step to the next (or arrive). */
+    if(walkStallPos&&Math.hypot(P.x-walkStallPos.x,P.z-walkStallPos.z)>0.3){walkStallPos={x:P.x,z:P.z}; walkStallT=0;}
+    else{
+      walkStallT+=dt;
+      if(walkStallT>2.5){walkStallT=0; walkStallPos={x:P.x,z:P.z};
+        if(walkSeg>=walkPath.length-1){walkArrive();}
+        else{walkSeg++; console.info('TORLINA WALK-IN: waypoint blocked — stepping to segment '+walkSeg);}
+      }
+    }
+    var wp=walkPath[walkSeg];
+    if(wp&&Math.hypot(wp.x-P.x,wp.z-P.z)<(walkSeg>=walkPath.length-1?0.6:0.85)){
+      if(walkSeg>=walkPath.length-1){walkArrive();}
+      else walkSeg++;
+    }
+    if(walkPhase==='walk'){
+      var tw=walkPath[walkSeg];
+      if(tw){var dx=tw.x-P.x, dz=tw.z-P.z, dl=Math.hypot(dx,dz)||1;
+        camYaw=Math.atan2(-dx/dl,-dz/dl);
+        keys['KeyW']=true;}
+    }
+  } else if(walkPhase==='caption'){
+    walkCapT+=dt;
+    /* idle settle: ease position + facing onto the exact spawn state */
+    var settleK=Math.min(1,dt*2.2);
+    P.x+=(WALK_SPAWN.x-P.x)*settleK; P.z+=(WALK_SPAWN.z-P.z)*settleK;
+    var da=-2.7-P.angle; while(da>Math.PI)da-=Math.PI*2; while(da<-Math.PI)da+=Math.PI*2;
+    P.angle+=da*Math.min(1,dt*2.6);
+    /* SA caption timing: fade in 0.6 s -> hold 2.4 s -> fade out 0.8 s */
+    var op=0;
+    if(walkCapT<0.6)op=walkCapT/0.6;
+    else if(walkCapT<3.0)op=1;
+    else if(walkCapT<3.8)op=1-(walkCapT-3.0)/0.8;
+    $('csText').style.opacity=Math.max(0,Math.min(1,op)).toFixed(3);
+    if(walkCapT>=3.8){
+      walkPhase='barsout'; walkBarsT=0;
+      $('csText').style.opacity='0';
+      var cs2=$('cutscene'); cs2.classList.remove('barsIn'); cs2.classList.add('barsOut');
+      console.info('TORLINA WALK-IN: caption done — bars sliding out');
+    }
+  } else if(walkPhase==='barsout'){
+    walkBarsT+=dt;
+    if(walkBarsT>=0.85)walkHandoff();
+  }
+}
+/* Camera track, called from frame() after the movement branch, before the
+   render: opening = tight over-shoulder (1.6 m behind, 1.55 m up, along his
+   facing); closing 40% of the walk eases into the EXACT camMode-0 gameplay
+   pose (6.5 m at camYaw 0.44 / camPitch, target height +1.45 — the same
+   constants the branch lerps to), so the handoff is frameless. walkCamPos
+   starts from wherever the zoom settle / vignette left the camera: no cut. */
+function walkCamTick(dt){
+  if(!walkCamPos)walkCamPos=camera.position.clone();
+  var fwdX=Math.sin(P.angle), fwdZ=Math.cos(P.angle);
+  var u=Math.max(0,Math.min(1,walkTravelled/walkTotal));
+  var s=u<0.6?0:(u-0.6)/0.4; s=s*s*(3-2*s);
+  var tx=P.x-fwdX*1.6+(Math.sin(0.44)*6.5+fwdX*1.6)*s;
+  var ty=P.y+1.55+((1.7+camPitch*3.4)-1.55)*s;
+  var tz=P.z-fwdZ*1.6+(Math.cos(0.44)*6.5+fwdZ*1.6)*s;
+  var kk=Math.min(1,dt*(s>0?3.2:4.5));
+  walkCamPos.x+=(tx-walkCamPos.x)*kk;
+  walkCamPos.y+=(ty-walkCamPos.y)*kk;
+  walkCamPos.z+=(tz-walkCamPos.z)*kk;
+  camera.position.copy(walkCamPos);
+  camera.lookAt(P.x+fwdX*4*(1-s), P.y+1.5-0.05*s, P.z+fwdZ*4*(1-s));
+}
 /* ---------- THE CLOUD-ZOOM LOAD-IN (spec §6) — apex 500 m over the complex, cloud
    layer ~380 m as the load mask, three STEPPED snap descents with holds
    (500→180, 180→60, 60→12), then a 0.8 s tilt-settle into the gameplay camera.
    The steps are the verified GTA V switch signature: never a smooth glide. ---------- */
-var zoomActive=false, zoomT=0, zoomTarget={x:16,z:20}, zoomQ0=null, zoomQ1=null, zoomE0=null, zoomWispDone=false, zoomFadeDone=false;
+var zoomActive=false, zoomT=0, zoomTarget={x:16,z:20}, zoomQ0=null, zoomQ1=null, zoomE0=null, zoomWispDone=false, zoomFadeDone=false, zoomGateWait=0;
 var ZOOM_CENTRE={x:2,z:-8};
 var cloudGroup=null, cloudBase=[];
 function buildClouds(){if(cloudGroup)return; cloudGroup=new THREE.Group();
@@ -3383,7 +3563,7 @@ function buildClouds(){if(cloudGroup)return; cloudGroup=new THREE.Group();
   var tex=new THREE.CanvasTexture(cv);
   for(var i=0;i<30;i++){var op=0.5+((i*37)%45)/100; cloudBase.push(op); var sm=new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,opacity:op}); var sp=new THREE.Sprite(sm); var a=i/30*Math.PI*2, r=30+((i*53)%270); sp.position.set(ZOOM_CENTRE.x+Math.cos(a)*r,376+((i*29)%30)-15,ZOOM_CENTRE.z+Math.sin(a)*r); var s=130+((i*71)%150); sp.scale.set(s,s*0.42,1); cloudGroup.add(sp);}
   cloudGroup.visible=false; scene.add(cloudGroup);}
-function startZoom(){buildClouds(); zoomTarget={x:P.x,z:P.z}; zoomActive=true; zoomT=0; zoomQ0=null; zoomQ1=null; zoomE0=null; zoomWispDone=false; zoomFadeDone=false; camera.up.set(0,0,-1); camera.far=1600; camera.updateProjectionMatrix(); if(cloudGroup)cloudGroup.visible=true; $('hud').classList.remove('on'); console.info('TORLINA ZOOM: start — target '+zoomTarget.x.toFixed(1)+','+zoomTarget.z.toFixed(1));}
+function startZoom(){buildClouds(); zoomTarget={x:P.x,z:P.z}; zoomActive=true; zoomT=0; zoomGateWait=0; zoomQ0=null; zoomQ1=null; zoomE0=null; zoomWispDone=false; zoomFadeDone=false; camera.up.set(0,0,-1); camera.far=1600; camera.updateProjectionMatrix(); if(cloudGroup)cloudGroup.visible=true; $('hud').classList.remove('on'); console.info('TORLINA ZOOM: start — target '+zoomTarget.x.toFixed(1)+','+zoomTarget.z.toFixed(1));}
 function zoomEase(u){return u<0.5?2*u*u:1-Math.pow(-2*u+2,2)/2;}
 function zoomPose(tt){
   /* [until, altFrom, altTo, fFrom, fTo] — holds are segments with From === To */
@@ -3391,7 +3571,13 @@ function zoomPose(tt){
   for(var i=0;i<SEG.length;i++){var s=SEG[i]; if(tt<=s[0]){var t0=i===0?0:SEG[i-1][0]; var u=(tt-t0)/(s[0]-t0); var e=zoomEase(Math.max(0,Math.min(1,u))); return {alt:s[1]+(s[2]-s[1])*e, f:s[3]+(s[4]-s[3])*e, settle:0};}}
   return {alt:12, f:1, settle:Math.min(1,(tt-4.0)/0.8)};
 }
-function zoomTick(dt){zoomT+=dt; var tt=zoomT; var pose=zoomPose(tt);
+function zoomTick(dt){
+  /* BOOT V2 streaming gate (the GTA V rule): Drop 1 does not begin until the
+     model queue + PBR set have finished streaming — the 500 m apex hold
+     extends while they load (hard cap +20 s, then descend regardless). The
+     pose at a frozen zoomT is the apex hold itself, so the hold is seamless. */
+  if(zoomT<0.8&&zoomGateWait<20&&!loadStreamReady()){zoomGateWait+=dt; dt=0;}
+  zoomT+=dt; var tt=zoomT; var pose=zoomPose(tt);
   var tx=zoomTarget.x, tz=zoomTarget.z;
   var x=ZOOM_CENTRE.x+(tx-ZOOM_CENTRE.x)*pose.f, z=ZOOM_CENTRE.z+(tz-ZOOM_CENTRE.z)*pose.f;
   if(tt>0.8&&tt<1.9)fadeMenuMusic((tt-0.8)/1.1); else if(tt>=1.9&&!zoomFadeDone){zoomFadeDone=true; fadeMenuMusic(1);}
@@ -3404,8 +3590,9 @@ function zoomTick(dt){zoomT+=dt; var tt=zoomT; var pose=zoomPose(tt);
     var e=zoomEase(Math.min(1,pose.settle));
     camera.position.set(tx+(zoomE0.x-tx)*e, 12+(zoomE0.y-12)*e, tz+(zoomE0.z-tz)*e);
     camera.quaternion.slerpQuaternions(zoomQ0,zoomQ1,e);
-    if(pose.settle>=0.62)$('hud').classList.add('on');
-    if(pose.settle>=1){zoomActive=false; camera.up.set(0,1,0); camera.far=280; camera.updateProjectionMatrix(); if(cloudGroup)cloudGroup.visible=false; applyEnv(); entryMode=null; console.info('TORLINA ZOOM: done — control live'); if(introJustPlayed){introJustPlayed=false; if(SAVE.carId||SAVE.lineupDone)misCardShow('Mission','FIRST STEPS');}}
+    /* BOOT V2: no HUD and no control at the settle — the load-in continues
+       into the vignettes (first load) and the walk-in, which own the handoff. */
+    if(pose.settle>=1){zoomActive=false; camera.up.set(0,1,0); camera.far=280; camera.updateProjectionMatrix(); if(cloudGroup)cloudGroup.visible=false; applyEnv(); console.info('TORLINA ZOOM: settle complete — load-in continues'); loadInAfterZoom();}
     return;
   }
   camera.position.set(x,pose.alt,z);
@@ -3424,6 +3611,9 @@ window.__BOOT={stage:function(){var s=document.querySelector('.bootStage.on'); i
   vig:function(){return {active:vigActive,shot:vigIdx,t:+vigT.toFixed(2),shots:vigShots.map(function(s){return s.name;}),geom:vigShots.map(function(s){return {pos:[+s.pos.x.toFixed(2),+s.pos.y.toFixed(2),+s.pos.z.toFixed(2)],look:[+s.look.x.toFixed(2),+s.look.y.toFixed(2),+s.look.z.toFixed(2)]};})};},
   vigShot:function(i){return vigGoto(i);},
   vigSkip:function(){if(vigActive)endVignette(); return {active:vigActive};},
+  walk:function(){return {active:walkActive,phase:walkPhase,t:+walkT.toFixed(2),seg:walkSeg,travelled:+walkTravelled.toFixed(1),total:+walkTotal.toFixed(1),capT:+walkCapT.toFixed(2)};},
+  walkSkip:function(){if(!walkActive)return {active:false}; if(walkPhase==='walk'){P.x=WALK_SPAWN.x; P.z=WALK_SPAWN.z; walkArrive();} else if(walkPhase==='caption'){walkCapT=Math.max(walkCapT,3.0);} return {active:walkActive,phase:walkPhase};},
+  loadInSeen:function(){return !!BOOT_STORE.loadInSeen;},
   saveExists:saveExists,
   entryMode:function(){return entryMode;}};
 $('btnPhones').onclick=function(){togglePhones();};
@@ -3577,6 +3767,7 @@ addEventListener('keydown',function(e){
   if(document.activeElement===$('dlgInput')){if(e.code==='Enter'){e.preventDefault(); sendTyped();} if(e.code==='Escape')$('dlgInput').blur(); e.stopPropagation(); return;}
   keys[e.code]=true;
   if(introVideoOn){return;} // mandatory intro video (Lucian 2026-12-06): keys are swallowed while it plays — no key can skip it
+  if(loadActive||zoomActive||vigActive||walkActive)return; // BOOT V2: input is locked for the whole load-in ceremony — no pause, no car entry, no camera cycle until the walk-in hands over control
   if(!started)return; // boot stages are click-driven; there is no menu to keyboard through
   if(e.code==='KeyP'||e.code==='Escape'){if(started){paused=!paused; openPanel(paused?'pausePanel':null); if(paused)drawPauseMap();} return;}
   if(!started||paused)return;
@@ -4160,6 +4351,7 @@ function frame(){
         vigTick(dt);
         if(renderDue){lastRenderAt=wallNow;var vRenderStart=performance.now();renderer.render(scene,camera);drsTick(performance.now()-vRenderStart,renderIntervalMs);} return;
       }
+      if(walkActive)walkPre(dt); /* BOOT V2: walk-in director — locks input, injects the synthetic walk input; the WALK branch below runs the locomotion */
       /* --- SMOKE --- */
       if(smoking){smokeMeter=Math.min(100,smokeMeter+dt*3.2); puffT-=dt; if(puffT<=0){puffT=0.14; var hx,hy,hz; if(curCar){hx=player.position.x+Math.sin(curCar.ang)*0.22;hy=1.5;hz=player.position.z+Math.cos(curCar.ang)*0.22; if(curCar.windowDown){hx+=-Math.cos(curCar.ang)*0.3; hz+=Math.sin(curCar.ang)*0.3;}}else{hx=P.x+Math.sin(P.angle)*0.25;hy=P.y+1.62;hz=P.z+Math.cos(P.angle)*0.25;} puff(hx,hy,hz,false);} }
       else smokeMeter=Math.max(0,smokeMeter-dt*0.8);
@@ -4375,6 +4567,7 @@ function frame(){
         drawMap(P.x,P.z,camYaw+Math.PI);
       }
     }
+    if(walkActive&&!curCar&&!inside)walkCamTick(dt); /* BOOT V2: walk-in camera track owns the camera until the handoff */
     if(started&&!loadActive&&renderDue){ if(t-lastShadowAt>1.5){renderer.shadowMap.needsUpdate=true; lastShadowAt=t;} var mode=curCar?'driving':'foot',bucket=RENDER_SAMPLES[mode],renderStart=performance.now(),updateCpuMs=renderStart-wallNow,gq=gpuQueryBegin(mode); if(window.__SKYDOME)window.__SKYDOME.position.copy(camera.position); updateCarLODInstances(); lastRenderAt=wallNow; renderer.render(scene,camera); gpuQueryEnd(gq); gpuQueryPoll(); var renderCpuMs=performance.now()-renderStart; drsTick(renderCpuMs,renderIntervalMs); bucket.push({raf:renderIntervalMs,cpu:renderCpuMs,update:updateCpuMs}); if(bucket.length>1800)bucket.shift(); if(perfHud&&++perfHudFrames%6===0){var me=window.__MODEL_ERRORS||[],mq=window.__MODEL_QUEUE_STATE||{},ee=PERF_PAGE_ERRORS.concat(PERF_CONSOLE_ERRORS);perfHud.textContent=TARGET_FPS+' FPS target · '+(1000/renderIntervalMs).toFixed(1)+' rendered\n'+canvas.width+' × '+canvas.height+' · DPR '+renderer.getPixelRatio().toFixed(2)+'\nCPU '+renderCpuMs.toFixed(1)+' ms draw + '+updateCpuMs.toFixed(1)+' ms update · '+renderer.info.render.triangles.toLocaleString()+' tris · '+renderer.info.render.calls.toLocaleString()+' draws\ncars '+(window.__CAR_LOD_STATE?(window.__CAR_LOD_STATE.detailed+' detailed / '+window.__CAR_LOD_STATE.reduced+' reduced'):'LOD pending')+'\npage errors '+PERF_PAGE_ERRORS.length+' · console errors '+PERF_CONSOLE_ERRORS.length+' · models '+me.length+' failed / '+(mq.pending||0)+' pending'+(ee.length?'\n'+ee.slice(-2).join('\n'):'');} if(STARTUP_METRICS.firstGameplayFrameMs===null)STARTUP_METRICS.firstGameplayFrameMs=+(performance.now()-STARTUP_METRICS.gameLoadStartedAt).toFixed(1); }
   }catch(err){errBox.style.display='block';errBox.textContent='Frame error: '+err.message;}
 }
@@ -5430,7 +5623,7 @@ function misTick(dt){
   SAVE.driveTime=(curCar&&curCar.engine)?(SAVE.driveTime||0)+dt:Math.max(0,(SAVE.driveTime||0)-dt*0.5);
   gpsTick(dt);
   if(!mission){
-    if(!SAVE.lineupDone&&!SAVE.carId&&!vigActive&&!zoomActive&&!csActive&&entryMode===null&&!dlg.open){startLineup(); breakTick(dt); return;}
+    if(!SAVE.lineupDone&&!SAVE.carId&&!vigActive&&!zoomActive&&!csActive&&!walkActive&&entryMode===null&&!dlg.open){startLineup(); breakTick(dt); return;}
     if(SAVE.chainStep>=3&&!SAVE.pullupStarted&&!SAVE.pullupDone){SAVE.pullupStarted=true; startPullup();}
     breakTick(dt); return;}
   var m=mission; m.t+=dt;
@@ -6413,15 +6606,14 @@ function endVignette(){
   vigActive=false; vigIdx=-1;
   camera.far=280; camera.updateProjectionMatrix();
   applyEnv();
-  $('hud').classList.add('on');
-  if(entryMode==='new'){
-    locPopupBig('Gwynn Oak','TORLINA COURT · BALTIMORE');
-    if(introJustPlayed){setTimeout(function(){introJustPlayed=false; if(SAVE.carId||SAVE.lineupDone)misCardShow('Mission','FIRST STEPS');},1200);}
-  } else if(entryMode==='continue'||entryMode==='load'){
-    locPopup('Torlina Ct, Gwynn Oak');
-  }
-  entryMode=null;
-  console.info('TORLINA VIGNETTE: done — control live');
+  /* BOOT V2: completing the vignettes sets the one-time loadInSeen flag and
+     hands straight to the walk-in. The old locPopupBig('Gwynn Oak',
+     'TORLINA COURT · BALTIMORE') title card is GONE — the Stage 7
+     'Hamlet West' caption replaces it. No HUD, no control yet: the walk-in
+     owns the handoff. */
+  if(!BOOT_STORE.loadInSeen){BOOT_STORE.loadInSeen=true; persistBootStore();}
+  console.info('TORLINA VIGNETTE: done — loadInSeen set, walk-in next');
+  startWalkIn();
 }
 
 /* ===== NF VERIFICATION GATE — loader-mimicking validator + headless-probe hooks ===== */
