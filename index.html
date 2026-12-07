@@ -6086,7 +6086,7 @@ var vigActive=false, vigT=0, vigShotT=0, vigIdx=-1, vigShots=[];
 var vigFlare=new THREE.PointLight(0xffa845,0,2.8); vigFlare.visible=false; scene.add(vigFlare);
 var vigFlame=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffb054,transparent:true,opacity:0.95,depthWrite:false,blending:THREE.AdditiveBlending}));
 vigFlame.scale.set(0.13,0.17,1); vigFlame.visible=false; scene.add(vigFlame);
-var vigJoint=null; // {n, forced:{modelG,kids}|null, puffed:bool}
+var vigJoint=null; // {n, forced:{body,kids,cigCol}|null, puffed:bool}
 function mothDark(cm){return (cm<390||cm>1130)?1:(cm<470||cm>1080)?0.5:0;}
 function vigSubject(){
   var pref=['Marquis','Rob','Tee'];
@@ -6126,15 +6126,22 @@ function buildVigShots(){
   if(subj){
     var sx=subj.curX, sz=subj.curZ, sg=groundH(sx,sz), fa=subj.g.rotation.y;
     var fx=Math.sin(fa), fz=Math.cos(fa);
-    shots.push({name:'joint-'+subj.name,dur:3.2,fov:40,
+    shots.push({name:'cigarette-'+subj.name,dur:3.2,fov:40,
       pos:new THREE.Vector3(sx+fx*2.0,sg+1.50,sz+fz*2.0),
       look:new THREE.Vector3(sx+fx*0.3,sg+1.44,sz+fz*0.3),
       setup:function(){
         var forced=null;
-        if(subj.modelG){ // kit body carries the smoke rig — borrow it back for this one shot
-          forced={modelG:subj.modelG,kids:subj.g.children.map(function(c){return c.visible;})};
-          subj.modelG.visible=false;
-          subj.g.children.forEach(function(c){if(c!==subj.modelG&&c!==subj.marker)c.visible=true;});
+        var body=subj.bodyWrap||subj.modelG||null; // dept body (NPC GATE) or legacy statue
+        if(body){ // kit rig carries the smoke rig (cig + ember) — borrow it back for this one shot.
+          // (The borrow keyed on modelG alone went dead when the NPC GATE pass
+          // replaced the statues: attachNPCBody sets bodyWrap, never modelG, so
+          // the shot silently kept the dept body — patchwork skin atlas, talk
+          // clip, no cigarette in hand. VIGFIX 2026-12-06 per Lucian.)
+          forced={body:body,kids:subj.g.children.map(function(c){return c.visible;}),
+                  cigCol:(subj.cig?subj.cig.material.color.getHex():null)};
+          body.visible=false;
+          subj.g.children.forEach(function(c){if(c!==body&&c!==subj.marker)c.visible=true;});
+          if(subj.cig)subj.cig.material.color.setHex(0xf2ede2); // cigarette white for the shot
         }
         vigJoint={n:subj,forced:forced,puffed:false};
         subj._puffT=0;
@@ -6144,6 +6151,19 @@ function buildVigShots(){
       tick:function(st){
         if(!vigJoint)return;
         var sm=window.__VIG_SMOKE; if(!sm)return;
+        // STANDING STILL (Lucian 2026-12-06): this tick runs after npcTick in
+        // frame(), so these pins win the render — cancel the loiter sway, the
+        // partner-talk head turn and the idle talk gesture. smokePose (inside
+        // npcTick) owns the cigarette arm while the drag is up; when it is
+        // down, hold that arm at rest too. The only motion left in the shot
+        // is the scripted light-up cycle itself.
+        subj.curX=sx; subj.curZ=sz;
+        subj.g.position.set(sx,sg,sz);
+        subj.g.rotation.set(0.02,fa+Math.PI,0); // VIGFIX: kit rig's visual forward is opposite the dept body's (probe-proven, same-session toggle) — turn him PI so he faces the shot camera like the dept body does; puff below uses fa (his visual facing after the turn)
+        subj.headG.rotation.y=0; subj.headG.rotation.z=0;
+        subj.armL.sh.rotation.set(-0.08,0,0); subj.armL.el.rotation.set(-0.3,0,0);
+        var cycNow=sm.cyc, upNow=cycNow<1.5?Math.sin(Math.min(1,cycNow/1.5)*Math.PI):0;
+        if(upNow<=0.03){subj.armR.sh.rotation.set(-0.08,0,0); subj.armR.el.rotation.set(-0.25,0,0);}
         if(st<0.75){sm.cyc=3.6;
           vigFlare.intensity=1.5+Math.sin(st*47)*0.6+Math.sin(st*31)*0.4;
           vigFlame.material.opacity=0.75+Math.sin(st*43)*0.25;
@@ -6151,7 +6171,7 @@ function buildVigShots(){
         } else if(st<2.1){sm.cyc=(st-0.75)/1.35*1.5; vigFlare.intensity=0; vigFlame.visible=false;}
         else {sm.cyc=1.5+(st-2.1)*0.9; vigFlare.intensity=0;
           if(!vigJoint.puffed){vigJoint.puffed=true;
-            puff(subj.curX+Math.sin(subj.g.rotation.y)*0.3,groundH(subj.curX,subj.curZ)+1.55,subj.curZ+Math.cos(subj.g.rotation.y)*0.3,false);}}
+            puff(subj.curX+Math.sin(fa)*0.3,groundH(subj.curX,subj.curZ)+1.55,subj.curZ+Math.cos(fa)*0.3,false);}}
         if(vigFlare.visible&&subj.emb){
           subj.g.updateMatrixWorld(true);
           var ep=new THREE.Vector3(); subj.emb.getWorldPosition(ep);
@@ -6163,8 +6183,9 @@ function buildVigShots(){
         window.__VIG_SMOKE=null; vigFlare.visible=false; vigFlare.intensity=0; vigFlame.visible=false;
         if(vigJoint&&vigJoint.forced){
           var f=vigJoint.forced;
-          if(f.modelG)f.modelG.visible=true;
+          if(f.body)f.body.visible=true;
           subj.g.children.forEach(function(c,i){if(f.kids[i]!==undefined)c.visible=f.kids[i];});
+          if(subj.cig&&f.cigCol!==null&&f.cigCol!==undefined)subj.cig.material.color.setHex(f.cigCol);
         }
         vigJoint=null;
       }});
