@@ -375,7 +375,7 @@ body.tsz-l #dlgText{font-size:19px} body.tsz-l #subLine{font-size:18px} body.tsz
 setTimeout(function(){
 "use strict";
 var errBox=document.getElementById('err');
-window.onerror=function(m,s,l){errBox.style.display='block';errBox.textContent='Error: '+m+' (line '+l+')';};
+window.onerror=function(m,s,l){console.error('TORLINA PAGE ERROR: '+m+' (line '+l+')');};
 function $(id){return document.getElementById(id)}
 /* ============ STATE ============ */
 var started=false, paused=false;
@@ -438,6 +438,13 @@ var money=247, health=92;
 var canvas=$('c');
 var renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.0));
+/* LINKFIX 2026-12-07: WebGL context-loss recovery. If the GPU context dies
+   (phone memory pressure, driver reset), never sit on a frozen/black screen:
+   allow restore, and if it does not come back within 8 s, reload cleanly to
+   the menu (max 2 auto-reloads per 10 min, then stay and log). */
+window.__CTX={lost:0,restored:0};
+canvas.addEventListener('webglcontextlost',function(e){e.preventDefault();window.__CTX.lost++;console.warn('TORLINA CTX: WebGL context lost - awaiting restore');setTimeout(function(){if(window.__CTX.restored<window.__CTX.lost){try{var now=Date.now();var rec=JSON.parse(sessionStorage.getItem('torlina-ctx')||'[]');rec=rec.filter(function(ts){return now-ts<600000;});if(rec.length<2){rec.push(now);sessionStorage.setItem('torlina-ctx',JSON.stringify(rec));location.reload();}else{console.error('TORLINA CTX: context lost repeatedly - auto-reload limit reached');}}catch(_){}}},8000);},false);
+canvas.addEventListener('webglcontextrestored',function(){window.__CTX.restored++;console.info('TORLINA CTX: WebGL context restored');try{if(renderer.initGLContext)renderer.initGLContext();}catch(_){}},false);
 /* Render at 60 Hz while simulation/input continue on requestAnimationFrame. Keep
    device-native pixels on normal GPUs; software WebGL starts lower. Resolution
    scaling uses measured CPU/GPU render work, not the intentionally capped cadence. */
@@ -3258,7 +3265,7 @@ function startSceneWarmup(){
       }
       window.__warmed=true; window.__warmStatus='ready'; STARTUP_METRICS.warmupMs=+(performance.now()-t0).toFixed(1);
       console.info('TORLINA WARMUP: '+passes+' chunked shader pass(es) over '+warmMeshes.length+' nearby drawables, '+STARTUP_METRICS.warmupMs+' ms total, '+STARTUP_METRICS.warmupMaxSyncMs.toFixed(1)+' ms max synchronous submission'); return true;
-    }catch(e){window.__warmStatus='failed'; window.__warmError=String(e&&e.message||e); console.error('TORLINA WARMUP ERROR: '+window.__warmError,e); var box=document.getElementById('modelFailure'); if(box){box.style.display='block';box.textContent='RENDER WARM-UP FAILURE\n'+window.__warmError;} return false;}
+    }catch(e){window.__warmStatus='failed'; window.__warmError=String(e&&e.message||e); console.error('TORLINA WARMUP ERROR: '+window.__warmError,e); return false;}
   })();
   return window.__warmPromise;
 }
