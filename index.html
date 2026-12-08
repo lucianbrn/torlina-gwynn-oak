@@ -10661,5 +10661,44 @@ applyEnv(); frame();
 },30);
 </script>
 <script src="assets/int46/int46.js"></script>
+
+<script>
+/* LIVEFIX DIAG 2026-12-08: ?diag=1 shows a boot/graphics diagnostics overlay and
+   persists snapshots to sessionStorage so a context-loss reload still reports
+   where the previous session died. Invisible in normal play. */
+(function(){
+  if(!/[?&]diag=1/.test(location.search))return;
+  var hud=document.createElement('div');
+  hud.id='diagHud';
+  hud.style.cssText='position:fixed;top:8px;left:8px;z-index:99999;background:rgba(0,0,0,.88);color:#7dff8a;font:11px/1.5 monospace;padding:8px 10px;white-space:pre;pointer-events:none;max-width:92vw;';
+  document.body.appendChild(hud);
+  var t0=Date.now(), frames=0, lastFrame=Date.now(), worstGap=0, events=[];
+  var lastSig='';
+  function sig(){try{return [window.__BOOT&&__BOOT.stage(),window.__warmStatus,window.__LOAD_GATE?( __LOAD_GATE.openedAt?'open':'wait'):'-',window.__CTX?(__CTX.lost+'/'+__CTX.restored):'-'].join('|');}catch(e){return 'sig-err';}}
+  (function loop(){var n=Date.now(),gap=n-lastFrame;lastFrame=n;if(gap>worstGap)worstGap=gap;frames++;requestAnimationFrame(loop);})();
+  function snap(){
+    var L=[],t=((Date.now()-t0)/1000).toFixed(1);
+    L.push('DIAG t+'+t+'s  raf '+frames+'  worst-gap '+(worstGap/1000).toFixed(1)+'s');
+    try{L.push('gpu '+(window.__GPU_RENDERER||'?'));}catch(e){}
+    try{L.push('cores '+(navigator.hardwareConcurrency||'?')+'  devMem '+(navigator.deviceMemory||'?')+'GB  dpr '+window.devicePixelRatio+'  win '+innerWidth+'x'+innerHeight);}catch(e){}
+    try{if(window.performance&&performance.memory)L.push('jsHeap '+(performance.memory.usedJSHeapSize/1048576).toFixed(0)+' / '+(performance.memory.jsHeapSizeLimit/1048576).toFixed(0)+' MB');}catch(e){}
+    try{L.push('stage '+(window.__BOOT?__BOOT.stage():'?')+'  warm '+(window.__warmStatus||'?')+'  warmed '+!!window.__warmed);}catch(e){}
+    try{var g=window.__LOAD_GATE;L.push('gate '+(g?(g.openedAt?'OPEN':'waiting, mode '+g.mode):'none')+'  ctx lost/restored '+(window.__CTX?(__CTX.lost+'/'+__CTX.restored):'?'));}catch(e){}
+    try{var q=window.__MODEL_QUEUE_STATE;L.push('queue pending '+(q?q.pending:'?')+' ess '+(q?q.pendingEssential:'?')+' active '+(q?(q.active||'').slice(0,40):'?'));}catch(e){}
+    try{var r=window.renderer;if(r&&r.info)L.push('gl textures '+r.info.memory.textures+' geometries '+r.info.memory.geometries+' calls '+r.info.render.calls+' tris '+(r.info.render.triangles/1000).toFixed(0)+'k');}catch(e){}
+    try{var st=window.__TORLINA__&&__TORLINA__.state();if(st)L.push('state started '+st.started+' entry '+(st.entryMode||'-')+' clock '+(st.clock&&st.clock.toFixed?st.clock.toFixed(0):st.clock));}catch(e){}
+    if(events.length)L.push('events: '+events.slice(-6).join(' ; '));
+    return L.join('\n');
+  }
+  setInterval(function(){
+    var sg=sig();
+    if(sg!==lastSig){events.push(((Date.now()-t0)/1000).toFixed(0)+'s '+sg);lastSig=sg;}
+    var txt=snap();
+    hud.textContent=txt;
+    try{sessionStorage.setItem('torlina-diag',txt);}catch(e){}
+  },500);
+  try{var prev=sessionStorage.getItem('torlina-diag');if(prev){var pv=document.createElement('div');pv.style.cssText='position:fixed;bottom:8px;left:8px;z-index:99999;background:rgba(60,0,0,.88);color:#ffb3b3;font:11px/1.5 monospace;padding:8px 10px;white-space:pre;pointer-events:none;max-width:92vw;';pv.textContent='PREV SESSION (before reload):\n'+prev;document.body.appendChild(pv);}}catch(e){}
+})();
+</script>
 </body>
 </html>
