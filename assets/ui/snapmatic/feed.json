@@ -1,0 +1,81 @@
+[
+ {
+  "id": "jonie-01",
+  "poster": "Jonie",
+  "file": "assets/ui/snapmatic/jonie/01.webp",
+  "w": 810,
+  "h": 1080,
+  "caption": "art day. they said don't touch it 🎨",
+  "tags": [],
+  "likes": 0,
+  "unlockAt": "after:FRESH FIT"
+ },
+ {
+  "id": "kendall-01",
+  "poster": "Kendall",
+  "file": "assets/ui/snapmatic/kendall/01.webp",
+  "w": 955,
+  "h": 1080,
+  "caption": "golden hour > everything 🌅",
+  "tags": [],
+  "likes": 0,
+  "unlockAt": "after:THE LINEUP"
+ },
+ {
+  "id": "matthew-01",
+  "poster": "Matthew",
+  "file": "assets/ui/snapmatic/matthew/01.webp",
+  "w": 810,
+  "h": 1080,
+  "caption": "dorm life. don't ask about the cables 🎮",
+  "tags": [],
+  "likes": 0,
+  "unlockAt": "day:2"
+ },
+ {
+  "id": "vu-01",
+  "poster": "Vu",
+  "file": "assets/ui/snapmatic/vu/01.webp",
+  "w": 684,
+  "h": 1080,
+  "caption": "red on red for the occasion 🔴",
+  "tags": [],
+  "likes": 0,
+  "unlockAt": "day:2"
+ },
+ {
+  "id": "lucian-01",
+  "poster": "Lucian",
+  "file": "assets/ui/snapmatic/lucian/01.webp",
+  "w": 1080,
+  "h": 1080,
+  "caption": "me and bro on the bleachers like always 🚬",
+  "tags": [
+   "Josiah"
+  ],
+  "likes": 0,
+  "unlockAt": "start"
+ },
+ {
+  "id": "kam-01",
+  "poster": "Kam",
+  "file": "assets/ui/snapmatic/kam/01.webp",
+  "w": 1080,
+  "h": 1056,
+  "caption": "read the sign? me neither 💨",
+  "tags": [],
+  "likes": 0,
+  "unlockAt": "start"
+ },
+ {
+  "id": "chayse-01",
+  "poster": "Chayse",
+  "file": "assets/ui/snapmatic/chayse/01.webp",
+  "w": 1080,
+  "h": 909,
+  "caption": "we did it. congrats to me 🎓",
+  "tags": [],
+  "likes": 0,
+  "unlockAt": "after:THE LINEUP"
+ }
+]
