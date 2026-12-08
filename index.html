@@ -686,8 +686,10 @@ function fenceClamp(n){
    SLOPE46 window the grid's along-axis gradient is replaced by slopeH()'s ramp,
    anchored on the grid height at the slab centre-line (same perpendicular offset).
    The stepped-sidewalk corridor (Lucian ground truth) gets the same treatment: a
-   graded bed along its polyline, door bench level -> lot level, -1.65 m total with
-   the drop concentrated at the three flight fractions (LAYOUT-PACK S3.6). === */
+   graded bed along its polyline, door bench level -> lot level with the drop
+   concentrated at the three flight fractions (LAYOUT-PACK S3.6; STEPSFIX
+   2026-12-07 corrected the total to the measured 1.11 m at this endpoint and
+   moved the flights past the house — see corridorDrop). === */
 var DEM_GRID=[
 [15.33,14.92,14.42,13.65,12.93,12.43,11.81,11.11,10.33,9.15,7.97,7.08,6.34,5.62,4.93,4.32,3.71,3.09,0.59,-0.96,-0.91,-0.78,-0.67,-0.68,-0.72,-0.80,-0.85,-0.80,-1.16,-1.43,-2.24,-5.41,-8.27,-8.68,-8.58,-9.33,-9.25,-9.44,-9.55,-11.79,-13.52,-15.69,-18.03,-18.82,-19.96,-19.11,-18.63],
 [15.19,14.87,14.50,13.98,13.12,12.60,11.93,11.24,10.38,9.54,8.82,7.97,7.18,6.20,4.94,3.92,3.28,2.87,1.13,-0.77,-1.07,-0.93,-0.77,-0.65,-0.71,-0.75,-0.78,-0.85,-1.23,-1.25,-2.38,-3.81,-7.34,-8.76,-8.68,-8.88,-9.29,-9.43,-9.24,-11.16,-13.05,-15.58,-17.96,-19.14,-20.00,-19.20,-18.44],
@@ -747,9 +749,16 @@ function demGrid(x,z){
   return (a*(1-tx)+b*tx)*(1-tz)+(c*(1-tx)+d*tx)*tz;
 }
 /* Stepped corridor: face-centre end of 46's front walk -> past Josiah's door ->
-   the bulb-arc lot edge. Profile: level past the door (s<0.38), then three
-   flights (each -0.55 m over a 1.4-unit run = 4 risers @ 0.1375 on 0.35 treads)
-   centred at s = 0.50 / 0.73 / 0.93; flat landings between. */
+   the bulb-arc lot edge. STEPSFIX 2026-12-07 (Lucian 17:33 ground truth: NO
+   steps and NO railings in front of 46 — flat sidewalk the full front; steps
+   only on the left descent past the house, where the grade steepens): the
+   door sits at s=0.558 and the corridor clears the house's west end at
+   s=0.757, so the profile stays LEVEL until s=0.77 and all three flights
+   (each -0.55 m over a 1.4-unit run = 4 risers @ 0.1375 on 0.35 treads) sit
+   on the descent, centred at s = 0.80 / 0.885 / 0.955; flat landings between.
+   (Was 0.50 / 0.73 / 0.93 — flight 1 landed in front of the house, before
+   the door. Per-flight drop is CORRIDOR_RISE 0.37, not the LAYOUT 0.55 —
+   see the note at corridorDrop.) */
 var CORRIDOR_PTS=[[20.34,13.62],[9.9,5.5],[0,2]];
 var CORRIDOR_SEG=[], CORRIDOR_LEN=0;
 (function(){var acc=0; for(var i=0;i<CORRIDOR_PTS.length-1;i++){var a=CORRIDOR_PTS[i],b=CORRIDOR_PTS[i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1]); CORRIDOR_SEG.push({a:a,b:b,L:L,s0:acc}); acc+=L;} CORRIDOR_LEN=acc;})();
@@ -761,9 +770,15 @@ function corridorST(x,z){
     if(d<best.d)best={d:d,s:(sg.s0+t*sg.L)/CORRIDOR_LEN};}
   return best;
 }
+var CORRIDOR_FLIGHTS=[0.80,0.885,0.955]; /* STEPSFIX: shared by corridorDrop + the tread/railing build */
+var CORRIDOR_RISE=0.37; /* STEPSFIX: per-flight drop. Total 3 x 0.37 = 1.11 m = the
+   MEASURED bench-to-lot fall at this corridor's end (verify drive groundH:
+   bench 5.505 -> bulb plane 4.40 at (0,2)); the LAYOUT figure of 0.55/flight
+   (1.65 total) overshot the lot surface here by ~0.54 and sank the last
+   landing below the lot. */
 function corridorDrop(s){
-  var flights=[0.50,0.73,0.93], half=0.7/CORRIDOR_LEN, drop=0;
-  for(var i=0;i<flights.length;i++){var t=Math.max(0,Math.min(1,(s-(flights[i]-half))/(2*half))); drop+=0.55*t;}
+  var flights=CORRIDOR_FLIGHTS, half=0.7/CORRIDOR_LEN, drop=0;
+  for(var i=0;i<flights.length;i++){var t=Math.max(0,Math.min(1,(s-(flights[i]-half))/(2*half))); drop+=CORRIDOR_RISE*t;}
   return drop;
 }
 var CORRIDOR_ANCHOR=null;
@@ -832,6 +847,18 @@ function demHeight(x,z){
     flatTarget(F);
     var t=(F.mode==='level')?F.t:(F.pl.my+F.pl.a*(x-F.pl.mx)+F.pl.b*(z-F.pl.mz));
     y+=(t-y)*w;
+  }
+  /* STEPSFIX 2026-12-07: the bulb FLATS plane (least-squares over the whole
+     turnaround) irons the corridor bed flat where the descent crosses it —
+     the walking surface ramped smoothly while the tread boxes stepped, and
+     feet sank through the steps. Re-apply the corridor bed over the flats
+     inside its band so ground, ground mesh (meshHeight samples demHeight)
+     and treads agree: level in front of 46, three real flights on the
+     descent, landing on the lot surface at the corridor end. */
+  var cs2=corridorST(x,z);
+  if(cs2.d<4){
+    var cw2=cs2.d<=1.6?1:1-((cs2.d-1.6)/2.4); cw2=cw2*cw2*(3-2*cw2);
+    y+=(corridorProfileY(cs2.s)-y)*cw2;
   }
   return y;
 }
@@ -1760,13 +1787,21 @@ window.__NORTH_ROAD=[[-28,-100],[62,-100]];
     }
     treadIM.receiveShadow=true; treadIM.castShadow=true; world.add(treadIM);
     var railMat=new THREE.MeshStandardMaterial({color:0x14161a,roughness:0.45,metalness:0.7});
-    var postPos=[];
-    for(var s2=0;s2<=total;s2+=1.75)postPos.push(s2);
-    if(postPos[postPos.length-1]<total-0.4)postPos.push(total);
-    var postIM=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.03,0.03,0.92,6),railMat,postPos.length*2);
+    /* STEPSFIX 2026-12-07: railings ONLY alongside the steps (Lucian 17:33) —
+       posts/rails are built per flight span (flight run ±0.2 u) instead of
+       along the whole corridor; the flat front walk and landings get none. */
+    var spanPosts=CORRIDOR_FLIGHTS.map(function(f){
+      var a=f*total-0.9, b=f*total+0.9, arr=[];
+      for(var sv=a;sv<b-0.01;sv+=0.85)arr.push(sv);
+      arr.push(b);
+      return arr;
+    });
+    var nPosts=0; spanPosts.forEach(function(arr){nPosts+=arr.length;});
+    var postIM=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.03,0.03,0.92,6),railMat,nPosts*2);
     var railGeos=[];
     var pi=0;
     [-0.82,0.82].forEach(function(off){
+      spanPosts.forEach(function(postPos){
       var prev=null;
       postPos.forEach(function(sv){
         var p=atS(sv), L2=Math.hypot(p.dx,p.dz)||1, px=-(p.dz/L2), pz=(p.dx/L2);
@@ -1782,13 +1817,14 @@ window.__NORTH_ROAD=[[-28,-100],[62,-100]];
         }
         prev=[wx,wz,gy];
       });
+      });
     });
     postIM.count=pi; postIM.castShadow=true; world.add(postIM);
     var merged=null;
     if(utils&&utils.mergeGeometries){try{merged=utils.mergeGeometries(railGeos,false);}catch(e){merged=null;}}
     if(merged){var rm=new THREE.Mesh(merged,railMat); rm.castShadow=true; world.add(rm);}
     else{railGeos.forEach(function(g4){world.add(new THREE.Mesh(g4,railMat));});}
-    window.__CORRIDOR_BUILT={treads:nT,posts:pi,length:+total.toFixed(1)};
+    window.__CORRIDOR_BUILT={treads:nT,posts:pi,length:+total.toFixed(1),flights:CORRIDOR_FLIGHTS.slice(),railSpans:spanPosts.map(function(a){return [+(a[0]).toFixed(2),+(a[a.length-1]).toFixed(2)];})};
   })();
 
   /* ---- CURB LIPS EVERYWHERE (weathered, varied — variation law) ---- */
