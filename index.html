@@ -224,7 +224,12 @@ body.tsz-l #dlgText{font-size:19px} body.tsz-l #subLine{font-size:18px} body.tsz
      first-boot setup + legal gate → asset loading → gameplay -->
 <div id="boot">
   <div class="bootStage on" id="bootVideo">
-    <video id="introVideo" src="assets/boot-intro.mp4" autoplay muted playsinline preload="auto"></video>
+    <video id="introVideo" src="assets/boot-intro.mp4" playsinline preload="auto"></video>
+    <div id="bootGate" style="position:absolute;inset:0;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;z-index:5;">
+      <div style="font-family:Pricedown,'Arial Black',sans-serif;font-size:64px;letter-spacing:2px;color:#fff;">TORLINA</div>
+      <div style="color:#9a9a9a;font-size:15px;margin-top:6px;letter-spacing:1px;">Gwynn Oak · Hamlet West</div>
+      <div style="color:#ffd76a;font-size:17px;margin-top:44px;letter-spacing:3px;">CLICK TO START</div>
+    </div>
   </div>
   <div class="bootStage" id="bootMenu">
     <div id="menuShade"></div>
@@ -3387,7 +3392,21 @@ function fadeMenuMusic(p){var m=$('menuMusic'); if(!m)return; m.volume=menuMusic
 var introVideoOn=true;
 function skipIntroVideo(){if(!introVideoOn)return; var v=$('introVideo'); afterVideo(v?Math.max(0,v.currentTime||0):40.8);} /* console-hook path only (__BOOT.skipVideo) — never bound to any player input */
 function afterVideo(off){if(!introVideoOn)return; introVideoOn=false; var v=$('introVideo'); if(v){try{v.pause();}catch(e){}} startMenuMusic(off);
-  if(!SETTINGS.done){wizStep(0); bootShow('bootWizard');} else showMenu();}
+  if(!SETTINGS.done){wizStep(0); bootShow('bootWizard');} else autoEntry();}
+/* SOUNDMENU (Lucian 2026-12-07: "the start menu shouldve been scrapped" +
+   "the beginning with the loading screen music i cant hear"): the intro no
+   longer autoplays muted — browsers forbid sound before a user gesture, so a
+   click-to-start gate opens the game; that click unlocks the intro video
+   WITH its music and the whole audio stack for the session. */
+var gateDone=false;
+function bootGateStart(){if(gateDone)return; gateDone=true; var g=$('bootGate'); if(g)g.style.display='none'; try{ensureAudio();}catch(e){} if(typeof AC!=='undefined'&&AC&&AC.resume)AC.resume(); var v=$('introVideo'); if(v){v.muted=false; v.volume=1; var p=v.play(); if(p&&p.catch)p.catch(function(){afterVideo(40.8);});}}
+$('bootGate').addEventListener('click',bootGateStart);
+document.addEventListener('keydown',function(){if(!gateDone&&introVideoOn)bootGateStart();});
+/* SOUNDMENU: the start menu is scrapped — after the intro (and the first-boot
+   setup/legal gate) the game loads straight in: continue the stored save
+   when one exists, otherwise start a new game. Bodies mirror the old menu
+   buttons (btnMenuContinue / btnMenuNew) exactly. */
+function autoEntry(){var s=readStoredSave(); if(s){entryMode='continue'; applySaveData(s); pendingCarRestore=true; startLoad();} else{entryMode='new'; resetSave(); clearStoredSave(); if(!BOOT_STORE.introSeen){showCaptionThen(function(){startLoad();});} else startLoad();}}
 $('introVideo').addEventListener('ended',function(){afterVideo(40.8);});
 $('introVideo').addEventListener('error',function(){if(introVideoOn)afterVideo(40.8);});
 setTimeout(function(){var v=$('introVideo'); if(introVideoOn&&v&&v.readyState===0&&v.networkState===3)afterVideo(40.8);},30000);
@@ -3423,7 +3442,7 @@ function applySettings(){SETTINGS.minimap=wizSel.minimap==='Dynamic'?'dynamic':'
 function syncAudioTab(){var a=$('audMiniState'); if(a)a.textContent=SETTINGS.minimap==='dynamic'?'Dynamic':'Always On'; var b=$('audSubState'); if(b)b.textContent=SETTINGS.subtitles?'On':'Off'; var c2=$('audTextState'); if(c2)c2.textContent=SETTINGS.textSize[0].toUpperCase()+SETTINGS.textSize.slice(1);}
 function termsCheck(){$('btnTerms').disabled=!($('termPrivacy').checked&&$('termTos').checked);}
 $('termPrivacy').addEventListener('change',termsCheck); $('termTos').addEventListener('change',termsCheck);
- $('btnTerms').onclick=function(){SETTINGS.done=true; persistBootStore(); showMenu();};
+ $('btnTerms').onclick=function(){SETTINGS.done=true; persistBootStore(); autoEntry();};
 if(SETTINGS.textSize==='small')document.body.classList.add('tsz-s'); if(SETTINGS.textSize==='large')document.body.classList.add('tsz-l');
 /* ---------- Josiah intro, re-homed (VI structure): caption → cold-open → credits ----------
    The cold-open is the court's dawn sweep (csActive); credits roll over the panels
@@ -5579,7 +5598,7 @@ function claimLineupCar(car){
   return car;
 }
 function startLineup(){
-  mission={tpl:'lineup',title:'THE LINEUP',giver:null,stage:'go',t:0,tx:ROAD_DATA.westLot.x,tz:ROAD_DATA.westLot.z};
+  mission={tpl:'lineup',title:'THE LINEUP',giver:null,stage:'go',t:0,tx:ROAD_DATA.westLot.x,tz:ROAD_DATA.westLot.z,bx:-46,bz:ROAD_DATA.westLot.z};
   misCardShow('Mission','THE LINEUP');
   if(window.AudioDept)AudioDept.event('missionStart');
   objSet('OBJECTIVE','Get to the west parking lot — follow the gold dot on the radar.');
@@ -5774,7 +5793,7 @@ function misTick(dt){
       objSet('OBJECTIVE','Drive it home — follow the GPS. Park it in the marked bay at 46.');
       misBeamAt(LINEUP_BAY.x,LINEUP_BAY.z);
     } else if(m.stage==='go'){
-      if(pd(ROAD_DATA.westLot.x,ROAD_DATA.westLot.z)<14){m.stage='pick'; objSet('OBJECTIVE','Pick a car — walk up to one and press F. This one\'s yours: choose like you mean it.'); misBeam.visible=false;}
+      if(pd(m.bx||-46,m.bz||ROAD_DATA.westLot.z)<3.4||pd(ROAD_DATA.westLot.x,ROAD_DATA.westLot.z)<14){m.stage='pick'; objSet('OBJECTIVE','Pick a car — walk up to one and press F. This one\'s yours: choose like you mean it.'); misBeam.visible=false;}
     } else if(m.stage==='pick'){
       if(pd(ROAD_DATA.westLot.x,ROAD_DATA.westLot.z)>=26){m.stage='go'; m.tx=ROAD_DATA.westLot.x; m.tz=ROAD_DATA.westLot.z; objSet('OBJECTIVE','Get to the west parking lot — follow the gold dot on the radar.'); misBeamAt(-46,ROAD_DATA.westLot.z);}
     } else if(m.stage==='drive'){
