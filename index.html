@@ -535,7 +535,7 @@ renderer.setPixelRatio(RENDER_MAX_PR);
    the menu (max 2 auto-reloads per 10 min, then stay and log). */
 window.__CTX={lost:0,restored:0};
 canvas.addEventListener('webglcontextlost',function(e){e.preventDefault();window.__CTX.lost++;console.warn('TORLINA CTX: WebGL context lost - awaiting restore');setTimeout(function(){if(window.__CTX.restored<window.__CTX.lost){try{var now=Date.now();var rec=JSON.parse(sessionStorage.getItem('torlina-ctx')||'[]');rec=rec.filter(function(ts){return now-ts<600000;});if(rec.length<2){rec.push(now);sessionStorage.setItem('torlina-ctx',JSON.stringify(rec));location.reload();}else{console.error('TORLINA CTX: context lost repeatedly - auto-reload limit reached');}}catch(_){}}},8000);},false);
-canvas.addEventListener('webglcontextrestored',function(){window.__CTX.restored++;console.info('TORLINA CTX: WebGL context restored');try{if(renderer.initGLContext)renderer.initGLContext();}catch(_){}},false);
+canvas.addEventListener('webglcontextrestored',function(){window.__CTX.restored++;console.info('TORLINA CTX: WebGL context restored');try{if(renderer.initGLContext)renderer.initGLContext();}catch(_){} /* LIVEFIX2: a restored context re-uploads everything; on software renderers drop to half resolution so the restore survives instead of losing the context again */ try{if(SOFTWARE_GL){DRS.pr=Math.min(DRS.pr,0.5);renderer.setPixelRatio(DRS.pr);}}catch(_){}},false);
 /* Render at 60 Hz while simulation/input continue on requestAnimationFrame. Keep
    device-native pixels on normal GPUs; software WebGL starts lower. Resolution
    scaling uses measured CPU/GPU render work, not the intentionally capped cadence. */
@@ -551,7 +551,7 @@ function drsTick(renderCpuMs,renderIntervalMs){
   // Rendering is intentionally capped at 60 FPS, so presentation cadence is
   // not GPU/CPU render cost. Scale from actual render work instead.
   var measured=Math.max(DRS.cpuEma,DRS.gpuEma||0);
-  var maxPR=RENDER_MAX_PR,minPR=SOFTWARE_GL?0.62:0.72,np=DRS.pr;
+  var maxPR=RENDER_MAX_PR,minPR=SOFTWARE_GL?0.45:0.72,np=DRS.pr;
   if(measured>DRS.targetMs*0.85)np=Math.max(minPR,DRS.pr*0.97);
   else if(measured<DRS.targetMs*0.65)np=Math.min(maxPR,DRS.pr+0.025);
   if(Math.abs(np-DRS.pr)>0.005){DRS.pr=np;renderer.setPixelRatio(np);}
@@ -581,7 +581,7 @@ var amb=new THREE.AmbientLight(0xd7d8d4,0.14); scene.add(amb);
 var SOFTWARE_GL=false;
 try{ var glc=renderer.getContext(); var gd=glc.getExtension('WEBGL_debug_renderer_info'); var gr=gd?String(glc.getParameter(gd.UNMASKED_RENDERER_WEBGL)):''; SOFTWARE_GL=/swiftshader|llvmpipe|software rasterizer/i.test(gr); }catch(e){ SOFTWARE_GL=false; }
 window.__GPU_RENDERER=typeof gr==='string'&&gr?gr:'unmasked renderer unavailable';
-if(SOFTWARE_GL&&RENDER_Q!=='ultra'){ sun.castShadow=false; renderer.shadowMap.enabled=false; DRS.pr=Math.min(DRS.pr,0.82); renderer.setPixelRatio(DRS.pr); } /* RENDER DEPT: ultra keeps shadows on for showcase renders */
+if(SOFTWARE_GL&&RENDER_Q!=='ultra'){ sun.castShadow=false; renderer.shadowMap.enabled=false; DRS.pr=Math.min(DRS.pr,0.55); renderer.setPixelRatio(DRS.pr); /* LIVEFIX2: 0.82 at 1920 wide still gave the cloud SwiftShader ~1.3 Mpx frames; 0.55 matches the known-passing 720p test's pixel count */ } /* RENDER DEPT: ultra keeps shadows on for showcase renders */
 if(SOFTWARE_GL&&RENDER_Q==='ultra'&&!RENDER_DPR){ RENDER_MAX_PR=Math.min(RENDER_MAX_PR,1.0); DRS.pr=RENDER_MAX_PR; renderer.setPixelRatio(RENDER_MAX_PR); } /* RENDER DEPT: a software rasteriser cannot push the full chain at 2560x1440 (15-20 s/frame, screenshots time out) - stay at 1.0 unless ?dpr= forces it */
 window.__SOFTWARE_GL=SOFTWARE_GL;
 function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
@@ -3827,6 +3827,22 @@ function startSceneWarmup(){
         await compileWait;warmClones.forEach(function(c){warmScene.remove(c);});STARTUP_METRICS.warmupPasses++;
         if(wi+1<passes)await new Promise(function(resolve){requestAnimationFrame(function(){resolve();});});
       }
+      /* LIVEFIX2: pre-upload every scene texture behind the load gate. compileAsync
+         compiles programs but uploads NO textures - the upload burst was landing in
+         the first zoom frames and killing weak contexts at gate-open (cloud diag:
+         context lost 1 s after the gate opened). initTexture in small yielded
+         chunks spreads that cost across the loading screen instead. */
+      try{
+        var texSet=new Set();
+        scene.traverse(function(o){var ms=o.material?[].concat(o.material):[];for(var mi=0;mi<ms.length;mi++){var mm=ms[mi];for(var k in mm){var v=mm[k];if(v&&v.isTexture)texSet.add(v);}}});
+        var texArr=Array.from(texSet),texDone=0;
+        for(var ti=0;ti<texArr.length;ti+=12){
+          var tEnd=Math.min(texArr.length,ti+12);
+          for(var tj=ti;tj<tEnd;tj++){try{renderer.initTexture(texArr[tj]);texDone++;}catch(te){}}
+          if(tEnd<texArr.length)await new Promise(function(resolve){requestAnimationFrame(function(){resolve();});});
+        }
+        console.info('TORLINA WARMUP: pre-uploaded '+texDone+' / '+texArr.length+' scene textures');
+      }catch(te2){console.warn('TORLINA WARMUP: texture pre-upload skipped - '+String(te2&&te2.message||te2));}
       window.__warmed=true; window.__warmStatus='ready'; STARTUP_METRICS.warmupMs=+(performance.now()-t0).toFixed(1);
       console.info('TORLINA WARMUP: '+passes+' chunked shader pass(es) over '+warmMeshes.length+' nearby drawables, '+STARTUP_METRICS.warmupMs+' ms total, '+STARTUP_METRICS.warmupMaxSyncMs.toFixed(1)+' ms max synchronous submission'); return true;
     }catch(e){window.__warmStatus='failed'; window.__warmError=String(e&&e.message||e); console.error('TORLINA WARMUP ERROR: '+window.__warmError,e); return false;}
@@ -4176,6 +4192,10 @@ function zoomEase(u){return u<0.5?2*u*u:1-Math.pow(-2*u+2,2)/2;}
 function zoomPose(tt){
   /* [until, altFrom, altTo, fFrom, fTo] — holds are segments with From === To */
   var SEG=[[0.8,500,500,0,0],[1.5,500,180,0,0.35],[1.9,180,180,0.35,0.35],[2.6,180,60,0.35,0.75],[3.0,60,60,0.75,0.75],[3.7,60,12,0.75,1],[4.0,12,12,1,1]];
+  /* LIVEFIX2: on software renderers the 500 m apex draws the whole map per frame and
+     killed the context within a second of the gate opening (cloud diag 2026-12-08) -
+     start low over the court instead; same descent shape, survivable first frames. */
+  if(SOFTWARE_GL)SEG=[[0.8,70,70,0,0],[1.5,70,45,0,0.35],[1.9,45,45,0.35,0.35],[2.6,45,25,0.35,0.75],[3.0,25,25,0.75,0.75],[3.7,25,12,0.75,1],[4.0,12,12,1,1]];
   for(var i=0;i<SEG.length;i++){var s=SEG[i]; if(tt<=s[0]){var t0=i===0?0:SEG[i-1][0]; var u=(tt-t0)/(s[0]-t0); var e=zoomEase(Math.max(0,Math.min(1,u))); return {alt:s[1]+(s[2]-s[1])*e, f:s[3]+(s[4]-s[3])*e, settle:0};}}
   return {alt:12, f:1, settle:Math.min(1,(tt-4.0)/0.8)};
 }
