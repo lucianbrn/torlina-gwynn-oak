@@ -534,8 +534,8 @@ renderer.setPixelRatio(RENDER_MAX_PR);
    allow restore, and if it does not come back within 8 s, reload cleanly to
    the menu (max 2 auto-reloads per 10 min, then stay and log). */
 window.__CTX={lost:0,restored:0};
-canvas.addEventListener('webglcontextlost',function(e){e.preventDefault();window.__CTX.lost++;console.warn('TORLINA CTX: WebGL context lost - awaiting restore');setTimeout(function(){if(window.__CTX.restored<window.__CTX.lost){try{var now=Date.now();var rec=JSON.parse(sessionStorage.getItem('torlina-ctx')||'[]');rec=rec.filter(function(ts){return now-ts<600000;});if(rec.length<2){rec.push(now);sessionStorage.setItem('torlina-ctx',JSON.stringify(rec));location.reload();}else{console.error('TORLINA CTX: context lost repeatedly - auto-reload limit reached');}}catch(_){}}},8000);},false);
-canvas.addEventListener('webglcontextrestored',function(){window.__CTX.restored++;console.info('TORLINA CTX: WebGL context restored');try{if(renderer.initGLContext)renderer.initGLContext();}catch(_){} /* LIVEFIX2: a restored context re-uploads everything; on software renderers drop to half resolution so the restore survives instead of losing the context again */ try{if(SOFTWARE_GL){DRS.pr=Math.min(DRS.pr,0.5);renderer.setPixelRatio(DRS.pr);}}catch(_){}},false);
+canvas.addEventListener('webglcontextlost',function(e){e.preventDefault();window.__CTX.lost++;console.warn('TORLINA CTX: WebGL context lost - awaiting restore');setTimeout(function(){if(window.__CTX.restored<window.__CTX.lost){try{var now=Date.now();var rec=JSON.parse(sessionStorage.getItem('torlina-ctx')||'[]');rec=rec.filter(function(ts){return now-ts<600000;});if(rec.length<2){rec.push(now);sessionStorage.setItem('torlina-ctx',JSON.stringify(rec));location.reload();}else{console.error('TORLINA CTX: context lost repeatedly - auto-reload limit reached');}}catch(_){}}},(SOFTWARE_GL?120000:8000));},false);
+canvas.addEventListener('webglcontextrestored',function(){window.__CTX.restored++;console.info('TORLINA CTX: WebGL context restored');try{if(renderer.initGLContext)renderer.initGLContext();}catch(_){} /* LIVEFIX2: a restored context re-uploads everything; on software renderers drop to half resolution so the restore survives instead of losing the context again */ try{if(SOFTWARE_GL){DRS.pr=Math.min(DRS.pr,0.42);renderer.setPixelRatio(DRS.pr);}}catch(_){}},false);
 /* Render at 60 Hz while simulation/input continue on requestAnimationFrame. Keep
    device-native pixels on normal GPUs; software WebGL starts lower. Resolution
    scaling uses measured CPU/GPU render work, not the intentionally capped cadence. */
@@ -581,7 +581,7 @@ var amb=new THREE.AmbientLight(0xd7d8d4,0.14); scene.add(amb);
 var SOFTWARE_GL=false;
 try{ var glc=renderer.getContext(); var gd=glc.getExtension('WEBGL_debug_renderer_info'); var gr=gd?String(glc.getParameter(gd.UNMASKED_RENDERER_WEBGL)):''; SOFTWARE_GL=/swiftshader|llvmpipe|software rasterizer/i.test(gr); }catch(e){ SOFTWARE_GL=false; }
 window.__GPU_RENDERER=typeof gr==='string'&&gr?gr:'unmasked renderer unavailable';
-if(SOFTWARE_GL&&RENDER_Q!=='ultra'){ sun.castShadow=false; renderer.shadowMap.enabled=false; DRS.pr=Math.min(DRS.pr,0.55); renderer.setPixelRatio(DRS.pr); /* LIVEFIX2: 0.82 at 1920 wide still gave the cloud SwiftShader ~1.3 Mpx frames; 0.55 matches the known-passing 720p test's pixel count */ } /* RENDER DEPT: ultra keeps shadows on for showcase renders */
+if(SOFTWARE_GL&&RENDER_Q!=='ultra'){ sun.castShadow=false; renderer.shadowMap.enabled=false; DRS.pr=Math.min(DRS.pr,0.42); renderer.setPixelRatio(DRS.pr); /* LIVEFIX2: 0.82 at 1920 wide still gave the cloud SwiftShader ~1.3 Mpx frames; 0.55 matches the known-passing 720p test's pixel count */ } /* RENDER DEPT: ultra keeps shadows on for showcase renders */
 if(SOFTWARE_GL&&RENDER_Q==='ultra'&&!RENDER_DPR){ RENDER_MAX_PR=Math.min(RENDER_MAX_PR,1.0); DRS.pr=RENDER_MAX_PR; renderer.setPixelRatio(RENDER_MAX_PR); } /* RENDER DEPT: a software rasteriser cannot push the full chain at 2560x1440 (15-20 s/frame, screenshots time out) - stay at 1.0 unless ?dpr= forces it */
 window.__SOFTWARE_GL=SOFTWARE_GL;
 function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
@@ -3851,6 +3851,14 @@ function startSceneWarmup(){
 }
 function warmupReady(){return window.__warmed||window.__warmStatus==='skipped-unsupported'||window.__warmStatus==='failed';}
 function finishLoad(){if(loadTimer){clearInterval(loadTimer);loadTimer=null;} STARTUP_METRICS.gameplayReadyMs=STARTUP_METRICS.gameLoadStartedAt===null?null:+(performance.now()-STARTUP_METRICS.gameLoadStartedAt).toFixed(1); $('boot').style.display='none'; try{$('captionCard').classList.remove('on');}catch(e){} loadActive=false; flashMoney();
+  /* LIVEFIX3: on software renderers the forward pipeline prices every light
+     into every surface; the interior's many point lights make each frame
+     enormous. Keep only the 5 point/spot lights nearest the player. */
+  if(SOFTWARE_GL){ try{ var __pl=[]; scene.traverse(function(o){ if(o.isPointLight||o.isSpotLight) __pl.push(o); });
+    __pl.sort(function(a,b){ return a.position.distanceToSquared(P) - b.position.distanceToSquared(P); });
+    __pl.forEach(function(L,i){ if(i>=5) L.visible=false; });
+    if(__pl.length>5) console.info('TORLINA PERF: software renderer - lights capped, '+(__pl.length-5)+' of '+__pl.length+' point/spot lights off');
+  }catch(e){} }
   /* LOAD: the gate is open — everything non-essential (NPC bodies, showcase Lexus trio, far fleet variants, cat) streams in behind the camera from here on (streamInDone fades anything that lands in view). */
   window.__streamGateOpen=true; if(window.__LOAD_GATE)window.__LOAD_GATE.openedAt=Date.now(); try{pumpModelQueue();}catch(e){}
   if(pendingCarRestore){pendingCarRestore=false; applySavedCarVisuals();}
@@ -4033,6 +4041,7 @@ function startLoadIn(){
   console.info('TORLINA LOAD-IN V2: stepped zoom onto Josiah at 46 door; vignettes '+(BOOT_STORE.loadInSeen?'already seen — skipped':'PENDING (first completed load-in)')+'; walk-in follows');
 }
 function loadInAfterZoom(){
+  if(SOFTWARE_GL){ try{BOOT_STORE.loadInSeen=true;}catch(e){} startWalkIn(); return; }
   if(!BOOT_STORE.loadInSeen){startVignette();}
   else startWalkIn();
 }
