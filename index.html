@@ -149,8 +149,9 @@ button{min-height:40px;cursor:pointer}
 /* ===== iFruit — GTA V phone (UI BUILD A). Portrait body bottom-right, slides up on ↑ / d-pad up / phone tab. Fonts scale with the body (1em = height/42). ===== */
 #phoneLegacy{display:none!important}
 #panel button{background:#1c2126;color:#eee;border:1px solid #3a4148;padding:8px 10px;font-size:13px}
-#phone{--phH:min(600px,62vh);pointer-events:none;position:absolute;right:0;bottom:0;width:calc(var(--phH)*0.5);height:var(--phH);font-size:calc(var(--phH)/42);background:linear-gradient(160deg,#2b2e33,#121416 38%,#0a0b0d);border-radius:9.5%/4.75%;border:1px solid #4a4f55;box-shadow:inset 0 0 0 2px #1a1c1f,inset 0 0 0 3px #30343a,0 16px 40px rgba(0,0,0,.65);transform:translateY(118%);transition:transform .25s cubic-bezier(.22,.8,.26,1);font-family:var(--f-ui);color:#fff;display:flex;flex-direction:column;align-items:center;padding:7.5% 4.5% 5%}
+#phone{--phH:min(600px,62vh);pointer-events:none;position:absolute;right:0;bottom:0;width:calc(var(--phH)*0.5);height:var(--phH);font-size:calc(var(--phH)/42);background:linear-gradient(160deg,#2b2e33,#121416 38%,#0a0b0d);border-radius:9.5%/4.75%;border:1px solid #4a4f55;box-shadow:inset 0 0 0 2px #1a1c1f,inset 0 0 0 3px #30343a,0 16px 40px rgba(0,0,0,.65);transform:translateY(118%);transition:transform .25s cubic-bezier(.22,.8,.26,1);will-change:transform;font-family:var(--f-ui);color:#fff;display:flex;flex-direction:column;align-items:center;padding:7.5% 4.5% 5%}
 #phone.up{transform:translateY(0);pointer-events:auto}
+body.phoneUp #touchBtns{display:none}
 #phone.up.vib{animation:phVib .11s linear infinite}
 @keyframes phVib{0%{transform:translate(0,0)}25%{transform:translate(-3px,2px)}50%{transform:translate(2px,-2px)}75%{transform:translate(-2px,-1px)}100%{transform:translate(0,0)}}
 #phone .phCam{position:absolute;top:3.1%;left:calc(50% - 2.4em);width:.55em;height:.55em;border-radius:50%;background:#070a0e;box-shadow:inset 0 0 0 1px #343a41,inset .1em .1em .15em #1d2a3a}
@@ -166,11 +167,11 @@ button{min-height:40px;cursor:pointer}
 .phBody::-webkit-scrollbar{width:0}
 .phSoft{display:flex;justify-content:space-between;gap:.5em;padding:.32em .7em;font-size:.64em;letter-spacing:.1em;text-transform:uppercase;color:#d3d7dc;background:rgba(0,0,0,.6);white-space:nowrap}
 #phHome{width:2.3em;height:2.3em;border-radius:50%;margin-top:.5em;border:1px solid #4d535a;background:radial-gradient(circle at 50% 35%,#2b2f34,#0d0f11 70%);flex:none;box-shadow:inset 0 1px 2px rgba(255,255,255,.14),0 0 0 .18em #0d0f11;cursor:pointer}
-.phGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:.35em .25em;padding:.8em .5em .3em}
-.phIc{display:flex;flex-direction:column;align-items:center;gap:.28em;padding:.35em .1em .3em;border-radius:.6em;border:2px solid transparent;cursor:pointer;position:relative}
+.phGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:.55em .3em;padding:1.1em .55em .4em;flex:1;min-height:0;align-content:space-evenly}
+.phIc{display:flex;flex-direction:column;align-items:center;gap:.32em;padding:.4em .1em .35em;border-radius:.7em;border:2px solid transparent;cursor:pointer;position:relative}
 .phIc.sel{border-color:#fff;background:rgba(255,255,255,.16);box-shadow:0 0 .4em rgba(255,255,255,.35)}
-.phIc svg{width:2.9em;height:2.9em;border-radius:.7em;display:block;box-shadow:0 2px 4px rgba(0,0,0,.55)}
-.phIc span{font-size:.58em;font-weight:700;letter-spacing:.06em;text-transform:uppercase;text-shadow:0 1px 2px #000;white-space:nowrap}
+.phIc svg{width:3.6em;height:3.6em;border-radius:.85em;display:block;box-shadow:0 2px 4px rgba(0,0,0,.55)}
+.phIc span{font-size:.6em;font-weight:700;letter-spacing:.06em;text-transform:uppercase;text-shadow:0 1px 2px #000;white-space:nowrap}
 .phBadge{position:absolute;top:-.1em;right:10%;min-width:1.3em;height:1.3em;padding:0 .3em;border-radius:.7em;background:#e0312f;color:#fff;font-size:.6em;font-weight:700;line-height:1.3em;text-align:center;font-style:normal;box-shadow:0 0 0 2px #15181b}
 .phQuick{display:flex;gap:.35em;justify-content:center;padding:.2em .5em .45em;margin-top:auto}
 .phQuick span{font-size:.56em;letter-spacing:.08em;text-transform:uppercase;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.22);border-radius:.4em;padding:.28em .55em;cursor:pointer;text-shadow:0 1px 1px #000}
@@ -227,6 +228,9 @@ button{min-height:40px;cursor:pointer}
 .phPost .pic{background:#000}.phPost .pic img{display:block;width:100%;max-height:10.5em;object-fit:cover}
 .phPost .cap{padding:.35em .5em .45em;font-size:.68em;line-height:1.35;color:#dfe3e7}
 .phPost.camRow{display:flex;align-items:center;gap:.5em;padding:.5em .6em;font-size:.72em;font-weight:700;letter-spacing:.08em;text-transform:uppercase;background:#1f242a}
+.phFilt{font-style:normal;font-size:.8em;letter-spacing:.1em;padding:.2em .55em;border-radius:.9em;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);cursor:pointer;flex:none}
+.phPost.camRow.sel .phFilt{border-color:#fff;background:rgba(255,255,255,.22)}
+.phTag{font-style:normal;font-weight:600;font-size:.8em;margin-left:.45em;padding:.1em .5em;border-radius:.9em;background:rgba(74,163,223,.28);border:1px solid rgba(74,163,223,.6);color:#dff0ff;white-space:nowrap;vertical-align:middle}
 .phHeart{color:#8a9099;font-size:1.1em;margin-right:.2em;cursor:pointer}.phHeart.on{color:#e0312f}
 .phView .pic{background:#000;display:flex;align-items:center;justify-content:center;height:15em}.phView .pic img{max-width:100%;max-height:100%;display:block}
 #snapCam{position:fixed;inset:0;z-index:38;display:none;pointer-events:none}
@@ -291,6 +295,7 @@ kbd{background:#222;border:1px solid #444;border-bottom-width:2px;padding:1px 5p
    white sans, no box (bible §4.6). */
 #objLine{position:absolute;bottom:66px;left:50%;transform:translateX(-50%);max-width:min(780px,86vw);background:transparent;padding:0;font-family:var(--f-ui);font-size:17px;font-weight:600;color:#fff;display:none;line-height:1.4;text-align:center;text-shadow:1px 1px 0 #000,0 0 9px rgba(0,0,0,.85);transition:opacity .7s,font-size .4s} /* IV: objectives read as bottom-centre subtitles, no OBJECTIVE label */
 #objLine b{display:none} #objLine.dim{opacity:.62;font-size:14.5px}
+body:has(#dlg.on) #objLine{opacity:0} /* FINAL QA: the objective subtitle no longer shows through the dialogue box (phone calls, NPC talk) */
 #misCard{position:fixed;left:0;right:0;top:44%;z-index:40;text-align:center;display:none;pointer-events:none}
 #misCard .mt{font-family:var(--f-ui);font-weight:800;font-size:clamp(26px,5.4vw,44px);letter-spacing:.12em;text-transform:uppercase;color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.75)}
 #misCard .ms{font-size:13px;color:rgba(255,255,255,.85);letter-spacing:.34em;text-transform:uppercase;text-shadow:0 1px 4px #000;margin-bottom:6px}
@@ -535,7 +540,7 @@ renderer.setPixelRatio(RENDER_MAX_PR);
    the menu (max 2 auto-reloads per 10 min, then stay and log). */
 window.__CTX={lost:0,restored:0};
 canvas.addEventListener('webglcontextlost',function(e){e.preventDefault();window.__CTX.lost++;console.warn('TORLINA CTX: WebGL context lost - awaiting restore');setTimeout(function(){if(window.__CTX.restored<window.__CTX.lost){try{var now=Date.now();var rec=JSON.parse(sessionStorage.getItem('torlina-ctx')||'[]');rec=rec.filter(function(ts){return now-ts<600000;});if(rec.length<2){rec.push(now);sessionStorage.setItem('torlina-ctx',JSON.stringify(rec));location.reload();}else{console.error('TORLINA CTX: context lost repeatedly - auto-reload limit reached');}}catch(_){}}},(SOFTWARE_GL?120000:8000));},false);
-canvas.addEventListener('webglcontextrestored',function(){window.__CTX.restored++;console.info('TORLINA CTX: WebGL context restored');try{if(renderer.initGLContext)renderer.initGLContext();}catch(_){} /* LIVEFIX2: a restored context re-uploads everything; on software renderers drop to half resolution so the restore survives instead of losing the context again */ try{if(SOFTWARE_GL){DRS.pr=Math.min(DRS.pr,0.42);renderer.setPixelRatio(DRS.pr);}}catch(_){}},false);
+canvas.addEventListener('webglcontextrestored',function(){window.__CTX.restored++;console.info('TORLINA CTX: WebGL context restored');try{if(renderer.initGLContext)renderer.initGLContext();}catch(_){} try{if(SOFTWARE_GL){DRS.pr=Math.min(DRS.pr,0.42);renderer.setPixelRatio(DRS.pr);}}catch(_){}},false);
 /* Render at 60 Hz while simulation/input continue on requestAnimationFrame. Keep
    device-native pixels on normal GPUs; software WebGL starts lower. Resolution
    scaling uses measured CPU/GPU render work, not the intentionally capped cadence. */
@@ -581,7 +586,7 @@ var amb=new THREE.AmbientLight(0xd7d8d4,0.14); scene.add(amb);
 var SOFTWARE_GL=false;
 try{ var glc=renderer.getContext(); var gd=glc.getExtension('WEBGL_debug_renderer_info'); var gr=gd?String(glc.getParameter(gd.UNMASKED_RENDERER_WEBGL)):''; SOFTWARE_GL=/swiftshader|llvmpipe|software rasterizer/i.test(gr); }catch(e){ SOFTWARE_GL=false; }
 window.__GPU_RENDERER=typeof gr==='string'&&gr?gr:'unmasked renderer unavailable';
-if(SOFTWARE_GL&&RENDER_Q!=='ultra'){ sun.castShadow=false; renderer.shadowMap.enabled=false; DRS.pr=Math.min(DRS.pr,0.42); renderer.setPixelRatio(DRS.pr); /* LIVEFIX2: 0.82 at 1920 wide still gave the cloud SwiftShader ~1.3 Mpx frames; 0.55 matches the known-passing 720p test's pixel count */ } /* RENDER DEPT: ultra keeps shadows on for showcase renders */
+if(SOFTWARE_GL&&RENDER_Q!=='ultra'){ sun.castShadow=false; renderer.shadowMap.enabled=false; DRS.pr=Math.min(DRS.pr,0.42); renderer.setPixelRatio(DRS.pr); } /* RENDER DEPT: ultra keeps shadows on for showcase renders */
 if(SOFTWARE_GL&&RENDER_Q==='ultra'&&!RENDER_DPR){ RENDER_MAX_PR=Math.min(RENDER_MAX_PR,1.0); DRS.pr=RENDER_MAX_PR; renderer.setPixelRatio(RENDER_MAX_PR); } /* RENDER DEPT: a software rasteriser cannot push the full chain at 2560x1440 (15-20 s/frame, screenshots time out) - stay at 1.0 unless ?dpr= forces it */
 window.__SOFTWARE_GL=SOFTWARE_GL;
 function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
@@ -1069,7 +1074,7 @@ var PARKIT_BAY={x:-70,z:43}; // LAYOUT PASS: parkit target — a marked bay in t
 /* LAYOUT PASS: the invented N-S entry leg at x=0 is GONE — it crossed the church
    field. Entry is Mount Vernon Dr (z~-100) -> the NW curve of TORLINA_TRACE. */
 var ROUTE_PTS=ROAD_DATA.torlina.slice(1); // legacy mission variable; these are open-road checkpoints
-var BULB=ROAD_DATA.bulb; var RIBBON_PTS=null; /* STRUCTURE FIX: the drawn ribbon's spline points (set below) — curbs and the rendered-asphalt oracle follow the DRAWN edge, not the polyline */
+var BULB=ROAD_DATA.bulb; var RIBBON_PTS=null; var BAY_EAST=-57.8, BAY_INSET=3.3, BAY_ZMAX=-12; /* CARS-NIGHT FIX CN-01: declared HERE, before the stall registry — at the old line (after the registry) they were still undefined when stallBad() ran, so bayAsphaltAt() answered TRUE for every point outside a footprint and the stall surface check passed stalls (stripes, wheel stops, parked trucks) on the grass verge */ /* STRUCTURE FIX: the drawn ribbon's spline points (set below) — curbs and the rendered-asphalt oracle follow the DRAWN edge, not the polyline */
 var POOL_HOUSE={x:1.0,z:-27.8}; // LAYOUT PASS: traced pool house 11.7x4.7 @ rotY 3.1094, INSIDE the fence (was pool.z+13.5 — outside the fence line entirely)
 var POOL_FENCE={x0:-11.3,x1:11.8,z0:-55.5,z1:-24.5};
 (function(){var cps=ROAD_DATA.torlina.map(function(p){return new THREE.Vector3(p[0],0,p[1]);}); var curve=new THREE.CatmullRomCurve3(cps,false,'catmullrom',0.35); var pts=curve.getPoints(140).map(function(v){return [v.x,v.z];}).filter(function(p){return p[1]>-99.0&&Math.hypot(p[0]-BULB.x,p[1]-BULB.z)>15.9;}); RIBBON_PTS=pts; /* z>-99: the ribbon's perpendicular end cap (+-2.1 m in z at this 45-degree approach) lies wholly inside Mount Vernon (z -103.75..-96.25), which is drawn 1 cm higher */ var N=pts.length-1; /* STRUCTURE FIX S10/S11/S38: the ribbon now starts at Mount Vernon's south edge (was a 6.4 m dead-end stub beyond it + 11.5 m coplanar over the junction) and ends at the bulb disc rim (was 24 m drawn across the disc) */
@@ -1121,7 +1126,7 @@ window.__DUMPSTER_CIRCLE={x:ENCLOSURE.x,z:ENCLOSURE.z,model:'low_poly__dumpsters
    var BH=3.15, HW=ENCLOSURE.w/2, HD=ENCLOSURE.d/2;
    var openA=Math.atan2(ENCLOSURE.x-20.89,ENCLOSURE.z-12.78);
    function angD(a,b){var d=a-b;while(d>Math.PI)d-=Math.PI*2;while(d<-Math.PI)d+=Math.PI*2;return Math.abs(d);}
-   var fenceMat=pbrSet('fencewood'); fenceMat.color.setHex(0xd2cec6);
+   var fenceMat=pbrSet('fencewood'); fenceMat.color.setRGB(4.3,4.15,3.9); /* CARS-NIGHT FIX CN-02: the fencewood albedo averages 0.044 linear (sRGB 57) — x0xd2cec6 it rendered ~3% albedo, a pitch-black slab at noon. x4.1 lands weathered grey board (~0.18) */
    var tile=fenceMat.userData.uvTile, geos=[];
    var seedF=4242; function frnd(){seedF=(Math.imul(seedF,1664525)+1013904223)>>>0;return seedF/4294967296;}
    /* perimeter path (local frame): returns [lx,lz,tangentAngle] samples every ~step */
@@ -1181,9 +1186,29 @@ function backdropHouse(x,z,wallMat){
   var base=hi-0.2, fh=base-lo+0.9;
   var fb=box(9.3,fh,8.3,foundMat,x,base+0.1-fh/2,z); uvScaleBoxGeo(fb.geometry,9.3,fh,8.3,foundMat.userData.uvTile);
   var hb=box(9,5,8,wallMat,x,base+2.5,z); uvScaleBoxGeo(hb.geometry,9,5,8,wallMat.userData.uvTile);
-  var hr=box(10,3,9,shingleMat,x,base+6.2,z); uvScaleBoxGeo(hr.geometry,10,3,9,shingleMat.userData.uvTile);
+  /* FINAL WORLD-DAY FIX WD-1: the flat 10x3x9 roof box + bare walls read as placeholder blocks on the hill. Now a gable roof
+     (two shingle slabs + ridge cap, siding gable ends), framed windows on every face, a front door + stoop facing the court. */
+  var ra=Math.atan2(2,4.5), rL=Math.sqrt(4.5*4.5+4), rcy=base+5+1.75*Math.tan(ra)+0.1/Math.cos(ra);
+  [1,-1].forEach(function(sg){var sl=box(10,0.2,rL,shingleMat,x,rcy,z+sg*2.25); uvScaleBoxGeo(sl.geometry,10,0.2,rL,shingleMat.userData.uvTile); sl.rotation.x=sg*ra;});
+  box(10,0.16,0.4,shingleMat,x,base+7.0,z);
+  var tl=wallMat.userData.uvTile||{w:1,h:1}, gy=base+5, gh=4*Math.tan(ra);
+  [4.5,-4.5].forEach(function(gx){var P=[[-4,0],[4,0],[0,gh]], pos=[], uv=[];
+    [[0,1,2],[0,2,1]].forEach(function(tri){tri.forEach(function(vi){var zz=P[vi][0],yy=P[vi][1]; pos.push(0,yy,zz); if(tl.transpose)uv.push(yy/tl.w,zz/tl.h); else uv.push(zz/tl.w,yy/tl.h);});});
+    var gg=new THREE.BufferGeometry(); gg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); gg.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); gg.computeVertexNormals();
+    var gm=new THREE.Mesh(gg,wallMat); gm.position.set(x+gx,gy,z); gm.castShadow=gm.receiveShadow=true; world.add(gm);});
+  var dx=-x, dz=-z, fn=Math.abs(dz)>=Math.abs(dx)?[0,dz<0?-1:1]:[dx<0?-1:1,0];
+  function faceBox(nx,nz,along,y,w,h,d,mat){var D=nz?4:4.5; var px=x+nx*D+(nz?along:0), pz=z+nz*D+(nx?along:0); return nz?box(w,h,d,mat,px,y,pz):box(d,h,w,mat,px,y,pz);}
+  [[0,1],[0,-1],[1,0],[-1,0]].forEach(function(f){var front=f[0]===fn[0]&&f[1]===fn[1], offs=f[1]?[-2.8,2.8]:[-2,2];
+    [base+1.55,base+3.65].forEach(function(wy,row){var o2=offs.slice(); if(front&&row===1)o2.push(0);
+      o2.forEach(function(a){faceBox(f[0],f[1],a,wy,1.22,1.42,0.05,BDH_TRIM); faceBox(f[0],f[1],a,wy,1.0,1.2,0.08,BDH_GLASS);});});
+    if(front){faceBox(f[0],f[1],0,base+1.12,1.24,2.3,0.05,BDH_TRIM); faceBox(f[0],f[1],0,base+1.07,1.0,2.12,0.09,BDH_DOOR);
+      var sx2=x+f[0]*5.1, sz2=z+f[1]*4.6, sg2=demHeight(sx2,sz2), sh2=base-sg2+0.35;
+      if(sh2>0.1){var st=f[1]?box(1.8,sh2,1.2,foundMat,sx2,base+0.02-sh2/2,sz2):box(1.2,sh2,1.8,foundMat,x+f[0]*5.1,base+0.02-sh2/2,z); uvScaleBoxGeo(st.geometry,1.8,sh2,1.2,foundMat.userData.uvTile);}}
+  });
   addCollider(x,z,9,8); return hb;
 }
+var BDH_TRIM=new THREE.MeshStandardMaterial({color:0xe9e5da,roughness:0.7}), BDH_DOOR=new THREE.MeshStandardMaterial({color:0x5b4030,roughness:0.75});
+var BDH_GLASS=new THREE.MeshStandardMaterial({map:WD_GLASS_TEX,color:0x9fb2c0,roughness:0.07,metalness:0.06,envMapIntensity:2.2});
 window.__BACKDROP_HOUSES=[];
 [[-92,-100],[-104,-84],[-80,-112],[126,-76]].forEach(function(hp2){if(backdropHouse(hp2[0],hp2[1],sidingMat))window.__BACKDROP_HOUSES.push(hp2);});
 [[126,-90],[126,-104],[126,-118],[70,-108]].forEach(function(hp3){if(backdropHouse(hp3[0],hp3[1],brickMat))window.__BACKDROP_HOUSES.push(hp3);});
@@ -1211,9 +1236,9 @@ function doorGlowSprite(parent,lx,y,z,sx,sy){var s=new THREE.Sprite(DOOR_GLOW_MA
 var lampGeo=new THREE.SphereGeometry(0.28,10,10);
 var poleMat=new THREE.MeshStandardMaterial({color:0x222528,roughness:0.5,metalness:0.7});
 /* VEG FIX 2026-12-08 (VL-01/02/03/29): (-10,23) stood in the bulb turnaround asphalt -> verge (-16,28); (-49,12) stood in the
-   west-leg bay lot -> (-43,12); (14,10) stood in 46's front bed -> corridor landing (5.5,2); poles seat on surfY. The asphaltAt/footprint
+   west-leg bay lot -> (-43,12); (14,10) stood in 46's front bed -> corridor landing (5.5,2) -> (4.1,1.1) (CARS-NIGHT FIX CN-06: at 1.2 m from 46's end wall the post top + finial ran through the eave/gutter; now 2.9 m out along the corridor axis); poles seat on surfY. The asphaltAt/footprint
    guard runs in the VEG-SKY late block (lampGuard) because the stall registry / world data do not exist yet at this line. */
-[[-8,-128],[8,-112],[-10,-88],[-25,-61],[-44,-38],[-57,-16],[-43,12],[-38,22],[-16,28],[5.5,2],[74,-106],[94,-71.5],[94,-30],[94,18],[94,64],[-65,80]].forEach(function(p){ /* (94,-74) stood 0.4 m inside the NE street plane -> (94,-71.5) */
+[[-8,-128],[8,-112],[-10,-88],[-25,-61],[-44,-38],[-57,-16],[-43,12],[-38,22],[-16,28],[4.1,1.1],[74,-106],[94,-71.5],[94,-30],[94,18],[94,64],[-65,80]].forEach(function(p){ /* (94,-74) stood 0.4 m inside the NE street plane -> (94,-71.5) */
   var lgy=surfY(p[0],p[1]); var pole=box(0.22,5.6,0.22,poleMat,p[0],2.8+lgy,p[1]); var lamp=new THREE.Mesh(lampGeo,lampMatOn.clone()); lamp.position.set(p[0],5.7+lgy,p[1]); lamp.userData.noStaticBatch=true; world.add(lamp);
   var pl=new THREE.PointLight(0xffc37a,0,streetLights.length%3===0?16:0.01); pl.visible=false; pl.position.set(p[0],5.5+lgy,p[1]); world.add(pl); streetLights.push({lamp:lamp,light:pl,pole:pole,pooled:streetLights.length%3===0});
 });
@@ -1282,16 +1307,16 @@ function mergeStaticBuildingMeshes(root){
    trim boards for the dormers, painted-aluminium gutters/downspouts, and a window-interior card
    (curtains at both jambs, blind slats, dark room, centre mullion) that the window batches use as
    map (unlit = tinted reflective glass over a room) and emissiveMap (lit = curtains glowing). */
-var trimPaintMat=new THREE.MeshStandardMaterial({map:woodMat.map,normalMap:woodMat.normalMap,roughnessMap:woodMat.roughnessMap,aoMap:woodMat.aoMap,color:0x8a6a4c,roughness:0.55,metalness:0.0}); /* shot bd2/01: 0x4a3a2c read as pitch black under the canopy -> medium stained walnut so the grain shows */
-trimPaintMat.normalScale.set(0.6,0.6); trimPaintMat.userData.uvTile={w:1.35,h:0.91};
+var trimPaintMat=new THREE.MeshStandardMaterial({map:sidingMat.map,normalMap:sidingMat.normalMap,roughnessMap:sidingMat.roughnessMap,aoMap:sidingMat.aoMap,color:0x9a7250,roughness:0.55,metalness:0.0}); /* shots bd2/01 + bd3/01: wood_diffuse averages 59,50,42 so any brown tint on it read as pitch black -> painted board maps (siding set, avg 179,175,165) under a warm brown paint tint = medium stained trim with visible grain */
+trimPaintMat.normalScale.set(0.6,0.6); trimPaintMat.userData.uvTile={w:1.45,h:0.97,transpose:true};
 /* entrance vestibule glass: tinted reflective pane over a dim lobby card (stair landing line + warm ceiling light) instead of a flat navy plane */
 var BD_LOBBY_TEX=(function(){var cv=document.createElement('canvas'); cv.width=128; cv.height=256; var g=cv.getContext('2d');
-  var gr=g.createLinearGradient(0,0,0,256); gr.addColorStop(0,'#6b7279'); gr.addColorStop(0.3,'#8d8f8c'); gr.addColorStop(0.62,'#5c5f60'); gr.addColorStop(1,'#3e4245'); g.fillStyle=gr; g.fillRect(0,0,128,256);
+  var gr=g.createLinearGradient(0,0,0,256); gr.addColorStop(0,'#8e969d'); gr.addColorStop(0.3,'#b3b4b0'); gr.addColorStop(0.62,'#7e8284'); gr.addColorStop(1,'#5a5f63'); g.fillStyle=gr; g.fillRect(0,0,128,256); /* bd3/01: lobby card was still near-black under the canopy -> lifted */
   g.fillStyle='rgba(255,236,200,0.35)'; g.fillRect(34,22,60,8); g.fillStyle='rgba(20,22,24,0.45)'; g.fillRect(0,150,128,4); g.fillStyle='rgba(20,22,24,0.3)'; g.fillRect(0,196,128,3);
   g.fillStyle='rgba(120,100,80,0.35)'; g.fillRect(96,60,32,196);
   var sh=g.createLinearGradient(0,0,128,256); sh.addColorStop(0,'rgba(255,255,255,0.16)'); sh.addColorStop(0.4,'rgba(255,255,255,0)'); sh.addColorStop(1,'rgba(255,255,255,0.1)'); g.fillStyle=sh; g.fillRect(0,0,128,256);
   var t=new THREE.CanvasTexture(cv); if(THREE.SRGBColorSpace!==undefined)t.colorSpace=THREE.SRGBColorSpace; if(typeof qualityTexture==='function')qualityTexture(t); return t;})();
-var vestGlassBD=new THREE.MeshStandardMaterial({map:BD_LOBBY_TEX,color:0x8fa0ad,roughness:0.05,metalness:0.08,envMapIntensity:2.2});
+var vestGlassBD=new THREE.MeshStandardMaterial({map:BD_LOBBY_TEX,color:0xbcc8d2,roughness:0.05,metalness:0.08,envMapIntensity:2.4});
 var trimCreamMat=new THREE.MeshStandardMaterial({map:woodMat.map,normalMap:woodMat.normalMap,roughnessMap:woodMat.roughnessMap,aoMap:woodMat.aoMap,color:0xf7f2e6,roughness:0.55,metalness:0.0});
 trimCreamMat.normalScale.set(0.45,0.45); trimCreamMat.userData.uvTile={w:1.35,h:0.91};
 var gutterMat=new THREE.MeshStandardMaterial({color:0xe3ddd0,roughness:0.42,metalness:0.38,normalMap:concPBR.normalMap,aoMap:concPBR.aoMap}); gutterMat.normalScale.set(0.25,0.25); gutterMat.userData.uvTile={w:1.5,h:1.5};
@@ -1327,11 +1352,16 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
   var soffitMat=new THREE.MeshStandardMaterial({color:0xddd6d0,roughness:0.8}); // GRAPHICS PACK SS3: photo soffit is pale warm-neutral (was saturated yellow 0xf2dfae)
   var trimMat=trimPaintMat; // OWNER-SPOTTED 14c: stained/painted wood grain instead of a flat brown
   var vestGlassMat=vestGlassBD; // OWNER-SPOTTED 14a: entrance glass = tinted reflective pane over a lobby card (shadows the flat navy global)
+  var acFrontLx=[]; // local x of every front condenser pad (hedges keep clear of them)
   // apron + foundation skirt (home slab only: apron deepened into a plinth — the
   // lot grades ~1.3 m across this slab, so the plinth stays buried on the low side
   // while the ground climbs the brick on the high side; the building stays level)
-  if(isHome)gbox(L+3.2,1.5,W+3.2,concPBR,0,-0.68,0).castShadow=false;
-  else gbox(L+3.2,0.5,W+3.2,concPBR,0,-0.15,0).castShadow=false;
+  /* FINAL BUILDINGS FIX D2: the apron was ONE concPBR box (1.5 m deep on the home slab), so on the falling rear its white
+     side faces alternated with the dark foundMat patio piers / hfBlocks below — a patchwork plinth with a dashed z-fight
+     seam where the hfBlocks overlapped it by 6 cm. Now a 0.12 m concrete walking slab over a foundMat body: every exposed
+     foundation face (apron body, hfBlocks, stoop + patio piers) is one material, and the hfBlocks abut instead of overlap. */
+  if(isHome){gbox(L+3.2,0.12,W+3.2,concPBR,0,0.01,0).castShadow=false; gbox(L+3.2,1.38,W+3.2,foundMat,0,-0.74,0).castShadow=false;}
+  else {gbox(L+3.2,0.12,W+3.2,concPBR,0,0.04,0).castShadow=false; gbox(L+3.2,0.38,W+3.2,foundMat,0,-0.21,0).castShadow=false;}
   gbox(L+0.16,4.4,W+0.16,foundMat,0,-1.65,0); // LAYOUT PASS: skirt reaches -3.85 — the DEM drops up to 3.14 from centre to a corner (signed corner census, drive 2)
   /* HILLFIX PASS 2026-12-06 (Lucian 18:15: Josiah's building "literally
      floating", porches "a flat surface" while the hill declines): STEPPED
@@ -1357,7 +1387,7 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
   }
   var hfApBot=(isHome?-1.43:-0.40), hfHalfL=(L+3.2)/2, hfHalfW=(W+3.2)/2;
   var hfNS=Math.max(1,Math.ceil((L+3.2)/4.0));
-  for(var hsi=0;hsi<hfNS;hsi++){hfBlock(-hfHalfL+(L+3.2)*hsi/hfNS, -hfHalfL+(L+3.2)*(hsi+1)/hfNS, -hfHalfW, hfHalfW, hfApBot+0.06);}
+  for(var hsi=0;hsi<hfNS;hsi++){hfBlock(-hfHalfL+(L+3.2)*hsi/hfNS, -hfHalfL+(L+3.2)*(hsi+1)/hfNS, -hfHalfW, hfHalfW, hfApBot);} /* D2: abut the apron body (was +0.06: coplanar overlap = z-fight seam) */
   // ground floor: brick
   gbox(L,3.5,W,brick,0,2.2,0);
   // cream eave fascia (thin band in the reference photo)
@@ -1504,8 +1534,8 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
     gbox(isMain?3.3:2.7,0.13,1.95,trimMat,lx,3.48,W/2+0.95);
     if(isMain){gbox(0.1,3.0,0.1,trimMat,lx-1.55,1.97,W/2+1.8); gbox(0.1,3.0,0.1,trimMat,lx+1.55,1.97,W/2+1.8);}
     gbox(isMain?3.4:2.7,0.3,2.7,concPBR,lx,0.32,W/2+1.3);
-    var stw=isMain?3.4:2.7; gbox(stw,0.17,0.6,concPBR,lx,0.185,W/2+2.95); hfBlock(lx-stw/2, lx+stw/2, W/2+2.65, W/2+3.25, 0.12); // OWNER-SPOTTED 14e: lower tread -> two real PBR-concrete steps, piered like the stoop
-    hfBlock(lx-(isMain?1.7:1.35), lx+(isMain?1.7:1.35), W/2-0.05, W/2+2.65, 0.20); // HILLFIX: pier under the stoop — it cantilevers past the apron edge over falling ground
+    var stw=isMain?3.4:2.7; gbox(stw,0.17,0.6,concPBR,lx,0.185,W/2+2.95); hfBlock(lx-stw/2, lx+stw/2, W/2+2.65, W/2+3.25, 0.10); /* D2: top = tread underside (was 0.12: 2 cm coplanar overlap) */ // OWNER-SPOTTED 14e: lower tread -> two real PBR-concrete steps, piered like the stoop
+    hfBlock(lx-(isMain?1.7:1.35), lx+(isMain?1.7:1.35), W/2-0.05, W/2+2.65, 0.17); /* D2: top = stoop underside (was 0.20) */ // HILLFIX: pier under the stoop — it cantilevers past the apron edge over falling ground
     if(isMain){
       /* the ONLY address marking at the real complex: a thin black house
          number up next to the top of the door (Lucian 2026-12-05 22:20) */
@@ -1524,7 +1554,7 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
     // top deck at the dormer door — light weathered wood throughout
     var bw=3.4; ENTS.forEach(function(e3){if(e3!==lx)bw=Math.min(bw,Math.abs(e3-lx)*0.94);}); bw=Math.min(bw,2*(L/2-0.3-Math.abs(lx))); bw=Math.max(1.8,bw);
     gbox(3.2,0.14,1.8,concPBR,lx,0.1,-W/2-0.9);
-    hfBlock(lx-1.6, lx+1.6, -W/2-1.8, -W/2, 0.06); // HILLFIX: pier under the rear patio pad
+    hfBlock(lx-1.6, lx+1.6, -W/2-1.8, -W/2, 0.03); /* D2: top = pad underside (was 0.06) */ // HILLFIX: pier under the rear patio pad
     var sd=new THREE.Mesh(new THREE.PlaneGeometry(1.7,2.1),vestGlassMat); sd.rotation.y=Math.PI; sd.position.set(lx,1.6,-W/2-0.06); sd.userData.noStaticBatch=true; g.add(sd);
     gbox(bw,1.75,0.05,woodlightV,lx,1.02,-W/2-1.82);
     gbox(0.05,1.75,1.8,woodlightV,lx-(bw/2-0.02),1.02,-W/2-0.92); gbox(0.05,1.75,1.8,woodlightV,lx+(bw/2-0.02),1.02,-W/2-0.92);
@@ -1544,7 +1574,7 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
     winTrim(lx,1.90,-W/2-0.06,1.25,1.45,Math.PI);
     /* OWNER-SPOTTED 14f: the front condenser is ac.glb (same loader path as the rear units via __KIT_AC); the kit
        box only stands in until the GLB lands, seated on its textured concrete pad (pad top = local 0.175). */
-    if(srnd()<0.45){gbox(1.05,0.09,0.8,concPBR,lx,0.13,W/2+0.45); var acK=gbox(0.85,0.55,0.45,acKitMat,lx,0.45,W/2+0.45); acK.userData.noStaticBatch=true; var acC=Math.cos(rotY),acS=Math.sin(rotY),acLz=W/2+0.45; window.__KIT_AC.push({m:acK,x:x+lx*acC+acLz*acS,z:z-lx*acS+acLz*acC,y:demHeight(x,z)+0.175,rot:rotY,front:true});}
+    if(srnd()<0.45){gbox(1.05,0.09,0.8,concPBR,lx,0.13,W/2+0.45); var acK=gbox(0.85,0.55,0.45,acKitMat,lx,0.45,W/2+0.45); acK.userData.noStaticBatch=true; acFrontLx.push(lx); var acC=Math.cos(rotY),acS=Math.sin(rotY),acLz=W/2+0.45; window.__KIT_AC.push({m:acK,x:x+lx*acC+acLz*acS,z:z-lx*acS+acLz*acC,y:seatY+0.175,rot:rotY,front:true});} /* FINAL BUILDINGS FIX D5: pad top in the SLAB frame (seatY) — demHeight(centre) sank the home's GLB units 0.76 m into the pad */
   });
   // FACADE COMPOSITION (bible §1, from the property photos): buff brick PIERS
   // run the full wall height between window stacks; cream vertical-board
@@ -1559,6 +1589,7 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
     gbox(pw,3.54,0.16,brick,px2,2.22,W/2+0.05);
     gbox(pw,3.54,0.16,brick,px2,2.22,-W/2-0.05);
     var es=new THREE.Mesh(new THREE.PlaneGeometry(0.7,2.3),streakMatEave); es.position.set(px2,2.75,W/2+0.145); es.userData.noStaticBatch=true; g.add(es);
+    (window.__WET_PIER_SLOTS=window.__WET_PIER_SLOTS||[]).push({b:(def&&def.i!==undefined)?def.i:-1,x:x+px2*Math.cos(rotY)+(W/2+0.155)*Math.sin(rotY),z:z-px2*Math.sin(rotY)+(W/2+0.155)*Math.cos(rotY),y:seatY+3.9,rot:rotY,w:pw}); /* FINAL BUILDINGS FIX D1: the wet wall streaks hang from the front piers, under the fascia */
     var esb=new THREE.Mesh(new THREE.PlaneGeometry(0.7,2.3),streakMatEave); esb.rotation.y=Math.PI; esb.position.set(px2,2.75,-W/2-0.145); esb.userData.noStaticBatch=true; g.add(esb);
   });
   stacks.forEach(function(sx3,si3){
@@ -1594,6 +1625,8 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
     var f1=srnd(),f2=srnd(),f3=srnd();
     var onAsphalt=false; try{onAsphalt=asphaltAt(wx,wz);}catch(e){onAsphalt=false;}
     if(onAsphalt){srnd(); return;}
+    /* OWNER-SPOTTED 14f (shot bd3/02): the front condensers sat inside the foundation hedges -> no hedge within 1.0 m of a front AC pad (same srnd() count as the asphalt skip, so the seeded sequence is unchanged) */
+    if(!back&&acFrontLx.some(function(a){return Math.abs(a-sx)<1.0;})){srnd(); return;}
     var gy=surfY(wx,wz);
     window.__KIT_HEDGES.push({x:wx,z:wz,y:gy,sx:r*(0.9+f1*0.5),sy:r*(0.62+f2*0.3),sz:r*(0.9+f3*0.4),back:!!back});
     if(srnd()<0.35)window.__KIT_HEDGES.push({x:wx+0.45*hc+(back?0.12:-0.12)*hs,z:wz-0.45*hs+(back?0.12:-0.12)*hc,y:surfY(wx+0.45,wz),sx:r*0.62*1.1,sy:r*0.62*0.7,sz:r*0.62,back:!!back});
@@ -1662,7 +1695,7 @@ buildWindowBatches();
     grass between Mount Vernon and the E-W road — no asphalt pad exists there) is NOT built; the bulb arc sits at R14.2 so
     a 5.9 m truck nose stays inside the R16.5 disc (R13.9). Each stall carries its row id (st.row) for the lineup/visitor filters. */
  /* rendered parking asphalt (the lot planes / bulb disc / west-leg apron wedge that the aprons block actually builds) */
- function stallSurfaceOK(x,z){ return rendAsphaltAt(x,z,-0.3); } /* STRUCTURE FIX (OWNER-SPOTTED 7/12): one oracle — the stall must lie on asphalt that is actually DRAWN (clipped lots, the west-leg bay wedge, the bulb disc), 0.3 m inside its edge; no stripe is ever painted on lawn */
+ function stallSurfaceOK(x,z){ return rendAsphaltAt(x,z,-0.3)||Math.hypot(x-BULB.x,z-BULB.z)<16.3; } /* CN-01 follow-up: with the bay constants now defined, the bulb-arc stalls (R13.9, nose corners at R16.23 — 0.27 m inside the drawn R16.5 disc) no longer rode the old always-true bay test; the disc keeps a 0.2 m margin so the arc row (home car, Larry's truck, Futo) stays registered */ /* STRUCTURE FIX (OWNER-SPOTTED 7/12): one oracle — the stall must lie on asphalt that is actually DRAWN (clipped lots, the west-leg bay wedge, the bulb disc), 0.3 m inside its edge; no stripe is ever painted on lawn */
  window.__stallSurfaceOK=stallSurfaceOK;
  function stallBad(x,z,fx,fz){var px=-fz,pz=fx,hi=-1e9,lo=1e9; for(var ci=0;ci<4;ci++){var sx=(ci&1?1:-1)*1.0,sz=(ci&2?1:-1)*2.3,cx=x+fx*sz+px*sx,cz=z+fz*sz+pz*sx; if(inFootprint(cx,cz,3.0))return true; /* STRUCTURE FIX: lots are clipped 1.8-3.6 m around every slab -> a stall needs 3 m of clearance to be sure of asphalt under all four corners */ if(pathDistance(cx,cz,ROAD_DATA.torlina)<3.6)return true; if(!stallSurfaceOK(cx,cz))return true; var wy=surfY(x+fx*sz*0.6+px*sx*0.9,z+fz*sz*0.6+pz*sx*0.9); if(wy>hi)hi=wy; if(wy<lo)lo=wy;} return (hi-lo)>1.0; /* >1 m fall across one car's wheelbase (35%+ grade, the ungraded east-bay hillside) is not a parking stall */}
  function reg(x,z,fx,fz,rowId){var L=Math.hypot(fx,fz); fx/=L; fz/=L; if(stallBad(x,z,fx,fz))return; window.__STALLS.push({x:x,z:z,fx:fx,fz:fz,ang:Math.atan2(fx,fz),row:rowId||'?'});}
@@ -1711,7 +1744,7 @@ function carOverlapAt(x,z,ang,w,l){var f=[Math.sin(ang),Math.cos(ang)],r=[Math.c
   for(var i=0;i<cars.length;i++){var c=cars[i]; if(Math.hypot(c.x-x,c.z-z)>9)continue; var cf=[Math.sin(c.ang),Math.cos(c.ang)],cr=[Math.cos(c.ang),-Math.sin(c.ang)]; var B=corn(c.x,c.z,cf,cr,((c.cfg?c.cfg.w:2.0)+0.5)/2,((c.cfg?c.cfg.l:4.8)+1.0)/2); var sep=false; var axes=[f,r,cf,cr];
     for(var k=0;k<4&&!sep;k++){var ax=axes[k],a0=1e9,a1=-1e9,b0=1e9,b1=-1e9; for(var p=0;p<4;p++){var va=A[p][0]*ax[0]+A[p][1]*ax[1],vb=B[p][0]*ax[0]+B[p][1]*ax[1]; if(va<a0)a0=va; if(va>a1)a1=va; if(vb<b0)b0=vb; if(vb>b1)b1=vb;} if(a1<b0||b1<a0)sep=true;}
     if(!sep)return true;} return false;}
-function freeStall(x,z,maxD,clear,filter){var cl=clear||3.4; return nearestStall(x,z,maxD,function(st){if(filter&&!filter(st))return false; for(var i=0;i<cars.length;i++){var c=cars[i]; if(Math.hypot(c.x-st.x,c.z-st.z)<cl)return false;} return !carOverlapAt(st.x,st.z,st.ang,2.3,5.2);});}
+function freeStall(x,z,maxD,clear,filter){var cl=clear||3.4; return nearestStall(x,z,maxD,function(st){if(filter&&!filter(st))return false; if(typeof stallReservedConflict==='function'&&stallReservedConflict(st))return false; /* CN-05: lineup + visitor stalls stay free */ for(var i=0;i<cars.length;i++){var c=cars[i]; if(Math.hypot(c.x-st.x,c.z-st.z)<cl)return false;} return !carOverlapAt(st.x,st.z,st.ang,2.3,5.2);});}
 window.__nearestStall=nearestStall; window.__freeStall=freeStall; window.__carOverlapAt=carOverlapAt;
 /* ===== ASPHALT MASK (Lucian 2026-12-06 04:54: NO grass/mud scatter on asphalt) =====
    Authoritative asphalt shapes — the same geometry the world is built from:
@@ -1756,7 +1789,7 @@ function asphaltAt(x,z){
    the bulb disc, the Torlina ribbon as drawn (RIBBON_PTS spline, half-width 3.0) and the west-leg bay wedge. Curbs, stall
    validation, walk pieces and the backdrop-house guard all test THIS, so nothing concrete/white is laid on lawn or on open asphalt. */
 function traceXg(z){var T=TORLINA_TRACE; if(z<=T[0][1])return T[0][0]; for(var i=0;i<T.length-1;i++){var a=T[i],b=T[i+1]; if((z>=a[1]&&z<=b[1])||(z>=b[1]&&z<=a[1])){var t=(z-a[1])/((b[1]-a[1])||1); return a[0]+(b[0]-a[0])*t;}} return T[T.length-1][0];}
-var BAY_EAST=-57.8, BAY_INSET=3.3, BAY_ZMAX=-12; /* bay wedge: starts 0.3 m past the ribbon edge (a real gutter line, S13) and ends before 13-15 (S01) */
+/* BAY_EAST/BAY_INSET/BAY_ZMAX (-57.8 / 3.3 / -12) are declared with BULB (CN-01). bay wedge: starts 0.3 m past the ribbon edge (a real gutter line, S13) and ends before 13-15 (S01) */
 function bayAsphaltAt(x,z,m){ m=m||0; if(z<-70-m||z>BAY_ZMAX+m||x>BAY_EAST+m)return false; if(x<traceXg(z)+BAY_INSET-m)return false; return !(window.__WORLD_DATA&&inFootprint(x,z,1.8)); }
 function rendAsphaltAt(x,z,m){ m=m||0;
   for(var i=0;i<SURF_PLANES.length;i++){var P=SURF_PLANES[i]; if(P[0]===-0.05&&P[1]===-40.7)continue; /* the pool deck is concrete */ if(Math.abs(x-P[0])<P[2]/2+m&&Math.abs(z-P[1])<P[3]/2+m){ if(P[6]&&window.__WORLD_DATA&&inFootprint(x,z,P[6]))continue; return true;}}
@@ -1768,6 +1801,58 @@ function rendAsphaltAt(x,z,m){ m=m||0;
 }
 window.__rendAsphaltAt=rendAsphaltAt;
 window.__asphaltAt=asphaltAt;
+/* ===== CARS-NIGHT FIX CN-01/CN-05/CN-07: stall reservations + long-vehicle seating =====
+   THE LINEUP's five stalls and the CarConcept visitor's stall are RESERVED here, before any car is placed (the resident /
+   registry placers used to fill the west lot first, so the lineup spawner found room for only 2 of 5 and the visitor for
+   none). Long bodies (5.7 m Express, 5.9 m Ram TRX) are seated 0.45 m back in their stall so the front tyres stop short
+   of the wheel stop, and may only take a stall whose whole footprint is drawn asphalt that surfaceAt() also calls asphalt. */
+var LONG_BACK=0.45;
+function __cnObb(cx,cz,fx,fz,w,l){var r=[fz,-fx]; return [[1,1],[1,-1],[-1,-1],[-1,1]].map(function(s){return [cx+fx*l/2*s[0]+r[0]*w/2*s[1],cz+fz*l/2*s[0]+r[1]*w/2*s[1]];});}
+function __cnSat(A,B){var ax=[];[A,B].forEach(function(P){for(var i=0;i<2;i++){ax.push([-(P[i+1][1]-P[i][1]),P[i+1][0]-P[i][0]]);}});
+  for(var k=0;k<ax.length;k++){var a=ax[k],a0=1e9,a1=-1e9,b0=1e9,b1=-1e9; for(var p=0;p<4;p++){var va=A[p][0]*a[0]+A[p][1]*a[1],vb=B[p][0]*a[0]+B[p][1]*a[1]; if(va<a0)a0=va; if(va>a1)a1=va; if(vb<b0)b0=vb; if(vb>b1)b1=vb;} if(a1<b0||b1<a0)return false;} return true;}
+function __cnLongBox(st){return __cnObb(st.x-st.fx*LONG_BACK,st.z-st.fz*LONG_BACK,st.fx,st.fz,2.6,6.4);}
+function longStallOK(st){ /* the 2.5 x 5.93 m truck box (+margins), seated LONG_BACK m back: every sample on rendered asphalt AND asphalt to surfaceAt() */
+  var px=-st.fz,pz=st.fx; var L=[-3.35,-1.2,0.9,2.45],W=[-1.2,1.2];
+  for(var i=0;i<L.length;i++)for(var j=0;j<W.length;j++){var sx=st.x+st.fx*(L[i]-LONG_BACK)+px*W[j],sz=st.z+st.fz*(L[i]-LONG_BACK)+pz*W[j];
+    if(!rendAsphaltAt(sx,sz,-0.1)||surfaceAt(sx,sz)!=='asphalt'||inFootprint(sx,sz,0.6))return false;}
+  return true;}
+window.__longStallOK=longStallOK;
+function stallReservedConflict(st){var R=window.__RESERVED_STALLS; if(!R||!R.length)return false;
+  var B=__cnObb(st.x,st.z,st.fx,st.fz,2.4,5.4);
+  for(var i=0;i<R.length;i++){var r=R[i]; if(r===st)return true; if(Math.hypot(r.x-st.x,r.z-st.z)<3.4)return true; if(__cnSat(__cnLongBox(r),B))return true;}
+  return false;}
+function seatLongInStall(c,st){ /* call right after makeCar for a pickup/van parked in stall st */
+  if(!c||!st)return c; c.x=st.x-st.fx*LONG_BACK; c.z=st.z-st.fz*LONG_BACK; c.__longBack=LONG_BACK; try{seatCar(c);}catch(e){} return c;}
+(function(){
+  var S=window.__STALLS||[], AX=-75, AZ=38, rows={}, all=[];
+  S.forEach(function(st){var rw=String(st.row||''); if(rw.indexOf('westlot')!==0)return; (rows[rw]=rows[rw]||[]).push(st); all.push(st);});
+  function md(st){return Math.abs(st.x-AX)+Math.abs(st.z-AZ);}
+  function pickIn(list,strict){var c=list.slice().sort(function(a,b){return md(a)-md(b);}), out=[];
+    c.forEach(function(st){ if(out.length>=5)return; if(strict&&!longStallOK(st))return;
+      if(out.some(function(u){return Math.hypot(u.x-st.x,u.z-st.z)<4.2||__cnSat(__cnLongBox(u),__cnLongBox(st));}))return; out.push(st);});
+    return out;}
+  var best=null,bs=1e9;
+  [true,false].forEach(function(strict){ if(best)return;
+    Object.keys(rows).forEach(function(k){var p=pickIn(rows[k],strict); if(p.length<5)return; var sc=p.reduce(function(a,st){return a+md(st);},0); if(sc<bs){bs=sc;best=p;}});
+    if(!best){var p2=pickIn(all,strict); if(p2.length>=5)best=p2;} });
+  if(!best)best=pickIn(all,false);
+  /* long bodies (Express = spec 0, Ram = spec 3) take picks whose full footprint is asphalt */
+  var order=best.slice(), longOK=order.filter(longStallOK), rest=order.filter(function(st){return !longStallOK(st);});
+  var LS=[null,null,null,null,null], longIdx=[0,3], shortIdx=[1,2,4];
+  longIdx.forEach(function(i){LS[i]=longOK.shift()||rest.shift()||null;});
+  shortIdx.forEach(function(i){LS[i]=longOK.shift()||rest.shift()||null;});
+  window.__LINEUP_STALLS=LS;
+  var RES=LS.filter(function(x){return !!x;});
+  /* CarConcept visitor: first spot with a free east-bay stall clear of the registry/static targets placed later */
+  var TARGETS=[[63.5,-65.9],[50.5,47.9],[50.5,23.5],[63.5,-17.1],[50.5,51.9],[63.5,-45.6],[50.5,-49.7],[50.5,-23.2],[50.5,15.4],[63.5,41.5],[63.5,-39.5],[63.5,-7.0],[63.5,25.5],[63.5,47.9],[63.5,-51.7]];
+  var VS=[[63.5,-19.2],[50.5,29.6],[63.5,47.9],[63.5,-45.6],[50.5,35.6],[63.5,33.5],[50.5,7.5],[63.5,0.5]], vst=null;
+  for(var vi=0;vi<VS.length&&!vst;vi++){ vst=nearestStall(VS[vi][0],VS[vi][1],12,function(st){ if(String(st.row).indexOf('east')!==0)return false;
+      for(var t=0;t<TARGETS.length;t++){if(Math.hypot(TARGETS[t][0]-st.x,TARGETS[t][1]-st.z)<4.6)return false;} return true;}); }
+  if(!vst)vst=nearestStall(57,0,300,function(st){ if(String(st.row).indexOf('east')!==0)return false; for(var t=0;t<TARGETS.length;t++){if(Math.hypot(TARGETS[t][0]-st.x,TARGETS[t][1]-st.z)<2.5)return false;} return true;}); /* CN-05: any east-bay stall clear of a registry target */
+  if(!vst)vst=nearestStall(AX,AZ,300,function(st){ if(String(st.row).indexOf('westlot')!==0)return false; return RES.every(function(r){return Math.hypot(r.x-st.x,r.z-st.z)>=4.2&&!__cnSat(__cnLongBox(r),__cnObb(st.x,st.z,st.fx,st.fz,2.4,5.4));});}); /* last resort: beside the lineup */
+  window.__VISITOR_STALL=vst; if(vst)RES.push(vst);
+  window.__RESERVED_STALLS=RES;
+})();
 /* Leasing office — courtyard north-west, facing the north leg */
 /* STRUCTURE FIX S07: the 14x8 office box swallowed two entrance bays of 7-9 Torlina Ct (its north wall was 0.5 m inside the facade at z=-53.5).
    Now 14x5 at z=-59.6 (z -62.1..-57.1: clears 7-9's stoop fronts at -56.2 and 1-3's rear balconies at -63.4), seated on its highest corner with a
@@ -1789,7 +1874,15 @@ var pool=(function(){var px=ROAD_DATA.pool.x,pz=ROAD_DATA.pool.z,dy=surfY(px,pz)
   [[0,-6.95,9.2,0.8],[0,6.95,9.2,0.8],[-4.2,0,0.8,13.2],[4.2,0,0.8,13.2]].forEach(function(c){var cb=box(c[2],0.12,c[3],concMat,px+c[0],dy+0.03,pz+c[1]); uvScaleBoxGeo(cb.geometry,c[2],0.12,c[3],concMat.userData.uvTile); cb.name='pool coping';});
   return w;})(); /* measured 10.2x17.7 m water -> 7.6x13.2 in the game frame; the deck walk below is clipped under it */
 var phBase=demHeight(POOL_HOUSE.x,POOL_HOUSE.z);
-var phouse=box(11.7,3,4.7,new THREE.MeshStandardMaterial({color:0xe0d8c4,roughness:0.85}),POOL_HOUSE.x,phBase+1.5,POOL_HOUSE.z); phouse.rotation.y=3.1094; var phRoof=box(12.3,0.3,5.3,shingleMat,POOL_HOUSE.x,phBase+3.15,POOL_HOUSE.z); phRoof.rotation.y=3.1094; uvScaleBoxGeo(phRoof.geometry,12.3,0.3,5.3,shingleMat.userData.uvTile);
+var phMat=sidingMat.clone(); phMat.color.setHex(0xfff4de); /* FINAL WORLD-DAY FIX WD-2: was an untextured flat cream box; now cream-tinted siding with framed windows + a door on the pool side */
+var phouse=box(11.7,3,4.7,phMat,POOL_HOUSE.x,phBase+1.5,POOL_HOUSE.z); uvScaleBoxGeo(phouse.geometry,11.7,3,4.7,phMat.userData.uvTile); phouse.rotation.y=3.1094;
+(function(){var ph=Math.atan2(ROAD_DATA.pool.x-POOL_HOUSE.x,ROAD_DATA.pool.z-POOL_HOUSE.z)-3.1094, poolSide=Math.cos(ph)>=0?1:-1; /* local +z faces the pool when cos>0 */
+  function fb(lx,ly,side,w,h,d,mat){box(w,h,d,mat,lx,ly,side*2.35,phouse);}
+  [[poolSide,[-4.4,1.4,4.1]],[-poolSide,[-3.6,0,3.6]]].forEach(function(sd){sd[1].forEach(function(lx){fb(lx,0.25,sd[0],1.22,1.12,0.05,BDH_TRIM); fb(lx,0.25,sd[0],1.0,0.9,0.08,BDH_GLASS);});});
+  fb(-1.6,-0.38,poolSide,1.24,2.28,0.05,BDH_TRIM); fb(-1.6,-0.44,poolSide,1.0,2.12,0.09,BDH_DOOR);
+  /* FINAL BUILDINGS FIX D6: the enter trigger ('out', POOL_HOUSE.x+6.6) is at the EAST gable (local x -5.85 at rotY 3.1094), which was a blank wall — put a framed door there, centred on the trigger's z */
+  var gdz=(-0.2-5.85*Math.sin(3.1094))/Math.cos(3.1094); /* world dz = -lx*sin + lz*cos = -0.2 at lx = -5.85 */
+  box(0.05,2.28,1.24,BDH_TRIM,-5.85,-0.38,gdz,phouse); box(0.09,2.12,1.0,BDH_DOOR,-5.85,-0.44,gdz,phouse);})(); var phRoof=box(12.3,0.3,5.3,shingleMat,POOL_HOUSE.x,phBase+3.15,POOL_HOUSE.z); phRoof.rotation.y=3.1094; uvScaleBoxGeo(phRoof.geometry,12.3,0.3,5.3,shingleMat.userData.uvTile);
 addCollider(ROAD_DATA.pool.x,ROAD_DATA.pool.z,7.6,13.2); addCollider(POOL_HOUSE.x,POOL_HOUSE.z,11.7,4.7);
 /* LAYOUT PASS: fence-perimeter colliders on the measured rect, gate gap on the
    south line (gap centred x~0.5, ~2.4 wide) so the deck stays enterable. */
@@ -1956,12 +2049,15 @@ window.__PROPCOUNT={sat:0,osm:0,kit:0,rule:0};
     var mid=ents.length>1?(ents[0]+ents[1])/2:null, used=[];
     cand.forEach(function(lx){ if(used.length>=6||Math.abs(lx)>L/2-0.7)return; if(ents.some(function(e){return Math.abs(lx-e)<2.2;}))return; if(mid!==null&&Math.abs(lx-mid)<0.9)return; if(used.some(function(u){return Math.abs(u-lx)<1.1;}))return;
       var lz=-(W/2+0.55), wx2=b[0]+lx*c+lz*s, wz2=b[1]-lx*s+lz*c; if(asphaltAt(wx2,wz2))return;
-      var ac=box(0.85,0.62,0.85,acMat,wx2,surfY(wx2,wz2)+0.31,wz2); ac.rotation.y=b[2]; window.__KIT_AC.push({m:ac,x:wx2,z:wz2,rot:b[2]}); used.push(lx); tally('kit',1);});});
+      /* FINAL BUILDINGS FIX D5: lz sits on the apron rim (1.6 m wide), so the unit stands on the apron's walking slab when the grade falls
+         below it — surfY-seating buried 46's rear units 2.5 m deep inside the plinth (the hum played out of solid concrete) */
+      var acSeat=(wb&&window.__BLDG_SEAT&&window.__BLDG_SEAT[wb.i]!==undefined)?window.__BLDG_SEAT[wb.i]+(wb.isHome?0.07:0.10):-1e9, acY=Math.max(surfY(wx2,wz2),acSeat);
+      var ac=box(0.85,0.62,0.85,acMat,wx2,acY+0.31,wz2); ac.rotation.y=b[2]; window.__KIT_AC.push({m:ac,x:wx2,z:wz2,y:acY,rot:b[2]}); used.push(lx); tally('kit',1);});});
   // [rule] parking wheel-stops: one per marked stall on east strip + SW court + south row (~150)
   var stopMat=new THREE.MeshStandardMaterial({color:0x9a968c,roughness:0.95});
   try{
     var stopGeo=new THREE.BoxGeometry(1.7,0.14,0.16); var stops=[];
-    (window.__STALLS||[]).forEach(function(st){stops.push([st.x+st.fx*1.55,st.z+st.fz*1.55,st.ang]);}); // LAYOUT PASS: one stop per VERIFIED stall, at its head
+    (window.__STALLS||[]).forEach(function(st){stops.push([st.x+st.fx*2.2,st.z+st.fz*2.2,st.ang]);}); /* CARS-NIGHT FIX CN-07: was 1.55 m — inside every car (front tyres sit 1.6-2.4 m from centre); at 2.2 m the front tyres stop short of it and the nose overhangs, long trucks/vans are seated 0.45 m back (seatLongInStall) */ // LAYOUT PASS: one stop per VERIFIED stall, at its head
     var im=new THREE.InstancedMesh(stopGeo,stopMat,stops.length); var dm=new THREE.Object3D();
     stops.forEach(function(st,i){dm.position.set(st[0],surfY(st[0],st[1])+0.09,st[1]); dm.rotation.set(0,st[2],0); dm.updateMatrix(); im.setMatrixAt(i,dm.matrix);});
     im.receiveShadow=true; world.add(im); tally('rule',stops.length);
@@ -2046,6 +2142,7 @@ window.__NORTH_ROAD=[[-38,-100],[62,-100]];
     var dx=p1[0]-p0[0], dz=p1[1]-p0[1], L=Math.hypot(dx,dz); if(L<0.05)return null;
     var ux=dx/L, uz=dz/L, px=-uz, pz=ux, hw=w/2;
     if(mat===concMat&&w>=1.0)window.__CONC_STRIPS.push([p0[0],p0[1],p1[0],p1[1],hw]); /* VEG FIX: walks are 'sidewalk' to surfaceAt */
+    if(mat===concMat)(window.__WALK_STRIPS_ALL=window.__WALK_STRIPS_ALL||[]).push([p0[0],p0[1],p1[0],p1[1],hw]); /* FINAL BUILDINGS FIX D7: EVERY concrete walk (the <1 m path network too) — grass blades keep off them */
     var n=Math.max(1,Math.round(L/1.5)), pos=[],uvA=[],idx=[];
     var tile=(mat.userData&&mat.userData.uvTile)?mat.userData.uvTile.w:3;
     for(var i=0;i<=n;i++){var t=i/n, cx=p0[0]+dx*t, cz=p0[1]+dz*t;
@@ -2132,7 +2229,7 @@ window.__NORTH_ROAD=[[-38,-100],[62,-100]];
       window.__KIT_CORRAL2.push(kb,kl); window.__CORRAL2_PADS.push([cx+d[0],cz+d[1],d[1]]);
       addCollider(cx+d[0],cz+d[1],2.4,1.6);
     });
-    var fm2=pbrSet('fencewood'); fm2.color.setHex(0xd2cec6);
+    var fm2=pbrSet('fencewood'); fm2.color.setRGB(4.3,4.15,3.9); /* CN-02: same dark-albedo fix as the main enclosure */
     var tile2=fm2.userData.uvTile, geos=[];
     var HW=2.5, HD=2.0, BH=2.4;
     function perim(step){
@@ -2573,7 +2670,7 @@ function vegTick(dt,t){
 /* ---- materials ---- */
 var barkMatV=windify(pbrSet('bark'),0.16,0.014);
 var pineMatV=windify(new THREE.MeshStandardMaterial({color:0x2e4026,roughness:1}),0.07,0.004);
-var brushMatV=new THREE.MeshStandardMaterial({color:0x27301f,roughness:1});
+var brushMatV=new THREE.MeshStandardMaterial({color:0x4b5c37,roughness:1}); /* FINAL WORLD-DAY FIX WD-9: was 0x27301f, read as black boulders on the hill */
 var woodsFloorMat=new THREE.MeshStandardMaterial({color:0x20261b,roughness:1});
 function vegLeafTexture(){
   var cv=document.createElement('canvas'); cv.width=cv.height=256; var g=cv.getContext('2d');
@@ -3037,7 +3134,16 @@ var VEG_MUD=[];
   VEG_MUD.push([12.5,3.2,2.1],[10.8,8.6,1.7],[6,-29,2.0],[13.5,10.5,1.9],[-2,-24,1.6]);
   for(var mi=VEG_MUD.length-1;mi>=0;mi--){if(vegCorridor46(VEG_MUD[mi][0],VEG_MUD[mi][1]))VEG_MUD.splice(mi,1);} /* front-of-46 stepped corridor stays clear (Lucian 22:26) */
   for(var mi3=VEG_MUD.length-1;mi3>=0;mi3--){if(asphaltAt(VEG_MUD[mi3][0],VEG_MUD[mi3][1]))VEG_MUD.splice(mi3,1);} /* Lucian 2026-12-06: no mud decals on asphalt either */
-  var mudMat=new THREE.MeshStandardMaterial({color:0x4a3823,roughness:1});
+  /* CAST-FINAL: the worn spots drew as hard-edged flat brown squares (read as untextured slabs, Andre noon shot);
+     a soft irregular alpha blotch + grain map makes them read as trodden earth fading into the lawn. */
+  var mudTex=null; try{ var mc=document.createElement('canvas'); mc.width=mc.height=128; var mx=mc.getContext('2d'), mid=mx.createImageData(128,128), md=mid.data;
+    var ph=[Math.random()*6.28,Math.random()*6.28,Math.random()*6.28];
+    for(var yy=0;yy<128;yy++)for(var xx=0;xx<128;xx++){ var u=(xx-63.5)/63.5, v=(yy-63.5)/63.5, ang=Math.atan2(v,u), r=Math.sqrt(u*u+v*v);
+      var edge=0.62+0.13*Math.sin(ang*3+ph[0])+0.08*Math.sin(ang*5+ph[1])+0.05*Math.sin(ang*9+ph[2]);
+      var a=Math.max(0,Math.min(1,(edge-r)/0.30)); var gr=0.78+0.22*Math.random(); var k=(yy*128+xx)*4;
+      md[k]=md[k+1]=md[k+2]=Math.round(gr*255); md[k+3]=Math.round(a*a*(3-2*a)*235); }
+    mx.putImageData(mid,0,0); mudTex=new THREE.CanvasTexture(mc); mudTex.colorSpace=THREE.SRGBColorSpace; }catch(e){ mudTex=null; }
+  var mudMat=new THREE.MeshStandardMaterial({color:0x4a3823,roughness:1,map:mudTex,transparent:!!mudTex,depthWrite:!mudTex,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
   var geos=[];
   for(var m=0;m<VEG_MUD.length;m++){
     var s=VEG_MUD[m];
@@ -3105,6 +3211,9 @@ function vegMudNear(x,z,f){
   /* WORLD DETAIL: per-vertex root darkening (multiplies the instance colour) — blades read as tufts rooted in the lawn, not bright triangles stuck on it */
   (function(){var cA=new Float32Array(posA.length); for(var ci=0;ci<flexA.length;ci++){var kk=0.55+0.45*flexA[ci]; cA[ci*3]=cA[ci*3+1]=cA[ci*3+2]=kk;} tg.setAttribute('color',new THREE.BufferAttribute(cA,3)); gm.vertexColors=true;})(); /* GRASS FIX: root darkening follows aFlex (card verts) */
   var TARGET=24000,MAXTRY=200000,placed=0,tryN=0;
+  /* D7: 4 m spatial hash over every concrete walk strip (window.__WALK_STRIPS_ALL) for the blade-vs-walk test */
+  var WG={}; (window.__WALK_STRIPS_ALL||[]).forEach(function(q){var r=q[4]+0.45, x0=Math.floor((Math.min(q[0],q[2])-r)/4), x1=Math.floor((Math.max(q[0],q[2])+r)/4), z0=Math.floor((Math.min(q[1],q[3])-r)/4), z1=Math.floor((Math.max(q[1],q[3])+r)/4); for(var gx=x0;gx<=x1;gx++)for(var gz=z0;gz<=z1;gz++){(WG[gx+':'+gz]=WG[gx+':'+gz]||[]).push(q);}});
+  function walkNear(x,z){var S=WG[Math.floor(x/4)+':'+Math.floor(z/4)]; if(!S)return false; for(var wi=0;wi<S.length;wi++){var q=S[wi],ax=q[0],az=q[1],bx=q[2]-ax,bz=q[3]-az,t=((x-ax)*bx+(z-az)*bz)/((bx*bx+bz*bz)||1); t=t<0?0:(t>1?1:t); var ddx=x-(ax+bx*t),ddz=z-(az+bz*t),r=q[4]+0.45; if(ddx*ddx+ddz*ddz<r*r)return true;} return false;}
   var inst=new THREE.InstancedMesh(tg,gm,TARGET);
   var M=new THREE.Matrix4(),Q=new THREE.Quaternion(),UP=new THREE.Vector3(0,1,0),ONE=new THREE.Vector3(1,1,1);
   var col=new THREE.Color();
@@ -3117,6 +3226,7 @@ function vegMudNear(x,z,f){
     if(vegFrontBand(x,z))continue;
     if(inForest(x,z))continue;
     if(vegCorridor46(x,z))continue; /* front-of-46 stepped sidewalk corridor */
+    if(walkNear(x,z))continue; /* D7: clumps are up to 0.85 m wide — keep their centres 0.45 m off every concrete walk (narrow paths were never registered; wide ones only had 0.05 m) */
     if(x>43&&x<71&&z>-82&&z<82)continue; /* east parking aisle — no blades through asphalt */
     if(vegMudNear(x,z,1.25))continue;
     var dxs=x+84,dzs=z-92; if(dxs*dxs+dzs*dzs<169)continue;
@@ -3192,11 +3302,17 @@ window.__setSeason=function(s){
 var bsY=surfY(9.5,-96); box(0.15,2.4,0.15,poleMat,8,bsY+1.2,-96); box(3.4,0.12,1.2,concMat,9.5,bsY+2.4,-96); (function(){var bs=box(2.8,0.1,0.5,concMat,9.5,bsY+0.55,-96); uvScaleBoxGeo(bs.geometry,2.8,0.1,0.5,concMat.userData.uvTile); box(0.1,0.5,0.45,poleMat,8.4,bsY+0.25,-96); box(0.1,0.5,0.45,poleMat,10.6,bsY+0.25,-96);})(); /* STRUCTURE FIX S45: bench seated on the sidewalk strip (surfY) with two legs — the slab floated 0.47 m with nothing under it */
 /* Home marker at 46 — by the front door, east of the cul-de-sac (satellite-traced) */
 var homePos=new THREE.Vector3(9.5,0,6.1);
-var markerGeo=new THREE.CylinderGeometry(1.6,1.6,0.12,24); var marker=new THREE.Mesh(markerGeo,new THREE.MeshBasicMaterial({color:0xffd76a,transparent:true,opacity:0.55})); var HOME_STOOP_TOP=(window.__BLDG_SEAT&&window.__BLDG_SEAT[10]!==undefined)?window.__BLDG_SEAT[10]+0.47:demHeight(9.5,6.1); /* STRUCTURE FIX: the hero's door stoop top (the slab now seats at the corridor bench) — the marker disc lies ON the stoop, not under it */ marker.position.set(9.5,HOME_STOOP_TOP+0.08,6.1); marker.userData.noStaticBatch=true; world.add(marker);
+var markerGeo=new THREE.CylinderGeometry(0.8,0.8,0.12,24); /* FINAL BUILDINGS FIX D4: r 1.6 could not fit the 1.75 m of open stoop in front of the vestibule — it cut through the glass box and the brick */ var marker=new THREE.Mesh(markerGeo,new THREE.MeshBasicMaterial({color:0xffd76a,transparent:true,opacity:0.55})); var HOME_STOOP_TOP=(window.__BLDG_SEAT&&window.__BLDG_SEAT[10]!==undefined)?window.__BLDG_SEAT[10]+0.47:demHeight(9.5,6.1); /* STRUCTURE FIX: the hero's door stoop top (the slab now seats at the corridor bench) — the marker disc lies ON the stoop, not under it */ (function(){var HB=(window.__WORLD_DATA.buildings||[]).filter(function(bb){return bb.isHome;})[0]; if(HB&&typeof HB.homeDoorOffset==='number'){var c=Math.cos(HB.rotY),s=Math.sin(HB.rotY),lx=HB.homeDoorOffset,lz=HB.W/2+1.78; marker.position.set(HB.x+lx*c+lz*s,HOME_STOOP_TOP+0.08,HB.z-lx*s+lz*c);} else marker.position.set(9.5,HOME_STOOP_TOP+0.08,6.1);})(); /* D4: centred on the open stoop between the vestibule front (W/2+0.9) and the stoop edge (W/2+2.65) */ marker.userData.noStaticBatch=true; world.add(marker);
 var starCv=document.createElement('canvas');starCv.width=64;starCv.height=64;var sg=starCv.getContext('2d');sg.font='52px serif';sg.textAlign='center';sg.fillText('★',32,50);
 var beam=new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.35,14,10,1,true),new THREE.MeshBasicMaterial({color:0xffd76a,transparent:true,opacity:0.18,side:THREE.DoubleSide,depthWrite:false})); beam.position.set(9.5,HOME_STOOP_TOP+7,6.1); beam.visible=false; world.add(beam);
 /* Mission objective beam (IV-style world chevron column) */
-var misBeam=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,16,10,1,true),new THREE.MeshBasicMaterial({color:0xf2c98a,transparent:true,opacity:0.3,side:THREE.DoubleSide,depthWrite:false})); misBeam.visible=false; world.add(misBeam);
+/* CARS-NIGHT FIX CN-09: the beam was a flat MeshBasic cylinder (opacity 0.3, both faces) — a hard-edged opaque beige slab in daylight
+   and full brightness at midnight. Now a soft additive light shaft: alpha falls off toward the silhouette edges (view-facing term),
+   fades in at the ground and out toward the top, and nightApply eases it down at night. */
+var misBeam=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,16,16,1,true),new THREE.ShaderMaterial({uniforms:{uCol:{value:new THREE.Color(0xf2c98a)},uOp:{value:0.26}},
+  vertexShader:'varying vec3 vN; varying vec3 vV; varying float vY; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); vY=uv.y; gl_Position=projectionMatrix*mv; }',
+  fragmentShader:'uniform vec3 uCol; uniform float uOp; varying vec3 vN; varying vec3 vV; varying float vY; void main(){ float f=abs(dot(normalize(vN),normalize(vV))); float a=uOp*f*f*smoothstep(0.0,0.05,vY)*(1.0-smoothstep(0.25,1.0,vY)); gl_FragColor=vec4(uCol,a);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
+  transparent:true,opacity:0.2,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending})); misBeam.visible=false; misBeam.renderOrder=3; misBeam.raycast=function(){}; /* never blocks camera/aim rays */ world.add(misBeam);
 
 /* Weather-and-time graded sky. The previous baked orange dawn dome ignored the selected
    weather and painted every overcast scene lavender; regenerate this tiny texture only
@@ -3472,6 +3588,7 @@ function pathDistance(x,z,pts){var best=Infinity; for(var i=0;i<pts.length-1;i++
 function surfaceAt(x,z){
  if(Math.abs(x-ROAD_DATA.pool.x)<11.8&&Math.abs(z-ROAD_DATA.pool.z)<15.5)return 'pool deck';
  if(backdropAsphaltAt(x,z,0))return 'asphalt'; /* VEG FIX: backdrop roads/lots + E-W road + west-leg bay lot */
+ if(bayAsphaltAt(x,z,0))return 'asphalt'; /* CARS-NIGHT FIX CN-01: the drawn west-leg bay wedge is asphalt (surfaceAt called every parked bay car 'grass') */
  if(pathDistance(x,z,ROAD_DATA.torlina)<3.4||pathDistance(x,z,ROAD_DATA.lafontaine)<3.4||(Math.abs(x-ROAD_DATA.westLot.x)<ROAD_DATA.westLot.w/2&&Math.abs(z-ROAD_DATA.westLot.z)<ROAD_DATA.westLot.d/2)||(x>44&&x<70&&z>-80&&z<64)||(Math.hypot(x-ROAD_DATA.bulb.x,z-ROAD_DATA.bulb.z)<16.5)||(z>-103.8&&z<-96.2&&x>-30&&x<64)||(window.__NORTH_ROAD&&pathDistance(x,z,window.__NORTH_ROAD)<3.4))return 'asphalt';
  if(pathDistance(x,z,ROAD_DATA.torlina)<5.2||pathDistance(x,z,ROAD_DATA.lafontaine)<5.4)return 'sidewalk';
  if(concStripAt(x,z,0.05))return 'sidewalk'; /* VEG FIX: buildStrip concrete walks (Mount Vernon walks, front walks, path network) */
@@ -3613,7 +3730,7 @@ function makeCar(type,name,color,x,z,ang){
 /* VEHICLES FIX (PLACEMENT V01-V09/V19/V20/V22/V29): parkCar() = makeCar in the nearest FREE registered stall within maxD of the
    requested spot, at the stall's own facing — so no parked car can stand on a lawn, in a building, in the drive aisle or
    on a road, and no two can share a stall. Returns null (and logs) when no stall is free nearby. */
-function parkCar(type,name,color,x,z,ang,maxD,clear){var st=freeStall(x,z,maxD||8,clear||3.4); if(!st){console.warn('TORLINA VEHICLES: no free stall within '+(maxD||8)+' m of ('+x+','+z+') for '+name+' — not spawned'); return null;} var c=makeCar(type,name,color,st.x,st.z,st.ang); c.stall=st; return c;}
+function parkCar(type,name,color,x,z,ang,maxD,clear){var lng=(type==='pickup'||type==='van'); var st=freeStall(x,z,maxD||8,clear||3.4,lng?function(s){return longStallOK(s)&&!carOverlapAt(s.x-s.fx*LONG_BACK,s.z-s.fz*LONG_BACK,s.ang,2.6,6.4);}:null); /* CN-01: a 5.7-5.9 m body only takes a stall whose whole footprint is asphalt */ if(!st&&lng)st=freeStall(x,z,400,clear||3.4,function(s){return s.row!=='bulb-arc'&&longStallOK(s)&&!carOverlapAt(s.x-s.fx*LONG_BACK,s.z-s.fz*LONG_BACK,s.ang,2.6,6.4);}); /* CN-01: no fitting stall nearby -> nearest fitting stall anywhere (never the lawn) */ if(!st){console.warn('TORLINA VEHICLES: no free stall within '+(maxD||8)+' m of ('+x+','+z+') for '+name+' — not spawned'); return null;} var c=makeCar(type,name,color,st.x,st.z,st.ang); c.stall=st; if(lng)seatLongInStall(c,st); /* CN-07: long body seated 0.45 m back, front tyres clear of the wheel stop */ return c;}
 window.__parkCar=parkCar;
 var __homeStall=nearestStall(10.85,12.72,3)||{x:10.85,z:12.72,ang:1.87};
 var homeCar=makeCar('sedan','Sultan',0x2e5f8a,__homeStall.x,__homeStall.z,__homeStall.ang); // LAYOUT PASS: in a bulb-arc stall facing 46 — the default personal car until THE LINEUP is claimed (VEHICLES FIX: snapped to the registered arc stall)
@@ -3648,7 +3765,7 @@ var swStaticA=[-82,49],swStaticB=[-73.3,54],swStaticC=[-70.9,58.5]; // west lot 
  window.__vehAsphaltAt=vehAsphaltAt;
  /* stalls reserved for the named registry cars + the visitor (placed later, after MODEL_REGISTRY exists) — keep them and their neighbours free */
  var VEH_RESERVED=[[63.5,-65.9],[50.5,47.9],[-66,41],[-62.5,-17.6],[50.5,23.5],[63.5,-17.1],[-69.4,52],[-57.8,46],[50.5,51.9],[-62.5,-47.1],[63.5,-45.6],[63.5,-19.2]];
- slots.forEach(function(st){if(added>=22)return; if(inFootprint(st.x,st.z,1.2))return; if(!vehAsphaltAt(st.x,st.z))return; for(var rv=0;rv<VEH_RESERVED.length;rv++){if(Math.hypot(VEH_RESERVED[rv][0]-st.x,VEH_RESERVED[rv][1]-st.z)<4.5)return;} if(st.row==='bulb-arc'&&Math.hypot(st.x-14.8,st.z-11.4)<20)return; /* keep the arc stalls nearest 45/46 (#7-#17) for Larry's truck + moveHomeCarAside (V26: at 16 m an occupancy car in arc #8 left the 2.5 m Ram no clear stall one boot in three) */ if(String(st.row).indexOf('westlot')===0&&Math.abs(st.x+75)+Math.abs(st.z-38)<16)return; /* THE LINEUP's five stalls + their neighbours */ if(carOverlapAt(st.x,st.z,st.ang,2.3,5.2))return;
+ slots.forEach(function(st){if(added>=22)return; if(inFootprint(st.x,st.z,1.2))return; if(!vehAsphaltAt(st.x,st.z))return; for(var rv=0;rv<VEH_RESERVED.length;rv++){if(Math.hypot(VEH_RESERVED[rv][0]-st.x,VEH_RESERVED[rv][1]-st.z)<4.5)return;} if(st.row==='bulb-arc'&&Math.hypot(st.x-14.8,st.z-11.4)<20)return; /* keep the arc stalls nearest 45/46 (#7-#17) for Larry's truck + moveHomeCarAside (V26: at 16 m an occupancy car in arc #8 left the 2.5 m Ram no clear stall one boot in three) */ if(String(st.row).indexOf('westlot')===0&&Math.abs(st.x+75)+Math.abs(st.z-38)<16)return; /* THE LINEUP's five stalls + their neighbours */ if(stallReservedConflict(st))return; /* CN-05: reserved lineup/visitor stalls */ if(carOverlapAt(st.x,st.z,st.ang,2.3,5.2))return;
    for(var np=0;np<NO_PARK.length;np++){if(Math.hypot(NO_PARK[np][0]-st.x,NO_PARK[np][1]-st.z)<NO_PARK[np][2])return;}
    var clear=true; cars.forEach(function(c){if(Math.hypot(c.x-st.x,c.z-st.z)<3.4)clear=false;}); if(!clear)return;
    var typs=['sedan','suv','coupe','beater'];
@@ -3799,12 +3916,6 @@ window.__warmed=false; window.__warmStarted=false; window.__warmStatus='waiting-
 function startSceneWarmup(){
   if(window.__warmPromise)return window.__warmPromise;
   window.__warmStarted=true; window.__warmStatus='compiling'; var t0=performance.now();
-  /* LIVEFIX 2026-12-08: warm-up also runs on software renderers. The old skip let the
-     load gate open with zero shaders compiled, so the whole compile storm landed on the
-     first load-in frames — main thread wedged on a white screen, and under memory
-     pressure the WebGL context died and the recovery reload looped to the title.
-     compileAsync yields between chunks, so running it here stays responsive AND
-     pre-compiles the world before the player is dropped in. */
   if(typeof renderer.compileAsync!=='function'){window.__warmStatus='skipped-unsupported'; console.info('TORLINA WARMUP: compileAsync unavailable; regular RAF will compile visible programs'); return window.__warmPromise=Promise.resolve(false);}
   window.__warmPromise=(async function(){
     try{
@@ -3827,22 +3938,12 @@ function startSceneWarmup(){
         await compileWait;warmClones.forEach(function(c){warmScene.remove(c);});STARTUP_METRICS.warmupPasses++;
         if(wi+1<passes)await new Promise(function(resolve){requestAnimationFrame(function(){resolve();});});
       }
-      /* LIVEFIX2: pre-upload every scene texture behind the load gate. compileAsync
-         compiles programs but uploads NO textures - the upload burst was landing in
-         the first zoom frames and killing weak contexts at gate-open (cloud diag:
-         context lost 1 s after the gate opened). initTexture in small yielded
-         chunks spreads that cost across the loading screen instead. */
-      try{
-        var texSet=new Set();
-        scene.traverse(function(o){var ms=o.material?[].concat(o.material):[];for(var mi=0;mi<ms.length;mi++){var mm=ms[mi];for(var k in mm){var v=mm[k];if(v&&v.isTexture)texSet.add(v);}}});
-        var texArr=Array.from(texSet),texDone=0;
-        for(var ti=0;ti<texArr.length;ti+=12){
-          var tEnd=Math.min(texArr.length,ti+12);
-          for(var tj=ti;tj<tEnd;tj++){try{renderer.initTexture(texArr[tj]);texDone++;}catch(te){}}
-          if(tEnd<texArr.length)await new Promise(function(resolve){requestAnimationFrame(function(){resolve();});});
-        }
-        console.info('TORLINA WARMUP: pre-uploaded '+texDone+' / '+texArr.length+' scene textures');
-      }catch(te2){console.warn('TORLINA WARMUP: texture pre-upload skipped - '+String(te2&&te2.message||te2));}
+      /* LIVEFIX: compileAsync compiles programs but uploads NO textures; left
+         alone, the first live frames burst-upload the whole world at once and
+         weak contexts die. Pre-upload every scene texture now, yielded. */
+      try{ var __texSeen=new Set(),__texList=[]; scene.traverse(function(o){ if(o.material){ (Array.isArray(o.material)?o.material:[o.material]).forEach(function(m){ for(var k in m){ var v=m[k]; if(v&&v.isTexture&&!__texSeen.has(v)){__texSeen.add(v);__texList.push(v);} } }); } });
+        for(var ti=0;ti<__texList.length;ti+=12){ for(var tj=ti;tj<Math.min(__texList.length,ti+12);tj++){ try{renderer.initTexture(__texList[tj]);}catch(e){} } await new Promise(function(r){requestAnimationFrame(function(){r();});}); }
+        console.info('TORLINA WARMUP: pre-uploaded '+__texList.length+' scene textures'); }catch(e){}
       window.__warmed=true; window.__warmStatus='ready'; STARTUP_METRICS.warmupMs=+(performance.now()-t0).toFixed(1);
       console.info('TORLINA WARMUP: '+passes+' chunked shader pass(es) over '+warmMeshes.length+' nearby drawables, '+STARTUP_METRICS.warmupMs+' ms total, '+STARTUP_METRICS.warmupMaxSyncMs.toFixed(1)+' ms max synchronous submission'); return true;
     }catch(e){window.__warmStatus='failed'; window.__warmError=String(e&&e.message||e); console.error('TORLINA WARMUP ERROR: '+window.__warmError,e); return false;}
@@ -3850,8 +3951,8 @@ function startSceneWarmup(){
   return window.__warmPromise;
 }
 function warmupReady(){return window.__warmed||window.__warmStatus==='skipped-unsupported'||window.__warmStatus==='failed';}
-function finishLoad(){if(loadTimer){clearInterval(loadTimer);loadTimer=null;} STARTUP_METRICS.gameplayReadyMs=STARTUP_METRICS.gameLoadStartedAt===null?null:+(performance.now()-STARTUP_METRICS.gameLoadStartedAt).toFixed(1); $('boot').style.display='none'; try{$('captionCard').classList.remove('on');}catch(e){} loadActive=false; flashMoney();
-  /* LIVEFIX3: on software renderers the forward pipeline prices every light
+function finishLoad(){if(loadTimer){clearInterval(loadTimer);loadTimer=null;} STARTUP_METRICS.gameplayReadyMs=STARTUP_METRICS.gameLoadStartedAt===null?null:+(performance.now()-STARTUP_METRICS.gameLoadStartedAt).toFixed(1); $('boot').style.display='none'; loadActive=false; flashMoney();
+  /* LIVEFIX: on software renderers the forward pipeline prices every light
      into every surface; the interior's many point lights make each frame
      enormous. Keep only the 5 point/spot lights nearest the player. */
   if(SOFTWARE_GL){ try{ var __pl=[]; scene.traverse(function(o){ if(o.isPointLight||o.isSpotLight) __pl.push(o); });
@@ -3874,9 +3975,6 @@ function finishLoad(){if(loadTimer){clearInterval(loadTimer);loadTimer=null;} ST
 function startLoad(){
   if(started){openPanel(null);return;} started=true; STARTUP_METRICS.gameLoadStartedAt=performance.now(); ensureAudio(); if(introVideoOn){introVideoOn=false; var _iv=$('introVideo'); if(_iv)_iv.pause();} if(AC&&AC.resume)AC.resume();
   bootShow(null);
-  /* LIVEFIX 2026-12-08: the location card doubles as the loading screen until the
-     gate opens - a slow first compile shows GWYNN OAK, MARYLAND., never a white void. */
-  try{$('captionText').textContent='GWYNN OAK, MARYLAND.'; $('captionCard').classList.add('on');}catch(e){}
     var t0=Date.now(), HARD_LIMIT=20000; loadActive=true;
     window.__LOAD_GATE={t0:t0,hardLimit:HARD_LIMIT,mode:'essentials',forced:false,openedAt:0,essentialBytesHint:null};
     try{pumpModelQueue();}catch(e){} /* Continue/Load just set SAVE.carId — the queue re-ranks so the saved home car counts as essential */
@@ -3886,7 +3984,7 @@ function startLoad(){
       var assetsReady=(typeof essentialsReady==='function')?essentialsReady():(q.pending===0&&!!window.__pbrReady);
       if(assetsReady&&!window.__warmStarted)startSceneWarmup();
       if(assetsReady&&warmupReady()){STARTUP_METRICS.gateMs=el; console.info('TORLINA LOAD: essentials ready in '+el+' ms ('+(q.pending||0)+' non-essential model(s) still streaming)'); finishLoad();}
-      else if(el>=HARD_LIMIT&&(window.__warmStatus!=='compiling'||el>=180000)){window.__LOAD_GATE.forced=true; STARTUP_METRICS.gateMs=el; if(!window.__pbrReady)console.warn('TORLINA LOAD: PBR set still loading at the loading limit — proceeding; slow is not failed'); if(q.pendingEssential>0)console.warn('TORLINA LOAD: '+q.pendingEssential+' essential model load(s) still in flight at the loading limit — proceeding; they stream in behind the camera; the failure banner fires only on a genuine per-file error'); if(!warmupReady())console.error('TORLINA WARMUP ERROR: warm-up did not complete before the loading limit'); finishLoad();}
+      else if(el>=HARD_LIMIT&&!(window.__warmStatus==='compiling'&&el<180000)){window.__LOAD_GATE.forced=true; STARTUP_METRICS.gateMs=el; if(!window.__pbrReady)console.warn('TORLINA LOAD: PBR set still loading at the 20 s mark — proceeding; slow is not failed'); if(q.pendingEssential>0)console.warn('TORLINA LOAD: '+q.pendingEssential+' essential model load(s) still in flight at the 20 s mark — proceeding; they stream in behind the camera; the failure banner fires only on a genuine per-file error'); if(!warmupReady())console.error('TORLINA WARMUP ERROR: warm-up did not complete before the 20 second loading limit'); finishLoad();}
   },120);
 }
 function startGame(){startLoad();} // probe/autostart entry point — skips the boot stages
@@ -4200,11 +4298,7 @@ function startZoom(){buildClouds(); zoomTarget={x:P.x,z:P.z}; zoomActive=true; z
 function zoomEase(u){return u<0.5?2*u*u:1-Math.pow(-2*u+2,2)/2;}
 function zoomPose(tt){
   /* [until, altFrom, altTo, fFrom, fTo] — holds are segments with From === To */
-  var SEG=[[0.8,500,500,0,0],[1.5,500,180,0,0.35],[1.9,180,180,0.35,0.35],[2.6,180,60,0.35,0.75],[3.0,60,60,0.75,0.75],[3.7,60,12,0.75,1],[4.0,12,12,1,1]];
-  /* LIVEFIX2: on software renderers the 500 m apex draws the whole map per frame and
-     killed the context within a second of the gate opening (cloud diag 2026-12-08) -
-     start low over the court instead; same descent shape, survivable first frames. */
-  if(SOFTWARE_GL)SEG=[[0.8,70,70,0,0],[1.5,70,45,0,0.35],[1.9,45,45,0.35,0.35],[2.6,45,25,0.35,0.75],[3.0,25,25,0.75,0.75],[3.7,25,12,0.75,1],[4.0,12,12,1,1]];
+  var SEG=SOFTWARE_GL?[[0.8,70,70,0,0],[1.5,70,45,0,0.35],[1.9,45,45,0.35,0.35],[2.6,45,25,0.35,0.75],[3.0,25,25,0.75,0.75],[3.7,25,12,0.75,1],[4.0,12,12,1,1]]:[[0.8,500,500,0,0],[1.5,500,180,0,0.35],[1.9,180,180,0.35,0.35],[2.6,180,60,0.35,0.75],[3.0,60,60,0.75,0.75],[3.7,60,12,0.75,1],[4.0,12,12,1,1]];
   for(var i=0;i<SEG.length;i++){var s=SEG[i]; if(tt<=s[0]){var t0=i===0?0:SEG[i-1][0]; var u=(tt-t0)/(s[0]-t0); var e=zoomEase(Math.max(0,Math.min(1,u))); return {alt:s[1]+(s[2]-s[1])*e, f:s[3]+(s[4]-s[3])*e, settle:0};}}
   return {alt:12, f:1, settle:Math.min(1,(tt-4.0)/0.8)};
 }
@@ -4396,9 +4490,9 @@ var PH=(function(){
     try{ a.render($('phBody'),a); }catch(e){ var bb=$('phBody'); if(bb)bb.innerHTML='<div class="phMsg">'+name+' is not responding.</div>'; console.warn('iFruit app '+name,e); }
     if(a.onOpen){try{a.onOpen();}catch(e){}} return true; }
   function refresh(){ if(!open)return; if(cur){ var a=apps[cur]; var b=$('phBody'); if(a&&b){ try{a.render(b,a);}catch(e){} } } else renderHome(); bar(); }
-  function openPhone(app){ if(!started)return; ensureAudio(); if(!open){ open=true; el.classList.add('up'); if(tabEl)tabEl.style.display='none'; ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].forEach(function(k){keys[k]=false;}); }
+  function openPhone(app){ if(!started)return; ensureAudio(); if(!open){ open=true; el.classList.add('up'); document.body.classList.add('phoneUp'); if(tabEl)tabEl.style.display='none'; ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].forEach(function(k){keys[k]=false;}); }
     bar(); if(app)openApp(app); else renderHome(); }
-  function close(){ if(!open)return; open=false; cur=null; el.classList.remove('up','vib'); if(tabEl)tabEl.style.display=''; }
+  function close(){ if(!open)return; open=false; cur=null; el.classList.remove('up','vib'); document.body.classList.remove('phoneUp'); if(tabEl)tabEl.style.display=''; }
   /* key(code,e): true = consumed. Called from the capture listener and from the gamepad poll (synthetic {code}). */
   function key(code,e){ if(!open)return false; e=e||{code:code};
     if(code==='Escape'){close(); return true;}
@@ -4491,10 +4585,12 @@ var PHB=(function(){
   var PH=window.__PHONE; if(!PH)return null;
   var phoneEl=$('phone');
   var T={ring:6000,rings:3,busy:1100,busyText:4500,answerAfter:2600,incomingTimeout:24000,autoClose:5000,likeTick:18000,unlockGap:2600,text:1600};
-  var NAMES=['Abdul','Ant','Bryce','Caesar','Jonie','Kam','Lucian','Mom'];
-  var COL={Abdul:'#2f7fd0',Ant:'#d9483b',Bryce:'#3fa34d',Caesar:'#c87e4e',Jonie:'#8a4fc9',Kam:'#b8922a',Lucian:'#2b2f34',Mom:'#c45c8a',Josiah:'#4aa3df',Kendall:'#5fb0a0',Matthew:'#6b7178',Vu:'#a03a3a',Chayse:'#3a7fa0'};
-  var VOICE={Abdul:2,Ant:4,Bryce:1,Caesar:3,Jonie:6,Kam:5,Lucian:0,Mom:7};
-  var BUSY_TEXT={Abdul:"Can't talk, I'm at my cousin's. Hit me later.",Ant:"In class. What's good?",Bryce:"Working a double. Text me.",Caesar:"Busy rn. What you need?",Jonie:"In the studio, call you after.",Kam:"Phone on 2%. Later.",Lucian:"On the road. Pull up later.",Mom:"Call you back baby, at work."};
+  /* CONTACTS FINAL LIST (owner): 13 contacts, alphabetical like GTA V; same BUSY rule for all, all post on Snapmatic */
+  var NAMES=['Abdul','Ant','Bryce','Caesar','Chayse','Jonie','Kam','Kendall','Lucian','Matthew','Mom','Philippe','Vu'];
+  var COL={Abdul:'#2f7fd0',Ant:'#d9483b',Bryce:'#3fa34d',Caesar:'#c87e4e',Jonie:'#8a4fc9',Kam:'#b8922a',Lucian:'#2b2f34',Mom:'#c45c8a',Josiah:'#4aa3df',Kendall:'#5fb0a0',Matthew:'#6b7178',Vu:'#a03a3a',Chayse:'#3a7fa0',Philippe:'#d08a2e'};
+  var VOICE={Abdul:2,Ant:4,Bryce:1,Caesar:3,Jonie:6,Kam:5,Lucian:0,Mom:7,Chayse:4,Kendall:6,Matthew:1,Philippe:2,Vu:3};
+  var BUSY_TEXT={Abdul:"Can't talk, I'm at my cousin's. Hit me later.",Ant:"In class. What's good?",Bryce:"Working a double. Text me.",Caesar:"Busy rn. What you need?",Jonie:"In the studio, call you after.",Kam:"Phone on 2%. Later.",Lucian:"On the road. Pull up later.",Mom:"Call you back baby, at work.",
+    Chayse:"Tied up rn. Hit me after.",Kendall:"Can't talk rn. Text me.",Matthew:"In a lecture. What's up?",Philippe:"Driving. Call you back.",Vu:"Family thing. Later."};
   var MISSED_TEXT={Lucian:"Pick up next time. I'm pulling up at the entry road, north end — come through."};
   function PD(){ if(!SAVE.phone||typeof SAVE.phone!=='object')SAVE.phone={msgs:[],unread:{},calls:{},snapUnlocked:{},seq:0}; var p=SAVE.phone; p.msgs=p.msgs||[]; p.unread=p.unread||{}; p.calls=p.calls||{}; p.snapUnlocked=p.snapUnlocked||{}; p.seq=p.seq|0; if(!Array.isArray(SAVE.snapLikes))SAVE.snapLikes=[]; return p; }
   function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
@@ -4539,10 +4635,10 @@ var PHB=(function(){
     if(M.sel>=th.length)M.sel=th.length-1; var hh=''; th.forEach(function(t,i){ hh+='<div class="phRow'+(i===M.sel?' sel':'')+'" data-i="'+i+'">'+av(t.name)+'<div class="tx"><b>'+esc(t.name)+'</b><small>'+esc((t.last.me?'You: ':'')+t.last.text)+'</small></div><div class="val">'+stamp(t.last).split(' ')[1]+'</div></div>'; });
     b.innerHTML=hh; rows(b,function(i){ if(M.sel===i)openThread(th[i].name); else {M.sel=i; rMessages(b);} });
   }
-  function openThread(n){ M.view='thread'; M.contact=n; if(PH.current()!=='MESSAGES')PH.goApp('MESSAGES'); else PH.refresh(); }
+  function openThread(n){ M.view='thread'; M.contact=n; M.keep=true; if(PH.current()!=='MESSAGES')PH.goApp('MESSAGES'); else PH.refresh(); M.keep=false; }
   function reply(yes){ var m=M.pending; if(!m)return false; var o=OFFERS[m.offer]; m.offer=null; M.pending=null; text(m.from,yes?'YES':'NO',{me:true}); try{ (yes?o.yes:o.no)(); }catch(e){} PH.refresh(); return true; }
   PH.registerApp('MESSAGES',{title:'Messages',soft:'⏎ Open',render:function(b){ rMessages(b); },
-    onOpen:function(){ clearUnread('MESSAGES'); },
+    onOpen:function(){ if(!M.keep){ M.view='list'; M.pending=null; } clearUnread('MESSAGES'); PH.refresh(); }, /* GTA V: the app always opens on the thread list (unless a text just opened its thread) */
     onKey:function(e){ var b=body(); if(!b)return false; var th=threads();
       if(M.view==='thread'){ if(e.code==='Enter'&&M.pending)return reply(true); if(e.code==='Backspace'){ if(M.pending)return reply(false); M.view='list'; rMessages(b); return true; } if(e.code==='ArrowDown'){b.scrollTop+=40; return true;} if(e.code==='ArrowUp'){b.scrollTop-=40; return true;} return true; }
       if(e.code==='ArrowDown'){ if(M.sel<th.length-1){M.sel++; rMessages(b);} return true; } if(e.code==='ArrowUp'){ if(M.sel>0){M.sel--; rMessages(b);} return true; }
@@ -4581,15 +4677,22 @@ var PHB=(function(){
     var me=fakeNpc(call.name); dlg.free=false;
     dlgShowN(me,lines,null,function(){ setTimeout(function(){ if(dlg.open&&dlg.npc===me)dlgClose(); if(call&&call.state==='connected')endCall(); if(after)try{after();}catch(e){} },2200); }); }
   function endCall(){ if(!call)return; clearTimers(); var was=call; call=null; duck(false); phoneEl.classList.remove('vib'); if(dlg.open&&dlg.npc&&dlg.npc.phone)dlgClose(); C.view='list'; C.sel=Math.max(0,NAMES.indexOf(was.name)); if(PH.isOpen()&&PH.current()==='CONTACTS')PH.refresh(); syncBadges(); }
-  function incoming(n,o){ o=o||{}; if(call||!started)return false; call={name:n,dir:'in',state:'incoming',t0:Date.now(),lines:o.lines||["Yeah?"],after:o.after||null,onDecline:o.onDecline||null};
+  function uiBlocked(){ return paused||!!document.querySelector('.panel.on'); }
+  function incoming(n,o,tries){ o=o||{}; if(call||!started)return false;
+    /* GTA V never rings over the pause menu, a cutscene or a conversation: defer the call until the world is live again (retry 1.5 s, up to ~3 min) */
+    if(!okUI()||(typeof dlg!=='undefined'&&dlg&&dlg.open)){ tries=(tries|0)+1; if(tries<120)setTimeout(function(){ incoming(n,o,tries); },1500); return false; }
+    call={name:n,dir:'in',state:'incoming',t0:Date.now(),lines:o.lines||["Yeah?"],after:o.after||null,onDecline:o.onDecline||null};
     C.view='call'; PH.open('CONTACTS');
-    var loop=function(){ if(!call||call.state!=='incoming')return; if(!PH.isOpen()||PH.current()!=='CONTACTS'){decline(); return;} var d=0; try{d=PH.ring();}catch(e){} PH.vibrate(800); call.tmr=setTimeout(loop,Math.max(2600,(d||2.6)*1000+900)); };
-    loop(); call.to=setTimeout(function(){ if(call&&call.state==='incoming')decline(true); },T.incomingTimeout); return true; }
+    var loop=function(){ if(!call||call.state!=='incoming')return;
+      if(uiBlocked()){ if(PH.isOpen())PH.close(); call.hold=true; call.tmr=setTimeout(loop,700); return; } /* paused mid-ring: hide the phone, keep the call waiting (no auto-decline) */
+      if(call.hold){ call.hold=false; C.view='call'; PH.open('CONTACTS'); clearTimeout(call.to); call.to=setTimeout(tmo,T.incomingTimeout); /* the ring timeout restarts after a pause, so a held call is not missed the instant the game resumes */ }
+      if(!PH.isOpen()||PH.current()!=='CONTACTS'){decline(); return;} var d=0; try{d=PH.ring();}catch(e){} PH.vibrate(800); call.tmr=setTimeout(loop,Math.max(2600,(d||2.6)*1000+900)); };
+    loop(); var tmo=function(){ if(!call||call.state!=='incoming')return; if(uiBlocked()){ call.to=setTimeout(tmo,1000); return; } decline(true); }; call.to=setTimeout(tmo,T.incomingTimeout); return true; }
   function answer(){ if(!call||call.state!=='incoming')return; clearTimers(); phoneEl.classList.remove('vib'); connect(); }
   function decline(timedOut){ if(!call||call.state!=='incoming')return; clearTimers(); phoneEl.classList.remove('vib'); var n=call.name, od=call.onDecline; PD().calls[n]='missed'; call.state='missed'; bump('CONTACTS'); PH.refresh();
     call.tmr=setTimeout(function(){ endCall(); if(od)try{od(timedOut);}catch(e){} else if(MISSED_TEXT[n])setTimeout(function(){text(n,MISSED_TEXT[n]);},T.busyText); },900); }
   PH.registerApp('CONTACTS',{title:'Contacts',soft:'⏎ Open',render:function(b){ rContacts(b); },
-    onOpen:function(){ if(C.view==='list')clearUnread('CONTACTS'); else PH.badge('CONTACTS',PD().unread.CONTACTS|0); },
+    onOpen:function(){ if(!call)C.view='list'; /* GTA V: Contacts always opens on the list unless a call is live */ if(C.view==='list')clearUnread('CONTACTS'); else PH.badge('CONTACTS',PD().unread.CONTACTS|0); PH.refresh(); },
     onKey:function(e){ var b=body(); if(!b)return false;
       if(C.view==='call'&&call){ if(call.state==='incoming'){ if(e.code==='Enter')answer(); else if(e.code==='Backspace')decline(); return true; }
         if(call.state==='connected'){ if(e.code==='Enter'){ dlgAdvance(); if(!dlg.open)endCall(); return true; } if(e.code==='Backspace'){endCall(); return true;} return true; }
@@ -4609,20 +4712,26 @@ var PHB=(function(){
   function hash(s){ var h=7; for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0; return h; }
   function likesOf(v){ var age=Math.max(0,(Date.now()-v.when)/1000), cap=v.mine?3+(hash(v.id)%7):8+(hash(v.id)%37); return (v.base|0)+Math.min(cap,Math.floor(age/(T.likeTick/1000)))+(SAVE.snapLikes.indexOf(v.id)>=0?1:0); }
   function ago(w){ var s=Math.max(0,(Date.now()-w)/1000); return s<60?'just now':s<3600?Math.floor(s/60)+'m ago':s<86400?Math.floor(s/3600)+'h ago':Math.floor(s/86400)+'d ago'; }
-  function posts(){ var p=PD(), out=[]; S.feed.forEach(function(f){ var w=p.snapUnlocked[f.id]; if(w)out.push({id:f.id,poster:f.poster,src:f.file,caption:f.caption||'',base:f.likes|0,when:w,w:f.w,h:f.h}); });
-    S.mine.forEach(function(m){ out.push({id:m.id,poster:'Josiah',src:m.data,caption:m.caption||'',base:0,when:m.when,mine:true}); }); out.sort(function(a,b){return b.when-a.when;}); return out; }
-  function unlockTick(){ if(!S.loaded||!started||loadActive||zoomActive||vigActive||walkActive)return; var p=PD(); for(var i=0;i<S.feed.length;i++){ var f=S.feed[i]; if(!p.snapUnlocked[f.id]&&unlocked(f)){ p.snapUnlocked[f.id]=Date.now(); bump('SNAPMATIC'); PH.notify((f.poster||'Someone')+' posted a new Snapmatic'); if(PH.isOpen()&&PH.current()==='SNAPMATIC')PH.refresh(); return; } } }
+  function taggedMe(f){ return Array.isArray(f.tags)&&f.tags.indexOf('Josiah')>=0; }
+  function tagChip(v){ return taggedMe(v)?'<i class="phTag">with Josiah</i>':''; }
+  /* S.filter 'all' = the feed; 'mine' = Josiah's profile tab: his own shots + every post he is tagged in (GTA V Snapmatic tag behaviour) */
+  function posts(){ var p=PD(), out=[]; S.feed.forEach(function(f){ var w=p.snapUnlocked[f.id]; if(w)out.push({id:f.id,poster:f.poster,src:f.file,caption:f.caption||'',base:f.likes|0,when:w,w:f.w,h:f.h,tags:Array.isArray(f.tags)?f.tags:[]}); });
+    S.mine.forEach(function(m){ out.push({id:m.id,poster:'Josiah',src:m.data,caption:m.caption||'',base:0,when:m.when,mine:true,tags:[]}); }); out.sort(function(a,b){return b.when-a.when;});
+    if(S.filter==='mine')out=out.filter(function(v){ return v.mine||taggedMe(v); }); return out; }
+  function unlockTick(){ if(!S.loaded||!started||loadActive||zoomActive||vigActive||walkActive)return; var p=PD(); for(var i=0;i<S.feed.length;i++){ var f=S.feed[i]; if(!p.snapUnlocked[f.id]&&unlocked(f)){ p.snapUnlocked[f.id]=Date.now(); bump('SNAPMATIC'); PH.notify((f.poster||'Someone')+(taggedMe(f)?' tagged you in a Snapmatic':' posted a new Snapmatic')); if(PH.isOpen()&&PH.current()==='SNAPMATIC')PH.refresh(); return; } } }
   setInterval(unlockTick,T.unlockGap);
-  function card(v,i,sel){ var liked=SAVE.snapLikes.indexOf(v.id)>=0; return '<div class="phPost'+(sel?' sel':'')+'" data-i="'+i+'"><div class="ph">'+av(v.poster)+'<b>'+esc(v.poster)+'</b><small>'+ago(v.when)+'</small></div><div class="pic" data-v="'+i+'"><img src="'+v.src+'" alt=""></div><div class="cap"><span class="phHeart'+(liked?' on':'')+'" data-l="'+i+'">♥</span>'+likesOf(v)+' · '+esc(v.caption)+'</div></div>'; }
+  function card(v,i,sel){ var liked=SAVE.snapLikes.indexOf(v.id)>=0; return '<div class="phPost'+(sel?' sel':'')+'" data-i="'+i+'"><div class="ph">'+av(v.poster)+'<b>'+esc(v.poster)+tagChip(v)+'</b><small>'+ago(v.when)+'</small></div><div class="pic" data-v="'+i+'"><img src="'+v.src+'" alt=""></div><div class="cap"><span class="phHeart'+(liked?' on':'')+'" data-l="'+i+'">♥</span>'+likesOf(v)+' · '+esc(v.caption)+'</div></div>'; }
   function rSnap(b){ var ps=posts();
     if(S.view==='cam'){ chrome('Snapmatic','⏎ Take photo'); b.innerHTML='<div class="phMsg">Camera</div>'; return; }
-    if(S.view==='view'&&S.post){ var v=S.post, liked=SAVE.snapLikes.indexOf(v.id)>=0; chrome(v.poster,'⏎ Like'); b.innerHTML='<div class="phView"><div class="pic"><img src="'+v.src+'" alt=""></div><div class="ph" style="display:flex;align-items:center;gap:.4em;padding:.4em .5em;font-size:.72em">'+av(v.poster)+'<b style="flex:1">'+esc(v.poster)+'</b><small style="opacity:.6">'+ago(v.when)+'</small></div><div class="cap" style="padding:0 .5em .4em;font-size:.7em;line-height:1.4"><span class="phHeart'+(liked?' on':'')+'" data-l="v">♥</span>'+likesOf(v)+' likes<br>'+esc(v.caption)+'</div><div class="phRow" data-i="back" style="justify-content:center"><b style="font-size:.75em;letter-spacing:.1em">⌫ BACK</b></div></div>';
+    if(S.view==='view'&&S.post){ var v=S.post, liked=SAVE.snapLikes.indexOf(v.id)>=0; chrome(v.poster,'⏎ Like'); b.innerHTML='<div class="phView"><div class="pic"><img src="'+v.src+'" alt=""></div><div class="ph" style="display:flex;align-items:center;gap:.4em;padding:.4em .5em;font-size:.72em">'+av(v.poster)+'<b style="flex:1">'+esc(v.poster)+tagChip(v)+'</b><small style="opacity:.6">'+ago(v.when)+'</small></div><div class="cap" style="padding:0 .5em .4em;font-size:.7em;line-height:1.4"><span class="phHeart'+(liked?' on':'')+'" data-l="v">♥</span>'+likesOf(v)+' likes<br>'+esc(v.caption)+'</div><div class="phRow" data-i="back" style="justify-content:center"><b style="font-size:.75em;letter-spacing:.1em">⌫ BACK</b></div></div>';
       b.querySelector('[data-l]').onclick=function(){ like(v); }; b.querySelector('[data-i=back]').onclick=function(){ S.view='feed'; rSnap(b); }; return; }
-    S.view='feed'; chrome('Snapmatic','⏎ Like · → View'); if(S.sel>ps.length)S.sel=ps.length;
-    var h='<div class="phFeed"><div class="phPost camRow'+(S.sel===0?' sel':'')+'" data-i="0">📷 Camera · take a Snapmatic</div>'; ps.forEach(function(v,i){ h+=card(v,i+1,S.sel===i+1); }); if(!ps.length)h+='<div class="phMsg">Nothing posted yet. Your friends will.</div>'; h+='</div>'; b.innerHTML=h;
+    S.view='feed'; var mine=S.filter==='mine'; chrome(mine?'Snapmatic · Mine':'Snapmatic',S.sel===0?'⏎ Camera · → '+(mine?'Feed':'Mine'):'⏎ Like · → View'); if(S.sel>ps.length)S.sel=ps.length;
+    var h='<div class="phFeed"><div class="phPost camRow'+(S.sel===0?' sel':'')+'" data-i="0"><span style="flex:1">📷 Camera · take a Snapmatic</span><em class="phFilt">'+(mine?'FEED':'MINE')+'</em></div>'; ps.forEach(function(v,i){ h+=card(v,i+1,S.sel===i+1); }); if(!ps.length)h+='<div class="phMsg">'+(mine?'No posts of you yet. Take a Snapmatic or get tagged.':'Nothing posted yet. Your friends will.')+'</div>'; h+='</div>'; b.innerHTML=h;
     rows(b,function(i){ if(i===0){ if(S.sel===0)enterCam(); else {S.sel=0; rSnap(b);} return; } if(S.sel===i){S.post=ps[i-1]; S.view='view'; rSnap(b);} else {S.sel=i; rSnap(b);} });
+    var ft=b.querySelector('.phFilt'); if(ft)ft.onclick=function(ev){ ev.stopPropagation(); toggleFilter(b); };
     b.querySelectorAll('[data-l]').forEach(function(hh){ hh.onclick=function(ev){ ev.stopPropagation(); like(ps[+hh.getAttribute('data-l')-1]); }; }); }
   function like(v){ if(!v)return; if(SAVE.snapLikes.indexOf(v.id)<0){ SAVE.snapLikes.push(v.id); tone(1320,0.06,'sine',0.08,0); } PH.refresh(); }
+  function toggleFilter(b){ S.filter=S.filter==='mine'?'all':'mine'; S.sel=0; tone(980,0.04,'sine',0.06,0); rSnap(b||body()); }
   var camEl=null; function mkCam(){ if(camEl)return camEl; camEl=document.createElement('div'); camEl.id='snapCam'; camEl.innerHTML='<div class="flash"></div><div class="vf"><i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i></div><div class="lbl">SNAPMATIC</div><div class="hint">⏎ Take photo &nbsp;·&nbsp; ⌫ Back</div>'; document.body.appendChild(camEl); return camEl; }
   function enterCam(){ S.view='cam'; mkCam().classList.add('on'); S.hudWasOn=$('hud').classList.contains('on'); $('hud').classList.remove('on'); PH.refresh(); }
   function exitCam(){ if(S.view!=='cam')return; S.view='feed'; if(camEl)camEl.classList.remove('on'); if(S.hudWasOn)$('hud').classList.add('on'); if(PH.isOpen()&&PH.current()==='SNAPMATIC')PH.refresh(); }
@@ -4633,12 +4742,12 @@ var PHB=(function(){
     var m={id:'josiah-'+Date.now(),data:data,caption:autoCaption(),when:Date.now()}; S.mine.unshift(m); if(S.mine.length>12)S.mine.length=12; saveMine();
     setTimeout(function(){ exitCam(); S.sel=1; if(PH.isOpen()&&PH.current()==='SNAPMATIC')PH.refresh(); PH.notify('Josiah posted a new Snapmatic'); clearUnread('SNAPMATIC'); },500); return true; }
   PH.registerApp('SNAPMATIC',{title:'Snapmatic',soft:'⏎ Like · → View',render:function(b){ rSnap(b); },
-    onOpen:function(){ clearUnread('SNAPMATIC'); },
+    onOpen:function(){ if(S.view==='cam')exitCam(); S.view='feed'; S.filter='all'; /* GTA V: Snapmatic always opens on the gallery, never on a remembered single post */ clearUnread('SNAPMATIC'); PH.refresh(); /* openApp renders before onOpen: redraw so the reset view is what shows */ },
     onKey:function(e){ var b=body(); if(!b)return false; var ps=posts();
       if(S.view==='cam'){ if(e.code==='Enter'){shoot(); return true;} if(e.code==='Backspace'){exitCam(); return true;} return true; }
       if(S.view==='view'){ if(e.code==='Enter'){like(S.post); return true;} if(e.code==='Backspace'||e.code==='ArrowLeft'){S.view='feed'; rSnap(b); return true;} if(e.code==='ArrowDown'){b.scrollTop+=40;return true;} if(e.code==='ArrowUp'){b.scrollTop-=40;return true;} return true; }
       if(e.code==='ArrowDown'){ if(S.sel<ps.length){S.sel++; rSnap(b);} return true; } if(e.code==='ArrowUp'){ if(S.sel>0){S.sel--; rSnap(b);} return true; }
-      if(e.code==='Enter'){ if(S.sel===0)enterCam(); else like(ps[S.sel-1]); return true; } if(e.code==='ArrowRight'){ if(S.sel>0&&ps[S.sel-1]){S.post=ps[S.sel-1]; S.view='view'; rSnap(b);} return true; } return false; }});
+      if(e.code==='Enter'){ if(S.sel===0)enterCam(); else like(ps[S.sel-1]); return true; } if(e.code==='ArrowRight'){ if(S.sel===0)toggleFilter(b); else if(ps[S.sel-1]){S.post=ps[S.sel-1]; S.view='view'; rSnap(b);} return true; } return false; }});
   /* guard: leaving the app / closing the phone while in camera mode or on a call */
   setInterval(function(){ if(S.view==='cam'&&(!PH.isOpen()||PH.current()!=='SNAPMATIC'))exitCam(); if(call&&call.state!=='incoming'&&(!PH.isOpen()||PH.current()!=='CONTACTS'))endCall(); },300);
   /* ---------- mission hooks ---------- */
@@ -5067,15 +5176,18 @@ var PERCHES=[], DRIP_SOURCES=[];
   var bs=window.__WORLD_DATA.buildings;
   for(var bi=0;bi<bs.length;bi++){var b=bs[bi]; if(!b.faceCentre)continue;
     var sx=-b.front[1], sz=b.front[0];
-    [-0.36,0,0.36].forEach(function(f){var x=b.faceCentre[0]+f*b.L*sx, z=b.faceCentre[1]+f*b.L*sz; PERCHES.push({x:x,z:z,y:demHeight(x,z)+11.0,kind:'roofline'});});
-    var ex=b.faceCentre[0]+b.front[0]*0.35, ez=b.faceCentre[1]+b.front[1]*0.35;
-    PERCHES.push({x:ex,z:ez,y:demHeight(ex,ez)+7.6,kind:'eaves'});
-    [-3,3].forEach(function(o){DRIP_SOURCES.push({x:ex+sx*o,z:ez+sz*o,y:demHeight(ex,ez)+7.4});});
-    if(b.isHome){for(var ci=-1.5;ci<=1.5;ci++){var cx=b.faceCentre[0]+sx*ci*1.6+b.front[0]*1.1, cz=b.faceCentre[1]+sz*ci*1.6+b.front[1]*1.1; DRIP_SOURCES.push({x:cx,z:cz,y:demHeight(cx,cz)+3.1});}} // 46's entrance canopy
+    /* FINAL BUILDINGS FIX D3: heights in the SLAB frame (the mansard eave/gutter is at slab+4.0, the flat roof cap at slab+7.36).
+       demHeight(front)+7.4 / +7.6 / +11.0 put the drip sources and perched birds 3-4 m up in open air in front of the roof. */
+    var bSeat=(window.__BLDG_SEAT&&window.__BLDG_SEAT[b.i]!==undefined)?window.__BLDG_SEAT[b.i]:demHeight(b.x,b.z);
+    [-0.36,0,0.36].forEach(function(f){var x=b.faceCentre[0]+f*b.L*sx-b.front[0]*1.45, z=b.faceCentre[1]+f*b.L*sz-b.front[1]*1.45; PERCHES.push({x:x,z:z,y:bSeat+7.38,kind:'roofline'});});
+    var ex=b.faceCentre[0]+b.front[0]*0.4, ez=b.faceCentre[1]+b.front[1]*0.4;
+    PERCHES.push({x:ex,z:ez,y:bSeat+4.16,kind:'eaves'});
+    [-3,3].forEach(function(o){DRIP_SOURCES.push({x:ex+sx*o,z:ez+sz*o,y:bSeat+3.98});});
+    if(b.isHome&&typeof b.homeDoorOffset==='number'){var hc=Math.cos(b.rotY),hs=Math.sin(b.rotY),hlz=b.W/2+1.88; [-1.2,-0.4,0.4,1.2].forEach(function(o){var hlx=b.homeDoorOffset+o; DRIP_SOURCES.push({x:b.x+hlx*hc+hlz*hs,z:b.z-hlx*hs+hlz*hc,y:bSeat+3.4});});} // 46's entrance canopy: drips off its front edge (canopy underside slab+3.415)
   }
   PERCHES.push({x:17,z:14,y:demHeight(17,14)+3.1,kind:'fence'});
   PERCHES.push({x:0,z:-40,y:demHeight(0,-40)+1.8,kind:'fence'});
-  DRIP_SOURCES.push({x:-1.5,z:-26.5,y:demHeight(-1.5,-26.5)+3.0},{x:1.5,z:-26.5,y:demHeight(1.5,-26.5)+3.0}); // pool house eaves
+  DRIP_SOURCES.push({x:POOL_HOUSE.x-1.5,z:POOL_HOUSE.z-2.55,y:demHeight(POOL_HOUSE.x,POOL_HOUSE.z)+2.98},{x:POOL_HOUSE.x+1.5,z:POOL_HOUSE.z-2.55,y:demHeight(POOL_HOUSE.x,POOL_HOUSE.z)+2.98}); // pool house eaves (D3: pool-side overhang — z -26.5 was INSIDE the house)
   DRIP_SOURCES.push({x:16,z:13,y:demHeight(16,13)+2.6},{x:18,z:15,y:demHeight(18,15)+2.6}); // dumpster fence rail
 })();
 var FENCE_PERCH=PERCHES[PERCHES.length-2];
@@ -5285,7 +5397,8 @@ var DRIP_N=200, dripPts=null, dripPos=null, drips=[];
 (function(){
   dripPos=new Float32Array(DRIP_N*3);
   var g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(dripPos,3));
-  dripPts=new THREE.Points(g,new THREE.PointsMaterial({color:0xcfe0ea,size:0.14,transparent:true,opacity:0.75,depthWrite:false}));
+  /* D3: round soft drop sprite (square GL points read as hard white squares), smaller, dimmed at night in dripTick */
+  dripPts=new THREE.Points(g,new THREE.PointsMaterial({color:0xcfe0ea,size:0.06,transparent:true,opacity:0.6,depthWrite:false,alphaTest:0.02,map:(function(){var cv=document.createElement('canvas');cv.width=cv.height=32;var c2=cv.getContext('2d');var gr=c2.createRadialGradient(16,16,0,16,16,16);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(0.45,'rgba(255,255,255,0.55)');gr.addColorStop(1,'rgba(255,255,255,0)');c2.fillStyle=gr;c2.fillRect(0,0,32,32);return new THREE.CanvasTexture(cv);})()}));
   dripPts.frustumCulled=false; dripPts.visible=false;
   for(var i=0;i<DRIP_N;i++){var src=DRIP_SOURCES[i%DRIP_SOURCES.length]; drips.push({src:src,y:-50,delay:Math.random()*2}); dripPos[i*3+1]=-50;}
   world.add(dripPts);
@@ -5294,6 +5407,7 @@ function dripTick(dt){
   var on=(typeof WET!=='undefined')&&WET.v>0.22;
   dripPts.visible=on;
   if(!on)return;
+  var dLamp=(window.__NIGHT&&typeof window.__NIGHT.lamp==='number')?window.__NIGHT.lamp:0; dripPts.material.opacity=0.6*(1-0.8*Math.min(1,dLamp)); /* D3: unlit points glowed white at night */
   for(var i=0;i<DRIP_N;i++){var d=drips[i];
     if(d.delay>0){d.delay-=dt*(0.25+WET.v); dripPos[i*3+1]=-50; continue;}
     if(d.y<=-40)d.y=d.src.y;
@@ -5770,16 +5884,19 @@ function nightApply(nf,lampLevel){
     // the player can always see where he's going. A faint sky-bounce floor
     // stays under everything; only the SKY may go truly dark. Authored
     // lights (lamps, porches, windows, headlights) still dominate the read.
-    sun.intensity=Math.max(sun.intensity,0.05*nf);
-    hemi.intensity=Math.max(hemi.intensity,0.10*nf);
-    amb.intensity=Math.max(amb.intensity,0.08*nf);
+    /* CARS-NIGHT FIX CN-03: the 0.05/0.10/0.08/0.12 floor left unlamped ground (the west lot at 23:47) pitch black — raised so
+       asphalt, stripes, curbs and parked cars stay readable everywhere; lamps/porches/windows still carry the warm read */
+    sun.intensity=Math.max(sun.intensity,0.16*nf);
+    hemi.intensity=Math.max(hemi.intensity,0.34*nf);
+    amb.intensity=Math.max(amb.intensity,0.24*nf);
   }
-  if('environmentIntensity' in scene)scene.environmentIntensity=Math.max(1-nf,0.12*nf);
+  if('environmentIntensity' in scene)scene.environmentIntensity=Math.max(1-nf,0.30*nf);
   window.__NIGHT.sun=sun.intensity; window.__NIGHT.hemi=hemi.intensity; window.__NIGHT.amb=amb.intensity; window.__NIGHT.envI=('environmentIntensity' in scene)?scene.environmentIntensity:null;
   nightDimBasics(nf);
   PORCH_LIGHTS.forEach(function(pl){pl.visible=lampLevel>0.02; pl.intensity=PORCH_I*lampLevel;});
   if(typeof INT_LIGHTS!=='undefined')for(var ii=0;ii<INT_LIGHTS.length;ii++){var L=INT_LIGHTS[ii]; if(L.baseI===undefined)L.baseI=L.light.intensity; L.light.intensity=L.baseI*(1+21*nf);} // interiors: authored light, boosted only at night (day interiors untouched)
   DOOR_GLOW_MAT.opacity=0.36*lampLevel; LAMP_GLOW_MAT.opacity=0.30*lampLevel;
+  try{ if(typeof misBeam!=='undefined'&&misBeam&&misBeam.material&&misBeam.material.uniforms)misBeam.material.uniforms.uOp.value=0.26*(1-0.55*nf); }catch(e){} /* CN-09: the beacon eases down at night instead of glaring */
   if(window.__SKYDOME)window.__SKYDOME.visible=(nf>0.02)||(WEATHERS[wxIdx].id==='clear');
 }
 function envTick(dt){
@@ -6547,6 +6664,7 @@ function moveHomeCarAside(){
   function notAtDoor(s){ try{ var d=DOORS[0]; return Math.hypot(s.x-d.out[0],s.z-d.out[1])>=4.5&&Math.hypot(s.x-d.back[0],s.z-d.back[1])>=4.0; }catch(e){ return true; } }
   var st=freeStall(homeCar.x,homeCar.z,30,3.4,function(s){return s.row==='bulb-arc'&&notAtDoor(s)&&Math.hypot(s.x-LINEUP_BAY.x,s.z-LINEUP_BAY.z)>=4;});
   if(!st)st=freeStall(homeCar.x,homeCar.z,60,3.4,function(s){return notAtDoor(s)&&Math.hypot(s.x-LINEUP_BAY.x,s.z-LINEUP_BAY.z)>=4;});
+  if(!st)st=freeStall(homeCar.x,homeCar.z,400,3.4,function(s){return notAtDoor(s)&&Math.hypot(s.x-LINEUP_BAY.x,s.z-LINEUP_BAY.z)>=4;}); /* CN-05 follow-up: any free stall rather than leaving the Sultan in THE LINEUP's bay */
   if(!st){console.warn('TORLINA VEHICLES: moveHomeCarAside found no free stall'); return;}
   homeCar.x=st.x; homeCar.z=st.z; homeCar.ang=st.ang; homeCar.speed=0; homeCar.stall=st; seatCar(homeCar);
 }
@@ -7048,7 +7166,8 @@ function queueGLTF(url,label,done){MODEL_PENDING++; var job={url:url,label:label
 function carPaintMaterial(hex,name){
   var pearl=((hex>>16)&255)>0xd8&&((hex>>8)&255)>0xd8&&(hex&255)>0xd0;
   var m=new THREE.MeshPhysicalMaterial({color:hex,metalness:pearl?0.35:0.62,roughness:pearl?0.22:0.3,clearcoat:1.0,clearcoatRoughness:0.07,envMapIntensity:1.0});
-  if(pearl&&'iridescence' in m){m.iridescence=0.35; m.iridescenceIOR=1.3;}
+  /* iridescence removed: three r186 bundle fails to compile the iridescence fragment branch ('iridescenceF0' no such field), which made every near-white car invisible. Pearl look now = low metalness + full clearcoat + white specular. */
+  if(pearl){m.specularIntensity=1.0; m.specularColor=new THREE.Color(0xf4f2ff); m.clearcoatRoughness=0.04;}
   m.name=name||'FleetPaint'; m.userData.vehiclePaint=true; m.userData.paintBase={roughness:m.roughness,ccr:m.clearcoatRoughness,env:m.envMapIntensity};
   try{ if(typeof PAINTS!=='undefined'&&PAINTS&&PAINTS.indexOf(m)<0)PAINTS.push(m); }catch(e){} /* the render pass's wet-weather gloss modulates fleet paint too */
   return m;
@@ -7060,7 +7179,7 @@ function fleetMaterialFix(root,hex,paintName,paintMeshRe){
     var out=arr.map(function(m){ if(!m)return m; var mn=String(m.name||''), key=mn+' '+on;
       var isPaint=(!!paintName&&mn.trim()===paintName)||(!!paintMeshRe&&paintMeshRe.test(on))||(VEH_PAINT_RE.test(key)&&!VEH_NOT_PAINT_RE.test(key))||(!m.map&&/^(body|car_?body|body_?shell|shell)$/i.test(mn.trim()));
       if(isPaint){ if(!paint)paint=carPaintMaterial(hex,paintName||'FleetPaint'); n++; return paint; }
-      var flat=!m.__glassFixed&&!m.map&&!m.emissiveMap&&!!m.color&&m.color.r>0.92&&m.color.g>0.92&&m.color.b>0.92&&!(m.emissive&&(m.emissive.r+m.emissive.g+m.emissive.b)>0.3);
+      var flat=!m.__glassFixed&&!m.vertexColors&&!m.map&&!m.emissiveMap&&!!m.color&&m.color.r>0.92&&m.color.g>0.92&&m.color.b>0.92&&!(m.emissive&&(m.emissive.r+m.emissive.g+m.emissive.b)>0.3);
       if(flat||m.isMeshBasicMaterial){
         if(/light|lamp|plate|interior|seat|dash/i.test(key))return m;
         flats++;
@@ -7076,7 +7195,7 @@ function fleetMaterialFix(root,hex,paintName,paintMeshRe){
      'carpaint'): besides the name rule above, the LARGEST untextured, non-glass, non-chrome mesh of any vehicle GLB (>= 45% of the
      model's bounding volume) is its body shell and gets the clearcoat paint, so no car can keep a flat-colour body panel. */
   try{ var tb=new THREE.Box3().setFromObject(root), ts=new THREE.Vector3(); tb.getSize(ts); var tv=ts.x*ts.y*ts.z, big=null, bv=0;
-    root.traverse(function(o){ if(!o.isMesh||!o.material||Array.isArray(o.material))return; var m=o.material; if(m===paint||m.map||m.__glassFixed||m.transparent||(m.metalness>=0.9&&m.roughness<=0.3)||m.userData.vehiclePaint||VEH_NOT_PAINT_RE.test(String(m.name||'')+' '+String(o.name||'')))return;
+    root.traverse(function(o){ if(!o.isMesh||!o.material||Array.isArray(o.material))return; var m=o.material; if(m===paint||m.map||m.vertexColors||m.__glassFixed||m.transparent||(m.metalness>=0.9&&m.roughness<=0.3)||m.userData.vehiclePaint||VEH_NOT_PAINT_RE.test(String(m.name||'')+' '+String(o.name||'')))return;
       var b=new THREE.Box3().setFromObject(o), s=new THREE.Vector3(); b.getSize(s); var v=s.x*s.y*s.z; if(v>bv){bv=v;big=o;} });
     if(big&&tv>0&&bv/tv>=0.45){ if(!paint)paint=carPaintMaterial(hex,paintName||'FleetPaint'); big.material=paint; n++; flats++; }
   }catch(e){}
@@ -7118,6 +7237,10 @@ function attachGLB(carObj,template){
 }
 (function(){
   queueGLTF('assets/models/1994_lexus_ls400_ucf10/1994_lexus_ls400_ucf10.gltf','1994 Lexus LS400',function(gltf){
+      /* CARS-NIGHT FIX CN-08: the static batcher keys on type/rough/metal/maps only — the black 'body' shell (metal 1/rough 1)
+         was batched under the WHEEL material's name, so fleetMaterialFix turned the whole upper shell into black tyre rubber
+         while the 'carpaint' sills took the blue paint (a black car with blue rockers). Paint-named meshes stay out of the batch. */
+      gltf.scene.traverse(function(o){ if(!o.isMesh||!o.material||Array.isArray(o.material))return; var mn=String(o.material.name||'').trim(); if(/^(body|car_?body|body_?shell|shell)$/i.test(mn)||/carpaint/i.test(mn))o.userData.noStaticBatch=true; });
       mergeStaticBuildingMeshes(gltf.scene);
       window.__LS400=gltf.scene;
       var lsOk=true,lsAttempts=0,lsTargets=[];
@@ -7201,14 +7324,18 @@ function fleetGlassFix(root){
   var n=0; root.traverse(function(o){ if(!o.isMesh||!o.material)return; var ms=Array.isArray(o.material)?o.material:[o.material];
     ms.forEach(function(m){ if(!m||m.__glassFixed)return; var mn=String(m.name||''), on=String(o.name||''), pn='';
       for(var p=o.parent;p&&p!==root&&pn.length<200;p=p.parent)pn+=' '+String(p.name||''); /* CAST FIX (NOTE 18.2): match by the mesh's own name AND its parent chain (gltfpack renames materials to PaletteMaterialNNN; multi-primitive nodes become a named Group over unnamed Meshes) */
-      var isGlass=/glass|glas\b|window|windshield|windscreen|\bwind\b|screen/i.test(mn+' '+on+pn)&&!/frame|trim|rubber|seal|wiper|switch|motor|screens|dash|gauge/i.test(mn+' '+on);
+      var isGlass=/glass|glas\b|window|windshield|windscreen|\bwind\b|screen/i.test(mn+' '+on+pn)&&!/frame|trim|rubber|seal|wiper|switch|motor|screens|dash|gauge|glasscolor|glassred|lightcluster|taillight|tail_light|headlight|stoplight|lamp|lens|indicator|reflector/i.test(mn+' '+on); /* CARS-NIGHT FIX CN-11: coloured lamp lenses ('GlassColor_Orange' = the Explorer's tail lamps) are not window glass — the smoke-glass pass greyed them to 35% salmon pink */
       /* CAST FIX (NOTE 18.2): the LS400 (the Sultan's body) names its glass 'Material_106' on meshes 'Object_NN' — nothing to match —
          so an untextured, near-black BLEND material at <50% opacity is treated as tinted glass too (the only such materials on a car are panes) */
       if(!isGlass&&m.transparent&&m.opacity<0.5&&!m.map&&m.color&&(m.color.r+m.color.g+m.color.b)<0.25)isGlass=true;
       if(!isGlass)return; m.__glassFixed=true; n++;
-      m.transparent=true; m.opacity=Math.min((m.opacity!=null)?m.opacity:1,0.55); m.depthWrite=false; m.side=THREE.DoubleSide;
-      if(m.color&&(m.color.r+m.color.g+m.color.b)<0.25)m.color.setHex(0x2a3238); /* black "glass" → dark smoke tint */
-      if(m.roughness!==undefined)m.roughness=Math.min(m.roughness,0.15); m.needsUpdate=true; }); });
+      m.transparent=true; m.opacity=Math.min((m.opacity!=null)?m.opacity:1,0.35); m.depthWrite=false; m.side=THREE.DoubleSide;
+      /* CAST FIX (NOTE 18.2b): glTF metallicFactor defaults to 1, so the LS400 pane was BLACK METAL — a mirror whose specular colour is black
+         reflects nothing and reads as an opaque black hole. Dielectric smoke glass instead: metalness 0 (Fresnel sky reflection at grazing
+         angles = "there is glass here"), mid-grey tint, opacity ≤0.35 so the seated driver reads through, full environment reflection. */
+      if(m.metalness!==undefined)m.metalness=0; if(m.envMapIntensity!==undefined)m.envMapIntensity=1.0;
+      if(m.color){ var cs=m.color.r+m.color.g+m.color.b; if(cs<0.25)m.color.setHex(0x5a6670); else if(cs>2.4)m.color.setHex(0x9aa4ac); } /* black "glass" → smoke tint; milky white → light grey */
+      if(m.roughness!==undefined)m.roughness=Math.min(m.roughness,0.1); m.needsUpdate=true; }); });
   return n;
 }
 function attachFleet(c,def){
@@ -7260,9 +7387,9 @@ function dressFleetCars(def){
     {type:'coupe', want:'camaro',  color:0x08090b, name:'Lineup — Camaro'}
   ];
   var used=[];
-  spec.forEach(function(sp){
-    var best=null,bd=1e9;
-    stalls.forEach(function(st){
+  spec.forEach(function(sp,si){
+    var best=(window.__LINEUP_STALLS&&window.__LINEUP_STALLS[si])||null,bd=best?0:1e9; /* CARS-NIGHT FIX CN-05: the stall reserved for this lineup slot (kept free of every other placer) */
+    if(!best)stalls.forEach(function(st){
       if(used.some(function(u){return Math.hypot(u.x-st.x,u.z-st.z)<7;}))return;
       var clear=true;
       cars.forEach(function(c){if(Math.hypot(c.x-st.x,c.z-st.z)<3.4)clear=false;});
@@ -7273,7 +7400,8 @@ function dressFleetCars(def){
     });
     if(!best)return;
     used.push(best);
-    var lc=makeCar(sp.type,sp.name,sp.color,best.x,best.z,best.ang);
+    var lc=makeCar(sp.type,sp.name,sp.color,best.x,best.z,best.ang); lc.stall=best;
+    if(sp.type==='pickup'||sp.type==='van')seatLongInStall(lc,best); /* CN-07 */
     lc.locked=false; lc.__fleetWant=sp.want; lc.__fleetColor=sp.color;
     window.__LINEUP.push(lc);
   });
@@ -7282,7 +7410,8 @@ function dressFleetCars(def){
      registered, so parkCar can only land on a real free stall; the island spot [63.5,52] is gone). */
   var spots=[[63.5,-19.2],[50.5,29.6],[63.5,47.9],[63.5,-45.6]];
   for(var vi=0;vi<spots.length;vi++){
-    var vc=parkCar('coupe','Visitor — CarConcept',0x8a1f2f,spots[vi][0],spots[vi][1],0,12,3.4);
+    var VST=window.__VISITOR_STALL; /* CARS-NIGHT FIX CN-05: the reserved visitor stall (parkCar/freeStall now refuse reserved stalls) */
+    var vc=VST?makeCar('coupe','Visitor — CarConcept',0x8a1f2f,VST.x,VST.z,VST.ang):parkCar('coupe','Visitor — CarConcept',0x8a1f2f,spots[vi][0],spots[vi][1],0,12,3.4); if(vc&&VST)vc.stall=VST;
     if(!vc)continue;
     vc.locked=false; vc.__fleetWant='concept'; vc.__fleetColor=null;
     window.__LINEUP.push(vc);
@@ -7294,6 +7423,10 @@ function dressFleetCars(def){
 (function(){ var _vehExit=exitCar; exitCar=function(silent){ var c=curCar; _vehExit.apply(this,arguments); if(c&&!curCar){ try{ c.roll=0; c.pitch=0; c.rollVel=0; c.pitchVel=0; seatCar(c); }catch(e){} } }; })();
 FLEET_DEFS.forEach(function(def){
   queueGLTF(def.file,'Fleet '+def.id,function(gltf){
+    /* CARS-NIGHT FIX CN-04: the optimised NX GLB kept its high-res vertex normals on simplified triangles (area-weighted normal-to-face
+       error median 22 deg / p90 65 deg vs 1.5-3 deg on the Explorer/Civic) — clearcoat reflections read as crumpled panels and an ajar
+       front door. Rebuild creased normals once on the shared template (36 deg crease keeps shut lines and panel edges sharp). */
+    if(def.id==='nx'){ var cnU=THREE.BufferGeometryUtils, cnN=0; if(cnU&&cnU.toCreasedNormals)gltf.scene.traverse(function(o){ if(!o.isMesh||!o.geometry||!o.geometry.attributes.position)return; try{ var g2=cnU.toCreasedNormals(o.geometry,Math.PI/5); if(g2&&g2.attributes.normal){ o.geometry=g2; cnN++; } }catch(e){} }); window.__NX_NORMALS_FIXED=cnN; }
     window.__FLEET[def.id]=gltf.scene;
     dressFleetCars(def);
     console.info('TORLINA FLEET: '+def.id+' decoded; dressed cars: '+cars.filter(function(c){return c.__fleetSolid===def.id;}).length);
@@ -7317,6 +7450,17 @@ loadGLB('assets/models/ac/ac.glb',function(scene){
   console.log('TORLINA MODEL: real AC condensers behind every building');
 });
 loadGLB('assets/models/hydrant/hydrant.glb',function(scene){
+  /* FINAL WORLD-DAY FIX WD-3: hydrant.glb holds TWO hydrants side by side in one mesh (geometry x -1.58..0.48, empty gap at x~-0.57),
+     so every spot showed a pair. Keep only the triangles on the +x side of the empty gap (found from a vertex histogram, so a
+     different asset with no gap is left untouched), then compact the geometry so fitH measures the single hydrant. */
+  try{scene.traverse(function(o){if(!o.isMesh||!o.geometry||!o.geometry.attributes.position)return; var g=o.geometry,pa=g.attributes.position,n=pa.count,B=40,mn=1e9,mx=-1e9,i;
+    for(i=0;i<n;i++){var vx=pa.getX(i); if(vx<mn)mn=vx; if(vx>mx)mx=vx;} if(!(mx>mn))return; var h=new Array(B).fill(0); for(i=0;i<n;i++)h[Math.min(B-1,Math.floor((pa.getX(i)-mn)/(mx-mn)*B))]++;
+    var bs=-1,bl=0,cs=-1; for(i=1;i<B-1;i++){if(h[i]===0){if(cs<0)cs=i; if(i-cs+1>bl){bl=i-cs+1;bs=cs;}}else cs=-1;} if(bl<1)return;
+    var cut=mn+(bs+bl/2)/B*(mx-mn), idx=g.index?g.index.array:null, tri=idx?idx.length:n, keep=[];
+    for(i=0;i<tri;i+=3){var a0=idx?idx[i]:i,a1=idx?idx[i+1]:i+1,a2=idx?idx[i+2]:i+2; if(pa.getX(a0)>cut&&pa.getX(a1)>cut&&pa.getX(a2)>cut)keep.push(a0,a1,a2);}
+    if(keep.length<9)return; var g2=g.clone(); g2.setIndex(keep); g2=g2.toNonIndexed(); g2.computeBoundingBox(); g2.computeBoundingSphere(); o.geometry=g2;
+    if(o.material&&o.material.color)o.material.color.multiplyScalar(1.6); /* avg albedo 40,51,47 read as black at range */
+    window.__HYD_SPLIT={cut:+cut.toFixed(3),kept:keep.length/3,of:tri/3};});}catch(e){window.__HYD_SPLIT={err:String(e)};}
   window.__PROP_SPOTS.hyd.forEach(function(p){ var w=fitH(scene.clone(true),0.78); w.position.set(p[0],surfY(p[0],p[1]),p[1]); world.add(w); }); /* PLACEMENT F07/F18/F20/F30: the SAME guard-filtered list as the kit hydrants (the raw list put GLB hydrants inside buildings 1 and 12 and in an east-bay stall). HILLFIX EXPANSION: was y=0 */
   hideKit(window.__KIT_HYD);
   console.log('TORLINA MODEL: real hydrants at the loop corners');
@@ -8770,21 +8914,25 @@ var POLISH={gutter:{active:false,x:0,z:0,op:0},wall:{n:0,front:0},lamps:{lit:0},
   }
 
   /* ---------- (2) WALL STREAKS under eaves (front faces) ---------- */
-  var wallMeshes=[], wallMat=new THREE.MeshBasicMaterial({color:0x14161a,transparent:true,opacity:0,depthWrite:false});
-  (window.__WORLD_DATA.buildings||[]).forEach(function(b){
-    if(!b.faceCentre||!b.front)return;
-    var sx2=-b.front[1], sz2=b.front[0];
-    [-0.30,0.02,0.31].forEach(function(f){
-      var x=b.faceCentre[0]+f*b.L*sx2+b.front[0]*0.07;
-      var z=b.faceCentre[1]+f*b.L*sz2+b.front[1]*0.07;
-      var w=0.5+rnd()*0.45, h=5.0;
+  /* FINAL BUILDINGS FIX D1: these hard-edged 5 m planes were seated at demHeight(front)+7.25 — 3 m ABOVE the mansard eave
+     (fascia at slab+4.0), hanging in open air in front of the roof slope as dark-blue panels whenever WET > 0.15. Now they
+     hang from the front brick piers (slots recorded by makeBuilding in the slab frame), top under the fascia, 2.6 m long,
+     with a top-down alpha fade so the wet darkening has no hard bottom edge. Up to 3 piers per building, as before. */
+  var wallMat=new THREE.MeshBasicMaterial({color:0x14161a,transparent:true,opacity:0,depthWrite:false,alphaMap:(function(){var cv=document.createElement('canvas');cv.width=4;cv.height=64;var c2=cv.getContext('2d');var gr=c2.createLinearGradient(0,0,0,64);gr.addColorStop(0,'#fff');gr.addColorStop(0.55,'#777');gr.addColorStop(1,'#000');c2.fillStyle=gr;c2.fillRect(0,0,4,64);return new THREE.CanvasTexture(cv);})()});
+  var wallMeshes=[], wetByB={};
+  (window.__WET_PIER_SLOTS||[]).forEach(function(sl){(wetByB[sl.b]=wetByB[sl.b]||[]).push(sl);});
+  Object.keys(wetByB).forEach(function(k){
+    var list=wetByB[k], n=Math.min(3,list.length);
+    for(var wi0=0;wi0<n;wi0++){
+      var sl=list[Math.floor(list.length*(wi0+0.5)/n)];
+      var w=Math.min(sl.w*0.85,0.5+rnd()*0.45), h=2.6;
       var g=new THREE.PlaneGeometry(w,h); g.translate(0,-h/2,0);
       var m=new THREE.Mesh(g,wallMat);
-      m.position.set(x,demHeight(x,z)+7.25,z);
-      m.rotation.y=Math.atan2(b.front[0],b.front[1]);
+      m.position.set(sl.x,sl.y,sl.z);
+      m.rotation.y=sl.rot;
       m.scale.y=0.02; m.visible=false; m.renderOrder=1;
       world.add(m); wallMeshes.push(m);
-    });
+    }
   });
   POLISH.wall.n=wallMeshes.length;
 
@@ -9677,7 +9825,7 @@ var shrubTex=(function(){
   var cones=null; world.traverse(function(o){if(!cones&&o.isInstancedMesh&&o.count===16&&o.geometry&&o.geometry.parameters&&o.geometry.parameters.radialSegments===7)cones=o;});
   if(!cones)return;
   var parts=[],k; for(k=0;k<3;k++){var pg=new THREE.PlaneGeometry(1.35,1.15); pg.translate(0,0.5,0); pg.rotateY(k*Math.PI/3); parts.push(pg.index?pg.toNonIndexed():pg);}
-  var top=new THREE.PlaneGeometry(1.25,1.25); top.rotateX(-Math.PI/2); top.translate(0,0.78,0); parts.push(top.index?top.toNonIndexed():top);
+  /* FINAL WORLD-DAY FIX WD-5: horizontal top card removed (it gave the medians hard cube tops) */
   var geo=merged(parts); if(!geo)return; geo.clearGroups();
   var pp=geo.getAttribute('position'),fl=new Float32Array(pp.count); for(k=0;k<pp.count;k++)fl[k]=Math.max(0,Math.min(0.5,(pp.getY(k)-0.1)*0.5)); geo.setAttribute('aFlex',new THREE.BufferAttribute(fl,1));
   var mat=windify(new THREE.MeshStandardMaterial({map:shrubTex,alphaTest:0.5,side:THREE.DoubleSide,roughness:1}),0.12,0.02);
@@ -9717,7 +9865,7 @@ console.log('TORLINA WORLD DETAIL: '+JSON.stringify({materials:WD.materials,deca
           g.beginPath(); g.moveTo(0,-L/2); g.quadraticCurveTo(W/2,-L/6,W*0.45,L/6); g.quadraticCurveTo(W*0.2,L/2,0,L/2); g.quadraticCurveTo(-W*0.2,L/2,-W*0.45,L/6); g.quadraticCurveTo(-W/2,-L/6,0,-L/2); g.fill(); g.restore();}
         var t=qualityTexture(new THREE.CanvasTexture(c)); if(THREE.SRGBColorSpace!==undefined)t.colorSpace=THREE.SRGBColorSpace; return t;})();
       var parts=[],k; for(k=0;k<3;k++){var pg=new THREE.PlaneGeometry(1.35,1.15); pg.translate(0,0.5,0); pg.rotateY(k*Math.PI/3); parts.push(pg.index?pg.toNonIndexed():pg);}
-      var top=new THREE.PlaneGeometry(1.25,1.25); top.rotateX(-Math.PI/2); top.translate(0,0.78,0); parts.push(top.index?top.toNonIndexed():top);
+      /* FINAL WORLD-DAY FIX WD-4: horizontal top card removed (it poked out of the bush as a flat translucent sheet at eye level) */
       var geo=THREE.BufferGeometryUtils.mergeGeometries(parts,false); geo.clearGroups();
       var pp=geo.getAttribute('position'),fl=new Float32Array(pp.count); for(k=0;k<pp.count;k++)fl[k]=Math.max(0,Math.min(0.5,(pp.getY(k)-0.1)*0.5)); geo.setAttribute('aFlex',new THREE.BufferAttribute(fl,1));
       var mat=windify(new THREE.MeshStandardMaterial({map:tex,alphaTest:0.5,side:THREE.DoubleSide,roughness:1}),0.12,0.02);
@@ -9908,6 +10056,7 @@ console.log('TORLINA WORLD DETAIL: '+JSON.stringify({materials:WD.materials,deca
     if(!bones['DEF-hips'])throw new Error('DEF-hips bone not found in '+CFG.file);
     bones['DEF-hips'].userData.restY=bones['DEF-hips'].position.y; /* PLACEMENT FIX: rest height for npcRetarget */
     if(CFG.mix){ if(typeof npcBodyMaterials==='function')npcBodyMaterials(root,CFG.file); if(typeof npcBodyStrip==='function')npcBodyStrip(root); }
+    root.traverse(function(o){ if(!o.isMesh||!o.material)return; (Array.isArray(o.material)?o.material:[o.material]).forEach(function(m){ if(m&&m.emissiveMap&&m.emissiveIntensity!=null&&!/hair|eye/i.test(m.name||'')&&m.emissiveIntensity<0.7){ m.emissiveIntensity=0.7; /* CAST-FINAL: the 70% albedo self-fill also lit the WHITE sneakers + tee hem past 1.0 and bloomed them into glowing halos at noon; fade the fill out on bright albedo so only dark skin/cloth gets it back */ if(!m.__fillClamp){ m.__fillClamp=true; var _obc=m.onBeforeCompile; m.onBeforeCompile=function(sh,r){ if(_obc)_obc.call(this,sh,r); sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= 1.0 - 0.85 * smoothstep( 0.25, 0.7, dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) );'); }; var _ck=m.customProgramCacheKey; m.customProgramCacheKey=function(){ return (_ck?_ck.call(this):'')+'|heroFillClamp'; }; m.needsUpdate=true; } } }); }); /* CAST FIX (NOTE 18.4): Josiah's face under the hood at noon read near-black (dark skin, no fill, cap/hood occludes the sky) — the HERO body gets 70% albedo self-fill; NPCs keep 45% */
     var best=null; meshes.forEach(function(m){ if(m.isSkinnedMesh&&m.material&&!Array.isArray(m.material)&&m.material.map&&(!best||m.geometry.attributes.position.count>best.geometry.attributes.position.count))best=m; });
     HERO.bodyMat=best?best.material:null; if(HERO.bodyMat&&!CFG.mix){HERO.origMap=HERO.bodyMat.map; HERO.baseImg=HERO.bodyMat.map.image; HERO.skinHex=skinSample(HERO.baseImg);}
     console.log('TORLINA CHARACTER: hero rig '+Object.keys(bones).length+' bones (hips rest y '+bones['DEF-hips'].position.y.toFixed(3)+' m, root scale '+bones['DEF-hips'].scale.x.toFixed(3)+'): '+Object.keys(bones).filter(function(k){return k.indexOf('.')<0;}).join(' '));
@@ -9995,8 +10144,14 @@ console.log('TORLINA WORLD DETAIL: '+JSON.stringify({materials:WD.materials,deca
     try{ c.g.updateWorldMatrix(true,true); var roof=carRoofLocal(c), ca=Math.cos(c.ang), sa=Math.sin(c.ang), ray=new THREE.Raycaster(); ray.camera=camera;
       function col(lx,lz,lo,hi){ var ox=c.x+lx*ca+lz*sa, oz=c.z-lx*sa+lz*ca, oy=c.g.position.y+roof-0.3; ray.set(new THREE.Vector3(ox,oy,oz),new THREE.Vector3(0,-1,0)); ray.near=0; ray.far=roof+1;
         return ray.intersectObject(c.glbVisual,true).map(function(h){return h.point.y-c.g.position.y;}).filter(function(y){return y>lo&&y<hi;}); }
-      var seatHits=col(-0.44,0.02,0.15,0.75), floorHits=col(-0.44,0.55,0.05,0.6);
-      var seat=seatHits.length?Math.max.apply(null,seatHits):null, floor=floorHits.length?Math.min.apply(null,floorHits):null;
+      /* CAST FIX (NOTE 18.2c): the sample windows were sedan-sized (cushion ≤0.75, floor = LOWEST hit). On the Ram TRX (roof ≈2.0, cab floor
+         ≈0.65, cushion ≈1.0) they caught the underbody (0.59) and the frame rail (0.19) instead, seating Josiah BELOW the truck's floor with his
+         head at door-handle height. Windows now scale with the roof, and the floor is the HIGHEST surface under the cushion (the cab floor,
+         not a skid plate). Sedans (roof ≤1.6) keep the old 0.75 / 0.6 limits. */
+      var seatHi=Math.max(0.75,roof-0.85), floorHi=Math.max(0.6,roof-1.15);
+      var seatHits=col(-0.44,0.02,0.15,seatHi), floorHits=col(-0.44,0.55,0.05,floorHi);
+      var seat=seatHits.length?Math.max.apply(null,seatHits):null, floor=null;
+      if(seat!=null){ var under=floorHits.filter(function(y){return y<seat-0.1&&y>seat-0.6;}); floor=under.length?Math.max.apply(null,under):null; }
       if(seat!=null&&floor!=null&&seat-floor>0.1&&seat-floor<0.6)geo={seat:+seat.toFixed(3),floor:+floor.toFixed(3)};
     }catch(e){ geo=null; }
     c.__seatGeom=geo; c.__seatGeomFor=c.glbVisual; return geo;
@@ -10690,47 +10845,5 @@ applyEnv(); frame();
 },30);
 </script>
 <script src="assets/int46/int46.js"></script>
-
-<script>
-/* LIVEFIX DIAG 2026-12-08: ?diag=1 shows a boot/graphics diagnostics overlay and
-   persists snapshots to sessionStorage so a context-loss reload still reports
-   where the previous session died. Invisible in normal play. */
-(function(){
-  if(!/[?&]diag=1/.test(location.search))return;
-  var hud=document.createElement('div');
-  hud.id='diagHud';
-  hud.style.cssText='position:fixed;top:8px;left:8px;z-index:99999;background:rgba(0,0,0,.88);color:#7dff8a;font:11px/1.5 monospace;padding:8px 10px;white-space:pre;pointer-events:none;max-width:92vw;';
-  document.body.appendChild(hud);
-  var t0=Date.now(), frames=0, lastFrame=Date.now(), worstGap=0, events=[];
-  var clog=[];
-  ['info','warn','error','log'].forEach(function(k){var orig=console[k].bind(console);console[k]=function(){try{var m=Array.prototype.map.call(arguments,function(a){return String(a&&a.message||a);}).join(' ').slice(0,140);clog.push(((Date.now()-t0)/1000).toFixed(0)+'s '+k+': '+m);if(clog.length>14)clog.shift();}catch(e){} return orig.apply(null,arguments);};});
-  var lastSig='';
-  function sig(){try{return [window.__BOOT&&__BOOT.stage(),window.__warmStatus,window.__LOAD_GATE?( __LOAD_GATE.openedAt?'open':'wait'):'-',window.__CTX?(__CTX.lost+'/'+__CTX.restored):'-'].join('|');}catch(e){return 'sig-err';}}
-  (function loop(){var n=Date.now(),gap=n-lastFrame;lastFrame=n;if(gap>worstGap)worstGap=gap;frames++;requestAnimationFrame(loop);})();
-  function snap(){
-    var L=[],t=((Date.now()-t0)/1000).toFixed(1);
-    L.push('DIAG t+'+t+'s  raf '+frames+'  worst-gap '+(worstGap/1000).toFixed(1)+'s');
-    try{L.push('gpu '+(window.__GPU_RENDERER||'?'));}catch(e){}
-    try{L.push('cores '+(navigator.hardwareConcurrency||'?')+'  devMem '+(navigator.deviceMemory||'?')+'GB  dpr '+window.devicePixelRatio+'  win '+innerWidth+'x'+innerHeight);}catch(e){}
-    try{if(window.performance&&performance.memory)L.push('jsHeap '+(performance.memory.usedJSHeapSize/1048576).toFixed(0)+' / '+(performance.memory.jsHeapSizeLimit/1048576).toFixed(0)+' MB');}catch(e){}
-    try{L.push('stage '+(window.__BOOT?__BOOT.stage():'?')+'  warm '+(window.__warmStatus||'?')+'  warmed '+!!window.__warmed);}catch(e){}
-    try{var g=window.__LOAD_GATE;L.push('gate '+(g?(g.openedAt?'OPEN':'waiting, mode '+g.mode):'none')+'  ctx lost/restored '+(window.__CTX?(__CTX.lost+'/'+__CTX.restored):'?'));}catch(e){}
-    try{var q=window.__MODEL_QUEUE_STATE;L.push('queue pending '+(q?q.pending:'?')+' ess '+(q?q.pendingEssential:'?')+' active '+(q?(q.active||'').slice(0,40):'?'));}catch(e){}
-    try{var r=window.renderer;if(r&&r.info)L.push('gl textures '+r.info.memory.textures+' geometries '+r.info.memory.geometries+' calls '+r.info.render.calls+' tris '+(r.info.render.triangles/1000).toFixed(0)+'k');}catch(e){}
-    try{var st=window.__TORLINA__&&__TORLINA__.state();if(st)L.push('state started '+st.started+' entry '+(st.entryMode||'-')+' clock '+(st.clock&&st.clock.toFixed?st.clock.toFixed(0):st.clock));}catch(e){}
-    if(events.length)L.push('events: '+events.slice(-6).join(' ; '));
-    if(clog.length)L.push('console: '+clog.slice(-5).join(' ;; '));
-    return L.join('\n');
-  }
-  setInterval(function(){
-    var sg=sig();
-    if(sg!==lastSig){events.push(((Date.now()-t0)/1000).toFixed(0)+'s '+sg);lastSig=sg;}
-    var txt=snap();
-    hud.textContent=txt;
-    try{sessionStorage.setItem('torlina-diag',txt);}catch(e){}
-  },500);
-  try{var prev=sessionStorage.getItem('torlina-diag');if(prev){var pv=document.createElement('div');pv.style.cssText='position:fixed;bottom:8px;left:8px;z-index:99999;background:rgba(60,0,0,.88);color:#ffb3b3;font:11px/1.5 monospace;padding:8px 10px;white-space:pre;pointer-events:none;max-width:92vw;';pv.textContent='PREV SESSION (before reload):\n'+prev;document.body.appendChild(pv);}}catch(e){}
-})();
-</script>
 </body>
 </html>
