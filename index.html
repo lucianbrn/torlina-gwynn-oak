@@ -464,7 +464,13 @@ body.tsz-l #dlgText{font-size:19px} body.tsz-l #subLine{font-size:18px} body.tsz
 <script>
 setTimeout(function(){
 "use strict";
-var errBox=document.getElementById('err');
+var errBox=document.getElementById('err'); /* LIVEFIX2 12-09: never fail silently. Any uncaught error, rejected promise or lost graphics context shows a readable
+   box (what failed + device/browser + graphics chip) the owner can screenshot, instead of a frozen black screen. */
+window.__showDiag=function(title,detail){ try{ var gpu=''; try{ var g=renderer.getContext(), d=g.getExtension('WEBGL_debug_renderer_info'); gpu=d?String(g.getParameter(d.UNMASKED_RENDERER_WEBGL)):''; }catch(_){}
+  errBox.style.display='block'; errBox.style.fontSize='13px'; errBox.style.lineHeight='1.4';
+  errBox.textContent='GRAND THEFT JEFE - '+title+'\n'+String(detail||'').slice(0,400)+'\n\nDevice: '+navigator.userAgent.slice(0,160)+'\nGraphics: '+(gpu||'unknown')+'\nMemory: '+(navigator.deviceMemory||'?')+' GB · Screen '+screen.width+'x'+screen.height+' @'+(window.devicePixelRatio||1)+'\nPlease screenshot this and send it.'; }catch(_){} };
+window.addEventListener('error',function(e){ if(e&&e.message)window.__showDiag('Error',e.message+' @ '+(e.filename||'').split('/').pop()+':'+(e.lineno||'')); });
+window.addEventListener('unhandledrejection',function(e){ var r=e&&e.reason; window.__showDiag('Error (async)',(r&&r.message)||String(r)); });
 window.onerror=function(m,s,l){console.error('TORLINA PAGE ERROR: '+m+' (line '+l+')');};
 function $(id){return document.getElementById(id)}
 /* ============ STATE ============ */
@@ -528,18 +534,72 @@ var money=247, health=92;
 var canvas=$('c');
 /* RENDER DEPT: ?quality=ultra|high|low (default auto). ultra forces the full post chain + cascaded shadows even on a software rasteriser
    (used for every department's showcase shots), low disables post; auto = high on a hardware GPU, plain path on SwiftShader. */
-var RENDER_Q=(function(){try{var q=new URLSearchParams(location.search).get('quality');q=q?String(q).toLowerCase():'auto';return /^(ultra|high|low|auto)$/.test(q)?q:'auto';}catch(e){return 'auto';}})();
+var RENDER_Q=(function(){try{var q=new URLSearchParams(location.search).get('quality');if(!q){try{q=localStorage.getItem('gtj-quality');}catch(_){}}q=q?String(q).toLowerCase():'auto';return /^(ultra|high|medium|low|auto)$/.test(q)?q:'auto';}catch(e){return 'auto';}})();
+/* PERF12-09:tiers (owner 12-09: "almost unplayable", "glitching and static", target 30+ FPS on a mid laptop).
+   AUTOMATIC QUALITY TIER from the graphics chip (WEBGL_debug_renderer_info), deviceMemory, hardwareConcurrency and the low-memory rules:
+     high   = discrete GPU (GeForce GTX/RTX, Radeon RX, Arc, Apple M Pro/Max) with >= 6 threads and >= 8 GB
+     medium = integrated laptop GPUs (Intel UHD/Iris Xe, AMD Radeon Graphics/Vega, Apple M) and anything unknown
+     low    = phones/tablets, <= 4 GB, a previous context loss, mobile GPUs (Mali/Adreno/PowerVR), old Intel HD on <= 4 threads
+     sw     = software rasteriser (SwiftShader/llvmpipe test machines) on auto: the existing plain path, unchanged
+   ?quality=low|medium|high|ultra (and Pause > Display > Graphics quality, stored in localStorage 'gtj-quality') force a tier; a forced
+   tier keeps its own pipeline even on a software rasteriser (that is how the tiers are measured headless). ultra = the old full chain. */
+var PERF_GPU=(function(){try{var cv=document.createElement('canvas'),o={powerPreference:'high-performance'},g=cv.getContext('webgl2',o)||cv.getContext('webgl',o);if(!g)return '';var d=g.getExtension('WEBGL_debug_renderer_info'),s=d?String(g.getParameter(d.UNMASKED_RENDERER_WEBGL)):String(g.getParameter(g.RENDERER)||'');var lc=g.getExtension('WEBGL_lose_context');if(lc)lc.loseContext();return s;}catch(e){return '';}})();
+var PERF_DETECTED=(function(){try{
+  var ua=navigator.userAgent||'',mem=+navigator.deviceMemory||0,cores=+navigator.hardwareConcurrency||0,s=String(PERF_GPU||'').toLowerCase();
+  if(/swiftshader|llvmpipe|software rasterizer|softpipe|basic render/.test(s))return 'sw';
+  var mobile=/Mobi|Android|iPhone|iPad|iPod/i.test(ua)||(navigator.maxTouchPoints>1&&/Macintosh/.test(ua)), lowmem=mobile||(mem>0&&mem<=4);
+  try{if(sessionStorage.getItem('gtj-lowmem')==='1')lowmem=true;}catch(_){}
+  if(lowmem||/mali|adreno|powervr|videocore|apple gpu/.test(s))return 'low';
+  if(/intel/.test(s)&&/hd graphics/.test(s)&&!/uhd|iris|xe/.test(s)&&(!cores||cores<=4))return 'low';
+  var weak=/geforce (mx|gt ?\d|9\d\d|8\d\d|7\d\d|6\d\d)|radeon (r5|hd [2-7]\d{3})/.test(s);
+  var discrete=!weak&&/nvidia|geforce|quadro|rtx|gtx|radeon (rx|pro|r9|vii)|radeon\(tm\) (rx|pro)|\brx ?[4-9]\d{2,3}|intel\(r\) arc|\barc\(tm\)|\barc a\d|apple m\d (pro|max|ultra)/.test(s);
+  if(discrete&&(!cores||cores>=6)&&(!mem||mem>=8))return 'high';
+  return 'medium';
+}catch(e){return 'medium';}})();
+var PERF_TIER=RENDER_Q==='auto'?PERF_DETECTED:RENDER_Q;
+/* per tier: chain = post chain on; gtao = ambient-occlusion pass; bloomDiv = bloom resolution divisor on top of its own half-res;
+   csm = cascades (0 = single camera-centred sun map of sunMap px over +-sunSpan m); csmSize/csmFar = cascade map size / range;
+   shNear/shFar = seconds between redraws of the near/far cascade while the camera moves (0 = every frame), shIdle* = when still;
+   ptMax/spMax = fixed point/spot light budget (constant shader light count = no recompile storms); prMin = lowest DRS pixel ratio;
+   aniso = max anisotropy; texMB = warm-up texture pre-upload budget; small/mediumDist + sh* = PERF dept cull + shadow-caster distances;
+   carDetailM = car interiors/engines/brakes hidden beyond this (m); carShadowM = cars stop casting beyond this (m);
+   vignettes = play the 14 s first-load vignette reel; introAuto = skip the intro video outright; warmCapMs = longest the load gate
+   waits for shader warm-up; shrink46 = 46's interior normal/roughness/AO maps are uploaded at this size (0 = full 1K). */
+var PERF_CFGS={
+  ultra: {chain:1,gtao:1,bloomDiv:1,csm:3,csmSize:2048,csmFar:220,shNear:0,shFar:0,shIdleNear:0.1,shIdleFar:1.0,ptMax:12,spMax:6,prMin:1,drs:0,aniso:8,texMB:420,sunMap:2048,sunSpan:60,smallDist:110,mediumDist:200,shSmall:80,shMed:100,shLarge:150,carDetailM:0,carShadowM:0,vignettes:1,introAuto:0,shrink46:0,warmCapMs:180000},
+  high:  {chain:1,gtao:0,bloomDiv:1,csm:2,csmSize:2048,csmFar:110,shNear:0,shFar:0.1,shIdleNear:0.1,shIdleFar:0.5,ptMax:8,spMax:4,prMin:0.75,drs:1,aniso:8,texMB:420,sunMap:2048,sunSpan:60,smallDist:110,mediumDist:200,shSmall:60,shMed:80,shLarge:130,carDetailM:35,carShadowM:50,vignettes:1,introAuto:0,shrink46:0,warmCapMs:60000},
+  medium:{chain:1,gtao:0,bloomDiv:2,csm:2,csmSize:1024,csmFar:75,shNear:0,shFar:0.15,shIdleNear:0.12,shIdleFar:0.75,ptMax:6,spMax:3,prMin:0.67,drs:1,aniso:4,texMB:192,sunMap:1024,sunSpan:45,smallDist:90,mediumDist:160,shSmall:40,shMed:60,shLarge:95,carDetailM:25,carShadowM:35,vignettes:1,introAuto:0,shrink46:512,warmCapMs:60000},
+  low:   {chain:0,gtao:0,bloomDiv:2,csm:0,csmSize:1024,csmFar:60,shNear:0.05,shFar:0.05,shIdleNear:0.25,shIdleFar:0.25,ptMax:4,spMax:2,prMin:0.5,drs:1,aniso:2,texMB:96,sunMap:1024,sunSpan:35,smallDist:70,mediumDist:130,shSmall:30,shMed:45,shLarge:70,carDetailM:20,carShadowM:25,vignettes:0,introAuto:1,shrink46:512,warmCapMs:45000},
+  sw:    {chain:0,gtao:0,bloomDiv:2,csm:0,csmSize:1024,csmFar:60,shNear:0.6,shFar:0.6,shIdleNear:1.5,shIdleFar:1.5,ptMax:4,spMax:2,prMin:0.42,drs:1,aniso:1,texMB:96,sunMap:2048,sunSpan:60,smallDist:110,mediumDist:200,shSmall:80,shMed:100,shLarge:150,carDetailM:25,carShadowM:35,vignettes:0,introAuto:0,shrink46:512,warmCapMs:180000}
+};
+var PERF_T=PERF_CFGS[PERF_TIER]||PERF_CFGS.medium, PERF_RAF={n:0,ema:0,div:1}, PERF_GLASS={n:0}, PERF_LIGHTS=[];
+window.__PERF_TIER={tier:PERF_TIER,detected:PERF_DETECTED,gpu:PERF_GPU,forced:RENDER_Q!=='auto',cfg:PERF_T,glass:PERF_GLASS};
+console.info('GTJ PERF: quality tier '+PERF_TIER+(RENDER_Q==='auto'?' (auto: '+(PERF_GPU||'renderer hidden')+' · '+(navigator.deviceMemory||'?')+' GB · '+(navigator.hardwareConcurrency||'?')+' threads)':' (forced: ?quality / Display setting)'));
+/* every Point/Spot/Hemisphere light registers itself on creation (Object3D's constructor assigns .layers): the light pool in the
+   RENDER block keeps the number of lights three.js sees CONSTANT, so a lamp switching on never recompiles every lit shader */
+(function(){function reg(Pr){if(!Pr||Object.prototype.hasOwnProperty.call(Pr,'layers'))return; Object.defineProperty(Pr,'layers',{configurable:true,get:function(){return this.__perfLayers;},set:function(v){this.__perfLayers=v; if(!this.__perfReg){this.__perfReg=1; PERF_LIGHTS.push(this);}}});}
+  try{reg(THREE.PointLight.prototype); reg(THREE.SpotLight.prototype); reg(THREE.HemisphereLight.prototype);}catch(e){}})();
+/* glass without KHR_materials_transmission: any transmissive material made three.js re-render the whole opaque scene into an
+   MSAA-4 half-float target every frame (850-1,084 extra draws). On first use it becomes the same smoke glass the fleet glass pass
+   already uses (alpha blended, no depth write, dielectric). Clones made later copy the converted look. */
+(function(){ try{ var MP=THREE.MeshPhysicalMaterial&&THREE.MeshPhysicalMaterial.prototype, d=MP&&Object.getOwnPropertyDescriptor(MP,'transmission'); if(!d||!d.get||!d.set)return;
+  function glass(m){ m.__perfGlass=1; m._transmission=0; if(!m.transparent){ m.transparent=true; m.depthWrite=false; m.opacity=Math.min(m.opacity==null?1:m.opacity,0.4); if(m.color){var cs=m.color.r+m.color.g+m.color.b; if(cs>2.4)m.color.setHex(0x9aa4ac);} if(m.metalness!==undefined)m.metalness=Math.min(m.metalness,0.1); if(m.roughness!==undefined)m.roughness=Math.min(m.roughness,0.15);} m.needsUpdate=true; PERF_GLASS.n++; }
+  Object.defineProperty(MP,'transmission',{configurable:true,get:function(){ if(this._transmission>0)glass(this); return this._transmission; },set:function(v){ d.set.call(this,v); }});
+  var cp=MP.copy; MP.copy=function(src){ var r=cp.apply(this,arguments); if(src&&src.__perfGlass){ this.__perfGlass=1; this.transparent=src.transparent; this.opacity=src.opacity; this.depthWrite=src.depthWrite; if(this.color&&src.color)this.color.copy(src.color); this.metalness=src.metalness; this.roughness=src.roughness; } return r; };
+}catch(e){} })();
+/* camera shake: smooth two-sine rattle (was per-frame white noise: read as a glitch on curbs/speed bumps) */
+function perfShake(k){var t=performance.now()*0.001; return 0.5*(0.62*Math.sin(t*29.0+k*2.1)+0.38*Math.sin(t*47.0+k*5.3));}
 var RENDER_DPR=(function(){try{var d=parseFloat(new URLSearchParams(location.search).get('dpr'));return (d>0&&d<=3)?d:0;}catch(e){return 0;}})();
 var RENDER_MAX_PR=RENDER_DPR?Math.min(window.devicePixelRatio,RENDER_DPR):(RENDER_Q==='ultra'?Math.min(window.devicePixelRatio,2.0):Math.min(window.devicePixelRatio,1.0));
 window.__RENDER_QUALITY=RENDER_Q;
-var renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true});
+var renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:PERF_TIER==='sw'||!PERF_T.chain,powerPreference:'high-performance'}); /* PERF12-09:renderer the chain tiers anti-alias with SMAA; a 4x MSAA canvas that only receives the final grade quad was pure cost */
 renderer.setPixelRatio(RENDER_MAX_PR);
 /* LINKFIX 2026-12-07: WebGL context-loss recovery. If the GPU context dies
    (phone memory pressure, driver reset), never sit on a frozen/black screen:
    allow restore, and if it does not come back within 8 s, reload cleanly to
    the menu (max 2 auto-reloads per 10 min, then stay and log). */
 window.__CTX={lost:0,restored:0};
-canvas.addEventListener('webglcontextlost',function(e){e.preventDefault();window.__CTX.lost++;console.warn('TORLINA CTX: WebGL context lost - awaiting restore');setTimeout(function(){if(window.__CTX.restored<window.__CTX.lost){try{var now=Date.now();var rec=JSON.parse(sessionStorage.getItem('torlina-ctx')||'[]');rec=rec.filter(function(ts){return now-ts<600000;});if(rec.length<2){rec.push(now);sessionStorage.setItem('torlina-ctx',JSON.stringify(rec));location.reload();}else{console.error('TORLINA CTX: context lost repeatedly - auto-reload limit reached');}}catch(_){}}},(SOFTWARE_GL?120000:8000));},false);
+canvas.addEventListener('webglcontextlost',function(e){e.preventDefault();window.__CTX.lost++;console.warn('TORLINA CTX: WebGL context lost - awaiting restore');try{window.__showDiag('Graphics memory ran out (WebGL context lost). Reloading in a lighter mode...','context lost #'+window.__CTX.lost);}catch(_){} try{sessionStorage.setItem('gtj-lowmem','1');}catch(_){}setTimeout(function(){if(window.__CTX.restored<window.__CTX.lost){try{var now=Date.now();var rec=JSON.parse(sessionStorage.getItem('torlina-ctx')||'[]');rec=rec.filter(function(ts){return now-ts<600000;});if(rec.length<2){rec.push(now);sessionStorage.setItem('torlina-ctx',JSON.stringify(rec));location.reload();}else{console.error('TORLINA CTX: context lost repeatedly - auto-reload limit reached');try{window.__showDiag('Graphics keep crashing on this device','The graphics chip ran out of memory twice. Try a computer with Chrome, or close other tabs and reload.');}catch(_){}}}catch(_){}}},(SOFTWARE_GL?120000:8000));},false);
 canvas.addEventListener('webglcontextrestored',function(){window.__CTX.restored++;console.info('TORLINA CTX: WebGL context restored');try{if(renderer.initGLContext)renderer.initGLContext();}catch(_){} try{if(SOFTWARE_GL){DRS.pr=Math.min(DRS.pr,0.42);renderer.setPixelRatio(DRS.pr);}}catch(_){}},false);
 /* Render at 60 Hz while simulation/input continue on requestAnimationFrame. Keep
    device-native pixels on normal GPUs; software WebGL starts lower. Resolution
@@ -547,7 +607,27 @@ canvas.addEventListener('webglcontextrestored',function(){window.__CTX.restored+
 var TARGET_FPS=60,TARGET_FRAME_MS=1000/TARGET_FPS,lastRenderAt=0,renderAccumulatorMs=0;
 var DRS={pr:RENDER_MAX_PR,cpuEma:0,gpuEma:0,rafEma:0,frames:0,targetMs:TARGET_FRAME_MS};
 function drsGpuSample(ms){if(ms>0&&isFinite(ms))DRS.gpuEma=DRS.gpuEma?DRS.gpuEma*0.9+ms*0.1:ms;}
+/* PERF12-09:drs dynamic resolution, rewritten: (1) the new pixel ratio is applied at the START of the next render (drsApply in the
+   RENDER wrapper) - resizing the canvas after render() cleared the drawing buffer and showed a BLACK FRAME on every step; (2) it
+   steers on the real frame interval toward 30 FPS (down above 34.5 ms, up below 21 ms) instead of CPU submit time; (3) 0.08 steps
+   with a 60-frame cool-down and a 45-frame window; (4) a down-step that does not shorten the frame (CPU-bound) is undone and DRS
+   rests for ~900 frames, so a CPU-limited machine is not made blurry for nothing. */
 function drsTick(renderCpuMs,renderIntervalMs){
+  if(!PERF_T.drs||RENDER_Q==='ultra')return;
+  if(!started||loadActive||document.hidden||!(renderIntervalMs>0))return;
+  if(renderIntervalMs>250){DRS.frames=0;return;}
+  DRS.cpuEma=DRS.cpuEma?DRS.cpuEma*0.9+(renderCpuMs||0)*0.1:(renderCpuMs||0);
+  DRS.rafEma=DRS.rafEma?DRS.rafEma*0.94+renderIntervalMs*0.06:renderIntervalMs; DRS.frames++;
+  if(DRS.cool>0){DRS.cool--;return;}
+  if(DRS.frames<45)return; DRS.frames=0;
+  var ms=DRS.rafEma,maxPR=RENDER_MAX_PR,minPR=Math.min(maxPR,PERF_T.prMin),np=DRS.pr;
+  if(DRS.check){var ck=DRS.check; DRS.check=null; if(ms>ck.ms*0.94){DRS.pending=ck.pr; DRS.cool=900; DRS.cpuBound=(DRS.cpuBound||0)+1; return;}}
+  if(ms>34.5&&DRS.pr>minPR+0.001){np=Math.max(minPR,DRS.pr-0.08); DRS.check={ms:ms,pr:DRS.pr};}
+  else if(ms<21&&DRS.pr<maxPR-0.001){np=Math.min(maxPR,DRS.pr+0.05);}
+  if(Math.abs(np-DRS.pr)>0.005){DRS.pending=np; DRS.cool=60;}
+}
+function drsApply(){if(DRS.pending>0){var np=DRS.pending; DRS.pending=0; if(Math.abs(np-DRS.pr)>0.001||Math.abs(renderer.getPixelRatio()-np)>0.001){DRS.pr=np; renderer.setPixelRatio(np);}}}
+function drsTickOld(renderCpuMs,renderIntervalMs){
   if(RENDER_Q==='ultra')return; /* RENDER DEPT: ultra = fixed native resolution */
   if(!started||loadActive||document.hidden||!(renderCpuMs>0)||!(renderIntervalMs>0))return;
   DRS.cpuEma=DRS.cpuEma?DRS.cpuEma*0.9+renderCpuMs*0.1:renderCpuMs;
@@ -586,12 +666,16 @@ var amb=new THREE.AmbientLight(0xd7d8d4,0.14); scene.add(amb);
 var SOFTWARE_GL=false;
 try{ var glc=renderer.getContext(); var gd=glc.getExtension('WEBGL_debug_renderer_info'); var gr=gd?String(glc.getParameter(gd.UNMASKED_RENDERER_WEBGL)):''; SOFTWARE_GL=/swiftshader|llvmpipe|software rasterizer/i.test(gr); }catch(e){ SOFTWARE_GL=false; }
 window.__GPU_RENDERER=typeof gr==='string'&&gr?gr:'unmasked renderer unavailable';
-if(SOFTWARE_GL&&RENDER_Q!=='ultra'){ sun.castShadow=false; renderer.shadowMap.enabled=false; DRS.pr=Math.min(DRS.pr,0.42); renderer.setPixelRatio(DRS.pr); } /* RENDER DEPT: ultra keeps shadows on for showcase renders */
-if(SOFTWARE_GL&&RENDER_Q==='ultra'&&!RENDER_DPR){ RENDER_MAX_PR=Math.min(RENDER_MAX_PR,1.0); DRS.pr=RENDER_MAX_PR; renderer.setPixelRatio(RENDER_MAX_PR); } /* RENDER DEPT: a software rasteriser cannot push the full chain at 2560x1440 (15-20 s/frame, screenshots time out) - stay at 1.0 unless ?dpr= forces it */
-window.__SOFTWARE_GL=SOFTWARE_GL;
+if(SOFTWARE_GL&&RENDER_Q==='auto'){ sun.castShadow=false; renderer.shadowMap.enabled=false; DRS.pr=Math.min(DRS.pr,0.42); renderer.setPixelRatio(DRS.pr); } /* PERF12-09:swpath (was RENDER_Q!=='ultra': a forced ?quality tier now keeps its own pipeline on a software rasteriser) */
+if(!PERF_T.csm&&PERF_TIER!=='sw'){ try{ sun.shadow.mapSize.set(PERF_T.sunMap,PERF_T.sunMap); sun.shadow.camera.left=-PERF_T.sunSpan; sun.shadow.camera.right=PERF_T.sunSpan; sun.shadow.camera.top=PERF_T.sunSpan; sun.shadow.camera.bottom=-PERF_T.sunSpan; sun.shadow.camera.updateProjectionMatrix(); }catch(e){} } /* RENDER DEPT: ultra keeps shadows on for showcase renders */
+if(SOFTWARE_GL&&RENDER_Q!=='auto'&&!RENDER_DPR){ RENDER_MAX_PR=Math.min(RENDER_MAX_PR,1.0); DRS.pr=RENDER_MAX_PR; renderer.setPixelRatio(RENDER_MAX_PR); } /* RENDER DEPT: a software rasteriser cannot push the full chain at 2560x1440 (15-20 s/frame, screenshots time out) - stay at 1.0 unless ?dpr= forces it */
+window.__SOFTWARE_GL=SOFTWARE_GL; /* LIVEFIX2: low-memory devices (phones/tablets, <=4 GB, or a previous context loss this session) get the software-style
+   light cap and a pixel ratio <= 1 so the graphics chip does not run out of memory. */
+window.__LOWMEM=(function(){ try{ return /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent))||(navigator.deviceMemory&&navigator.deviceMemory<=4)||sessionStorage.getItem('gtj-lowmem')==='1'; }catch(_){ return false; } })();
+if(window.__LOWMEM&&!SOFTWARE_GL){ try{ RENDER_MAX_PR=Math.min(RENDER_MAX_PR,1.0); DRS.pr=Math.min(DRS.pr,1.0); renderer.setPixelRatio(DRS.pr); console.info('TORLINA LOWMEM: low-memory device - pixel ratio <= 1, lights capped after load'); }catch(_){} try{ var __mts=/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent))?512:1024; renderer.capabilities.maxTextureSize=Math.min(renderer.capabilities.maxTextureSize,__mts); console.info('TORLINA LOWMEM: textures capped at '+__mts+' px'); }catch(_){} }
 function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
 addEventListener('resize',resize); resize();
-var TEXTURE_ANISOTROPY=SOFTWARE_GL?1:renderer.capabilities.getMaxAnisotropy();
+var TEXTURE_ANISOTROPY=SOFTWARE_GL?1:Math.max(1,Math.min(PERF_T.aniso,renderer.capabilities.getMaxAnisotropy()||1)); /* PERF12-09:aniso capped per tier */
 function qualityTexture(t){if(t&&t.isTexture)t.anisotropy=TEXTURE_ANISOTROPY;return t;}
 
 /* Textures via canvas */
@@ -3781,11 +3865,28 @@ function setCarLOD(c,full){
   else{c.lodFullParts=c.g.children.filter(function(ch){return ch!==c.lodProxy;});c.lodPartVisibility=c.lodFullParts.map(function(ch){return ch.visible;});c.lodFullParts.forEach(function(ch){ch.visible=false;});c.lodProxy.visible=!c.lodBatch;}
   c.lodFull=full;
 }
+/* PERF12-09:carlod the fleet GLBs have no LOD (the 3-box proxy was rejected), so far cars drew interiors, seat belts, engines and brake
+   parts nobody can see through tinted glass (Camaro: 88 k of 151 k triangles) and every car cast into the shadow maps. Beyond
+   carDetailM those meshes are hidden; beyond carShadowM a car casts no shadow (its shadow is a few pixels there). Hysteresis 3 m. */
+var PERF_CAR_DETAIL_RE=/interior|seat|belt|engine|pedal|dash|steer|brake|calip|underside|undercarriage|chassis|exhaust|suspension|gauge|console|carpet/i, PERF_CAR_KEEP_RE=/glass|window|windshield|windscreen|lamp|light|paint/i, PERF_CAR_STATE={hidden:0,noShadow:0};
+function perfCarDetail(){
+  var DM=PERF_T.carDetailM, SM=PERF_T.carShadowM; if(!DM&&!SM)return; var cx=camera.position.x, cz=camera.position.z, hid=0, nos=0;
+  for(var i=0;i<cars.length;i++){ var c=cars[i]; if(!c||c.proxy||!c.g)continue; var root=c.glbVisual; if(!root)continue;
+    if(c.__perfPartsFor!==root){ c.__perfPartsFor=root; var det=c.__perfDetail=[], all=c.__perfMeshes=[]; root.traverse(function(o){ if(!o.isMesh)return; all.push(o); o.__perfCast0=!!o.castShadow; var nm=String(o.name||'')+' '+(o.parent?String(o.parent.name||''):''), ms=Array.isArray(o.material)?o.material:[o.material]; for(var k=0;k<ms.length;k++)if(ms[k])nm+=' '+String(ms[k].name||''); if(PERF_CAR_DETAIL_RE.test(nm)&&!PERF_CAR_KEEP_RE.test(nm))det.push(o); }); }
+    var d=Math.hypot(c.x-cx,c.z-cz), mine=(c===curCar), j, o;
+    var far=!mine&&DM>0&&(c.__perfFar?d>DM-3:d>DM); c.__perfFar=far;
+    for(j=0;j<c.__perfDetail.length;j++){ o=c.__perfDetail[j]; if(far){ if(o.visible){o.visible=false; o.__perfDH=true;} } else if(o.__perfDH){ o.visible=true; o.__perfDH=false; } if(o.__perfDH)hid++; }
+    var noSh=!mine&&SM>0&&(c.__perfNoSh?d>SM-3:d>SM); c.__perfNoSh=noSh;
+    for(j=0;j<c.__perfMeshes.length;j++){ o=c.__perfMeshes[j]; var want=noSh?false:o.__perfCast0; if(o.castShadow!==want)o.castShadow=want; if(noSh&&o.__perfCast0)nos++; }
+  }
+  PERF_CAR_STATE.hidden=hid; PERF_CAR_STATE.noShadow=nos; window.__PERF_CAR=PERF_CAR_STATE;
+}
 function refreshCarLODs(){
   if(!started)return;
   var detailed=0,reduced=0;
   cars.forEach(function(c){if(c.proxy||!c.lodProxy)return;var d=Math.hypot(P.x-c.x,P.z-c.z),full=c===personalCar||c===curCar||c.name==="Camaro (Lucian's)"||d<=(c.__fleetSolid||c.glbVisual?CAR_LOD_NEAR_FLEET:CAR_LOD_NEAR);setCarLOD(c,full);if(full)detailed++;else reduced++;});
   window.__CAR_LOD_STATE={detailed:detailed,reduced:reduced,nearMeters:CAR_LOD_NEAR};
+  try{perfCarDetail();}catch(e){}
 }
 /* Peds — neighbours who walk the sidewalks, wait, step around you, umbrellas in rain */
 var peds=[];
@@ -3915,7 +4016,7 @@ var STARTUP_METRICS={gameLoadStartedAt:null,warmupMs:null,warmupMaxSyncMs:0,warm
 window.__warmed=false; window.__warmStarted=false; window.__warmStatus='waiting-assets'; window.__warmPromise=null;
 function startSceneWarmup(){
   if(window.__warmPromise)return window.__warmPromise;
-  window.__warmStarted=true; window.__warmStatus='compiling'; var t0=performance.now();
+  window.__warmStarted=true; window.__warmStatus='compiling'; var t0=performance.now(); try{if(window.__PERF_LP_TICK)window.__PERF_LP_TICK(true);}catch(_lp){} /* PERF12-09:warmlights programs are compiled for the fixed light budget the game will render with */
   if(typeof renderer.compileAsync!=='function'){window.__warmStatus='skipped-unsupported'; console.info('TORLINA WARMUP: compileAsync unavailable; regular RAF will compile visible programs'); return window.__warmPromise=Promise.resolve(false);}
   window.__warmPromise=(async function(){
     try{
@@ -3941,9 +4042,9 @@ function startSceneWarmup(){
       /* LIVEFIX: compileAsync compiles programs but uploads NO textures; left
          alone, the first live frames burst-upload the whole world at once and
          weak contexts die. Pre-upload every scene texture now, yielded. */
-      try{ var __texSeen=new Set(),__texList=[]; scene.traverse(function(o){ if(o.material){ (Array.isArray(o.material)?o.material:[o.material]).forEach(function(m){ for(var k in m){ var v=m[k]; if(v&&v.isTexture&&!__texSeen.has(v)){__texSeen.add(v);__texList.push(v);} } }); } });
+      try{ /* HOTFIX 12-09: pre-upload ONLY the textures of the nearby visible drawables the warm-up just compiled (warmMeshes), within a GPU-memory budget. Pre-uploading every texture in the scene (1,028 textures, ~2.5 GB with mipmaps, incl. the hidden 46 interior) exhausted GPU memory on real phones/laptops and left a black screen after start. Everything else uploads lazily when first seen. */ var __texSeen=new Set(),__texList=[],__texBytes=0,__texBudget=Math.min(/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)?160:420,PERF_T.texMB)*1048576; /* PERF12-09:texbudget */ warmMeshes.forEach(function(wm){ var o=wm.object; if(!o.material)return; (Array.isArray(o.material)?o.material:[o.material]).forEach(function(m){ for(var k in m){ var v=m[k]; if(v&&v.isTexture&&!__texSeen.has(v)){ __texSeen.add(v); var im=v.image, w=im&&(im.width||im.videoWidth)||0, h=im&&(im.height||im.videoHeight)||0, b=w*h*4*1.33; if(__texBytes+b>__texBudget)continue; __texBytes+=b; __texList.push(v);} } }); });
         for(var ti=0;ti<__texList.length;ti+=12){ for(var tj=ti;tj<Math.min(__texList.length,ti+12);tj++){ try{renderer.initTexture(__texList[tj]);}catch(e){} } await new Promise(function(r){requestAnimationFrame(function(){r();});}); }
-        console.info('TORLINA WARMUP: pre-uploaded '+__texList.length+' scene textures'); }catch(e){}
+        console.info('TORLINA WARMUP: pre-uploaded '+__texList.length+' nearby textures (~'+Math.round(__texBytes/1048576)+' MB)'); }catch(e){}
       window.__warmed=true; window.__warmStatus='ready'; STARTUP_METRICS.warmupMs=+(performance.now()-t0).toFixed(1);
       console.info('TORLINA WARMUP: '+passes+' chunked shader pass(es) over '+warmMeshes.length+' nearby drawables, '+STARTUP_METRICS.warmupMs+' ms total, '+STARTUP_METRICS.warmupMaxSyncMs.toFixed(1)+' ms max synchronous submission'); return true;
     }catch(e){window.__warmStatus='failed'; window.__warmError=String(e&&e.message||e); console.error('TORLINA WARMUP ERROR: '+window.__warmError,e); return false;}
@@ -3951,14 +4052,14 @@ function startSceneWarmup(){
   return window.__warmPromise;
 }
 function warmupReady(){return window.__warmed||window.__warmStatus==='skipped-unsupported'||window.__warmStatus==='failed';}
-function finishLoad(){if(loadTimer){clearInterval(loadTimer);loadTimer=null;} STARTUP_METRICS.gameplayReadyMs=STARTUP_METRICS.gameLoadStartedAt===null?null:+(performance.now()-STARTUP_METRICS.gameLoadStartedAt).toFixed(1); $('boot').style.display='none'; loadActive=false; flashMoney();
+function finishLoad(){ try{if(window.__PERF_BUILD46)window.__PERF_BUILD46();}catch(_b46){} if(loadTimer){clearInterval(loadTimer);loadTimer=null;} STARTUP_METRICS.gameplayReadyMs=STARTUP_METRICS.gameLoadStartedAt===null?null:+(performance.now()-STARTUP_METRICS.gameLoadStartedAt).toFixed(1); $('boot').style.display='none'; loadActive=false; flashMoney();
   /* LIVEFIX: on software renderers the forward pipeline prices every light
      into every surface; the interior's many point lights make each frame
      enormous. Keep only the 5 point/spot lights nearest the player. */
-  if(SOFTWARE_GL){ try{ var __pl=[]; scene.traverse(function(o){ if(o.isPointLight||o.isSpotLight) __pl.push(o); });
+  if(!window.__PERF_LP_TICK&&(SOFTWARE_GL||window.__LOWMEM)){ /* PERF12-09:livefixcap superseded by the fixed light budget (it also left lamps off for good) */ try{ var __pl=[]; scene.traverse(function(o){ if(o.isPointLight||o.isSpotLight) __pl.push(o); });
     __pl.sort(function(a,b){ return a.position.distanceToSquared(P) - b.position.distanceToSquared(P); });
     __pl.forEach(function(L,i){ if(i>=5) L.visible=false; });
-    if(__pl.length>5) console.info('TORLINA PERF: software renderer - lights capped, '+(__pl.length-5)+' of '+__pl.length+' point/spot lights off');
+    if(__pl.length>5) console.info('TORLINA PERF: '+(SOFTWARE_GL?'software renderer':'low-memory device')+' - lights capped, '+(__pl.length-5)+' of '+__pl.length+' point/spot lights off');
   }catch(e){} }
   /* LOAD: the gate is open — everything non-essential (NPC bodies, showcase Lexus trio, far fleet variants, cat) streams in behind the camera from here on (streamInDone fades anything that lands in view). */
   window.__streamGateOpen=true; if(window.__LOAD_GATE)window.__LOAD_GATE.openedAt=Date.now(); try{pumpModelQueue();}catch(e){}
@@ -3984,7 +4085,7 @@ function startLoad(){
       var assetsReady=(typeof essentialsReady==='function')?essentialsReady():(q.pending===0&&!!window.__pbrReady);
       if(assetsReady&&!window.__warmStarted)startSceneWarmup();
       if(assetsReady&&warmupReady()){STARTUP_METRICS.gateMs=el; console.info('TORLINA LOAD: essentials ready in '+el+' ms ('+(q.pending||0)+' non-essential model(s) still streaming)'); finishLoad();}
-      else if(el>=HARD_LIMIT&&!(window.__warmStatus==='compiling'&&el<180000)){window.__LOAD_GATE.forced=true; STARTUP_METRICS.gateMs=el; if(!window.__pbrReady)console.warn('TORLINA LOAD: PBR set still loading at the 20 s mark — proceeding; slow is not failed'); if(q.pendingEssential>0)console.warn('TORLINA LOAD: '+q.pendingEssential+' essential model load(s) still in flight at the 20 s mark — proceeding; they stream in behind the camera; the failure banner fires only on a genuine per-file error'); if(!warmupReady())console.error('TORLINA WARMUP ERROR: warm-up did not complete before the 20 second loading limit'); finishLoad();}
+      else if(el>=HARD_LIMIT&&!(window.__warmStatus==='compiling'&&el<PERF_T.warmCapMs)){ /* PERF12-09:warmcap the warm-up keeps compiling in the background after the gate opens */window.__LOAD_GATE.forced=true; STARTUP_METRICS.gateMs=el; if(!window.__pbrReady)console.warn('TORLINA LOAD: PBR set still loading at the 20 s mark — proceeding; slow is not failed'); if(q.pendingEssential>0)console.warn('TORLINA LOAD: '+q.pendingEssential+' essential model load(s) still in flight at the 20 s mark — proceeding; they stream in behind the camera; the failure banner fires only on a genuine per-file error'); if(!warmupReady())console.error('TORLINA WARMUP ERROR: warm-up did not complete before the 20 second loading limit'); finishLoad();}
   },120);
 }
 function startGame(){startLoad();} // probe/autostart entry point — skips the boot stages
@@ -4042,6 +4143,17 @@ function fadeMenuMusic(p){var m=$('menuMusic'); if(!m)return; m.volume=menuMusic
    remaining shortcut is window.__BOOT.skipVideo — console-only, no in-page
    click or key reaches it; it exists for verification drives. ---------- */
 var introVideoOn=true;
+/* PERF12-09:introskip (owner 12-09: "the loading screen takes forever"; the intro is being scrapped): the 40.8 s intro no longer
+   holds every boot - any key, click/tap or pad button skips it once it has played 0.8 s (the press-any-key press itself never
+   does), with a hint in the corner; the low tier skips it outright (introAuto). */
+function perfIntroSkip(src){ if(!introVideoOn||gateOpen)return; var v=$('introVideo'); if(v&&(v.currentTime||0)<0.8)return; console.info('TORLINA BOOT: intro skipped ('+src+')'); skipIntroVideo(); }
+(function(){ try{
+  var st=$('bootVideo'); if(st){ st.addEventListener('pointerdown',function(){perfIntroSkip('click');});
+    var hint=document.createElement('div'); hint.id='perfSkipHint'; hint.textContent='Press any key to skip'; hint.style.cssText='position:absolute;right:28px;bottom:22px;z-index:5;color:rgba(255,255,255,.62);font:600 12px/1 system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;pointer-events:none;opacity:0;transition:opacity .6s'; st.appendChild(hint);
+    var iv=$('introVideo'); if(iv)iv.addEventListener('timeupdate',function(){ if(iv.currentTime>1.0)hint.style.opacity='1'; }); }
+  var gf=$('gateFoot'); if(gf&&/plays in full/i.test(gf.textContent||''))gf.textContent='Sound on · any key skips the intro';
+  var prev=null, pad=setInterval(function(){ if(!introVideoOn){clearInterval(pad);return;} if(gateOpen)return; try{ var gs=navigator.getGamepads?navigator.getGamepads():[], any=false; for(var i=0;i<gs.length;i++){var g=gs[i]; if(!g||!g.connected)continue; for(var b=0;b<g.buttons.length;b++){if(g.buttons[b]&&(g.buttons[b].pressed||g.buttons[b].value>0.5))any=true;}} if(prev===false&&any)perfIntroSkip('gamepad'); prev=any; }catch(e){} },120);
+}catch(e){} })();
 function skipIntroVideo(){if(!introVideoOn)return; var v=$('introVideo'); afterVideo(v?Math.max(0,v.currentTime||0):40.8);} /* console-hook path only (__BOOT.skipVideo) — never bound to any player input */
 function afterVideo(off){if(!introVideoOn)return; introVideoOn=false; gateOpen=false; var v=$('introVideo'); if(v){try{v.pause();}catch(e){}} startMenuMusic(off);
   if(!SETTINGS.done){wizStep(0); bootShow('bootWizard');} else bootEnterWorld();} /* no menu: first boot -> wizard -> legal -> load-in; later boots -> load-in */
@@ -4069,6 +4181,7 @@ function startGatePass(src){
   ensureAudio(); if(AC&&AC.resume){try{AC.resume();}catch(e){}}
   if(window.AudioDept&&AudioDept.init){try{AudioDept.init();}catch(e){}}
   if(!introVideoOn)return; /* the video already ended (console-hook path) — afterVideo switched the stage */
+  if(PERF_T.introAuto){ console.info('TORLINA BOOT: low quality tier - intro video skipped'); afterVideo(0); return; }
   bootShow('bootVideo');
   var v=$('introVideo');
   if(v){ v.muted=false; v.volume=1; var p=v.play(); if(p&&p.catch)p.catch(function(){ v.muted=true; var p2=v.play(); if(p2&&p2.catch)p2.catch(function(){}); console.warn('TORLINA BOOT: unmuted playback refused — intro continues muted'); }); }
@@ -4139,7 +4252,7 @@ function startLoadIn(){
   console.info('TORLINA LOAD-IN V2: stepped zoom onto Josiah at 46 door; vignettes '+(BOOT_STORE.loadInSeen?'already seen — skipped':'PENDING (first completed load-in)')+'; walk-in follows');
 }
 function loadInAfterZoom(){
-  if(SOFTWARE_GL){ try{BOOT_STORE.loadInSeen=true;}catch(e){} startWalkIn(); return; }
+  if(SOFTWARE_GL||!PERF_T.vignettes){ /* PERF12-09:vignettes */ try{BOOT_STORE.loadInSeen=true;}catch(e){} startWalkIn(); return; }
   if(!BOOT_STORE.loadInSeen){startVignette();}
   else startWalkIn();
 }
@@ -4862,7 +4975,7 @@ addEventListener('keydown',function(e){
   if(e.code==='Tab'){e.preventDefault(); return;}
   if(document.activeElement===$('dlgInput')){if(e.code==='Enter'){e.preventDefault(); sendTyped();} if(e.code==='Escape')$('dlgInput').blur(); e.stopPropagation(); return;}
   keys[e.code]=true;
-  if(introVideoOn){return;} // mandatory intro video (Lucian 2026-12-06): keys are swallowed while it plays — no key can skip it
+  if(introVideoOn){ if(!e.repeat)perfIntroSkip('key'); return;} // intro video: keys skip it once it has played 0.8 s (PERF12-09), otherwise swallowed
   if(loadActive||zoomActive||vigActive||walkActive)return; // BOOT V2: input is locked for the whole load-in ceremony — no pause, no car entry, no camera cycle until the walk-in hands over control
   if(!started)return; // boot stages are click-driven; there is no menu to keyboard through
   if(e.code==='KeyP'||e.code==='Escape'){if(started){paused=!paused; openPanel(paused?'pausePanel':null); if(paused)drawPauseMap();} return;}
@@ -5451,9 +5564,11 @@ LIFE.ready=true;
 function frame(){
   requestAnimationFrame(frame);
   var wallNow=performance.now(),rafDeltaMs=lastFrameAt?Math.max(0,Math.min(100,wallNow-lastFrameAt)):TARGET_FRAME_MS; lastFrameAt=wallNow;
-  renderAccumulatorMs+=rafDeltaMs;
-  var renderDue=renderAccumulatorMs>=TARGET_FRAME_MS,renderIntervalMs=lastRenderAt?wallNow-lastRenderAt:TARGET_FRAME_MS;
-  if(renderDue){renderAccumulatorMs-=TARGET_FRAME_MS;if(renderAccumulatorMs>=TARGET_FRAME_MS)renderAccumulatorMs%=TARGET_FRAME_MS;}
+  /* PERF12-09:pacing render on every animation frame; on 100-240 Hz panels every 2nd/3rd one (even cadence). The old 60 Hz
+     accumulator randomly dropped a render on 60 Hz panels (rAF jitter) and judders 4-of-5 / 3-2 on 75/120/144 Hz. */
+  PERF_RAF.n++; if(rafDeltaMs>0&&rafDeltaMs<100)PERF_RAF.ema=PERF_RAF.ema?PERF_RAF.ema*0.95+rafDeltaMs*0.05:rafDeltaMs;
+  PERF_RAF.div=Math.max(1,Math.min(3,Math.round(16.67/Math.max(4,PERF_RAF.ema||16.67))));
+  var renderDue=(PERF_RAF.n%PERF_RAF.div)===0,renderIntervalMs=lastRenderAt?wallNow-lastRenderAt:TARGET_FRAME_MS;
   try{
     var dt=Math.min(clockT.getDelta(),0.05); var t=clockT.elapsedTime;
     pollGamepad(dt);
@@ -5641,7 +5756,7 @@ function frame(){
         else if(camMode===1){camera.position.set(c.x+Math.sin(c.ang)*0.2,c.g.position.y+1.19,c.z+Math.cos(c.ang)*0.2); var lx2=c.x+Math.sin(c.ang)*20, lz2=c.z+Math.cos(c.ang)*20; camera.lookAt(lx2,c.g.position.y+1.02,lz2);}
         else{var dist=camMode===2?13:8.5; var da2=c.ang-camAngLag; while(da2>Math.PI)da2-=Math.PI*2; while(da2<-Math.PI)da2+=Math.PI*2; camAngLag+=da2*Math.min(1,dt*2.6); // lagging yaw
           var cx=c.x-Math.sin(camAngLag)*dist+Math.cos(camAngLag)*-1.3, cz=c.z-Math.cos(camAngLag)*dist-Math.sin(camAngLag)*-1.3; // offset slightly LEFT, low
-          camera.position.lerp(new THREE.Vector3(cx,c.g.position.y+2.57+(camMode===2?1.4:0),cz),Math.min(1,dt*5.4)); if(shake>0){camera.position.x+=(wrnd()-0.5)*shake;camera.position.y+=(wrnd()-0.5)*shake;shake-=dt;} camera.lookAt(c.x+Math.sin(c.ang)*2,c.g.position.y+0.97,c.z+Math.cos(c.ang)*2);}
+          camera.position.lerp(new THREE.Vector3(cx,c.g.position.y+2.57+(camMode===2?1.4:0),cz),Math.min(1,dt*5.4)); if(shake>0){camera.position.x+=perfShake(0)*shake;camera.position.y+=perfShake(1)*shake;shake-=dt;} /* PERF12-09:shake */ camera.lookAt(c.x+Math.sin(c.ang)*2,c.g.position.y+0.97,c.z+Math.cos(c.ang)*2);}
         drawMap(c.x,c.z,c.ang);
       } else {
         /* --- WALK --- */
@@ -5664,7 +5779,7 @@ function frame(){
         P.vx+= ((moving?mx/Math.max(ml,0.001)*spd:0)-P.vx)*Math.min(1,dt*accel*0.42);
         P.vz+= ((moving?mz/Math.max(ml,0.001)*spd:0)-P.vz)*Math.min(1,dt*accel*0.42);
         var spdNow=Math.hypot(P.vx,P.vz); moving=spdNow>0.35;
-        if(spdNow>0.05){var targetA=Math.atan2(P.vx,P.vz); var da=targetA-P.angle; while(da>Math.PI)da-=Math.PI*2; while(da<-Math.PI)da+=Math.PI*2; P.angle+=da*Math.min(1,dt*7); P.leanTarget=THREE.MathUtils.clamp(-da*1.7,-0.38,0.38)*(P.mp?P.mp.leanK:1);
+        if(spdNow>0.05){var targetA=Math.atan2(P.vx,P.vz); var da=targetA-P.angle; while(da>Math.PI)da-=Math.PI*2; while(da<-Math.PI)da+=Math.PI*2; P.angle+=da*Math.min(1,dt*7); P.leanTarget=THREE.MathUtils.clamp(-da*0.12,-0.05,0.05)*Math.min(1,spdNow/4)*(P.mp?P.mp.leanK:1); /* OWNER FIX 12-09: was clamp(-da*1.7,+-0.38): a 22-degree whole-body tilt on every left/right turn looked like a racing motorcycle; now a barely-visible <=3 degree lean that only shows at running speed */
           var nx2=P.x+P.vx*dt, nz2=P.z+P.vz*dt; if(inside){nx2=Math.max(380,Math.min(600,nx2)); nz2=Math.max(-30,Math.min(30,nz2));} else {nx2=Math.max(-118,Math.min(118,nx2)); nz2=Math.max(-132,Math.min(122,nz2));}
           var rr=resolve(nx2,nz2,0.45); if(Math.abs(rr.x-nx2)>0.01||Math.abs(rr.z-nz2)>0.01){P.stagger=0.45; P.vx*=0.3; P.vz*=0.3;} P.x=rr.x;P.z=rr.z; P.walkPhase+=dt*(4+spdNow*1.6)*(0.92+(P.runBlend||0)*0.25);
         } else {P.walkPhase*=0.85; P.leanTarget=0;}
@@ -5711,7 +5826,7 @@ function frame(){
         var bob=moving?Math.abs(Math.sin(P.walkPhase))*0.07:Math.sin(t*1.8)*0.015;
         player.position.set(P.x,P.y+bob,P.z); player.rotation.y=P.angle;
         /* lean spring: velocity controller leans into turns + acceleration (VI patent: procedural lean) */
-        P.leanVel+=((P.leanTarget-P.lean)*95-P.leanVel*11)*dt; P.lean+=P.leanVel*dt;
+        P.leanVel+=((P.leanTarget-P.lean)*60-P.leanVel*15.5)*Math.min(dt,0.033); P.lean+=P.leanVel*Math.min(dt,0.033); P.lean=THREE.MathUtils.clamp(P.lean,-0.06,0.06); /* critically damped, clamped: no overshoot or wobble at low frame rates */
         var accelNow=(spdNow-(P.prevSpd||0))/Math.max(dt,0.001); P.prevSpd=spdNow;
         var pitchT=THREE.MathUtils.clamp(accelNow*0.007,-0.06,0.13)+Math.min(0.14,spdNow*0.018);
         P.pitchVel+=((pitchT-P.pitch)*70-P.pitchVel*10)*dt; P.pitch+=P.pitchVel*dt;
@@ -5739,7 +5854,7 @@ function frame(){
           var pitchA=(0.42-camPitch)*1.5;
           var fx3=-Math.sin(camYaw)*Math.cos(pitchA), fz3=-Math.cos(camYaw)*Math.cos(pitchA), fy3=Math.sin(pitchA);
           camera.lookAt(P.x+fx3*10,eyeY+fy3*10,P.z+fz3*10);
-          camera.rotation.z+=(P.lean||0)*0.55+Math.sin(t*mpF.swayFreq)*mpF.swayAmp*1.4+Math.sin(t*0.7)*(smokeMeter/100)*0.02;
+          camera.rotation.z+=(P.lean||0)*0.15+Math.sin(t*mpF.swayFreq)*mpF.swayAmp*1.4+Math.sin(t*0.7)*(smokeMeter/100)*0.02;
           player.rotation.y=camYaw+Math.PI; // face where you look; torso/legs/arms render below the eye
         } else {
         headG.visible=true;
@@ -5918,7 +6033,7 @@ function envTick(dt){
   gradePuddleSurface(W);
   groundTick(dt,cm,W); // GROUND PASS: wetness integrator + cloud shadows + puddle ripple drive
   sun.position.set(A.sunPos[0]+(B.sunPos[0]-A.sunPos[0])*f,Math.max(2.5,A.sunPos[1]+(B.sunPos[1]-A.sunPos[1])*f),A.sunPos[2]+(B.sunPos[2]-A.sunPos[2])*f);
-  var _shT=120/2048,_shX=Math.round(camera.position.x/_shT)*_shT,_shZ=Math.round(camera.position.z/_shT)*_shT; sun.position.x+=_shX; sun.position.z+=_shZ; sun.target.position.set(_shX,0,_shZ); sun.target.updateMatrixWorld(); // GRAPHICS PASS: 120 m shadow span centred on the camera, snapped to the texel grid (bible SS1.3) so shadows don't shimmer as it moves
+  var _shT=(sun.shadow.camera.right-sun.shadow.camera.left)/sun.shadow.mapSize.x, /* PERF12-09:sunsnap */_shX=Math.round(camera.position.x/_shT)*_shT,_shZ=Math.round(camera.position.z/_shT)*_shT; sun.position.x+=_shX; sun.position.z+=_shZ; sun.target.position.set(_shX,0,_shZ); sun.target.updateMatrixWorld(); // GRAPHICS PASS: 120 m shadow span centred on the camera, snapped to the texel grid (bible SS1.3) so shadows don't shimmer as it moves
   hemi.intensity=(A.hemi+(B.hemi-A.hemi)*f)*(cloudy?0.95:1.0); amb.intensity=(cloudy?0.10:0.14)+(A.amb+(B.amb-A.amb)*f)*(cloudy?0.18:0.22); /* FACE FIX: matches applyEnv */
   var dark=(cm<390||cm>1130)?1:(cm<470||cm>1080)?0.5:0; // lamps on at dusk/dawn shoulders + night
   streetLights.forEach(function(sl){var lightOn=dark>0&&sl.pooled;sl.lamp.material.color.setHex(dark>0?0xffd9a0:0x555a55); sl.light.visible=lightOn;sl.light.intensity=lightOn?26*dark:0;});
@@ -6562,8 +6677,8 @@ var DOORS=[
 function fadeTeleport(x,z,cam){var f=$('fadeBlack'); f.style.opacity=1; setTimeout(function(){P.x=x; P.z=z; P.vx=0; P.vz=0; if(cam!==undefined)camYaw=cam; player.position.set(x,0,z); setTimeout(function(){f.style.opacity=0;},120);},480);}
 /* IV bed save (bible §15): sleep at the safehouse bed = save + clock advances 6h + health restored */
 function sleepSave(){var f=$('fadeBlack'); f.style.opacity=1; setTimeout(function(){clockMin+=360; if(clockMin>=1440){clockMin-=1440; dayIdx=(dayIdx+1)%7;} health=100; SAVE.slept=(SAVE.slept||0)+1; persistSave('sleep'); applyEnv(); setTimeout(function(){f.style.opacity=0;},160); toast('Slept at 46 — six hours pass. Health restored, game saved.');},540);}
-function enterInterior(d){inside=d.id; fadeTeleport(d.inn[0],d.inn[1],d.cam); INT_LIGHTS.forEach(function(L){L.light.visible=(L.plan===d.id);}); INT_SMOKER.g.visible=(d.id==='studio'); toast('— '+d.label+' —');}
-function exitInterior(){var d=DOORS.find(function(x){return x.id===inside;}); inside=null; INT_LIGHTS.forEach(function(L){L.light.visible=false;}); INT_SMOKER.g.visible=false; if(d)fadeTeleport(d.back[0],d.back[1],undefined);}
+function enterInterior(d){ try{if(window.__PERF_BUILD46)window.__PERF_BUILD46(); if(d&&d.id==='46'&&typeof perfShrink46==='function')perfShrink46();}catch(_b46){} inside=d.id; fadeTeleport(d.inn[0],d.inn[1],d.cam); INT_LIGHTS.forEach(function(L){L.light.visible=(L.plan===d.id);}); INT_SMOKER.g.visible=(d.id==='studio'); toast('— '+d.label+' —');}
+function exitInterior(){ try{ if(inside==='46')setTimeout(perfFree46,2500); }catch(_f46){} var d=DOORS.find(function(x){return x.id===inside;}); inside=null; INT_LIGHTS.forEach(function(L){L.light.visible=false;}); INT_SMOKER.g.visible=false; if(d)fadeTeleport(d.back[0],d.back[1],undefined);}
 INT_LIGHTS.forEach(function(L){L.light.visible=false;});
 function intTick(dt,t){
   if(inside==='studio'&&INT_SMOKER.g.visible){poseSit(INT_SMOKER,t,0); smokePose(INT_SMOKER,t,dt);}
@@ -9238,9 +9353,9 @@ console.info('TORLINA LOAD: essentials-first queue armed — '+window.__ESSENTIA
 (function(){
 var R=window.__RENDER={chain:false,passes:[],csm:null,quality:RENDER_Q,software:!!SOFTWARE_GL,frame:0,errors:[],srgbFixed:0,csmMaterials:0,envRegens:0,paints:0,bundle:'assets/render/three.bundle.js',rev:THREE.REVISION};
 var HW=!SOFTWARE_GL, RQ=RENDER_Q;
-var CHAIN_ON=(RQ==='ultra')||(RQ!=='low'&&HW);
-var CSM_ON=CHAIN_ON&&!!renderer.shadowMap.enabled;
-var TUNE=R.tune={expoDay:1.30,expoNight:1.28,envDay:1.0,envRef:0.35,envNight:1.0,skyLum:1.0,skyMax:4.5,envSkyMax:2.0,bloomDay:0.28,bloomNight:0.70,bloomThr:0.85,grain:0.032,vig:0.30,ca:1.3,sat:0.90,con:0.22,aoIntensity:0.9,shadowIdle:1.5,shadowMove:HW?0:0.6,fogMix:1.0,cloudSpeed:5}; /* SKY FIX: 25 read as a time-lapse once the deck had structure */
+var CHAIN_ON=!!PERF_T.chain; /* PERF12-09:chainflags the quality tier decides (was: ultra, or ANY hardware GPU incl. phones) */
+var CSM_ON=CHAIN_ON&&PERF_T.csm>0&&!!renderer.shadowMap.enabled;
+var TUNE=R.tune={expoDay:1.30,expoNight:1.28,envDay:1.0,envRef:0.35,envNight:1.0,skyLum:1.0,skyMax:4.5,envSkyMax:2.0,bloomDay:0.28,bloomNight:0.70,bloomThr:0.85,grain:0,vig:0.30,ca:0,sat:0.90,con:0.22,aoIntensity:0.9,shadowIdle:PERF_T.shIdleFar,shadowMove:PERF_T.shFar,fogMix:1.0,cloudSpeed:5}; /* SKY FIX: 25 read as a time-lapse once the deck had structure */
 var _v=new THREE.Vector3(), _c=new THREE.Color(), _h=new THREE.Color(), _hd=new THREE.Vector3();
 var waiters=[];
 R.nextFrame=function(n){n=(n|0)||1; return new Promise(function(res){waiters.push({at:R.frame+n,res:res});});};
@@ -9250,7 +9365,7 @@ function fail(where,e){R.errors.push(where+': '+String(e&&e.message||e)); consol
 /* ---- 1) colour pipeline: sRGB colour maps + anisotropy (r186 ignores texture.encoding, so the 22 CanvasTextures rendered linear = washed out) ---- */
 var NOCS=THREE.NoColorSpace, SRGB=THREE.SRGBColorSpace;
 var MAXA=(renderer.capabilities&&renderer.capabilities.getMaxAnisotropy)?(renderer.capabilities.getMaxAnisotropy()||1):1;
-var ANISO=HW?Math.min(8,MAXA):(RQ==='ultra'?Math.min(4,MAXA):1);
+var ANISO=HW?Math.min(PERF_T.aniso,MAXA):(RQ==='ultra'?Math.min(4,MAXA):1);
 function tagColorTex(t){
   if(!t||!t.isTexture||t.isDataTexture||t.isCompressedTexture||t.isRenderTargetTexture||t.isDepthTexture||t.isCubeTexture)return;
   var dirty=false;
@@ -9283,11 +9398,11 @@ function csmSetup(m){
   m.needsUpdate=true; R.csmMaterials++;
 }
 function buildCSM(){
-  csm=new THREE.CSM({maxFar:220,cascades:3,mode:'practical',parent:scene,shadowMapSize:2048,lightDirection:new THREE.Vector3(-0.4,-1,-0.3).normalize(),camera:camera,lightIntensity:1,lightNear:1,lightFar:800,lightMargin:160,fade:true});
+  csm=new THREE.CSM({maxFar:PERF_T.csmFar,cascades:PERF_T.csm,mode:'practical',parent:scene,shadowMapSize:PERF_T.csmSize, /* PERF12-09:csm tier: 2 x 1024 over 75 m (medium), 2 x 2048 over 110 m (high), 3 x 2048 over 220 m (ultra) */lightDirection:new THREE.Vector3(-0.4,-1,-0.3).normalize(),camera:camera,lightIntensity:1,lightNear:1,lightFar:800,lightMargin:160,fade:true});
   csm.lights.forEach(function(l){l.name='csm-cascade'; l.shadow.bias=-0.00012; l.shadow.normalBias=0.075; l.shadow.radius=2; l.color.copy(sun.color); l.intensity=sun.intensity;});
   sun.castShadow=false; sun.visible=false; // the cascades carry the sun's direct light + shadows; sun keeps driving colour/intensity/direction for every other system
   renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFShadowMap; renderer.shadowMap.autoUpdate=false; renderer.shadowMap.needsUpdate=true;
-  R.csm={cascades:3,maxFar:220,mapSize:2048,fade:true,normalBias:0.075};
+  R.csm={cascades:PERF_T.csm,maxFar:PERF_T.csmFar,mapSize:PERF_T.csmSize,fade:true,normalBias:0.075,tier:PERF_TIER};
 }
 function csmTick(){
   if(!csm)return;
@@ -9300,7 +9415,71 @@ function csmTick(){
   csm.update();
 }
 var lastCamPos=new THREE.Vector3(1e9,1e9,1e9), lastCamQ=new THREE.Quaternion(0,0,0,0), lastShadowT=-10;
+/* PERF12-09:shadowpolicy per-cascade cadence: the NEAR cascade (player, NPCs, cars around the camera) redraws every frame while the
+   camera moves; the FAR cascade every PERF_T.shFar s; when the camera is still both refresh on a short idle cadence (moving NPC/car
+   shadows no longer step every 1.5 s). three r186 honours light.shadow.needsUpdate per light, so a skipped cascade keeps its map AND
+   its matrix (static shadows stay exact). Before: all 3 x 2048 cascades re-rendered every moving frame = 45-60 % of all draws. */
+var shT=[-10,-10,-10,-10], lastMoveT=-10, pcPos=new THREE.Vector3(1e9,1e9,1e9), pcQ=new THREE.Quaternion(0,0,0,0);
 function shadowPolicy(now){
+  if(!renderer.shadowMap.enabled)return;
+  var moved=camera.position.distanceToSquared(pcPos)>1e-4||Math.abs(camera.quaternion.dot(pcQ))<0.99999; pcPos.copy(camera.position); pcQ.copy(camera.quaternion); if(moved)lastMoveT=now;
+  var mv=(now-lastMoveT)<0.3, ls=csm?csm.lights:[sun], any=false, ins=false; try{ins=!!inside;}catch(_i){} /* indoors the sun only reaches the floor through the windows: 10 Hz near / 1 Hz far is plenty (the exterior still cast ~1.1 k shadow draws into the cascades) */
+  for(var i=0;i<ls.length;i++){ var sh=ls[i]&&ls[i].shadow; if(!sh)continue; var near=(i===0), iv=mv?(near?PERF_T.shNear:PERF_T.shFar):(near?PERF_T.shIdleNear:PERF_T.shIdleFar); if(ins)iv=Math.max(iv,near?0.1:1.0);
+    sh.autoUpdate=false; if(now-shT[i]>=iv-1e-4||now<shT[i]){ shT[i]=now; sh.needsUpdate=true; any=true; } else sh.needsUpdate=false; }
+  renderer.shadowMap.autoUpdate=false; renderer.shadowMap.needsUpdate=any; if(any)lastShadowT=now;
+}
+/* PERF12-09 LIGHT POOL: three.js compiles the number of point/spot/hemisphere lights INTO every lit shader, so each lamp switching on
+   or off (dusk, dawn, entering 46, headlights, the 750 ms headlight flash) recompiled ~100 programs (270 -> 611 in one session: a
+   multi-second freeze on Windows). Now three.js always sees exactly ptMax point + spMax spot + 2 hemisphere lights: the most
+   relevant lit lamps (influence sphere in view, nearest first, with hysteresis) take the slots, the rest are layer-masked out,
+   empty slots are filled by black dummies, and lamps swapped in/out by the budget fade over 0.3 s (switched by the game = instant). */
+var LP={pt:[],sp:[],hm:[],dum:{pt:[],sp:[],hm:[]},K:{pt:Math.max(1,PERF_T.ptMax|0),sp:Math.max(1,PERF_T.spMax|0),hm:2},n:0,lastSel:-1,lastT:0,scaled:[],ar:false,hid:[],hidN:0,
+  F:new THREE.Frustum(),M:new THREE.Matrix4(),S:new THREE.Sphere(),V:new THREE.Vector3(),C:new THREE.Vector3(),c:{pt:[],sp:[],hm:[]}};
+function lpDummies(){ var i,l;
+  for(i=0;i<LP.K.pt;i++){l=new THREE.PointLight(0x000000,0,0.01,2); l.position.set(0,-900,0); l.__perfDummy=1; l.name='perf-light-slot'; scene.add(l); LP.dum.pt.push(l);}
+  for(i=0;i<LP.K.sp;i++){l=new THREE.SpotLight(0x000000,0,0.01,0.3,0,2); l.position.set(0,-900,0); l.target.position.set(0,-901,0); l.__perfDummy=1; l.name='perf-light-slot'; scene.add(l); scene.add(l.target); LP.dum.sp.push(l);}
+  for(i=0;i<LP.K.hm;i++){l=new THREE.HemisphereLight(0x000000,0x000000,0); l.__perfDummy=1; l.name='perf-light-slot'; scene.add(l); LP.dum.hm.push(l);}
+}
+function lpTick(force){
+  var now=performance.now()/1000, dt=LP.lastT?Math.min(0.25,Math.max(0,now-LP.lastT)):0; LP.lastT=now; LP.n++;
+  if(!LP.dum.pt.length)lpDummies();
+  LP.M.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse); LP.F.setFromProjectionMatrix(LP.M); LP.C.setFromMatrixPosition(camera.matrixWorld);
+  var c=LP.c, anyNew=false; c.pt.length=0; c.sp.length=0; c.hm.length=0;
+  for(var i=0;i<PERF_LIGHTS.length;i++){ var L=PERF_LIGHTS[i]; if(L.__perfDummy)continue;
+    var ty=L.isSpotLight?'sp':L.isPointLight?'pt':L.isHemisphereLight?'hm':null; if(!ty)continue;
+    var vis=L.visible, p=L; while(p.parent){p=p.parent; if(p.visible===false)vis=false;}
+    if(p!==scene)continue; /* not in the game scene (car-select turntable, warm-up clones): untouched */
+    if(!vis||!(L.intensity>0)){ L.layers.mask=0; continue; }
+    L.__lpNew=(L.__lpCN!==LP.n-1); if(L.__lpNew)anyNew=true; L.__lpCN=LP.n; c[ty].push(L); }
+  var sel=force||anyNew||now-LP.lastSel>0.15||now<LP.lastSel; if(sel)LP.lastSel=now;
+  ['pt','sp','hm'].forEach(function(ty){
+    var K=LP.K[ty], act=LP[ty], cs=c[ty], j, L;
+    for(j=act.length-1;j>=0;j--){ if(act[j].__lpCN!==LP.n)act.splice(j,1); } /* switched off / removed by the game: leaves at once */
+    if(ty==='hm'){ for(j=0;j<cs.length&&act.length<K;j++){ if(act.indexOf(cs[j])<0)act.push(cs[j]); } for(j=0;j<act.length;j++){act[j].__lpW=1; act[j].__lpT=1;} }
+    else if(sel){
+      for(j=0;j<cs.length;j++){ L=cs[j]; LP.V.setFromMatrixPosition(L.matrixWorld); var r=L.distance>0?L.distance:60, d=LP.V.distanceTo(LP.C); LP.S.center.copy(LP.V); LP.S.radius=r;
+        var s=(d<r||LP.F.intersectsSphere(LP.S))?Math.max(0,d-r)+0.12*d:1e5+d; if(L.__lpT&&act.indexOf(L)>=0)s=s*0.85-1.5; L.__lpS=s; }
+      cs.sort(function(a,b){return a.__lpS-b.__lpS;});
+      for(j=0;j<act.length;j++)act[j].__lpT=0;
+      for(j=0;j<Math.min(K,cs.length);j++){ L=cs[j]; if(act.indexOf(L)>=0){L.__lpT=1; continue;} if(act.length<K){ act.push(L); L.__lpT=1; L.__lpW=L.__lpNew?1:0; } }
+    }
+    for(j=act.length-1;j>=0;j--){ L=act[j]; if(L.__lpW===undefined)L.__lpW=1; L.__lpW=Math.max(0,Math.min(1,L.__lpW+(L.__lpT?1:-1)*dt/0.3)); if(!L.__lpT&&L.__lpW<=0)act.splice(j,1); }
+    for(j=0;j<cs.length;j++)cs[j].layers.mask=0;
+    for(j=0;j<act.length;j++)act[j].layers.mask=1;
+    var need=K-act.length, dm=LP.dum[ty]; for(j=0;j<dm.length;j++){ dm[j].visible=true; dm[j].layers.mask=(j<need)?1:0; }
+  });
+}
+function perfPre(){
+  try{drsApply();}catch(e){fail('drs',e);}
+  if(renderer.info.autoReset){renderer.info.autoReset=false; renderer.info.reset(); LP.ar=true;} /* renderer.info now holds the WHOLE frame (every pass + shadows), not the last pass: the F3 overlay and PERF stats read real numbers */
+  try{ lpTick(false); var s=LP.scaled; s.length=0; for(var t=0;t<2;t++){ var a=LP[t?'sp':'pt']; for(var j=0;j<a.length;j++){ var L=a[j]; if(L.__lpW<1){ var w=L.__lpW; s.push(L,L.intensity); L.intensity*=w*w*(3-2*w); } } } }catch(e){fail('lightpool',e);}
+  /* fully transparent quads (lamp glows / window glows / beams faded to opacity 0 by day) still cost a draw call each: skip them for this frame */
+  try{ var hid=LP.hid; hid.length=0; AO_CAND.forEach(function(o){ if(o.visible!==true)return; var m=o.material; if(!m||Array.isArray(m))return; if(m.opacity<0.004&&(m.transparent||m.blending!==THREE.NormalBlending)){ o.visible=false; hid.push(o); } }); LP.hidN=hid.length; }catch(e){fail('zero-opacity skip',e);}
+}
+function perfPost(){ var s=LP.scaled; for(var j=0;j<s.length;j+=2)s[j].intensity=s[j+1]; s.length=0; var hid=LP.hid; for(var k=0;k<hid.length;k++)hid[k].visible=true; hid.length=0; if(LP.ar){renderer.info.autoReset=true; LP.ar=false;} }
+window.__PERF_LP_TICK=function(f){ try{ camera.updateMatrixWorld(); lpTick(!!f); }catch(e){fail('lightpool warm',e);} };
+R.lightPool=function(){ return {budget:LP.K,active:{pt:LP.pt.length,sp:LP.sp.length,hm:LP.hm.length},lit:{pt:LP.c.pt.length,sp:LP.c.sp.length,hm:LP.c.hm.length},registered:PERF_LIGHTS.length,shadowAt:shT.slice(0,csm?csm.lights.length:1),zeroOpacitySkipped:LP.hidN,drs:{pr:DRS.pr,ema:+(DRS.rafEma||0).toFixed(1),cpuBound:DRS.cpuBound||0},glass:PERF_GLASS.n,tier:PERF_TIER}; };
+function shadowPolicyOld(now){
   if(!renderer.shadowMap.enabled)return;
   var moved=camera.position.distanceToSquared(lastCamPos)>4e-4||Math.abs(camera.quaternion.dot(lastCamQ))<0.99998;
   var due=(now-lastShadowT>TUNE.shadowIdle)||(moved&&(now-lastShadowT>=TUNE.shadowMove));
@@ -9323,7 +9502,7 @@ var GRADE={
     '    float fx=fract(p.x*cols)-0.5; float w=0.08+0.08*sd; float core=smoothstep(w,0.0,abs(fx)); float tail=smoothstep(0.0,0.06,yy)*smoothstep(len,len*0.25,yy); d=core*tail*on;',
     '    uv+=vec2(fx*0.006,0.014)*d; }', // lens rain: sparse drops running down the glass, refracting the frame behind them
     '  vec2 off=c*r2*(uCA*4.0)/uRes.x;',
-    '  vec3 col=vec3(texture2D(tDiffuse,uv+off).r,texture2D(tDiffuse,uv).g,texture2D(tDiffuse,uv-off).b); col+=d*0.045;',
+    '  vec3 col=texture2D(tDiffuse,uv).rgb; if(uCA>0.001){col.r=texture2D(tDiffuse,uv+off).r; col.b=texture2D(tDiffuse,uv-off).b;} col+=d*0.045;', /* PERF12-09:ca1tap one tap while chromatic aberration is off (it doubled the edge crawl) */
     '  float l=dot(col,vec3(0.2126,0.7152,0.0722));',
     '  col=mix(vec3(l),col,uSat);',
     '  vec3 s=col*col*(3.0-2.0*col); col=mix(col,s,uCon);',
@@ -9339,18 +9518,21 @@ function buildChain(){
   var W=innerWidth,Hh=innerHeight;
   composer=new THREE.EffectComposer(renderer);
   composer.addPass(new THREE.RenderPass(scene,camera));
+  if(PERF_T.gtao){ /* PERF12-09:gtao ultra only: GTAO re-rendered the whole scene a 2nd time (0.9-1.8 k draws), traversed it twice per frame and stamped dark squares around alpha-tested leaves */
   gtao=new THREE.GTAOPass(scene,camera,W,Hh,undefined,{radius:0.35,distanceExponent:1.0,thickness:1.0,scale:1.0,samples:16,distanceFallOff:1.0,screenSpaceRadius:false});
   gtao.output=THREE.GTAOPass.OUTPUT.Default; gtao.blendIntensity=TUNE.aoIntensity;
   var _gtaoRender=gtao.render, aoHidden=[]; // an opacity-0 lamp-glow quad or an additive beam is not an occluder: without this the AO stamps dark squares into the sky
   gtao.render=function(){ aoHidden.length=0; AO_CAND.forEach(function(o){ if(!o.visible)return; var m=o.material; if(o.isSprite||(m&&(m.blending===THREE.AdditiveBlending||(m.transparent&&m.opacity<0.06)))){o.visible=false; aoHidden.push(o);} }); try{_gtaoRender.apply(this,arguments);} finally{ for(var i=0;i<aoHidden.length;i++)aoHidden[i].visible=true; } };
   var gtaoSize=THREE.GTAOPass.prototype.setSize; gtao.setSize=function(w,h){gtaoSize.call(this,Math.max(4,Math.round(w*0.5)),Math.max(4,Math.round(h*0.5)));}; // half-res AO
   composer.addPass(gtao);
+  }
   bloom=new THREE.UnrealBloomPass(new THREE.Vector2(W,Hh),TUNE.bloomDay,0.5,TUNE.bloomThr); composer.addPass(bloom);
+  if(PERF_T.bloomDiv>1){ var _bls=bloom.setSize.bind(bloom); bloom.setSize=function(w,h){ _bls(Math.max(8,Math.round(w/PERF_T.bloomDiv)),Math.max(8,Math.round(h/PERF_T.bloomDiv))); }; }
   outPass=new THREE.OutputPass(); composer.addPass(outPass);
   smaa=new THREE.SMAAPass(); composer.addPass(smaa);
   grade=new THREE.ShaderPass(GRADE); grade.setSize=function(w,h){this.uniforms.uRes.value.set(w,h);}; composer.addPass(grade);
   composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(W,Hh);
-  R.passes=['RenderPass','GTAOPass half-res r=0.35m','UnrealBloomPass','OutputPass ACES+sRGB','SMAAPass','GradePass GTA IV'];
+  R.passes=['RenderPass'].concat(PERF_T.gtao?['GTAOPass half-res r=0.35m']:[],['UnrealBloomPass'+(PERF_T.bloomDiv>1?' 1/'+(2*PERF_T.bloomDiv)+'-res':''),'OutputPass ACES+sRGB','SMAAPass','GradePass GTA IV (no grain, no CA)']);
 }
 var rainLens=0, rainLensT=0;
 function frameUniforms(now){
@@ -9358,7 +9540,7 @@ function frameUniforms(now){
   if(bloom){bloom.strength=TUNE.bloomDay*(1-nf)+TUNE.bloomNight*nf+0.06*wet; bloom.threshold=TUNE.bloomThr-0.12*nf;}
   if(gtao)gtao.blendIntensity=TUNE.aoIntensity;
   var rainT=W.rain?(W.id==='drizzle'?0.45:1.0):0; rainLens+=(rainT-rainLens)*Math.min(1,Math.max(0,now-rainLensT)*0.8); rainLensT=now;
-  if(grade){var u=grade.uniforms; u.uRain.value=rainLens; u.uTime.value=now%1000; u.uNight.value=nf; u.uGrain.value=TUNE.grain*(1+0.8*nf); u.uVig.value=TUNE.vig+0.12*nf; u.uCA.value=TUNE.ca; u.uSat.value=TUNE.sat-0.05*nf-(W.rain?0.06*wet:0); u.uCon.value=TUNE.con*(1-0.5*nf); u.uLift.value=0.014*nf;}
+  if(grade){var u=grade.uniforms; u.uRain.value=rainLens; u.uTime.value=now%1000; u.uNight.value=nf; u.uGrain.value=0; /* OWNER FIX 12-09: film grain off: it re-randomised ~50% of pixels every frame (81% at night) and was the 'static' the owner saw */ u.uVig.value=TUNE.vig+0.12*nf; u.uCA.value=TUNE.ca; u.uSat.value=TUNE.sat-0.05*nf-(W.rain?0.06*wet:0); u.uCon.value=TUNE.con*(1-0.5*nf); u.uLift.value=0.014*nf;}
 }
 function disableChain(){R.chain=false; try{if(csm){csm.remove(); csm.dispose(); csm=null; R.csm=null; sun.visible=true; sun.castShadow=renderer.shadowMap.enabled; renderer.shadowMap.autoUpdate=false; renderer.shadowMap.needsUpdate=true;}}catch(e){}}
 var _render=renderer.render.bind(renderer), inChain=false, lastRenderNow=0;
@@ -9369,11 +9551,11 @@ renderer.render=function(s,c){
     try{preFrame(dt,now);}catch(e){fail('preFrame',e);}
     if(R.chain){
       inChain=true;
-      try{var t0=performance.now(); camera.updateMatrixWorld(); csmTick(); shadowPolicy(now); frameUniforms(now); composer.render(); var fm=performance.now()-t0; R.lastFrameMs=+fm.toFixed(1); R.avgFrameMs=R.avgFrameMs?+(R.avgFrameMs*0.9+fm*0.1).toFixed(1):+fm.toFixed(1);}
+      try{var t0=performance.now(); camera.updateMatrixWorld(); perfPre(); csmTick(); shadowPolicy(now); frameUniforms(now); try{composer.render();}finally{perfPost();} var fm=performance.now()-t0; R.lastFrameMs=+fm.toFixed(1); R.avgFrameMs=R.avgFrameMs?+(R.avgFrameMs*0.9+fm*0.1).toFixed(1):+fm.toFixed(1);}
       catch(e){fail('chain',e); disableChain(); try{_render(s,c);}catch(e2){}}
       inChain=false; tickFrame(); return;
     }
-    var t1=performance.now(); _render(s,c); var fm2=performance.now()-t1; R.lastFrameMs=+fm2.toFixed(1); R.avgFrameMs=R.avgFrameMs?+(R.avgFrameMs*0.9+fm2*0.1).toFixed(1):+fm2.toFixed(1); tickFrame(); return;
+    var t1=performance.now(); camera.updateMatrixWorld(); perfPre(); shadowPolicy(now); try{_render(s,c);}finally{perfPost();} var fm2=performance.now()-t1; R.lastFrameMs=+fm2.toFixed(1); R.avgFrameMs=R.avgFrameMs?+(R.avgFrameMs*0.9+fm2*0.1).toFixed(1):+fm2.toFixed(1); tickFrame(); return;
   }
   _render(s,c);
 };
@@ -9898,7 +10080,7 @@ console.log('TORLINA WORLD DETAIL: '+JSON.stringify({materials:WD.materials,deca
   var CFG=window.__HERO_CFG={file:'josiah',mix:true,standTarget:1.78,strideSpeed:1.42,faceFlip:false,scale:1.78/1.827,fade:0.22,measured:false,
     sit:{hipsAbove:0.56,headAbove:1.30,hipsX:0,hipsZ:0,toeAbove:0,floorDrop:1.3,roofGap:0.07,backZ:0.06,recline:0.0,headMargin:0.04},
     run:{strideK:0.8,armK:0.7,lean:0.14,armBend:0.75},
-    wheel:{ua:0.0,fa:0.0}, turnLeanK:0.035,
+    wheel:{ua:0.0,fa:0.0}, turnLeanK:0.012,
     look:{yawMax:0.75,pitchMax:0.35,rate:4.5}};
   if(!Array.isArray(window.__ESSENTIAL_LABELS))window.__ESSENTIAL_LABELS=[];
   ['Josiah body','NPC clip idle','NPC clip walk','NPC clip sit3','NPC clip talk','NPC clip drive'].forEach(function(l){if(window.__ESSENTIAL_LABELS.indexOf(l)<0)window.__ESSENTIAL_LABELS.push(l);});
@@ -10200,7 +10382,7 @@ console.log('TORLINA WORLD DETAIL: '+JSON.stringify({materials:WD.materials,deca
     var yawNow=player.rotation.y; if(HERO.prevYaw===undefined)HERO.prevYaw=yawNow;
     var yawRate=dt>0?wrapPi(yawNow-HERO.prevYaw)/dt:0; HERO.prevYaw=yawNow;
     HERO.turn=(HERO.turn||0)+(clamp(yawRate,-6,6)-(HERO.turn||0))*Math.min(1,dt*6);
-    if(!inCar&&gb>0.02){ var lean=clamp(-HERO.turn*spd*CFG.turnLeanK,-0.2,0.2)*gb;
+    if(!inCar&&gb>0.02){ var lean=clamp(-HERO.turn*spd*CFG.turnLeanK,-0.06,0.06)*gb;
       if(Math.abs(lean)>1e-3){ _fwd.set(Math.sin(yawNow),0,Math.cos(yawNow)); addWorldRot(b['DEF-spine.001'],_fwd,lean*0.6); addWorldRot(b['DEF-spine.003'],_fwd,lean*0.4); } }
     /* seated: legs tucked to the car's floor pan, hands up toward the wheel, recline when the roof is low */
     if(s>0.01){ var sp=HERO.sitPos||computeSitFit(curCar||HERO.lastCar);
@@ -10409,7 +10591,7 @@ function chaseCamApply(){
   GP_CAM.px+=(camX-GP_CAM.px)*k; GP_CAM.py+=(camY-GP_CAM.py)*Math.min(1,dt*4.2); GP_CAM.pz+=(camZ-GP_CAM.pz)*k;
   GP_CAM.lx+=(lookX-GP_CAM.lx)*kl; GP_CAM.ly+=(lookY-GP_CAM.ly)*kl; GP_CAM.lz+=(lookZ-GP_CAM.lz)*kl;
   camera.position.set(GP_CAM.px,GP_CAM.py,GP_CAM.pz);
-  if(shake>0){camera.position.x+=(wrnd()-0.5)*shake; camera.position.y+=(wrnd()-0.5)*shake*0.7; camera.position.z+=(wrnd()-0.5)*shake;}
+  if(shake>0){camera.position.x+=perfShake(0)*shake; camera.position.y+=perfShake(1)*shake*0.7; camera.position.z+=perfShake(2)*shake;}
   try{camCollide(camera.position,0.5);}catch(e){}
   camera.up.set(0,1,0);
   camera.lookAt(GP_CAM.lx,GP_CAM.ly,GP_CAM.lz);
@@ -10505,7 +10687,7 @@ if(/[?&](autostart|probe)/.test(location.search)){setTimeout(function(){startGam
       the graph hidden, so every registry/census the validators and audio read is untouched.
    7. Density budget: window.__PERF.budget + window.__PERF.register(obj, kind) for the other departments. */
 (function PERF_DEPT(){
-  var CFG={smallR:1.2,mediumR:3.5,smallDist:110,mediumDist:200,hyst:6,shadowSmall:80,shadowMedium:100,shadowLarge:150,shadowHyst:6,
+  var CFG={smallR:1.2,mediumR:3.5,smallDist:PERF_T.smallDist,mediumDist:PERF_T.mediumDist,hyst:6,shadowSmall:PERF_T.shSmall,shadowMedium:PERF_T.shMed,shadowLarge:PERF_T.shLarge,shadowHyst:6, /* PERF12-09:perfcfg */
     passInterval:0.25,slices:4,teleport:20,cellInst:40,cellGrass:48,cellMin:150,instCell:80,instMin:3,instMaxR:14,instTransparentR:3,mergeCell:64,mergeMin:3,mergeMaxR:7,decalMaxH:0.3,
     npcTiers:[35,80,160],cineScale:1.6,rescanSec:8,speedScale:12,lateFallbackSec:30};
   var S={frameMs:0,frames:0,renderMs:0,renders:0,lastCalls:0,lastTris:0,culledDist:0,chunksCulled:0,shadowOff:0,npcTiers:[0,0,0,0],
@@ -10840,10 +11022,133 @@ if(/[?&](autostart|probe)/.test(location.search)){setTimeout(function(){startGam
 /* INT46 BRIDGE: the interior lives in assets/int46/int46.js (loaded before this 30 ms body runs); it gets the closure scope through this context. */
 window.__INT46_CTX={ev:function(s){return eval(s);},THREE:THREE,SHELL46:SHELL46,world:world,scene:scene,colliders:colliders,addCollider:addCollider,addColliderR:addColliderR,INT_LIGHTS:INT_LIGHTS,LOCKED_DOORS:LOCKED_DOORS,DOORS:DOORS,WIC_POS:WIC_POS,box:box,P:P,player:player,camera:camera,
  inside:function(){return inside;},enter46:function(){if(inside!=='46')enterInterior(DOORS[0]); return inside;},teleport:function(x,y,z){P.x=x;P.y=y;P.z=z;P.vx=0;P.vz=0;player.position.set(x,y,z);},setCam:function(mode,yaw,pitch){if(mode!==undefined)camMode=mode;if(yaw!==undefined)camYaw=yaw;if(pitch!==undefined)camPitch=pitch;},setTime:function(i){timeIdx=i;clockMin=TIME_MIN[i];applyEnv();},pause:function(v){paused=!!v;}};
-try{if(window.__INT46&&typeof window.__INT46.build==='function')window.__INT46.build(window.__INT46_CTX);}catch(e){console.error('TORLINA INT46: build failed',e);}
+/* PERF12-09:defer46 46's interior (62 textures + 78 models, ~17.8 MB) is hidden until you walk in: it now builds when the load gate
+   opens (start of finishLoad, before the zoom's first frame) or on the first enterInterior, so its downloads no longer compete with
+   the essentials while the player waits. */
+var PERF_46_BUILT=false;
+function perfBuild46(){ if(PERF_46_BUILT)return; PERF_46_BUILT=true; try{if(window.__INT46&&typeof window.__INT46.build==='function')window.__INT46.build(window.__INT46_CTX);}catch(e){console.error('TORLINA INT46: build failed',e);} }
+window.__PERF_BUILD46=perfBuild46;
+/* leaving 46 frees the GPU copies of the interior-only textures (128 uncompressed 1K maps; with the exterior's ~500 they pushed the
+   graphics memory past the limit: WebGL context lost inside 46 in the audit build). They re-upload on the next visit, behind the door fade. */
+function perfFree46(){ try{ if(inside==='46'||!SHELL46||!SHELL46.g)return; var G=SHELL46.g, inT=new Set(), outT=new Set();
+  function texOf(m,set){ for(var k in m){ var t=m[k]; if(t&&t.isTexture)set.add(t); } }
+  G.traverse(function(o){ if(!o.material)return; (Array.isArray(o.material)?o.material:[o.material]).forEach(function(m){ if(m)texOf(m,inT); }); });
+  scene.traverse(function(o){ if(!o.material)return; for(var p=o;p;p=p.parent){ if(p===G)return; } (Array.isArray(o.material)?o.material:[o.material]).forEach(function(m){ if(m)texOf(m,outT); }); });
+  var n=0; inT.forEach(function(t){ if(outT.has(t))return; var pr=renderer.properties.get(t); if(pr&&pr.__webglTexture){ t.dispose(); n++; } });
+  window.__PERF_FREED46=(window.__PERF_FREED46||0)+n; if(n)console.info('GTJ PERF: left 46 - freed '+n+' interior-only textures from graphics memory');
+}catch(e){} }
+/* 46's interior has 128 uncompressed 1K maps (~680 MB of graphics memory). On the medium/low tiers its normal / roughness / metalness /
+   AO maps are drawn down to shrink46 px right before the first upload (on entering 46); colour maps keep 1K. ~-480 MB, smaller hitch. */
+var PERF_SHRINK_SLOTS=['normalMap','roughnessMap','metalnessMap','aoMap','displacementMap','bumpMap','clearcoatNormalMap','clearcoatRoughnessMap','specularIntensityMap','sheenRoughnessMap'];
+function perfShrink46(){ var S=PERF_T.shrink46|0; if(!S)return; try{ var G=SHELL46&&SHELL46.g; if(!G)return; var done=0, seen=new Set();
+  G.traverse(function(o){ if(!o.material)return; (Array.isArray(o.material)?o.material:[o.material]).forEach(function(m){ if(!m)return; PERF_SHRINK_SLOTS.forEach(function(k){
+    var t=m[k]; if(!t||!t.isTexture||seen.has(t)||t.__perfShrunk||t.isDataTexture||t.isCompressedTexture)return; seen.add(t); var im=t.image, w=im&&(im.width||0), h=im&&(im.height||0); if(!(w>S||h>S))return;
+    var pr=renderer.properties.get(t); if(pr&&pr.__webglTexture)return;
+    var sc=S/Math.max(w,h), cv=document.createElement('canvas'); cv.width=Math.max(1,Math.round(w*sc)); cv.height=Math.max(1,Math.round(h*sc)); cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height); t.image=cv; t.__perfShrunk=1; t.needsUpdate=true; done++; }); }); });
+  window.__PERF_SHRUNK46=(window.__PERF_SHRUNK46||0)+done; if(done)console.info('GTJ PERF: 46 interior - '+done+' normal/roughness/AO maps uploaded at '+S+' px');
+}catch(e){} }
+/* Pause > Display > Graphics quality (Auto / Low / Medium / High): stored in localStorage 'gtj-quality', applied on the next load */
+(function(){ try{ var td=document.getElementById('tab-display'); if(!td||document.getElementById('perfQRow'))return;
+  var d=document.createElement('div'); d.id='perfQRow'; d.innerHTML='<h4 style="margin:12px 0 4px">Graphics quality</h4><div class="chipRow" id="perfQChips"></div><p id="perfQNote" style="color:#8a8a8a;font-size:11.5px;line-height:1.5;margin:6px 0 0"></p>'; td.appendChild(d);
+  var cur='auto'; try{cur=localStorage.getItem('gtj-quality')||'auto';}catch(e){}
+  var chips=d.querySelector('#perfQChips'), note=d.querySelector('#perfQNote');
+  note.textContent='Running: '+PERF_TIER.toUpperCase()+(RENDER_Q==='auto'?' (picked for '+(PERF_GPU||'this graphics chip')+')':'')+'. A change applies the next time the game loads.';
+  [['auto','Auto'],['low','Low'],['medium','Medium'],['high','High']].forEach(function(q){ var b=document.createElement('button'); b.textContent=q[1]; if(q[0]===cur)b.classList.add('active');
+    b.onclick=function(){ try{ if(q[0]==='auto')localStorage.removeItem('gtj-quality'); else localStorage.setItem('gtj-quality',q[0]); }catch(e){} chips.querySelectorAll('button').forEach(function(x){x.classList.toggle('active',x===b);}); note.textContent='Saved: '+q[1]+' applies the next time the game loads (running now: '+PERF_TIER.toUpperCase()+').'; };
+    chips.appendChild(b); });
+}catch(e){} })();
+/* FPS OVERLAY (owner testing, 12-09): press F3 (or Shift+F) or open the link with ?fps=1. Shows real frames per second,
+   1% low, frame time, draw calls, triangles, render scale, low-memory mode and the graphics chip, so the owner can report
+   exact numbers from his own device. Off by default; costs nothing while hidden. */
+(function(){ try{
+  var on=/[?&]fps=1/.test(location.search), box=null, frames=[], last=performance.now(), shown=0;
+  function mk(){ box=document.createElement('div'); box.id='fpsBox';
+    box.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:100000;background:rgba(0,0,0,.72);color:#9f9;font:600 12px/1.35 ui-monospace,Menlo,Consolas,monospace;padding:6px 10px;border-radius:6px;pointer-events:none;white-space:pre;text-align:left';
+    document.body.appendChild(box); }
+  var gpu=''; try{ var g=renderer.getContext(), d=g.getExtension('WEBGL_debug_renderer_info'); gpu=d?String(g.getParameter(d.UNMASKED_RENDERER_WEBGL)):''; }catch(_){}
+  gpu=gpu.replace(/^ANGLE \(|\)$/g,'').slice(0,58);
+  function tick(now){ requestAnimationFrame(tick); var dt=now-last; last=now; if(!on)return; frames.push(dt); if(frames.length>240)frames.shift();
+    if(now-shown<250)return; shown=now; if(!box)mk(); box.style.display='block';
+    var n=frames.length, sum=0; for(var i=0;i<n;i++)sum+=frames[i]; var avg=sum/n, fps=1000/avg;
+    var s=frames.slice().sort(function(a,b){return b-a;}), k=Math.max(1,Math.floor(n*0.01)), w=0; for(var j=0;j<k;j++)w+=s[j]; var low=1000/(w/k);
+    var info=renderer.info.render, col=fps>=30?'#9f9':(fps>=20?'#ff6':'#f77'); box.style.color=col;
+    box.textContent='FPS '+fps.toFixed(0)+'   1% low '+low.toFixed(0)+'   '+avg.toFixed(1)+' ms\n'+
+      'draws '+info.calls+'   tris '+(info.triangles/1000).toFixed(0)+'k   scale '+renderer.getPixelRatio().toFixed(2)+'   '+PERF_TIER/* PERF12-09:fpsbox */+(window.__LOWMEM?'   low-mem':'')+'\n'+
+      (inside?('inside '+inside):(curCar?'driving':'on foot'))+'   '+(typeof fmtClock==='function'?fmtClock(clockMin):'')+'\n'+gpu; }
+  requestAnimationFrame(tick);
+  window.addEventListener('keydown',function(e){ if(e.code==='F3'||(e.shiftKey&&e.code==='KeyF')){ on=!on; if(!on&&box)box.style.display='none'; frames=[]; e.preventDefault(); } },true);
+}catch(e){} })();
 applyEnv(); frame();
 },30);
 </script>
-<script src="assets/int46/int46.js"></script>
+<script src="assets/int46/int46.js?v=4c93659c55"></script>
+
+<style id="tc2css">
+html,body{touch-action:none!important;overscroll-behavior:none}
+#touch{bottom:0!important;top:auto!important;padding:0 max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))!important;align-items:flex-end!important;visibility:hidden}
+body.tc-live #touch{visibility:visible}
+#touchBtns{grid-template-columns:repeat(4,58px)!important;gap:10px!important}
+#touchBtns button,#tcCarBtns button,#tc2bar button{-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none}
+#touchBtns button{width:58px!important;height:58px!important;font-size:10px!important;letter-spacing:.02em}
+#touchBtns button.tc-on{background:rgba(255,196,0,.85)!important;color:#111!important}
+#tcCarBtns{display:none;grid-template-columns:repeat(4,58px);gap:10px;pointer-events:auto;margin-top:10px}
+body.tc-incar #tcCarBtns{display:grid}
+#tcCarBtns button{width:58px;height:58px;border-radius:50%;background:rgba(10,12,14,.8);color:#fff;border:1px solid rgba(255,255,255,.3);font-size:10px;font-weight:700;letter-spacing:.02em}
+body.tc-incar .tc-footonly{display:none!important}
+#stick{touch-action:none;-webkit-tap-highlight-color:transparent}
+#tc2bar{position:fixed;top:calc(10px + env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:26;display:none;gap:8px}
+body.tc-live #tc2bar{display:flex}
+#tc2bar button{width:46px;height:46px;border-radius:50%;background:rgba(10,12,14,.72);color:#fff;border:1px solid rgba(255,255,255,.3);font-size:9px;font-weight:700;letter-spacing:.02em}
+#tc2hint{position:fixed;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:26;background:rgba(10,12,14,.82);color:#fff;font:600 12px/1.2 system-ui,sans-serif;padding:7px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.25);display:none;pointer-events:none}
+@media(pointer:coarse) and (orientation:portrait){body.tc-live #tc2hint{display:block}}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:520px){#touchBtns{grid-template-columns:repeat(4,52px)!important;gap:8px!important}#touchBtns button{width:52px!important;height:52px!important;font-size:9px!important}#tcCarBtns{grid-template-columns:repeat(4,52px);gap:8px;margin-top:8px}#tcCarBtns button{width:52px;height:52px;font-size:9px}}
+</style>
+<script id="tc2js">
+(function(){
+'use strict';
+function $(i){return document.getElementById(i);}
+function key(code,k,down){window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code:code,key:k||'',bubbles:true,cancelable:true}));}
+function hold(el,code,k){var on=false;
+ function dn(e){e.preventDefault();if(on)return;on=true;el.classList.add('tc-on');key(code,k,true);}
+ function up(){if(!on)return;on=false;el.classList.remove('tc-on');key(code,k,false);}
+ el.addEventListener('pointerdown',dn);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);el.addEventListener('pointerleave',up);el.addEventListener('contextmenu',function(e){e.preventDefault();});}
+function tap(el,code,k){el.addEventListener('pointerdown',function(e){e.preventDefault();key(code,k,true);setTimeout(function(){key(code,k,false);},70);});el.addEventListener('contextmenu',function(e){e.preventDefault();});}
+function mk(id,label,cls){var b=document.createElement('button');b.id=id;b.textContent=label;if(cls)b.className=cls;return b;}
+var btns=$('touchBtns');
+if(btns&&!$('tcEng')){
+ var bTalk=mk('tcTalk','TALK','tc-footonly'),bRun=mk('tcRun','RUN','tc-footonly'),bPhone=mk('tcPhone','PHONE','tc-footonly');
+ btns.appendChild(bTalk);btns.appendChild(bRun);btns.appendChild(bPhone);
+ tap(bTalk,'KeyE','e');hold(bRun,'ShiftLeft','Shift');tap(bPhone,'ArrowUp','ArrowUp');
+ var touch=$('touch');
+ var carWrap=document.createElement('div');carWrap.id='tcCarBtns';
+ var defs=[['tcEng','ENGINE','KeyJ','j'],['tcLights','LIGHTS','KeyH','h'],['tcWin','WINDOW','KeyR','r'],['tcLock','LOCK','KeyO','o'],['tcHood','HOOD','KeyU','u'],['tcIndL','\u25c0 IND','KeyK','k'],['tcIndR','IND \u25b6','KeyL','l'],['tcRadio','RADIO','Period','.']];
+ for(var i=0;i<defs.length;i++){var b=mk(defs[i][0],defs[i][1]);carWrap.appendChild(b);tap(b,defs[i][2],defs[i][3]);}
+ var rightCol=document.createElement('div');rightCol.id='tcRightCol';
+ btns.parentNode.insertBefore(rightCol,btns);rightCol.appendChild(btns);rightCol.appendChild(carWrap);
+ var bar=document.createElement('div');bar.id='tc2bar';
+ var bPause=mk('tcPause','PAUSE'),bTime=mk('tcTime','TIME'),bWx=mk('tcWx','WX');
+ bar.appendChild(bPause);bar.appendChild(bTime);bar.appendChild(bWx);document.body.appendChild(bar);
+ tap(bPause,'Escape','Escape');tap(bTime,'KeyT','t');tap(bWx,'KeyY','y');
+}
+window.addEventListener('pointerdown',function(e){
+ if(e.target&&e.target.closest&&e.target.closest('#touch,#tc2bar')){
+  setTimeout(function(){try{dragging=false;}catch(_){}},0);
+ }
+},true);
+var hint=document.createElement('div');hint.id='tc2hint';hint.textContent='Rotate to landscape for the full layout';document.body.appendChild(hint);
+setInterval(function(){
+ try{var st=window.__TORLINA__&&__TORLINA__.state&&__TORLINA__.state();
+  if(st&&st.started){document.body.classList.add('tc-live');}
+  document.body.classList.toggle('tc-incar',!!(st&&st.inCar));
+ }catch(_){}
+},400);
+var fsTried=false;
+window.addEventListener('pointerdown',function(e){
+ if(fsTried||!e.target||!e.target.closest||!e.target.closest('#touch'))return;fsTried=true;
+ try{var de=document.documentElement;if(de.requestFullscreen&&!document.fullscreenElement){var p=de.requestFullscreen();if(p&&p.catch)p.catch(function(){});}}catch(_){}
+ try{if(screen.orientation&&screen.orientation.lock){var q=screen.orientation.lock('landscape');if(q&&q.catch)q.catch(function(){});}}catch(_){}
+},true);
+})();
+</script>
 </body>
 </html>

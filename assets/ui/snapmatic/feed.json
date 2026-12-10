@@ -5,10 +5,48 @@
   "file": "assets/ui/snapmatic/jonie/01.webp",
   "w": 810,
   "h": 1080,
-  "caption": "art day. they said don't touch it 🎨",
+  "caption": "Art day w the gang. They really said don't touch anything 😭 #weoutsideeee",
   "tags": [],
-  "likes": 0,
-  "unlockAt": "after:FRESH FIT"
+  "likes": 112,
+  "unlockAt": "after:FRESH FIT",
+  "account": "jonie",
+  "kinds": [
+   "art",
+   "group",
+   "trip"
+  ],
+  "location": "City art museum",
+  "comments": [
+   {
+    "by": "kam",
+    "t": "The hell😭 u was not supposed to touch the Rothko"
+   },
+   {
+    "by": "matthew",
+    "t": "That's not even a Rothko bro, that's the color field room. The Rothko is on the other wall. People walk past it every day thinking it's the same thing."
+   },
+   {
+    "by": "jonie",
+    "t": "Bro it's art day not a lecture 😐",
+    "replyTo": 1
+   },
+   {
+    "by": "vu",
+    "t": "Hard 🔥 we gotta link, text me"
+   },
+   {
+    "by": "abdul",
+    "t": "😭😭😭"
+   },
+   {
+    "by": "lucian",
+    "t": "Curator"
+   },
+   {
+    "by": "chayse",
+    "t": "grab ass gang reunion"
+   }
+  ]
  },
  {
   "id": "kendall-01",
@@ -16,10 +54,46 @@
   "file": "assets/ui/snapmatic/kendall/01.webp",
   "w": 955,
   "h": 1080,
-  "caption": "golden hour > everything 🌅",
+  "caption": "",
   "tags": [],
-  "likes": 0,
-  "unlockAt": "after:THE LINEUP"
+  "likes": 318,
+  "unlockAt": "after:THE LINEUP",
+  "account": "kendall",
+  "kinds": [
+   "selfie",
+   "scenery"
+  ],
+  "location": "Myrtle Beach",
+  "comments": [
+   {
+    "by": "kam",
+    "t": "Okayyy 🔥🔥"
+   },
+   {
+    "by": "jonie",
+    "t": "Where was this?"
+   },
+   {
+    "by": "chayse",
+    "t": "Golden hour carried"
+   },
+   {
+    "by": "vu",
+    "t": "Need u on the next flyer, text me"
+   },
+   {
+    "by": "daouda",
+    "t": "🖤"
+   },
+   {
+    "by": "lucian",
+    "t": "Main character"
+   },
+   {
+    "by": "abdul",
+    "t": "😭😭"
+   }
+  ]
  },
  {
   "id": "matthew-01",
@@ -27,10 +101,34 @@
   "file": "assets/ui/snapmatic/matthew/01.webp",
   "w": 810,
   "h": 1080,
-  "caption": "dorm life. don't ask about the cables 🎮",
+  "caption": "",
   "tags": [],
-  "likes": 0,
-  "unlockAt": "day:2"
+  "likes": 11,
+  "unlockAt": "day:2",
+  "account": "matthew",
+  "kinds": [
+   "art",
+   "selfie"
+  ],
+  "comments": [
+   {
+    "by": "kendall",
+    "t": "bro why u post this"
+   },
+   {
+    "by": "kam",
+    "t": "Lowkey hard lowkey corny 😂"
+   },
+   {
+    "by": "matthew",
+    "t": "It's composition. The cables are part of it",
+    "replyTo": 0
+   },
+   {
+    "by": "abdul",
+    "t": "Method 😭✌️"
+   }
+  ]
  },
  {
   "id": "vu-01",
@@ -38,10 +136,43 @@
   "file": "assets/ui/snapmatic/vu/01.webp",
   "w": 684,
   "h": 1080,
-  "caption": "red on red for the occasion 🔴",
+  "caption": "For the occasion 🇻🇳 Chair open Sat/Sun at VSU, DM to book ✂️",
   "tags": [],
-  "likes": 0,
-  "unlockAt": "day:2"
+  "likes": 164,
+  "unlockAt": "day:2",
+  "account": "vu",
+  "kinds": [
+   "fit",
+   "booking"
+  ],
+  "comments": [
+   {
+    "by": "kam",
+    "t": "Red on red?? ts tufff 🤣"
+   },
+   {
+    "by": "kendall",
+    "t": "🩷"
+   },
+   {
+    "by": "philippe",
+    "t": "Clean 🙏🏾"
+   },
+   {
+    "by": "jonie",
+    "t": "Bet. Saturday what time?"
+   },
+   {
+    "by": "daouda",
+    "t": "Frrr 🖤"
+   },
+   {
+    "by": "vu",
+    "t": "Text me, I got 2 and 4 open",
+    "replyTo": 3
+   }
+  ],
+  "focus": "50% 12%"
  },
  {
   "id": "lucian-01",
@@ -49,12 +180,51 @@
   "file": "assets/ui/snapmatic/lucian/01.webp",
   "w": 1080,
   "h": 1080,
-  "caption": "me and bro on the bleachers like always 🚬",
+  "caption": ".",
   "tags": [
    "Josiah"
   ],
-  "likes": 0,
-  "unlockAt": "start"
+  "likes": 97,
+  "unlockAt": "start",
+  "account": "lucian",
+  "kinds": [
+   "group",
+   "scenery"
+  ],
+  "location": "Daouda's backyard",
+  "comments": [
+   {
+    "by": "daouda",
+    "t": "My bench 😂"
+   },
+   {
+    "by": "kam",
+    "t": "Y'all live on that bench 😭"
+   },
+   {
+    "by": "kendall",
+    "t": "",
+    "gif": "eye-roll"
+   },
+   {
+    "by": "chayse",
+    "t": "50mm doing the work"
+   },
+   {
+    "by": "matthew",
+    "t": "That's a 35 not a 50, look at how the edges stretch. A 50 wouldn't fit the whole bench from that close.",
+    "replyTo": 3
+   },
+   {
+    "by": "chayse",
+    "t": "Fr",
+    "replyTo": 4
+   },
+   {
+    "by": "abdul",
+    "t": "Method 😭✌️"
+   }
+  ]
  },
  {
   "id": "kam-01",
@@ -62,10 +232,52 @@
   "file": "assets/ui/snapmatic/kam/01.webp",
   "w": 1080,
   "h": 1056,
-  "caption": "read the sign? me neither 💨",
+  "caption": "ion read signs 💨",
   "tags": [],
-  "likes": 0,
-  "unlockAt": "start"
+  "likes": 29,
+  "unlockAt": "start",
+  "account": "kam.spam",
+  "kinds": [
+   "unhinged",
+   "fit"
+  ],
+  "comments": [
+   {
+    "by": "kam",
+    "t": "Aye rate the post"
+   },
+   {
+    "by": "jonie",
+    "t": "Bro read the sign 😐"
+   },
+   {
+    "by": "philippe",
+    "t": "Tf is he doing 😂"
+   },
+   {
+    "by": "kam",
+    "t": "The hell😭 it's a vibe",
+    "replyTo": 2
+   },
+   {
+    "by": "philippe",
+    "t": "U right 😂 totally right",
+    "replyTo": 3
+   },
+   {
+    "by": "daouda",
+    "t": "😂😂"
+   },
+   {
+    "by": "abdul",
+    "t": "Not the diesel sign"
+   },
+   {
+    "by": "lucian",
+    "t": "Kam diesel fyp"
+   }
+  ],
+  "accountNote": "Posted on Kam's spam (his main stays at zero posts)."
  },
  {
   "id": "chayse-01",
@@ -73,9 +285,232 @@
   "file": "assets/ui/snapmatic/chayse/01.webp",
   "w": 1080,
   "h": 909,
-  "caption": "we did it. congrats to me 🎓",
+  "caption": "Set test before the client. Key left, bounce fill. Grad bookings open.",
   "tags": [],
-  "likes": 0,
-  "unlockAt": "after:THE LINEUP"
+  "likes": 48,
+  "unlockAt": "after:THE LINEUP",
+  "account": "framebychay",
+  "kinds": [
+   "booking",
+   "milestone"
+  ],
+  "accountNote": "Moved off his personal grid (empty by design) to the work brand page.",
+  "comments": [
+   {
+    "by": "jonie",
+    "t": "How much for grads?"
+   },
+   {
+    "by": "chayse",
+    "t": "DM the page",
+    "replyTo": 0
+   },
+   {
+    "by": "vu",
+    "t": "Collab? my clients need flicks after the cut, text me"
+   },
+   {
+    "by": "kendall",
+    "t": "why is u in your own portfolio"
+   },
+   {
+    "by": "matthew",
+    "t": "Lighting is fine but the gold on the right is blown out, you lose all the detail in the sparkles. Expose for the highlights and lift the shadows after."
+   },
+   {
+    "by": "abdul",
+    "t": "😭😭😭"
+   }
+  ]
+ },
+ {
+  "id": "philippe-01",
+  "poster": "Philippe",
+  "file": "assets/ui/snapmatic/philippe/01.webp",
+  "w": 623,
+  "h": 1350,
+  "caption": "Rest day.",
+  "tags": [],
+  "likes": 138,
+  "unlockAt": "start",
+  "account": "philippe",
+  "kinds": [
+   "selfie",
+   "fit"
+  ],
+  "comments": [
+   {
+    "by": "kam",
+    "t": "Ian know poses w the phone 😭 ts tufff tho"
+   },
+   {
+    "by": "jonie",
+    "t": "Rest from what 😐"
+   },
+   {
+    "by": "philippe",
+    "t": "Two-a-days bro 😂",
+    "replyTo": 1
+   },
+   {
+    "by": "daouda",
+    "t": "Frrr"
+   },
+   {
+    "by": "lucian",
+    "t": "Calm"
+   },
+   {
+    "by": "abdul",
+    "t": "alright bro 😭"
+   }
+  ],
+  "focus": "50% 42%"
+ },
+ {
+  "id": "daouda-01",
+  "poster": "Daouda",
+  "file": "assets/ui/snapmatic/daouda/01.webp",
+  "w": 1012,
+  "h": 1350,
+  "caption": "🇸🇳",
+  "tags": [],
+  "likes": 287,
+  "unlockAt": "start",
+  "account": "daouda",
+  "kinds": [
+   "fit",
+   "scenery",
+   "trip"
+  ],
+  "location": "Ocean City boardwalk",
+  "comments": [
+   {
+    "by": "kam",
+    "t": "Fit crazy 😭🔥"
+   },
+   {
+    "by": "kendall",
+    "t": "who took this"
+   },
+   {
+    "by": "philippe",
+    "t": "🇨🇩 > 🇸🇳 but ok 😂"
+   },
+   {
+    "by": "daouda",
+    "t": "😂",
+    "replyTo": 2
+   },
+   {
+    "by": "vu",
+    "t": "Pull up to VSU this weekend, text me"
+   },
+   {
+    "by": "lucian",
+    "t": "Senegal fyp"
+   },
+   {
+    "by": "abdul",
+    "t": "😭✌️"
+   }
+  ]
+ },
+ {
+  "id": "abdul-01",
+  "poster": "Abdul",
+  "file": "assets/ui/snapmatic/abdul/01.webp",
+  "w": 1012,
+  "h": 1350,
+  "caption": "$",
+  "tags": [],
+  "likes": 241,
+  "unlockAt": "start",
+  "account": "abdul",
+  "kinds": [
+   "car",
+   "flex"
+  ],
+  "comments": [
+   {
+    "by": "kam",
+    "t": "Ts tufff 🤣🤣 smile too wide"
+   },
+   {
+    "by": "kendall",
+    "t": "oh we posting now?"
+   },
+   {
+    "by": "jonie",
+    "t": "He really posted 😭 mark the date"
+   },
+   {
+    "by": "josiah",
+    "t": "Whose car"
+   },
+   {
+    "by": "abdul",
+    "t": "alright bro 😭",
+    "replyTo": 3
+   },
+   {
+    "by": "philippe",
+    "t": "Tf is he saying 😂 it's just a dollar sign"
+   },
+   {
+    "by": "daouda",
+    "t": "Frrr"
+   },
+   {
+    "by": "lucian",
+    "t": "Goat"
+   }
+  ]
+ },
+ {
+  "id": "josiah-01",
+  "poster": "Josiah",
+  "file": "assets/ui/snapmatic/josiah/01.webp",
+  "w": 1027,
+  "h": 1350,
+  "caption": "Done.",
+  "tags": [],
+  "likes": 149,
+  "unlockAt": "start",
+  "account": "josiah",
+  "kinds": [
+   "milestone",
+   "car"
+  ],
+  "comments": [
+   {
+    "by": "kam",
+    "t": "took u long enough 😂 FOS on top fr 🎓🔥"
+   },
+   {
+    "by": "jonie",
+    "t": "Proud of you fr. Cookout when?"
+   },
+   {
+    "by": "kendall",
+    "t": "SO late"
+   },
+   {
+    "by": "philippe",
+    "t": "God did 🙏🏾"
+   },
+   {
+    "by": "daouda",
+    "t": "Frrr 🖤"
+   },
+   {
+    "by": "lucian",
+    "t": "Certified"
+   },
+   {
+    "by": "abdul",
+    "t": "Method 😭✌️"
+   }
+  ]
  }
 ]
