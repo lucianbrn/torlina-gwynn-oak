@@ -1,0 +1,2126 @@
+{
+ "version": 2,
+ "note": "Snapmatic characters for GRAND THEFT JEFE. Parody handles; follower counts are game values. Posts live in feed.json (one post per person, owner 12-09); profiles reference them by id. See qa/SNAPMATIC-DATA.md.",
+ "postKinds": [
+  "fit",
+  "selfie",
+  "group",
+  "scenery",
+  "flex",
+  "car",
+  "art",
+  "milestone",
+  "function",
+  "sports",
+  "race",
+  "fight",
+  "faith",
+  "haircut",
+  "booking",
+  "trip",
+  "unhinged",
+  "late",
+  "repost",
+  "throwback"
+ ],
+ "threadRules": {
+  "length": "2-8 comments per post. Biggest accounts (Kendall, Daouda) and one-post legends (Abdul, Josiah) draw the fullest threads.",
+  "neverFirst": [
+   "abdul",
+   "josiah"
+  ],
+  "abdul": "Never the first comment. Reacts to whatever is already funny in the thread.",
+  "josiah": "Almost never comments (shipped feed: once, \"Whose car\" under Abdul's post). Only a one-word verdict or one skeptical question under a flex/purchase/car post. Never emoji, never hype.",
+  "matthew": "Skips most posts (shipped feed: 3 of the 10 posts that are not his). When he shows up it is either a 1-word verdict (\"Rip\", \"Mid\") or the LONGEST comment in the thread, disagreeing on a neutral factual point (art, photo technique, sports, food, a \"who really did it\" bit). Never real politics or real events.",
+  "kendall": "Comments as the judge: \"SO late\", \"bro why u post this\", a GIF (comment has \"gif\" and empty \"t\"), or a lone 🩷 on the rare post she loves (shipped feed: Vu's). Usually first or second.",
+  "kam": "Most active commenter; often first; 😂 spam, hype and roast in the same line.",
+  "lucian": "Assigns a bit instead of reacting (\"<Name> fyp\", \"Goat\", \"Calm\"). Usually late in the thread.",
+  "daouda": "😂/🖤/\"Frrr\" or a one-line sports verdict; on race/fight posts writes the most informed comment once, then goes quiet.",
+  "philippe": "😂-laced pushback; the \"U right 😂 / Totally right\" surrender loop only when teasing, never on faith/serious posts.",
+  "vu": "Networking: short hype + an invite or \"text me\".",
+  "jonie": "Real comments: \"Bet\", a real question, logistics, a dry joke, 😐 when someone does too much.",
+  "chayse": "Dry one-liner about the photo itself (angle, light, crop) or \"Fr\". Often nothing.",
+  "replies": "A comment can carry \"replyTo\": index of the comment it answers (0-based within the thread). The poster replies at most once.",
+  "contactsOnly": "Ant, Bryce, Brandon, Caesar and Mom never post, comment, like or appear on Snapmatic.",
+  "brooke": "Brooke (Kendall & Brooke loading card) is NOT on Josiah's Snapmatic: never posts, comments, appears in a story or is followed.",
+  "gif": "A comment with \"gif\": \"<keyword>\" and \"t\": \"\" is a reaction GIF; render a GIF chip (e.g. \"GIF · eye roll\")."
+ },
+ "contactsOnlyNeverOnSnapmatic": [
+  "Ant",
+  "Bryce",
+  "Brandon",
+  "Caesar",
+  "Mom"
+ ],
+ "posterToProfile": {
+  "Lucian": "lucian",
+  "Kendall": "kendall",
+  "Josiah": "josiah",
+  "Abdul": "abdul",
+  "Chayse": "chayse",
+  "Jonie": "jonie",
+  "Kam": "kam",
+  "Philippe": "philippe",
+  "Vu": "vu",
+  "Daouda": "daouda",
+  "Matthew": "matthew"
+ },
+ "profiles": [
+  {
+   "id": "lucian",
+   "name": "Lucian",
+   "role": "ghost curator",
+   "accounts": [
+    {
+     "id": "lucian",
+     "kind": "main",
+     "handle": "loosh.__",
+     "display": "Loosh",
+     "bio": "va.",
+     "followers": 560,
+     "following": 412,
+     "postCount": 1,
+     "avatar": {
+      "src": "assets/ui/snapmatic/avatars/lucian.webp"
+     },
+     "posts": [
+      "lucian-01"
+     ]
+    }
+   ],
+   "postingStyle": "One grid post ever: the bench in Daouda's backyard with Josiah (lucian-01, tags Josiah). Caption near-silent: \".\"; the location tag does the talking. Lives in stories: scenery, and reposts of the group with a bit stamped on top.",
+   "storyFrequency": "constant: 3-6 a day, every in-game day",
+   "commentVoice": {
+    "rules": [
+     "Never a normal reaction: assign the person a bit.",
+     "1-3 words, capitalised first letter, no punctuation.",
+     "Template \"<Name> fyp\" uses the poster's game first name (no surnames).",
+     "Comments late in a thread, often last."
+    ],
+    "rate": 0.55,
+    "maxWords": 3
+   },
+   "comments": [
+    {
+     "t": "Goat",
+     "kinds": [
+      "fit",
+      "flex",
+      "sports",
+      "race",
+      "car"
+     ]
+    },
+    {
+     "t": "Calm",
+     "kinds": [
+      "function",
+      "flex",
+      "car",
+      "late"
+     ]
+    },
+    {
+     "t": "{poster} fyp",
+     "kinds": [
+      "fit",
+      "art",
+      "unhinged",
+      "selfie"
+     ]
+    },
+    {
+     "t": "Chayse fyp",
+     "kinds": [
+      "art",
+      "milestone",
+      "booking"
+     ]
+    },
+    {
+     "t": "Kam diesel fyp",
+     "kinds": [
+      "unhinged"
+     ]
+    },
+    {
+     "t": "Bench certified",
+     "kinds": [
+      "group",
+      "scenery"
+     ]
+    },
+    {
+     "t": "Main character",
+     "kinds": [
+      "selfie",
+      "fit"
+     ]
+    },
+    {
+     "t": "Curator",
+     "kinds": [
+      "art"
+     ]
+    },
+    {
+     "t": "Va.",
+     "kinds": [
+      "scenery",
+      "trip"
+     ]
+    },
+    {
+     "t": "Certified",
+     "kinds": [
+      "milestone",
+      "sports"
+     ]
+    },
+    {
+     "t": "Calm down",
+     "kinds": [
+      "flex"
+     ]
+    },
+    {
+     "t": "Museum piece",
+     "kinds": [
+      "art"
+     ]
+    },
+    {
+     "t": "Plug",
+     "kinds": [
+      "booking",
+      "haircut"
+     ]
+    },
+    {
+     "t": "Senegal fyp",
+     "kinds": [
+      "sports",
+      "race"
+     ]
+    },
+    {
+     "t": "Unc",
+     "kinds": [
+      "throwback",
+      "late"
+     ]
+    },
+    {
+     "t": "Day one",
+     "kinds": [
+      "group",
+      "throwback"
+     ]
+    },
+    {
+     "t": "Cinema",
+     "kinds": [
+      "scenery",
+      "function"
+     ]
+    },
+    {
+     "t": "Lore",
+     "kinds": [
+      "unhinged",
+      "throwback"
+     ]
+    }
+   ],
+   "stories": [
+    {
+     "id": "lucian-s1",
+     "src": "assets/ui/snapmatic/stories/lucian-1.webp",
+     "text": "",
+     "textPos": "bottom",
+     "agoH": 1
+    },
+    {
+     "id": "lucian-s2",
+     "src": "assets/ui/snapmatic/stories/lucian-2.webp",
+     "text": "",
+     "textPos": "bottom",
+     "agoH": 3
+    },
+    {
+     "id": "lucian-s3",
+     "src": "assets/ui/snapmatic/stories/lucian-3.webp",
+     "text": "va.",
+     "textPos": "center",
+     "agoH": 6
+    },
+    {
+     "id": "lucian-s4",
+     "src": "assets/ui/snapmatic/stories/lucian-4.webp",
+     "text": "bench",
+     "textPos": "bottom",
+     "agoH": 9
+    },
+    {
+     "id": "lucian-s5",
+     "src": null,
+     "text": "Kam diesel fyp",
+     "textPos": "top",
+     "agoH": 11,
+     "kind": "repost",
+     "of": "kam-01"
+    },
+    {
+     "id": "lucian-s6",
+     "src": null,
+     "text": "Chayse fyp",
+     "textPos": "top",
+     "agoH": 14,
+     "kind": "repost",
+     "of": "chayse-01"
+    }
+   ],
+   "grid": [
+    "lucian-01"
+   ],
+   "gridAccount": "lucian",
+   "avatarSource": "lucian-01 crop: tree and sky (no face)",
+   "replies": [
+    "{by} fyp",
+    "Calm"
+   ]
+  },
+  {
+   "id": "kendall",
+   "name": "Kendall",
+   "role": "biggest presence, the judge",
+   "accounts": [
+    {
+     "id": "kendall",
+     "kind": "main",
+     "handle": "kendxll.clt",
+     "display": "Kendall",
+     "bio": "nc 🤍 | faith first",
+     "followers": 2430,
+     "following": 688,
+     "postCount": 1,
+     "avatar": {
+      "src": "assets/ui/snapmatic/avatars/kendall.webp"
+     },
+     "posts": [
+      "kendall-01"
+     ]
+    },
+    {
+     "id": "kendall.priv",
+     "kind": "private",
+     "handle": "kendxll.priv",
+     "display": "k",
+     "bio": "(private)",
+     "followers": 48,
+     "following": 51,
+     "postCount": null,
+     "private": true,
+     "avatar": {
+      "initial": "k",
+      "bg": "#c9a0b8",
+      "fg": "#2a1622"
+     },
+     "note": "Private alt where her real personality lives. Locked: the player never sees inside.",
+     "locked": true,
+     "posts": []
+    }
+   ],
+   "postingStyle": "Biggest presence. One polished, posed grid post (golden hour at the beach, kendall-01), no caption. Stories of functions and family visiting. Her real personality lives on a private alt the player never sees inside.",
+   "storyFrequency": "daily: 1-3, more on weekends/functions",
+   "commentVoice": {
+    "rules": [
+     "Judge voice, lowercase, short.",
+     "A GIF instead of words about 1 time in 4 (text field \"gif\").",
+     "A lone 🩷 only on the rare post she loves (about 1 in 8).",
+     "Never explains herself."
+    ],
+    "rate": 0.6,
+    "maxWords": 6
+   },
+   "comments": [
+    {
+     "t": "SO late",
+     "kinds": [
+      "late",
+      "throwback"
+     ]
+    },
+    {
+     "t": "bro why u post this",
+     "kinds": [
+      "unhinged",
+      "selfie",
+      "art"
+     ]
+    },
+    {
+     "t": "",
+     "gif": "side-eye",
+     "kinds": [
+      "unhinged",
+      "flex"
+     ]
+    },
+    {
+     "t": "",
+     "gif": "slow-blink",
+     "kinds": [
+      "any"
+     ]
+    },
+    {
+     "t": "",
+     "gif": "slow-clap",
+     "kinds": [
+      "milestone"
+     ]
+    },
+    {
+     "t": "🩷",
+     "kinds": [
+      "faith",
+      "milestone",
+      "fit"
+     ]
+    },
+    {
+     "t": "the caption 😭",
+     "kinds": [
+      "any"
+     ],
+     "cap": true
+    },
+    {
+     "t": "who took this",
+     "kinds": [
+      "selfie",
+      "fit"
+     ]
+    },
+    {
+     "t": "this is not it",
+     "kinds": [
+      "fit"
+     ]
+    },
+    {
+     "t": "be serious",
+     "kinds": [
+      "flex",
+      "car"
+     ]
+    },
+    {
+     "t": "nobody asked",
+     "kinds": [
+      "flex"
+     ]
+    },
+    {
+     "t": "oh we posting now?",
+     "kinds": [
+      "any"
+     ]
+    },
+    {
+     "t": "ok 🩷",
+     "kinds": [
+      "milestone"
+     ]
+    },
+    {
+     "t": "the lighting tho",
+     "kinds": [
+      "scenery"
+     ]
+    },
+    {
+     "t": "delete",
+     "kinds": [
+      "unhinged"
+     ]
+    },
+    {
+     "t": "u been holding this",
+     "kinds": [
+      "late",
+      "throwback"
+     ]
+    },
+    {
+     "t": "it's giving 2019",
+     "kinds": [
+      "fit",
+      "throwback"
+     ]
+    },
+    {
+     "t": "why is u in your own portfolio",
+     "kinds": [
+      "booking"
+     ]
+    },
+    {
+     "t": "i'm telling",
+     "kinds": [
+      "unhinged"
+     ]
+    },
+    {
+     "t": "u need a new location",
+     "kinds": [
+      "home"
+     ]
+    }
+   ],
+   "stories": [
+    {
+     "id": "kendall-s1",
+     "src": "assets/ui/snapmatic/stories/kendall-1.webp",
+     "text": "🩷",
+     "textPos": "top",
+     "agoH": 2
+    },
+    {
+     "id": "kendall-s2",
+     "src": "assets/ui/snapmatic/stories/kendall-2.webp",
+     "text": "family in town 🤍",
+     "textPos": "top",
+     "agoH": 5,
+     "note": "Crop of the loading-card backdrop only (no people). Brooke never appears on Snapmatic."
+    },
+    {
+     "id": "kendall-s3",
+     "src": "assets/ui/snapmatic/stories/kendall-3.webp",
+     "text": "🌅",
+     "textPos": "center",
+     "agoH": 20
+    }
+   ],
+   "grid": [
+    "kendall-01"
+   ],
+   "gridAccount": "kendall",
+   "pronoun": "she",
+   "replies": [
+    "stop 😭",
+    "😭"
+   ]
+  },
+  {
+   "id": "josiah",
+   "name": "Josiah",
+   "role": "the player; minimalist flexer",
+   "player": true,
+   "accounts": [
+    {
+     "id": "josiah",
+     "kind": "main",
+     "handle": "jojo.dmv_",
+     "display": "𝔍𝔬𝔍𝔬",
+     "bio": "DMV",
+     "followers": 652,
+     "following": 301,
+     "postCount": 1,
+     "avatar": {
+      "src": "assets/ui/snapmatic/avatars/josiah.webp"
+     },
+     "posts": [
+      "josiah-01"
+     ]
+    }
+   ],
+   "postingStyle": "Minimalist flexer. One deliberate post: the graduation photo in front of the truck (josiah-01), caption \"Done.\" No hashtags, no emoji. The player's own camera shots join his grid at runtime (localStorage, UI side).",
+   "storyFrequency": "rare: about 1 a week, no text",
+   "commentVoice": {
+    "rules": [
+     "Almost never comments; a like or silence.",
+     "When he does: one-word verdict or one skeptical question under a flex/purchase/car.",
+     "No emoji, no hype, no exclamation marks. Hype or emoji from Josiah is a bug."
+    ],
+    "rate": 0.08,
+    "maxWords": 3
+   },
+   "comments": [
+    {
+     "t": "Financed?",
+     "kinds": [
+      "car",
+      "flex"
+     ]
+    },
+    {
+     "t": "Whose car",
+     "kinds": [
+      "car",
+      "flex"
+     ]
+    },
+    {
+     "t": "Receipt?",
+     "kinds": [
+      "flex"
+     ]
+    },
+    {
+     "t": "Rented?",
+     "kinds": [
+      "car",
+      "flex"
+     ]
+    },
+    {
+     "t": "How much",
+     "kinds": [
+      "flex",
+      "booking"
+     ]
+    },
+    {
+     "t": "Fake",
+     "kinds": [
+      "flex"
+     ]
+    },
+    {
+     "t": "Cap",
+     "kinds": [
+      "flex",
+      "sports"
+     ]
+    },
+    {
+     "t": "Clean",
+     "kinds": [
+      "fit",
+      "haircut",
+      "car"
+     ]
+    },
+    {
+     "t": "Mid",
+     "kinds": [
+      "fit",
+      "art"
+     ]
+    },
+    {
+     "t": "Hard",
+     "kinds": [
+      "fit",
+      "sports"
+     ]
+    },
+    {
+     "t": "Valid",
+     "kinds": [
+      "milestone",
+      "race"
+     ]
+    },
+    {
+     "t": "Where",
+     "kinds": [
+      "function",
+      "trip"
+     ]
+    }
+   ],
+   "stories": [
+    {
+     "id": "josiah-s1",
+     "src": "assets/ui/snapmatic/stories/josiah-1.webp",
+     "text": "",
+     "textPos": "bottom",
+     "agoH": 30
+    }
+   ],
+   "grid": [
+    "josiah-01"
+   ],
+   "gridAccount": "josiah",
+   "avatarSource": "assets/josiah-hero.webp (square crop, game art)",
+   "nick": "Jo"
+  },
+  {
+   "id": "abdul",
+   "name": "Abdul",
+   "role": "one-post legend",
+   "accounts": [
+    {
+     "id": "abdul",
+     "kind": "main",
+     "handle": "dulz.sn",
+     "display": "$",
+     "bio": "🇸🇳",
+     "followers": 1140,
+     "following": 389,
+     "postCount": 1,
+     "avatar": {
+      "src": "assets/ui/snapmatic/avatars/abdul.webp"
+     },
+     "posts": [
+      "abdul-01"
+     ]
+    }
+   ],
+   "postingStyle": "One-post legend: smiling in the open door of a black SUV, phone in hand (abdul-01), caption \"$\". Everything else is story reposts of the group with 😭.",
+   "storyFrequency": "often: reposts of friends' posts with 😭, 1-3 a day",
+   "commentVoice": {
+    "rules": [
+     "Never first in a thread.",
+     "😭😭😭 / \"alright bro\" / \"Method 😭✌️\" most of the time.",
+     "One deadpan sentence only when the post is truly unhinged.",
+     "Never sincere, never a paragraph.",
+     "Laughs with 😭 (often stacked), never 😂. Friends call him Juju."
+    ],
+    "rate": 0.5,
+    "maxWords": 8
+   },
+   "comments": [
+    {
+     "t": "😭😭😭",
+     "kinds": [
+      "any"
+     ]
+    },
+    {
+     "t": "alright bro 😭",
+     "kinds": [
+      "any"
+     ]
+    },
+    {
+     "t": "😭😭",
+     "kinds": [
+      "any"
+     ]
+    },
+    {
+     "t": "Method 😭✌️",
+     "kinds": [
+      "any"
+     ]
+    },
+    {
+     "t": "😭",
+     "kinds": [
+      "any"
+     ]
+    },
+    {
+     "t": "😭😭😭😭",
+     "kinds": [
+      "unhinged",
+      "group"
+     ]
+    },
+    {
+     "t": "😭✌️",
+     "kinds": [
+      "late",
+      "throwback"
+     ]
+    },
+    {
+     "t": "This man needs to be studied",
+     "kinds": [
+      "unhinged"
+     ]
+    },
+    {
+     "t": "Somebody check on him",
+     "kinds": [
+      "unhinged"
+     ]
+    },
+    {
+     "t": "Not the diesel sign",
+     "kinds": [
+      "unhinged"
+     ]
+    },
+    {
+     "t": "He been like this since 9th grade",
+     "kinds": [
+      "unhinged",
+      "throwback"
+     ]
+    },
+    {
+     "t": "I'm not in this",
+     "kinds": [
+      "group"
+     ]
+    },
+    {
+     "t": "Who allowed this",
+     "kinds": [
+      "unhinged",
+      "art"
+     ]
+    }
+   ],
+   "stories": [
+    {
+     "id": "abdul-s4",
+     "src": null,
+     "text": "😭😭",
+     "textPos": "top",
+     "agoH": 0.5,
+     "kind": "repost",
+     "of": "josiah-01"
+    },
+    {
+     "id": "abdul-s1",
+     "src": null,
+     "text": "😭😭😭",
+     "textPos": "top",
+     "agoH": 1,
+     "kind": "repost",
+     "of": "kam-01"
+    },
+    {
+     "id": "abdul-s2",
+     "src": null,
+     "text": "😭",
+     "textPos": "top",
+     "agoH": 7,
+     "kind": "repost",
+     "of": "matthew-01"
+    },
+    {
+     "id": "abdul-s3",
+     "src": null,
+     "text": "😭✌️",
+     "textPos": "top",
+     "agoH": 16,
+     "kind": "repost",
+     "of": "lucian-01"
+    }
+   ],
+   "grid": [
+    "abdul-01"
+   ],
+   "gridAccount": "abdul",
+   "avatarSource": "assets/boot/loading/card-abdul.webp (square crop, loading-card art)",
+   "nick": "Juju",
+   "replies": [
+    "alright bro 😭",
+    "😭😭😭"
+   ]
+  },
+  {
+   "id": "chayse",
+   "name": "Chayse",
+   "role": "the group's photographer",
+   "accounts": [
+    {
+     "id": "chayse",
+     "kind": "main",
+     "handle": "chay.ceo",
+     "display": "Chayse",
+     "bio": "CEO of @framebychay 📸",
+     "followers": 870,
+     "following": 540,
+     "postCount": 0,
+     "avatar": {
+      "src": "assets/ui/snapmatic/avatars/chayse.webp"
+     },
+     "posts": []
+    },
+    {
+     "id": "framebychay",
+     "kind": "brand",
+     "handle": "framebychay",
+     "display": "Frame by Chay",
+     "bio": "Grads · events · portraits\nDMV / booking open 📩",
+     "followers": 436,
+     "following": 95,
+     "postCount": 1,
+     "avatar": {
+      "src": "assets/ui/snapmatic/avatars/chayse-brand.webp"
+     },
+     "posts": [
+      "chayse-01"
+     ]
+    }
+   ],
+   "postingStyle": "The group's photographer. Personal grid is EMPTY by design (bio points at the brand). His one post is on the work brand page framebychay (chayse-01: grad-backdrop set test) with a technical, minimal caption. Stories are shot of the function, never of him.",
+   "storyFrequency": "event days: 4-8 frames; otherwise quiet",
+   "commentVoice": {
+    "rules": [
+     "Dry, evaluative, one line about the photo itself.",
+     "\"Fr\" or nothing most of the time.",
+     "Never emoji spam."
+    ],
+    "rate": 0.35,
+    "maxWords": 7
+   },
+   "comments": [
+    {
+     "t": "Fr",
+     "kinds": [
+      "any"
+     ]
+    },
+    {
+     "t": "Angle's off, shoot from lower",
+     "kinds": [
+      "fit",
+      "selfie",
+      "group"
+     ]
+    },
+    {
+     "t": "Too much headroom",
+     "kinds": [
+      "selfie",
+      "fit"
+     ]
+    },
+    {
+     "t": "Crop the left",
+     "kinds": [
+      "scenery",
+      "selfie"
+     ]
+    },
+    {
+     "t": "Light's good",
+     "kinds": [
+      "scenery",
+      "selfie"
+     ]
+    },
+    {
+     "t": "Clean frame",
+     "kinds": [
+      "fit",
+      "art",
+      "scenery"
+     ]
+    },
+    {
+     "t": "Exposure's cooked",
+     "kinds": [
+      "function",
+      "scenery"
+     ]
+    },
+    {
+     "t": "Who shot this",
+     "kinds": [
+      "fit",
+      "selfie",
+      "group"
+     ]
+    },
+    {
+     "t": "Straighten the horizon",
+     "kinds": [
+      "scenery",
+      "trip"
+     ]
+    },
+    {
+     "t": "Golden hour carried",
+     "kinds": [
+      "golden"
+     ]
+    },
+    {
+     "t": "Needs a 35",
+     "kinds": [
+      "group",
+      "function"
+     ]
+    },
+    {
+     "t": "Grain's nice",
+     "kinds": [
+      "art",
+      "throwback"
+     ]
+    },
+    {
+     "t": "Shoulda shot it lower",
+     "kinds": [
+      "group",
+      "fit"
+     ]
+    },
+    {
+     "t": "Book me next time",
+     "kinds": [
+      "milestone",
+      "function"
+     ]
+    }
+   ],
+   "stories": [
+    {
+     "id": "chayse-s1",
+     "src": "assets/ui/snapmatic/stories/chayse-1.webp",
+     "text": "f/2 · 1/160",
+     "textPos": "bottom",
+     "agoH": 4,
+     "account": "framebychay"
+    },
+    {
+     "id": "chayse-s2",
+     "src": "assets/ui/snapmatic/stories/chayse-2.webp",
+     "text": "set up",
+     "textPos": "top",
+     "agoH": 8,
+     "account": "framebychay"
+    },
+    {
+     "id": "chayse-s3",
+     "src": "assets/ui/snapmatic/stories/chayse-3.webp",
+     "text": "location scout",
+     "textPos": "bottom",
+     "agoH": 26,
+     "account": "chayse"
+    }
+   ],
+   "grid": [
+    "chayse-01"
+   ],
+   "gridAccount": "framebychay",
+   "replies": [
+    "Fr"
+   ]
+  },
+  {
+   "id": "jonie",
+   "name": "Jonie",
+   "role": "the normal one",
+   "accounts": [
+    {
+     "id": "jonie",
+     "kind": "main",
+     "handle": "jonie_tu",
+     "display": "Jonie",
+     "bio": "TU / 🇬🇭",
+     "followers": 948,
+     "following": 801,
+     "postCount": 1,
+     "avatar": {
+      "src": "assets/ui/snapmatic/avatars/jonie.webp"
+     },
+     "note": "His real bio shows his full name; the game shows only \"Jonie\" (no surnames in the public game).",
+     "posts": [
+      "jonie-01"
+     ]
+    }
+   ],
+   "postingStyle": "The normal one: ordinary college grid (work, link-ups, trips). One post (jonie-01, art day at the museum) with the only normal caption in the group plus a hashtag burst (#weoutsideeee).",
+   "storyFrequency": "a few a week: link-ups, drives, campus",
+   "commentVoice": {
+    "rules": [
+     "Real comments: \"Bet\", a real question, logistics, a dry joke.",
+     "😐 when someone does too much.",
+     "Normal capitalisation and punctuation."
+    ],
+    "rate": 0.5,
+    "maxWords": 10
+   },
+   "comments": [
+    {
+     "t": "Bet",
+     "kinds": [
+      "function",
+      "booking",
+      "trip"
+     ]
+    },
+    {
+     "t": "Where was this?",
+     "kinds": [
+      "trip",
+      "selfie"
+     ]
+    },
+    {
+     "t": "What time we pulling up",
+     "kinds": [
+      "function"
+     ]
+    },
+    {
+     "t": "Send me the addy",
+     "kinds": [
+      "function"
+     ]
+    },
+    {
+     "t": "😐",
+     "kinds": [
+      "unhinged",
+      "flex"
+     ]
+    },
+    {
+     "t": "Bro did too much 😐",
+     "kinds": [
+      "flex",
+      "unhinged"
+     ]
+    },
+    {
+     "t": "Lmaooo you wild",
+     "kinds": [
+      "unhinged"
+     ]
+    },
+    {
+     "t": "#weoutsideeee",
+     "kinds": [
+      "group",
+      "function",
+      "trip"
+     ]
+    },
+    {
+     "t": "#anotherone",
+     "kinds": [
+      "milestone",
+      "group"
+     ]
+    },
+    {
+     "t": "Congrats bro for real",
+     "kinds": [
+      "milestone",
+      "race",
+      "sports"
+     ]
+    },
+    {
+     "t": "Who's driving",
+     "kinds": [
+      "trip",
+      "function"
+     ]
+    },
+    {
+     "t": "I'm free Saturday",
+     "kinds": [
+      "booking",
+      "function"
+     ]
+    },
+    {
+     "t": "How much for grads?",
+     "kinds": [
+      "booking",
+      "milestone"
+     ]
+    },
+    {
+     "t": "Bro read the sign 😐",
+     "kinds": [
+      "unhinged"
+     ]
+    },
+    {
+     "t": "Proud of you fr",
+     "kinds": [
+      "milestone",
+      "faith"
+     ]
+    },
+    {
+     "t": "This hard ngl",
+     "kinds": [
+      "fit",
+      "art",
+      "car"
+     ]
+    },
+    {
+     "t": "When we going back",
+     "kinds": [
+      "trip"
+     ]
+    },
+    {
+     "t": "What was in the cup bro 😐",
+     "kinds": [
+      "flex",
+      "function"
+     ]
+    },
+    {
+     "t": "Who's around rn",
+     "kinds": [
+      "home",
+      "late"
+     ]
+    },
+    {
+     "t": "Pull up later?",
+     "kinds": [
+      "home",
+      "function"
+     ]
+    }
+   ],
+   "stories": [
+    {
+     "id": "jonie-s1",
+     "src": "assets/ui/snapmatic/stories/jonie-1.webp",
+     "text": "link up #weoutsideeee",
+     "textPos": "bottom",
+     "agoH": 3
+    },
+    {
+     "id": "jonie-s2",
+     "src": "assets/ui/snapmatic/stories/jonie-2.webp",
+     "text": "otw back to TU",
+     "textPos": "top",
+     "agoH": 12
+    },
+    {
+     "id": "jonie-s3",
+     "src": "assets/ui/snapmatic/stories/jonie-3.webp",
+     "text": "#anotherone",
+     "textPos": "bottom",
+     "agoH": 28
+    }
+   ],
+   "grid": [
+    "jonie-01"
+   ],
+   "gridAccount": "jonie",
+   "replies": [
+    "Lmaooo",
+    "Facts 😂"
+   ]
+  },
+  {
+   "id": "kam",
+   "name": "Kam",
+   "role": "most active commenter, spam poster",
+   "accounts": [
+    {
+     "id": "kam",
+     "kind": "main",
+     "handle": "kvm.ng",
+     "display": "✧",
+     "bio": "vcu / 🇳🇬",
+     "followers": 731,
+     "following": 655,
+     "postCount": 0,
+     "avatar": {
+      "initial": "✧",
+      "bg": "#1f2a44",
+      "fg": "#f4c542"
+     },
+     "posts": []
+    },
+    {
+     "id": "kam.spam",
+     "kind": "spam",
+     "handle": "kvmspamm",
+     "display": "kam spam",
+     "bio": "needed a break. back.",
+     "followers": 188,
+     "following": 140,
+     "postCount": 1,
+     "avatar": {
+      "src": "assets/ui/snapmatic/avatars/kam-spam.webp"
+     },
+     "deactivatesSometimes": true,
+     "deactivatedText": "needed a break",
+     "posts": [
+      "kam-01"
+     ]
+    }
+   ],
+   "postingStyle": "Main account stays at zero posts. Real posting is on the spam (kam.spam): kam-01, the diesel-sign smoke, caption \"ion read signs 💨\"; he opens his own thread with \"Aye rate the post\". The spam goes dark now and then (\"needed a break\").",
+   "storyFrequency": "spam: daily bursts; main: never",
+   "commentVoice": {
+    "rules": [
+     "Most active commenter; often first.",
+     "😂 spam, hype and roast in the same breath.",
+     "Slang spelling (\"Ts\", \"Ian\", \"tufff\").",
+     "Sucks his teeth (\"tchh\") when unimpressed."
+    ],
+    "rate": 0.85,
+    "maxWords": 9
+   },
+   "comments": [
+    {
+     "t": "Ts tufff 🤣",
+     "kinds": [
+      "fit",
+      "car",
+      "flex"
+     ]
+    },
+    {
+     "t": "The hell😭",
+     "kinds": [
+      "unhinged",
+      "art"
+     ]
+    },
+    {
+     "t": "😂😂😂😂",
+     "kinds": [
+      "any"
+     ]
+    },
+    {
+     "t": "Aye rate the post",
+     "kinds": [
+      "any"
+     ]
+    },
+    {
+     "t": "Ian know poses w the guitar",
+     "kinds": [
+      "fit",
+      "selfie"
+     ]
+    },
+    {
+     "t": "Okayyy 🔥🔥",
+     "kinds": [
+      "selfie",
+      "fit"
+     ]
+    },
+    {
+     "t": "Rate: 10 no cap 🔥",
+     "kinds": [
+      "fit",
+      "flex"
+     ]
+    },
+    {
+     "t": "Bro thought he did something 😂 hard tho",
+     "kinds": [
+      "art",
+      "fit"
+     ]
+    },
+    {
+     "t": "Fit crazy 😭🔥",
+     "kinds": [
+      "fit"
+     ]
+    },
+    {
+     "t": "Let me drive 🤣",
+     "kinds": [
+      "car"
+     ]
+    },
+    {
+     "t": "Lowkey hard lowkey corny 😂",
+     "kinds": [
+      "selfie",
+      "art"
+     ]
+    },
+    {
+     "t": "Who did u dirty like that 😭",
+     "kinds": [
+      "selfie"
+     ]
+    },
+    {
+     "t": "The crocs 😭😭",
+     "kinds": [
+      "fit",
+      "group"
+     ]
+    },
+    {
+     "t": "This a album cover 🔥",
+     "kinds": [
+      "scenery",
+      "function"
+     ]
+    },
+    {
+     "t": "Y'all live on that bench 😭",
+     "kinds": [
+      "group"
+     ]
+    },
+    {
+     "t": "Ts gas 🔥🤣",
+     "kinds": [
+      "any"
+     ]
+    },
+    {
+     "t": "Not u posting 😂 go off",
+     "kinds": [
+      "late",
+      "throwback"
+     ]
+    },
+    {
+     "t": "Red on red?? ts tufff 🤣",
+     "kinds": [
+      "fit"
+     ]
+    },
+    {
+     "t": "Main back soon, needed a break",
+     "kinds": [
+      "repost"
+     ]
+    },
+    {
+     "t": "tchh",
+     "kinds": [
+      "flex",
+      "car"
+     ]
+    },
+    {
+     "t": "yo jo u. u up rn 😭",
+     "kinds": [
+      "late"
+     ]
+    }
+   ],
+   "stories": [
+    {
+     "id": "kam-s1",
+     "src": "assets/ui/snapmatic/stories/kam-1.webp",
+     "text": "Aye rate the post",
+     "textPos": "top",
+     "agoH": 2,
+     "account": "kam.spam"
+    },
+    {
+     "id": "kam-s2",
+     "src": "assets/ui/snapmatic/stories/kam-2.webp",
+     "text": "spam back. needed a break",
+     "textPos": "center",
+     "agoH": 22,
+     "account": "kam.spam"
+    }
+   ],
+   "grid": [
+    "kam-01"
+   ],
+   "gridAccount": "kam.spam",
+   "replies": [
+    "The hell😭",
+    "broooo 😭",
+    "tchh"
+   ]
+  },
+  {
+   "id": "philippe",
+   "name": "Philippe",
+   "role": "the debater",
+   "accounts": [
+    {
+     "id": "philippe",
+     "kind": "main",
+     "handle": "philly.cd",
+     "display": "Philippe",
+     "bio": "🙏🏾 Elohim\n🇨🇩 / TX | DMV\n⚽ uni soccer",
+     "followers": 824,
+     "following": 517,
+     "postCount": 1,
+     "avatar": {
+      "src": "assets/ui/snapmatic/avatars/philippe.webp"
+     },
+     "posts": [
+      "philippe-01"
+     ]
+    }
+   ],
+   "postingStyle": "Posts rarely and meaningfully. One post (philippe-01): lounging in the cream armchair in sunglasses and a white polo, scrolling, caption \"Rest day.\". Short declarative captions; faith, Congo and soccer live in his stories.",
+   "storyFrequency": "a few a week: faith lines, matchday, 🇨🇩",
+   "commentVoice": {
+    "rules": [
+     "😂-laced pushback, short.",
+     "\"U right 😂\" / \"Totally right\" sarcastic surrender loop only when teasing someone.",
+     "Serious and plain on faith/family posts."
+    ],
+    "rate": 0.45,
+    "maxWords": 8
+   },
+   "comments": [
+    {
+     "t": "U right 😂",
+     "kinds": [
+      "unhinged",
+      "flex"
+     ],
+     "reply": true
+    },
+    {
+     "t": "Totally right",
+     "kinds": [
+      "unhinged",
+      "flex"
+     ],
+     "reply": true
+    },
+    {
+     "t": "Tf is he saying 😂",
+     "kinds": []
+    },
+    {
+     "t": "Nah 😂 explain",
+     "kinds": [
+      "art",
+      "flex"
+     ]
+    },
+    {
+     "t": "Who let him cook 😂",
+     "kinds": [
+      "fit",
+      "selfie"
+     ]
+    },
+    {
+     "t": "God did 🙏🏾",
+     "kinds": [
+      "milestone",
+      "faith",
+      "car"
+     ]
+    },
+    {
+     "t": "🇨🇩🇨🇩",
+     "kinds": [
+      "sports",
+      "faith"
+     ]
+    },
+    {
+     "t": "That's not a foul 😂",
+     "kinds": [
+      "sports"
+     ]
+    },
+    {
+     "t": "Name one 😂",
+     "kinds": [
+      "flex"
+     ],
+     "reply": true
+    },
+    {
+     "t": "Wrong but ok 😂",
+     "kinds": [
+      "art",
+      "sports"
+     ],
+     "reply": true
+    },
+    {
+     "t": "Socks w slides? Tf 😂",
+     "kinds": [
+      "fit"
+     ]
+    },
+    {
+     "t": "Amen 🙏🏾",
+     "kinds": [
+      "faith"
+     ]
+    },
+    {
+     "t": "Proud of u bro",
+     "kinds": [
+      "milestone",
+      "race"
+     ]
+    },
+    {
+     "t": "Clean 🙏🏾",
+     "kinds": [
+      "fit",
+      "haircut",
+      "car"
+     ]
+    },
+    {
+     "t": "Bro what 😂",
+     "kinds": [
+      "unhinged"
+     ]
+    },
+    {
+     "t": "Same spot every time 😂",
+     "kinds": [
+      "home"
+     ]
+    },
+    {
+     "t": "Bro thinks he's a photographer 😂",
+     "kinds": [
+      "home"
+     ]
+    }
+   ],
+   "stories": [
+    {
+     "id": "philippe-s1",
+     "src": "assets/ui/snapmatic/stories/philippe-1.webp",
+     "text": "🙏🏾",
+     "textPos": "center",
+     "agoH": 5
+    },
+    {
+     "id": "philippe-s2",
+     "src": "assets/ui/snapmatic/stories/philippe-2.webp",
+     "text": "🇨🇩 always",
+     "textPos": "bottom",
+     "agoH": 18
+    },
+    {
+     "id": "philippe-s3",
+     "src": "assets/ui/snapmatic/stories/philippe-3.webp",
+     "text": "matchday tmrw ⚽",
+     "textPos": "top",
+     "agoH": 40
+    }
+   ],
+   "grid": [
+    "philippe-01"
+   ],
+   "gridAccount": "philippe",
+   "avatarSource": "philippe-01 crop: sunglasses, polo, armchair (face small)",
+   "replies": [
+    "😂😂",
+    "U right 😂"
+   ]
+  },
+  {
+   "id": "vu",
+   "name": "Vu",
+   "role": "barber and promoter",
+   "accounts": [
+    {
+     "id": "vu",
+     "kind": "main",
+     "handle": "vu.vsu",
+     "display": "Vu",
+     "bio": "🇻🇳 · VSU · cuts + events\nDM to book / collab",
+     "followers": 1310,
+     "following": 972,
+     "postCount": 1,
+     "avatar": {
+      "src": "assets/ui/snapmatic/avatars/vu.webp"
+     },
+     "posts": [
+      "vu-01"
+     ]
+    },
+    {
+     "id": "vu.cuts",
+     "kind": "barber",
+     "handle": "cutzbyvu",
+     "display": "Cutz by Vu",
+     "bio": "Tapers · fades · lineups\nVSU campus · DM to book ✂️",
+     "followers": 612,
+     "following": 88,
+     "postCount": 0,
+     "avatar": {
+      "initial": "✂",
+      "bg": "#b3141c",
+      "fg": "#ffffff"
+     },
+     "posts": []
+    },
+    {
+     "id": "vu.ent",
+     "kind": "ent",
+     "handle": "vsu.linkup",
+     "display": "Link Up Ent",
+     "bio": "VSU functions · collabs · flyers",
+     "followers": 905,
+     "following": 140,
+     "postCount": 0,
+     "avatar": {
+      "initial": "S",
+      "bg": "#111111",
+      "fg": "#e03c3c"
+     },
+     "posts": []
+    }
+   ],
+   "postingStyle": "Storefront energy. One post on his main (vu-01, red áo dài for the occasion) with booking info as the caption. Barber and ent pages exist with zero grid posts so far; their life is stories (chair openings, VSU functions).",
+   "storyFrequency": "daily: chair openings, function promo, who's coming down",
+   "commentVoice": {
+    "rules": [
+     "Networking: short hype + an invite.",
+     "Ends with \"text me\" / \"DM me\" / a day.",
+     "Never negative."
+    ],
+    "rate": 0.5,
+    "maxWords": 9
+   },
+   "comments": [
+    {
+     "t": "Hard 🔥",
+     "kinds": [
+      "any"
+     ]
+    },
+    {
+     "t": "Text me",
+     "kinds": [
+      "any"
+     ]
+    },
+    {
+     "t": "Pull up to VSU this weekend",
+     "kinds": [
+      "function",
+      "trip",
+      "home"
+     ]
+    },
+    {
+     "t": "Collab?",
+     "kinds": [
+      "art",
+      "booking",
+      "scenery"
+     ]
+    },
+    {
+     "t": "Need u on the next flyer",
+     "kinds": [
+      "selfie",
+      "fit"
+     ]
+    },
+    {
+     "t": "Chair open Sat, slide",
+     "kinds": [
+      "haircut",
+      "fit"
+     ]
+    },
+    {
+     "t": "Clean 🔥 who cut u",
+     "kinds": [
+      "haircut",
+      "fit"
+     ]
+    },
+    {
+     "t": "Book before Friday",
+     "kinds": [
+      "haircut"
+     ]
+    },
+    {
+     "t": "We gotta link",
+     "kinds": [
+      "group"
+     ]
+    },
+    {
+     "t": "Fire, DM me",
+     "kinds": [
+      "art",
+      "booking"
+     ]
+    },
+    {
+     "t": "Come down for homecoming",
+     "kinds": [
+      "function",
+      "trip"
+     ]
+    },
+    {
+     "t": "Shop got openings tmrw",
+     "kinds": [
+      "haircut"
+     ]
+    },
+    {
+     "t": "W",
+     "kinds": [
+      "milestone",
+      "race",
+      "sports"
+     ]
+    },
+    {
+     "t": "Appreciate u, text me",
+     "kinds": []
+    }
+   ],
+   "stories": [
+    {
+     "id": "vu-s1",
+     "src": "assets/ui/snapmatic/stories/vu-1.webp",
+     "text": "chair open Sat · DM to book",
+     "textPos": "bottom",
+     "agoH": 3,
+     "account": "vu.cuts"
+    },
+    {
+     "id": "vu-s2",
+     "src": "assets/ui/snapmatic/stories/vu-2.webp",
+     "text": "VSU this weekend, who's coming down?",
+     "textPos": "top",
+     "agoH": 10,
+     "account": "vu"
+    }
+   ],
+   "grid": [
+    "vu-01"
+   ],
+   "gridAccount": "vu",
+   "replies": [
+    "Appreciate u, text me",
+    "Bet, text me"
+   ]
+  },
+  {
+   "id": "daouda",
+   "name": "Daouda",
+   "role": "athlete; biggest of the guys",
+   "accounts": [
+    {
+     "id": "daouda",
+     "kind": "main",
+     "handle": "dao.runs",
+     "display": "Daouda",
+     "bio": "🇸🇳 / MD Track & XC 🐢",
+     "followers": 2050,
+     "following": 733,
+     "postCount": 1,
+     "avatar": {
+      "src": "assets/ui/snapmatic/avatars/daouda.webp"
+     },
+     "posts": [
+      "daouda-01"
+     ]
+    }
+   ],
+   "postingStyle": "Biggest of the guys, athlete page. One post (daouda-01, Ocean City boardwalk in the \"World Is Yours\" tee), caption a flag. Meets, training and team live in stories. The bench in his backyard is where Lucian and Josiah sit in Lucian's post.",
+   "storyFrequency": "training days: 1-2 (early miles, meet days)",
+   "commentVoice": {
+    "rules": [
+     "😂 / 🖤 / \"Frrr\" or one-line sports verdict.",
+     "On race/fight posts: writes the single most informed comment in the thread, then goes quiet.",
+     "Never long otherwise."
+    ],
+    "rate": 0.45,
+    "maxWords": 6,
+    "longOn": [
+     "race",
+     "fight"
+    ]
+   },
+   "comments": [
+    {
+     "t": "😂",
+     "kinds": [
+      "any"
+     ]
+    },
+    {
+     "t": "🖤",
+     "kinds": [
+      "any"
+     ]
+    },
+    {
+     "t": "Frrr",
+     "kinds": [
+      "any"
+     ]
+    },
+    {
+     "t": "Frrr 🖤",
+     "kinds": [
+      "fit",
+      "milestone"
+     ]
+    },
+    {
+     "t": "😂😂",
+     "kinds": [
+      "unhinged",
+      "group"
+     ]
+    },
+    {
+     "t": "Easy W",
+     "kinds": [
+      "sports",
+      "race"
+     ]
+    },
+    {
+     "t": "He folded",
+     "kinds": [
+      "sports",
+      "fight"
+     ]
+    },
+    {
+     "t": "Clean",
+     "kinds": [
+      "fit",
+      "car",
+      "haircut"
+     ]
+    },
+    {
+     "t": "🇸🇳🖤",
+     "kinds": [
+      "sports",
+      "faith"
+     ]
+    },
+    {
+     "t": "Light work",
+     "kinds": [
+      "sports",
+      "race"
+     ]
+    },
+    {
+     "t": "My bench 😂",
+     "kinds": [
+      "group"
+     ]
+    },
+    {
+     "t": "Sat at the track if anyone's coming",
+     "kinds": [
+      "race",
+      "sports"
+     ]
+    },
+    {
+     "t": "That wasn't a false start, his reaction was over a tenth. He just had a monster first step and lane 5 eased up at 60. Watch it back.",
+     "kinds": [
+      "race"
+     ]
+    },
+    {
+     "t": "He kept dropping his right hand after every jab, that's the whole fight. Second round you can see it set up the hook three times.",
+     "kinds": [
+      "fight"
+     ]
+    },
+    {
+     "t": "Splits tell it: he went out in 58 and still closed under 60. That's not luck, that's strength work.",
+     "kinds": [
+      "race"
+     ]
+    }
+   ],
+   "stories": [
+    {
+     "id": "daouda-s1",
+     "src": "assets/ui/snapmatic/stories/daouda-1.webp",
+     "text": "6am miles",
+     "textPos": "top",
+     "agoH": 4,
+     "note": "Boardwalk crop of daouda-01 (no face)."
+    },
+    {
+     "id": "daouda-s2",
+     "src": "assets/ui/snapmatic/stories/daouda-2.webp",
+     "text": "🇸🇳",
+     "textPos": "center",
+     "agoH": 20
+    },
+    {
+     "id": "daouda-s3",
+     "src": "assets/ui/snapmatic/stories/daouda-3.webp",
+     "text": "meet sat 🐢",
+     "textPos": "bottom",
+     "agoH": 44
+    }
+   ],
+   "grid": [
+    "daouda-01"
+   ],
+   "gridAccount": "daouda",
+   "avatarSource": "daouda-01 crop: the \"World Is Yours\" tee (face out of frame)",
+   "gridNote": "One post (daouda-01). Meets and training live in stories until more owner photos arrive.",
+   "replies": [
+    "😂",
+    "🖤"
+   ]
+  },
+  {
+   "id": "matthew",
+   "name": "Matthew",
+   "role": "closed-off artist, the arguer",
+   "accounts": [
+    {
+     "id": "matthew",
+     "kind": "main",
+     "handle": "mtw.paints",
+     "display": ".",
+     "bio": "Painter / Illustrator / Digital / Photographer",
+     "followers": 71,
+     "following": 64,
+     "postCount": 1,
+     "avatar": {
+      "src": "assets/ui/snapmatic/avatars/matthew.webp"
+     },
+     "posts": [
+      "matthew-01"
+     ]
+    }
+   ],
+   "postingStyle": "Smallest, most closed-off account. One post (matthew-01: him in a hoodie by the cables and the camera gear), no caption. Almost no stories.",
+   "storyFrequency": "almost never: about 1 a month, a work in progress",
+   "commentVoice": {
+    "rules": [
+     "Skips most posts.",
+     "Either a 1-word verdict (\"Rip\", \"Mid\") or the longest comment in the thread, disagreeing on a neutral factual point.",
+     "Mixes real argument with deflection (\"Bru what is you talking about bout\", \"Hopefully none of us\").",
+     "No real politics or real events, ever."
+    ],
+    "rate": 0.2,
+    "maxWords": 45
+   },
+   "comments": [
+    {
+     "t": "Rip",
+     "kinds": [
+      "unhinged",
+      "flex"
+     ]
+    },
+    {
+     "t": "Mid",
+     "kinds": [
+      "fit",
+      "art",
+      "scenery"
+     ]
+    },
+    {
+     "t": "Hopefully none of us",
+     "kinds": []
+    },
+    {
+     "t": "Bru what is you talking about bout",
+     "kinds": [
+      "any"
+     ],
+     "reply": true
+    },
+    {
+     "t": "Facts",
+     "kinds": [
+      "any"
+     ],
+     "reply": true
+    },
+    {
+     "t": "Nah",
+     "kinds": [
+      "any"
+     ],
+     "reply": true
+    },
+    {
+     "t": "Who really did it though",
+     "kinds": [
+      "throwback"
+     ]
+    },
+    {
+     "t": "It's composition. The cables are part of it",
+     "kinds": [
+      "art"
+     ]
+    },
+    {
+     "t": "That's not even a Rothko bro, that's the color field room. The Rothko is on the other wall. People walk past it every day thinking it's the same thing.",
+     "kinds": [
+      "art"
+     ]
+    },
+    {
+     "t": "Lighting is fine but the gold on the right is blown out, you lose all the detail in the sparkles. Expose for the highlights and lift the shadows after.",
+     "kinds": [
+      "booking",
+      "milestone",
+      "function"
+     ]
+    },
+    {
+     "t": "That's a 35 not a 50, look at how the edges stretch. A 50 wouldn't fit the whole bench from that close.",
+     "kinds": [
+      "scenery",
+      "group"
+     ]
+    },
+    {
+     "t": "Pineapple isn't the problem, thin crust is. It slides right off. Deep dish holds it. This is not a debate.",
+     "kinds": [
+      "unhinged"
+     ]
+    },
+    {
+     "t": "Everyone says the dog ate it but the timeline doesn't work. You can't be at the store and home at the same time. Somebody's lying.",
+     "kinds": [
+      "unhinged",
+      "throwback"
+     ]
+    },
+    {
+     "t": "Sunsets look like that because of the dust in the air, not the filter. Golden hour is just low sun through more atmosphere.",
+     "kinds": [
+      "scenery"
+     ]
+    }
+   ],
+   "stories": [
+    {
+     "id": "matthew-s1",
+     "src": "assets/ui/snapmatic/stories/matthew-1.webp",
+     "text": "wip",
+     "textPos": "bottom",
+     "agoH": 170,
+     "note": "Gear corner crop of matthew-01 (no face)."
+    }
+   ],
+   "grid": [
+    "matthew-01"
+   ],
+   "gridAccount": "matthew",
+   "skips": 8,
+   "replies": []
+  }
+ ],
+ "neverOnSnapmatic": [
+  "Ant",
+  "Bryce",
+  "Brandon",
+  "Caesar",
+  "Mom",
+  "Brooke",
+  "Zeph"
+ ]
+}

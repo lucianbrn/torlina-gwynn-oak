@@ -622,6 +622,7 @@ window.__INT46.buildLiving=function(ctx){
   place('q_Vase2',DT.x-0.55,0.754,DT.z-0.15,0,0.8,{mats:function(q){return MM.ceramic;}});
   pieces+=models;
   if(typeof window.__INT46.cat46==='function'){try{window.__INT46.cat46(ctx);}catch(e){console.error('TORLINA INT46: house cat failed',e);}} /* OWNER 12-09: Josiah's black cat roams 46 */
+  if(typeof window.__INT46.mom46==='function'){try{window.__INT46.mom46(ctx);}catch(e){console.error('TORLINA INT46: Mom failed',e);}} /* OWNER 12-09: Mom (Brandi) reading + smoking in her armchair */
   window.__INT46.rooms.living={built:true,pieces:pieces,statics:statics.length,models:models};
   console.log('TORLINA INT46: living room — '+pieces+' pieces ('+statics.length+' merged meshes, '+models+' model placements)');
 };
@@ -706,9 +707,233 @@ window.__INT46.cat46=function(ctx){
   var url='assets/models/cat/alley-cat.glb', queue=ev('typeof queueGLTF==="function"?queueGLTF:null',null);
   if(queue)queue(url,'46 house cat (Polyfork CC BY 4.0, repainted black)',onLoad); else {var mk=ev('typeof createModelLoader==="function"?createModelLoader:null',null); if(mk)mk('int46 cat').load(url,onLoad,undefined,function(e){C.err=String(e); console.error('TORLINA INT46: cat load failed',e);});}
   /* per-frame hook: the slider blinds + the cat, chained after the game's intTick */
-  window.__INT46.lvTick=function(dt){try{if(window.__INT46.blinds46)window.__INT46.blinds46.update();}catch(e){} try{C.tick(dt);}catch(e){if(!C.err){C.err=String(e); console.error('TORLINA INT46: cat tick',e);}}};
+  window.__INT46.lvTick=function(dt){try{if(window.__INT46.blinds46)window.__INT46.blinds46.update();}catch(e){} try{C.tick(dt);}catch(e){if(!C.err){C.err=String(e); console.error('TORLINA INT46: cat tick',e);}} if(window.__INT46.momTick)window.__INT46.momTick(dt);}; /* + Mom (mom46; momTick catches its own errors) */
   C.hooked=ev('(function(){if(typeof intTick!=="function")return false; if(intTick.__int46lv)return true; var o=intTick; intTick=function(dt,t){o(dt,t); if(window.__INT46&&window.__INT46.lvTick)window.__INT46.lvTick(dt);}; intTick.__int46lv=true; return true;})()',false);
   window.__INT46.rooms.cat={built:true,hooked:C.hooked};
+};
+/* ================= MOM (BRANDI) IN HER ARMCHAIR (OWNER 12-09: "Mom (Brandi) sits in the living-room armchair reading a book and smoking, talks to Josiah when he
+   approaches"). Cast body assets/models/people/mix/brandi.glb (the Ch41 stem: short natural hair, yellow print cardigan, dark slacks; no other NPC wears it) on the
+   SHARED cast clips (mix/clips via the game's NPC_CLIP_SRC / loadNpcClip: Sitting_Idle = reading, Sitting_Talking / _2 when she speaks; Sitting_Drinking is NOT
+   used: its hips track stands her up), seated in the mid-century lounge chair (local -4.70,-1.78, facing the TV wall), hips pinned on the seat (weight-blended per-clip
+   offsets, soles kept above the carpet). The drag every 14-28 s is procedural: two-bone IK on the smoking arm brings the filter to her lips. Props: a lit cigarette (filter, paper,
+   ash, glowing ember) on her smoking hand's bone; an open paperback in the other hand, turned every frame so its pages face her eyes; one pooled Points draw for
+   the smoke (a thin wisp off the ember + an exhale out of her mouth after each drag; preallocated buffers, nothing allocated per frame). The ember flares while the
+   cigarette is at her lips. Her head (spine.003 + head, after the mixer) tips down to the pages and comes up to Jo when he is within ~5 m in front of her on level 1.
+   Barks (8 lines, her voice as Jo's mom): AudioDept.bark (subtitle + female voice) with a subLine fallback; E = "Talk to Mom" (index.html interactKey /
+   promptOverride call momNear / momTalk). Home evenings, nights and weekends; Mon-Fri 09:00-16:00 she is at work, but she is ALWAYS home the first time Jo comes in,
+   and she only comes or goes while Jo is outside or upstairs (never pops in view). window.__INT46.mom = her group while she is home (the sound department's
+   lighter / smoke / cough hook reads it); window.__INT46.momState = state + debug API. The chair's own collider keeps the walker off her: no new collider. ===== */
+window.__INT46.mom46=function(ctx){
+  var L=window.__INT46.lib; if(!L)return; var THREE=L.THREE, g=L.g, PI=Math.PI;
+  function ev(s,d){try{var r=ctx.ev(s); return (r===undefined||r===null)?d:r;}catch(e){return d;}}
+  var ROOT=(window.__INT46_BASE||'assets/int46/').replace(/int46\/?$/,''), MIX=ROOT+'models/people/mix/';
+  var CH={x:-4.70,z:-1.78,ry:PI/2+0.12}, SEAT={y:0.40,z:0.03}; /* chair (house-local; chair +z = her facing) + the seat point in chair space (hips land 9 cm above it) */
+  var FILES={sit:'Sitting_Idle',sittalk:'Sitting_Talking',sittalk2:'Sitting_Talking_2'};
+  var M={cfg:{base:'sit',talk:['sittalk','sittalk2'],cig:'R',book:'L'},ready:false,present:false,seen:false,inside:false,posed:false,err:null,cur:null,curK:null,acts:{},actK:[],cl:{},req:{},offs:{},lifts:{},fadeT:0,
+    drag:{ph:0,t:0,w:0},dragT:6,drags:0,t:0,talkT:0,talkK:'sittalk',barkT:0,barks:0,hist:[],nearT:0,greeted:false,closeSaid:false,entered:false,inT:0,lookW:0,forced:null,dlg:false,exhaleAt:-1,glow:0,lipD:1,talkIdx:0,lastLine:null};
+  window.__INT46.momState=M; window.__INT46.mom=null;
+  var V1=new THREE.Vector3(),V2=new THREE.Vector3(),V3=new THREE.Vector3(),V4=new THREE.Vector3(),Q1=new THREE.Quaternion(),Q2=new THREE.Quaternion(),Q3=new THREE.Quaternion(),Q4=new THREE.Quaternion(),QI=new THREE.Quaternion(),VT=new THREE.Vector3(),IA=new THREE.Vector3(),IE=new THREE.Vector3(),IW=new THREE.Vector3(),IT=new THREE.Vector3(),ID=new THREE.Vector3(),IP=new THREE.Vector3(),IE2=new THREE.Vector3(),IF=new THREE.Vector3(),M4=new THREE.Matrix4(),UP=new THREE.Vector3(0,1,0);
+  var LT=new THREE.Vector3(CH.x+0.5,0.9,CH.z); M.pole=new THREE.Vector3(0,-1,0); /* smoothed look target (house-local) */
+  var QGi=new THREE.Quaternion(); g.updateWorldMatrix(true,false); g.getWorldQuaternion(QGi); QGi.invert();
+  var B={}, BK={}, SM={}, CG=null, EMB=null, BOOK=null;
+  /* ---- loaders: the game's essentials-first queue for the body; clips come from the game's shared cast cache (loadNpcClip), else a bare loader (preview) ---- */
+  var queue=ev('typeof queueGLTF==="function"?queueGLTF:null',null), mkL=ev('typeof createModelLoader==="function"?createModelLoader:null',null), bare=null;
+  function bareLoader(){ if(bare)return bare; try{ if(mkL)bare=mkL('46 Mom'); }catch(e){} if(!bare&&THREE.GLTFLoader){ bare=new THREE.GLTFLoader(); if(THREE.DRACOLoader){ var dl=new THREE.DRACOLoader(); dl.setDecoderPath(ROOT+'draco/gltf/'); bare.setDRACOLoader(dl); } } return bare; }
+  var SRC=ev('typeof NPC_CLIP_SRC!=="undefined"?NPC_CLIP_SRC:null',null), REST=ev('typeof NPC_CLIP_REST!=="undefined"?NPC_CLIP_REST:null',null), LOADC=ev('typeof loadNpcClip==="function"?loadNpcClip:null',null);
+  function clip(k){ var c=M.cl[k]; if(c)return c.clip?c:null;
+    if(SRC&&SRC[k]){ c=M.cl[k]={clip:SRC[k],rest:(REST&&REST[k])||1}; return c; }
+    if(SRC&&LOADC){ if(!M.req[k]){ M.req[k]=1; try{LOADC(k,false);}catch(e){} } return null; } /* lazy, shared with every NPC; idle holds meanwhile */
+    M.cl[k]={}; var ld=bareLoader(); if(!ld||!FILES[k])return null;
+    ld.load(MIX+'clips/'+FILES[k]+'.glb',function(gl){ var h=null; gl.scene.traverse(function(o){ if(!h&&o.name==='DEF-hips')h=o; }); if(gl.animations&&gl.animations[0])M.cl[k]={clip:gl.animations[0],rest:(h&&h.position.y>0.3)?h.position.y:1}; },undefined,function(e){ M.err='clip '+k+': '+(e&&e.message||e); });
+    return null; }
+  /* npcRetarget (cast rule): keep .quaternion tracks, scale the absolute DEF-hips.position track by her leg ratio, drop every other position/scale track */
+  function retarget(c){ var s=M.restY/(c.rest||1), tr=[], h0=null;
+    c.clip.tracks.forEach(function(t){ if(/\.quaternion$/.test(t.name)){ tr.push(t.clone()); return; } if(t.name==='DEF-hips.position'){ var v=t.values, nv=new Float32Array(v.length); for(var i=0;i<v.length;i++)nv[i]=v[i]*s; var nt=t.clone(); nt.values=nv; tr.push(nt); h0=[nv[0],nv[1],nv[2]]; } });
+    var out=new THREE.AnimationClip(c.clip.name||'mom',c.clip.duration,tr); out.userData={h0:h0||[0,0.56*s,0]}; return out; }
+  function play(k){ if(M.curK===k)return; var c=clip(k); if(!c){ if(M.cur)return; k=M.cfg.base; c=clip(k); if(!c||M.curK===k)return; }
+    var a=M.acts[k]; if(!a){ var rc=retarget(c); a=M.acts[k]=M.mixer.clipAction(rc); M.actK.push(k); var h0=rc.userData.h0; M.offs[k]=new THREE.Vector3(-h0[0],SEAT.y+0.09-h0[1],SEAT.z-h0[2]); }
+    a.reset(); a.setLoop(THREE.LoopRepeat,Infinity); a.enabled=true; a.setEffectiveWeight(1); a.setEffectiveTimeScale(1);
+    if(M.cur){ a.fadeIn(0.5); M.cur.fadeOut(0.5); M.fadeT=0.6; } else M.root.position.copy(M.offs[k]);
+    a.play(); M.cur=a; M.curK=k; }
+  /* ---- materials: the cast's matte + face-fill pass when the game has it (preview: a local copy) ---- */
+  function matte(root){ root.traverse(function(o){ if(!o.isMesh||!o.material)return; (Array.isArray(o.material)?o.material:[o.material]).forEach(function(m){ var hair=/hair/i.test(m.name||''); m.metalness=0; m.metalnessMap=null; m.roughnessMap=null; m.roughness=hair?0.7:0.96; if(m.envMapIntensity!==undefined)m.envMapIntensity=hair?0.2:0.08; if(m.map&&m.emissive){ m.emissiveMap=m.map; m.emissive.setHex(0xffffff); m.emissiveIntensity=hair?0.22:0.45; } m.needsUpdate=true; }); }); }
+  function bone(root,nm){ return root.getObjectByName(nm)||root.getObjectByName(nm.replace(/\./g,''))||null; }
+  /* ---- props ---- */
+  function canvasTex(w,h,fn){ var cv=document.createElement('canvas'); cv.width=w; cv.height=h; fn(cv.getContext('2d'),w,h); var t=new THREE.CanvasTexture(cv); if(THREE.SRGBColorSpace!==undefined)t.colorSpace=THREE.SRGBColorSpace; return t; }
+  function props(){
+    /* hand frames in the BIND pose: bone +Y runs to the fingertips, the palm faces world -Y; thumb side from the cross product (mirrored for the left hand) */
+    function frame(h,right){ h.getWorldQuaternion(Q1); Q1.invert(); h.getWorldScale(V1); var palm=new THREE.Vector3(0,-1,0).applyQuaternion(Q1).normalize(), fing=new THREE.Vector3(0,1,0), side=new THREE.Vector3().crossVectors(fing,palm).normalize(); if(!right)side.negate(); return {k:1/Math.max(1e-6,V1.x),palm:palm,fing:fing,thumb:side}; }
+    var hc=B['DEF-hand.'+M.cfg.cig], hb=B['DEF-hand.'+M.cfg.book]; if(!hc||!hb)throw new Error('hand bones missing');
+    var fc=frame(hc,M.cfg.cig==='R'); CG=new THREE.Group(); CG.name='int46:mom:cig'; CG.scale.setScalar(fc.k); hc.add(CG);
+    var paper=new THREE.MeshStandardMaterial({color:0xf3efe6,roughness:0.85,name:'mom_cig'}), filt=new THREE.MeshStandardMaterial({color:0xc98d52,roughness:0.8,name:'mom_filter'}), ashM=new THREE.MeshStandardMaterial({color:0x8d8984,roughness:1,name:'mom_ash'});
+    var c1=new THREE.Mesh(new THREE.CylinderGeometry(0.0042,0.0042,0.062,8),paper); c1.position.y=0.005; CG.add(c1);
+    var c2=new THREE.Mesh(new THREE.CylinderGeometry(0.0043,0.0043,0.022,8),filt); c2.position.y=-0.037; CG.add(c2);
+    var c3=new THREE.Mesh(new THREE.CylinderGeometry(0.0041,0.0042,0.007,8),ashM); c3.position.y=0.0395; CG.add(c3);
+    EMB=new THREE.Mesh(new THREE.SphereGeometry(0.0046,8,6),new THREE.MeshBasicMaterial({color:0xff5a1a,name:'mom_ember'})); EMB.position.y=0.044; CG.add(EMB);
+    /* held between index and middle finger at the middle knuckles: the axis runs out through the back of the hand (lit end out, filter on the palm side) */
+    var ax=fc.palm.clone().negate().multiplyScalar(0.8).add(fc.fing.clone().multiplyScalar(0.35)).add(fc.thumb.clone().multiplyScalar(0.2)).normalize();
+    CG.position.copy(fc.fing).multiplyScalar(0.075*fc.k).add(fc.thumb.clone().multiplyScalar(0.012*fc.k)).add(ax.clone().multiplyScalar(0.012*fc.k)); CG.quaternion.setFromUnitVectors(UP,ax);
+    /* the paperback: two page blocks hinged at the spine, opened ~150 degrees toward her; cover outside. Lives in the house group, placed from the hand each frame */
+    var fb=frame(hb,M.cfg.book==='R'); BK.palm=fb.palm; BK.fing=fb.fing; BK.thumb=fb.thumb;
+    var cover=canvasTex(128,192,function(c,w,h){ var gr=c.createLinearGradient(0,0,0,h); gr.addColorStop(0,'#5b1630'); gr.addColorStop(1,'#2a0b18'); c.fillStyle=gr; c.fillRect(0,0,w,h); c.fillStyle='#e7c46a'; c.fillRect(12,26,w-24,4); c.fillRect(12,64,w-24,2); c.font='bold 17px Georgia,serif'; c.textAlign='center'; c.fillText('MIDNIGHT',w/2,52); c.font='italic 13px Georgia,serif'; c.fillText('a novel',w/2,84); c.fillStyle='rgba(255,220,200,0.55)'; c.beginPath(); c.ellipse(w/2,140,26,32,0,0,7); c.fill(); });
+    var pages=canvasTex(64,96,function(c,w,h){ c.fillStyle='#efe6d2'; c.fillRect(0,0,w,h); c.fillStyle='rgba(60,50,40,0.55)'; for(var y=8;y<h-6;y+=4)c.fillRect(6,y,w-12-((y*7)%9),1.2); });
+    var mCov=new THREE.MeshStandardMaterial({map:cover,roughness:0.6,name:'mom_book_cover'}), mPg=new THREE.MeshStandardMaterial({map:pages,roughness:0.9,name:'mom_book_pages'}), mEdge=new THREE.MeshStandardMaterial({color:0xe9e0cc,roughness:0.95,name:'mom_book_edge'});
+    BOOK=new THREE.Group(); BOOK.name='int46:mom:book';
+    [-1,1].forEach(function(s){ var half=new THREE.Group(); half.rotation.y=-s*0.27; BOOK.add(half);
+      var cv=new THREE.Mesh(new THREE.BoxGeometry(0.108,0.176,0.0024),[mCov,mCov,mCov,mCov,mEdge,mCov]); cv.position.set(s*0.054,0,-0.0068); half.add(cv);
+      var pg=new THREE.Mesh(new THREE.BoxGeometry(0.102,0.168,0.011),[mEdge,mEdge,mEdge,mEdge,mPg,mEdge]); pg.position.set(s*0.052,0,0); half.add(pg); });
+    BOOK.traverse(function(o){ if(o.isMesh){ o.castShadow=true; o.receiveShadow=true; } }); BOOK.visible=false; g.add(BOOK);
+    /* smoke: one Points draw, 64 pooled puffs (soft round sprites, per-puff alpha + size) */
+    var N=64; SM.N=N; SM.pos=new Float32Array(N*3); SM.a=new Float32Array(N); SM.s=new Float32Array(N); SM.v=new Float32Array(N*3); SM.age=new Float32Array(N); SM.life=new Float32Array(N); SM.s0=new Float32Array(N); SM.gr=new Float32Array(N); SM.ph=new Float32Array(N); SM.am=new Float32Array(N); SM.i=0; SM.acc=0; SM.live=0;
+    for(var i=0;i<N;i++){ SM.age[i]=SM.life[i]=1; SM.ph[i]=i*1.7; }
+    var sg=new THREE.BufferGeometry(); SM.pa=new THREE.BufferAttribute(SM.pos,3); SM.aa=new THREE.BufferAttribute(SM.a,1); SM.sa=new THREE.BufferAttribute(SM.s,1); [SM.pa,SM.aa,SM.sa].forEach(function(b){ if(b.setUsage)b.setUsage(THREE.DynamicDrawUsage); });
+    sg.setAttribute('position',SM.pa); sg.setAttribute('aA',SM.aa); sg.setAttribute('aS',SM.sa);
+    SM.mat=new THREE.ShaderMaterial({uniforms:{uK:{value:700},uC:{value:new THREE.Color(0xc8ccd2)}},transparent:true,depthWrite:false,
+      vertexShader:'attribute float aA; attribute float aS; uniform float uK; varying float vA; void main(){ vA=aA; vec4 mv=modelViewMatrix*vec4(position,1.0); gl_PointSize=(aA>0.0)?max(1.0,aS*uK/max(0.05,-mv.z)):0.0; gl_Position=projectionMatrix*mv; }',
+      fragmentShader:'uniform vec3 uC; varying float vA; void main(){ vec2 c=gl_PointCoord-0.5; float d=1.0-dot(c,c)*4.0; float a=vA*d*d; if(a<0.003)discard; gl_FragColor=vec4(uC,a);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'});
+    SM.pts=new THREE.Points(sg,SM.mat); SM.pts.name='int46:mom:smoke'; SM.pts.frustumCulled=false; SM.pts.renderOrder=4; SM.pts.visible=false; g.add(SM.pts);
+  }
+  function puff(x,y,z,vx,vy,vz,life,s0,gr,am){ var i=SM.i; SM.i=(i+1)%SM.N; SM.pos[i*3]=x; SM.pos[i*3+1]=y; SM.pos[i*3+2]=z; SM.v[i*3]=vx; SM.v[i*3+1]=vy; SM.v[i*3+2]=vz; SM.age[i]=0; SM.life[i]=life; SM.s0[i]=s0; SM.gr[i]=gr; SM.am[i]=am; }
+  function smokeClear(){ if(!SM.N)return; for(var i=0;i<SM.N;i++){ SM.age[i]=SM.life[i]; SM.a[i]=0; } SM.aa.needsUpdate=true; SM.live=0; M.exLeft=0; M.exhaleAt=-1; if(SM.pts)SM.pts.visible=false; }
+  function smokeTick(dt){
+    EMB.getWorldPosition(V1); g.worldToLocal(V1);
+    var lip=M.drag.ph===2; SM.acc+=dt; var every=lip?0.35:0.08;
+    while(SM.acc>every){ SM.acc-=every; puff(V1.x,V1.y+0.004,V1.z,(Math.random()-0.5)*0.02,0.1+Math.random()*0.06,(Math.random()-0.5)*0.02,2.8+Math.random()*1.2,0.016,0.065+Math.random()*0.03,0.46); }
+    if(M.exhaleAt>0&&M.t>=M.exhaleAt){ M.exhaleAt=-1; M.exLeft=16; M.exAcc=0; }
+    if(M.exLeft>0){ M.exAcc+=dt; var H=B['DEF-head']; H.localToWorld(V2.copy(M.mouthL)); g.worldToLocal(V2); H.getWorldQuaternion(Q1); V3.copy(M.headF).applyQuaternion(Q1).applyQuaternion(QGi); var fx=V3.x*0.84+V3.z*0.54, fz=V3.z*0.84-V3.x*0.54; /* turned ~33 deg to her left, away from whoever she is talking to */
+      while(M.exAcc>0.045&&M.exLeft>0){ M.exAcc-=0.045; M.exLeft--; var sp=0.28+Math.random()*0.18; puff(V2.x,V2.y-0.01,V2.z,fx*sp+(Math.random()-0.5)*0.1,0.06+Math.random()*0.07,fz*sp+(Math.random()-0.5)*0.1,1.5+Math.random()*0.9,0.045,0.18+Math.random()*0.08,0.2); } } /* the exhale: a short stream out of her mouth (~0.7 s), not one burst */
+    var live=0; for(var i=0;i<SM.N;i++){ var a=SM.age[i], l=SM.life[i]; if(a>=l){ SM.a[i]=0; continue; } a+=dt; SM.age[i]=a; var u=a/l; if(u>=1){ SM.a[i]=0; continue; } live++;
+      var j=i*3, drag=Math.max(0,1-dt*0.9); SM.v[j]*=drag; SM.v[j+2]*=drag; SM.v[j+1]=SM.v[j+1]*Math.max(0,1-dt*0.25)+dt*0.03;
+      SM.pos[j]+=SM.v[j]*dt+Math.sin(a*2.1+SM.ph[i])*0.012*dt; SM.pos[j+1]+=SM.v[j+1]*dt; SM.pos[j+2]+=SM.v[j+2]*dt+Math.cos(a*1.7+SM.ph[i])*0.012*dt;
+      SM.s[i]=SM.s0[i]+SM.gr[i]*a; SM.a[i]=SM.am[i]*Math.min(1,u*6)*(1-u)*(1-u); }
+    SM.live=live; SM.pts.visible=live>0; SM.pa.needsUpdate=true; SM.aa.needsUpdate=true; SM.sa.needsUpdate=true;
+    var R2=M.R; if(R2&&ctx.camera){ var fov=(ctx.camera.fov||60)*PI/180; SM.mat.uniforms.uK.value=R2.domElement.height/(2*Math.tan(fov/2)); }
+  }
+  /* ---- head: down to the pages, up to Jo (world-space delta on spine.003 then the head, clamped) ---- */
+  function turnBone(b,target,w,maxA){ var H=B['DEF-head']; H.getWorldQuaternion(Q1); V2.copy(M.headF).applyQuaternion(Q1); H.getWorldPosition(V1); V3.copy(target).sub(V1).normalize();
+    Q2.setFromUnitVectors(V2,V3); var ang=2*Math.acos(Math.min(1,Math.abs(Q2.w))), f=w; if(ang*f>maxA)f=maxA/Math.max(1e-4,ang); if(f<=0.001)return;
+    Q3.copy(QI).slerp(Q2,f); b.parent.getWorldQuaternion(Q1); Q4.copy(Q1).invert().multiply(Q3).multiply(Q1); b.quaternion.premultiply(Q4); b.updateMatrixWorld(true); } /* world-space delta R on bone b: local' = inv(Pw) R Pw local */
+  function lookTick(dt){
+    var P=ctx.P, jx=P.x-400-CH.x, jz=P.z-CH.z, d=Math.hypot(jx,jz), fx=Math.sin(CH.ry), fz=Math.cos(CH.ry), front=(jx*fx+jz*fz)/(d||1);
+    var seeJo=(P.y<1.2&&d<5.2&&front>-0.3)||M.dlg, wT;
+    if(seeJo){ V4.set(P.x-400,P.y+1.58,P.z); wT=1; } else if(M.drag.ph){ V4.set(CH.x+fx*1.6,1.05,CH.z+fz*1.6); wT=0.6; } else { if(BOOK.visible)V4.copy(BOOK.position); else V4.set(CH.x+fx*0.45,0.75,CH.z+fz*0.45); wT=0.75; } /* Jo / straight ahead while she drags / the pages */
+    M.see=seeJo; M.lookW+=(wT-M.lookW)*Math.min(1,dt*3); LT.lerp(V4,Math.min(1,dt*(seeJo?3.5:2)));
+    g.localToWorld(VT.copy(LT)); turnBone(B['DEF-spine.003'],VT,M.lookW*0.35,0.35); turnBone(B['DEF-head'],VT,M.lookW,0.95); }
+  /* ---- the drag: analytic two-bone IK swings the smoking arm (upper arm, then forearm; world-space deltas after the mixer) so the filter meets her lips ---- */
+  function swing(b,from,to){ Q2.setFromUnitVectors(from.normalize(),to.normalize()); b.parent.getWorldQuaternion(Q1); Q4.copy(Q1).invert().multiply(Q2).multiply(Q1); b.quaternion.premultiply(Q4); b.updateMatrixWorld(true); }
+  function solve(ua,fa,hd,T){ ua.getWorldPosition(IA); fa.getWorldPosition(IE); hd.getWorldPosition(IW);
+    var a=IA.distanceTo(IE), b=IE.distanceTo(IW); ID.copy(T).sub(IA); var d=ID.length(); if(d<1e-4)return; ID.multiplyScalar(1/d); d=Math.max(Math.abs(a-b)+0.002,Math.min(a+b-0.002,d));
+    IP.copy(M.pole); IP.addScaledVector(ID,-IP.dot(ID)); if(IP.lengthSq()<1e-8)IP.set(0,-1,0); IP.normalize(); /* pole: elbow down and a little out, tucked to her side */
+    var x=(a*a+d*d-b*b)/(2*d), h=Math.sqrt(Math.max(0,a*a-x*x)); IE2.copy(IA).addScaledVector(ID,x).addScaledVector(IP,h);
+    V1.copy(IE).sub(IA); V2.copy(IE2).sub(IA); swing(ua,V1,V2); hd.getWorldPosition(IW); V1.copy(IW).sub(IE2); V2.copy(T).sub(IE2); swing(fa,V1,V2); }
+  function armIK(w){ if(w<=0.001)return; var sd=M.cfg.cig, ua=B['DEF-upper_arm.'+sd], fa=B['DEF-forearm.'+sd], hd=B['DEF-hand.'+sd]; if(!ua||!fa||!hd)return;
+    var H=B['DEF-head']; H.getWorldQuaternion(Q1); V3.copy(M.headF).applyQuaternion(Q1); V3.y=0; V3.normalize(); /* her facing */
+    M.pole.set(-V3.z,0,V3.x).multiplyScalar(sd==='R'?0.45:-0.45); M.pole.y=-1; M.pole.addScaledVector(V3,-0.15); /* down + out to her smoking side, slightly back */
+    CG.localToWorld(IF.set(0,-0.046,0)); H.localToWorld(VT.copy(M.mouthL)).addScaledVector(V3,0.012); VT.sub(IF).multiplyScalar(w).add(IF); /* VT = where the filter should be this frame */
+    for(var it=0;it<2;it++){ CG.localToWorld(IF.set(0,-0.046,0)); hd.getWorldPosition(IT); IT.add(VT).sub(IF); solve(ua,fa,hd,IT); } } /* two passes: the hand turns with the forearm, so re-aim once */
+  /* ---- the book: from the book hand's palm, pages turned to her eyes ---- */
+  function bookTick(){ var hb=B['DEF-hand.'+M.cfg.book]; hb.getWorldPosition(V1); hb.getWorldQuaternion(Q1); V2.copy(BK.palm).applyQuaternion(Q1); V3.copy(BK.fing).applyQuaternion(Q1);
+    V1.addScaledVector(V3,0.075).addScaledVector(V2,0.045); B['DEF-head'].localToWorld(V4.copy(M.eyeL));
+    V4.sub(V1).normalize(); V2.copy(UP).addScaledVector(V4,-UP.dot(V4)).normalize(); V3.crossVectors(V2,V4).normalize(); M4.makeBasis(V3,V2,V4); Q2.setFromRotationMatrix(M4).premultiply(QGi);
+    g.worldToLocal(V1); BOOK.position.copy(V1); BOOK.quaternion.copy(Q2); BOOK.visible=true; }
+  /* ---- voice: 8 barks in her voice as Jo's mom ---- */
+  var LINES={enter:['Close that door, it\'s cold.','Don\'t track mud on my carpet.'],greet:['Hey baby.','Where you been?'],late:['It\'s late as hell, Josiah. Where you been?','Hey baby.'],
+    idle:['Your brother ate already. Plate\'s in the microwave.','Feed that damn cat before you go back out.'],close:['Boy, move, you blocking my light.']};
+  function pick(k){ var p=LINES[k], c=p.filter(function(l){ return M.hist.indexOf(l)<0; }); if(!c.length)c=p; var l=c[(Math.random()*c.length)|0]; M.hist.push(l); if(M.hist.length>3)M.hist.shift(); return l; }
+  var DLG=ev('typeof dlg!=="undefined"?dlg:null',null), SUBEL=null;
+  function say(line){ var pos={x:400+CH.x,y:1.15,z:CH.z}, ok=false, AD=window.AudioDept;
+    try{ if(AD&&AD.bark){ AD.bark(pos,{line:line,name:'Mom',voice:{gender:'f',ttsPitch:0.96}}); ok=true; } }catch(e){}
+    if(!ok){ var sub=ev('typeof subLine==="function"?subLine:null',null); if(sub)try{ sub('Mom: "'+line+'"',Math.max(2200,Math.min(5000,line.length*75))); }catch(e){} }
+    M.lastLine=line; M.barks++; M.barkT=8; M.talkT=2.8; M.lookW=Math.max(M.lookW,0.6); return true; }
+  function canSay(){ if(M.dlg||(DLG&&DLG.open))return false; if(M.barkT>0)return false; if(!SUBEL)SUBEL=document.getElementById('subLine'); if(SUBEL&&SUBEL.style.display==='block')return false; return true; }
+  function barkTick(dt){ M.barkT-=dt; if(M.talkT>0)M.talkT-=dt;
+    var P=ctx.P; if(P.y>1.2){ M.nearT=0; return; } var d=Math.hypot(P.x-400-CH.x,P.z-CH.z);
+    if(!M.entered&&M.inT>2.4){ M.entered=true; if(M.inT<10&&d>3.2&&Math.random()<0.75&&canSay()){ say(pick('enter')); return; } } /* the door line only right after he walks in */
+    if(d<4.8&&M.see){ M.nearT+=dt;
+      if(!M.greeted&&M.lookW>0.55&&canSay()){ M.greeted=true; var m=+ev('clockMin',600); say(pick((m>=1320||m<300)?'late':'greet')); return; }
+      if(d<1.75&&!M.closeSaid&&canSay()){ M.closeSaid=true; say(pick('close')); return; }
+      if(M.nearT>24&&canSay()){ M.nearT=0; say(pick('idle')); } }
+    else { M.nearT=0; if(d>6)M.closeSaid=false; } }
+  /* ---- talk (E): a short exchange with Mom, rotating; the phone-bill debt comes up when Jo owes her ---- */
+  var MOMN={name:'Mom',voice:7,talkCount:0,female:true};
+  function convo(){ var own=!!ev('SAVE.ownCar',false), debt=+ev('SAVE.debtMom',0)||0;
+    var C=[[['MOM','Hey baby. You eat yet?'],['JO','Not yet.'],['MOM','Your brother ate already. Plate\'s in the microwave. Heat it up and wash the damn plate after.']],
+      [['MOM','Where you been all day?'],['JO','Outside. With the boys.'],['MOM','Mm-hm. Don\'t have me calling around looking for you tonight.']],
+      own?[['MOM','I saw that truck out there.'],['JO','It\'s mine now.'],['MOM','Proud of you, baby. Don\'t be pulling in loud as hell at night.']]:[['MOM','You still saving up for that truck?'],['JO','Every dollar.'],['MOM','Good. Don\'t come asking me for gas money when you get it.']],
+      [['MOM','Did you feed that cat?'],['JO','What the hell... I thought Caesar did.'],['MOM','Caesar thought YOU did. Go feed the cat.']]];
+    var c=C[M.talkIdx%C.length].slice(); M.talkIdx++; if(debt>0)c.push(['MOM','And you still owe me $'+debt+' for that phone bill.']); return c; }
+  window.__INT46.momNear=function(){ if(!M.ready||!M.present||!M.inside||!M.posed)return false; var P=ctx.P; if(P.y>1.2)return false; if(DLG&&DLG.open)return false; return Math.hypot(P.x-400-CH.x,P.z-CH.z)<2.7; };
+  window.__INT46.momTalk=function(){ if(!window.__INT46.momNear())return false; var fn=ev('typeof dlgShowN==="function"?dlgShowN:null',null); if(!fn)return false; var c=convo();
+    try{ fn(MOMN,c.map(function(x){return x[1];}),c.map(function(x){return x[0];}),null); }catch(e){ return false; } M.barkT=Math.max(M.barkT,8); M.greeted=true; return true; };
+  /* ---- schedule: home evenings / nights / weekends; Mon-Fri 09:00-16:00 at work; always home on Jo's first visit ---- */
+  function homeNow(){ var m=+ev('clockMin',600), d=+ev('dayIdx',2); return !(d>=1&&d<=5&&m>=540&&m<960); }
+  function setPresent(on){ M.present=!!on; if(on)M.seen=true; var vis=M.present&&M.ready&&M.inside&&M.posed; if(M.grp)M.grp.visible=vis; if(BOOK)BOOK.visible=vis; window.__INT46.mom=(M.present&&M.ready)?M.grp:null; if(!vis)smokeClear(); }
+  var SOLES=['DEF-toe.L','DEF-toe.R','DEF-foot.L','DEF-foot.R']; function ease(u){ u=Math.max(0,Math.min(1,u)); return u*u*(3-2*u); }
+  /* ---- per frame (chained from intTick through lvTick) ---- */
+  M.tick=function(dt){
+    var ins=(ctx.inside()==='46'); dt=Math.min(dt||0.016,0.1);
+    if(!ins){ if(M.inside){ M.inside=false; M.posed=false; setPresent(M.present); } return; }
+    var P=ctx.P;
+    if(!M.inside){ M.inside=true; M.inT=0; M.greeted=false; M.entered=false; M.closeSaid=false; M.nearT=0; setPresent(!M.seen||homeNow()); }
+    M.inT+=dt; M.t+=dt;
+    if(P.y>1.5){ M.schedT=(M.schedT||0)-dt; if(M.schedT<=0){ M.schedT=3; var h=homeNow(); if(h!==M.present)setPresent(h); } } /* comes and goes only while Jo is upstairs */
+    if(!M.ready||!M.present)return;
+    M.dlg=!!(DLG&&DLG.open&&DLG.npc===MOMN);
+    /* clip choice: talk while she speaks, the reading idle otherwise; a drag every 14-28 s (procedural, so it never fights the clip) */
+    var D=M.drag, talking=M.dlg||M.talkT>0; M.dragT-=dt;
+    if(!D.ph&&M.dragT<=0&&!talking&&M.curK===M.cfg.base){ D.ph=1; D.t=0; }
+    if(D.ph&&talking&&D.ph<3){ D.ph=3; D.t=0; }
+    if(D.ph){ D.t+=dt; var e=ease;
+      if(D.ph===1){ D.w=e(D.t/0.9); if(D.t>=0.9){ D.ph=2; D.t=0; } }
+      else if(D.ph===2){ D.w=1; if(D.t>=1.6){ D.ph=3; D.t=0; M.exhaleAt=M.t+0.55; M.drags++; } }
+      else { D.w=Math.min(D.w,1-e(D.t/1.0)); if(D.t>=1.0){ D.ph=0; D.w=0; M.dragT=14+Math.random()*14; } } }
+    if(talking&&!M.wasTalking)M.talkK=M.cfg.talk[(M.barks+M.talkIdx)%M.cfg.talk.length]; M.wasTalking=talking;
+    play(M.forced||(talking?M.talkK:M.cfg.base)); if(!M.cur)return;
+    M.mixer.update(dt); if(M.fadeT>0)M.fadeT-=dt;
+    /* hips pinned on the seat: the root offset is the weight-blended per-clip offset, so a crossfade between clips never bobs */
+    var k=M.curK, sw=0, ox=0, oy=0, oz=0, kk, ww, oo, ai; for(ai=0;ai<M.actK.length;ai++){ kk=M.actK[ai]; ww=M.acts[kk].getEffectiveWeight(); if(ww>0.001&&M.acts[kk].isRunning()){ oo=M.offs[kk]; sw+=ww; ox+=oo.x*ww; oy+=(oo.y+(M.lifts[kk]||0))*ww; oz+=oo.z*ww; } }
+    if(sw>0.001)M.root.position.set(ox/sw,oy/sw,oz/sw);
+    M.grp.updateMatrixWorld(true);
+    /* never shins through the floor: per clip, lift the body if a sole dips under the carpet (toe/ankle bones minus their sole offsets; not while crossfading) */
+    if(!(M.fadeT>0)){ var lo=1e9, bi, bn; for(bi=0;bi<4;bi++){ bn=B[SOLES[bi]]; if(bn){ bn.getWorldPosition(V1); lo=Math.min(lo,V1.y-(bi<2?0.03:0.075)); } }
+      var gy=g.getWorldPosition(V2).y, lf=M.lifts[k]||0, need=0.004-(lo-gy-lf); if(lo<1e8&&need>lf)M.lifts[k]=Math.min(0.06,need); } /* running max of the lift this clip needs (sole height measured without the lift) */
+    lookTick(dt); armIK(D.w); bookTick();
+    /* the ember flares while the filter is at her lips */
+    CG.localToWorld(V1.set(0,-0.046,0)); B['DEF-head'].localToWorld(V2.copy(M.mouthL)); M.lipD=V1.distanceTo(V2);
+    if(D.ph===2)M.glow=Math.min(1,M.glow+dt*2.2); else M.glow=Math.max(0,M.glow-dt*0.7);
+    var fl=0.85+0.15*Math.sin(M.t*9.7)*Math.sin(M.t*3.1); EMB.material.color.setRGB(1,0.3+0.32*M.glow*fl,0.06+0.12*M.glow); EMB.scale.setScalar(1+0.4*M.glow);
+    smokeTick(dt); barkTick(dt);
+    if(!M.posed){ M.posed=true; setPresent(M.present); }
+  };
+  window.__INT46.momTick=function(dt){ try{ M.tick(dt); }catch(e){ if(!M.err){ M.err=String(e&&e.message||e); console.error('TORLINA INT46: Mom tick',e); } } };
+  /* ---- debug / shot API ---- */
+  M.info=function(){ var P=ctx.P; return {ready:M.ready,present:M.present,inside:M.inside,posed:M.posed,clip:M.curK,lookW:+M.lookW.toFixed(2),see:!!M.see,lipD:+M.lipD.toFixed(3),drag:M.drag.ph,drags:M.drags,lifts:M.lifts,smoke:SM.live||0,barks:M.barks,lastLine:M.lastLine,
+    root:M.root?[+M.root.position.x.toFixed(3),+M.root.position.y.toFixed(3),+M.root.position.z.toFixed(3)]:null,err:M.err,home:homeNow(),jo:[+(P.x-400).toFixed(2),+P.y.toFixed(2),+P.z.toFixed(2)]}; };
+  M.force=function(k){ M.forced=k||null; return M.forced; }; M.dragNow=function(){ M.dragT=0; return true; };
+  M.setPresent=function(on){ setPresent(on); return M.present; };
+  M.say=function(k){ return say(LINES[k]?pick(k):String(k)); };
+  M.lines=function(){ var all=[]; Object.keys(LINES).forEach(function(k){ LINES[k].forEach(function(l){ if(all.indexOf(l)<0)all.push(l); }); }); return all; };
+  /* ---- load the body ---- */
+  function onBody(gltf){ try{
+      var root=gltf.scene, hips=null; root.traverse(function(o){ if(o.isMesh){ o.castShadow=true; o.receiveShadow=true; o.frustumCulled=false; } if(o.isBone&&o.name==='DEF-hips')hips=o; });
+      if(!hips)throw new Error('DEF-hips not found in brandi.glb');
+      var mats=ev('typeof npcBodyMaterials==="function"?npcBodyMaterials:null',null); if(mats){ try{ mats(root,'brandi'); }catch(e){ matte(root); } } else matte(root);
+      var strip=ev('typeof npcBodyStrip==="function"?npcBodyStrip:null',null); if(strip){ try{ strip(root); }catch(e){} }
+      M.grp=new THREE.Group(); M.grp.name='int46:mom'; M.grp.position.set(CH.x,0,CH.z); M.grp.rotation.y=CH.ry; M.grp.visible=false; g.add(M.grp); M.grp.add(root); M.root=root;
+      M.restY=hips.position.y; hips.userData.restY=M.restY;
+      ['DEF-hips','DEF-head','DEF-spine.003','DEF-hand.L','DEF-hand.R','DEF-forearm.L','DEF-forearm.R','DEF-upper_arm.L','DEF-upper_arm.R','DEF-toe.L','DEF-toe.R','DEF-foot.L','DEF-foot.R'].forEach(function(nm){ B[nm]=bone(root,nm); });
+      if(!B['DEF-head']||!B['DEF-spine.003'])throw new Error('head bones missing');
+      M.grp.updateMatrixWorld(true);
+      var fw=new THREE.Vector3(Math.sin(CH.ry),0,Math.cos(CH.ry)).applyQuaternion(g.getWorldQuaternion(new THREE.Quaternion())), q=new THREE.Quaternion(), hp=new THREE.Vector3();
+      B['DEF-head'].getWorldQuaternion(q); M.headF=fw.clone().applyQuaternion(q.clone().invert()).normalize(); B['DEF-head'].getWorldPosition(hp);
+      M.mouthL=B['DEF-head'].worldToLocal(hp.clone().addScaledVector(fw,0.1).add(new THREE.Vector3(0,0.035,0))); M.eyeL=B['DEF-head'].worldToLocal(hp.clone().addScaledVector(fw,0.085).add(new THREE.Vector3(0,0.085,0)));
+      props(); M.mixer=new THREE.AnimationMixer(root); M.R=ev('typeof renderer!=="undefined"?renderer:null',null)||ctx.renderer||null;
+      M.ready=true; setPresent(M.present); [M.cfg.base].concat(M.cfg.talk).forEach(function(k){ clip(k); });
+      console.log('TORLINA INT46: Mom (Brandi) ready in her armchair — mix/brandi.glb, clips '+[M.cfg.base].concat(M.cfg.talk).join('/'));
+    }catch(e){ M.err=String(e&&e.message||e); console.error('TORLINA INT46: Mom setup failed',e); } }
+  var url=MIX+'brandi.glb';
+  if(queue)queue(url,'46 Mom (Brandi)',onBody); else { var ld=bareLoader(); if(ld)ld.load(url,onBody,undefined,function(e){ M.err=String(e&&e.message||e); console.error('TORLINA INT46: Mom body load failed',e); }); }
+  window.__INT46.rooms.mom={built:true};
 };
 /* ================= TUSCAN CABINET KIT (OWNER 12-09: "Make all the cabinets like the same cabinet type of brown they use in like Tuscan homes"): warm chestnut /
    walnut brown (texture base ~#8d6e58, which renders ~#5b3a23..#6e472b under the warm interior lights: not cherry red, not grey) with a darker glaze rubbed into the recesses and edges plus light distressing (canvas textures),

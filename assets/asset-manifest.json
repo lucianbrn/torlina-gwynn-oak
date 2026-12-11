@@ -1,0 +1,5492 @@
+{
+ "version": 1,
+ "generated": "2026-12-10T04:00:51.630Z",
+ "generator": "qa/assetopt/build.mjs",
+ "loaders": {
+  "addon": "assets/three.ktx2-meshopt.js",
+  "basisTranscoderPath": "assets/basis/",
+  "draco": "assets/draco/gltf/",
+  "standaloneKtx2FlipY": true
+ },
+ "howto": "lods[i] replaces the compat url at distance >= switchM[i-1] (or by screen size: radius / distance). lod files need THREE.KTX2Loader + THREE.MeshoptDecoder on the GLTFLoader (static classes use Draco geometry: the existing DRACOLoader; geo per entry); .ktx2 textures load with KTX2Loader. Car lod node names: paint:* = body paint, glass:* = windows. hydrant lods hold ONE hydrant (skip WD-3). lilac lods keep the 15 scene children.",
+ "models": {
+  "assets/int46/models/ArmChair_01.glb": {
+   "cls": "int_hero",
+   "lods": [
+    "assets/int46/models/ArmChair_01.lod0.glb",
+    "assets/int46/models/ArmChair_01.lod1.glb",
+    "assets/int46/models/ArmChair_01.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    5625,
+    2250,
+    674
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    1,
+    0.5,
+    0.08
+   ],
+   "bytes": [
+    382324,
+    154436,
+    23352
+   ],
+   "center": [
+    0,
+    0.532,
+    -0.034
+   ],
+   "radius": 0.781,
+   "switchM": [
+    8,
+    20
+   ]
+  },
+  "assets/int46/models/ClassicNightstand_01.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/ClassicNightstand_01.lod0.glb",
+    "assets/int46/models/ClassicNightstand_01.lod1.glb",
+    "assets/int46/models/ClassicNightstand_01.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    2002,
+    800,
+    239
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    1,
+    0.25,
+    0.02
+   ],
+   "bytes": [
+    154696,
+    55176,
+    8772
+   ],
+   "center": [
+    0,
+    0.35,
+    0
+   ],
+   "radius": 0.498,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/Ottoman_01.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/Ottoman_01.lod0.glb",
+    "assets/int46/models/Ottoman_01.lod1.glb",
+    "assets/int46/models/Ottoman_01.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    4240,
+    1696,
+    508
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    1,
+    0.25,
+    0.02
+   ],
+   "bytes": [
+    170056,
+    60412,
+    9424
+   ],
+   "center": [
+    0.002,
+    0.312,
+    0.001
+   ],
+   "radius": 0.624,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/SchoolDesk_01.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/SchoolDesk_01.lod0.glb",
+    "assets/int46/models/SchoolDesk_01.lod1.glb",
+    "assets/int46/models/SchoolDesk_01.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    4162,
+    1664,
+    499
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    1,
+    0.25,
+    0.02
+   ],
+   "bytes": [
+    133984,
+    52112,
+    10000
+   ],
+   "center": [
+    0,
+    0.441,
+    -0.005
+   ],
+   "radius": 0.629,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/alarm_clock_01.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/alarm_clock_01.lod0.glb",
+    "assets/int46/models/alarm_clock_01.lod1.glb",
+    "assets/int46/models/alarm_clock_01.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    5998,
+    2396,
+    716
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    1,
+    0.25,
+    0.02
+   ],
+   "bytes": [
+    186896,
+    70856,
+    14436
+   ],
+   "center": [
+    0,
+    0.086,
+    0.009
+   ],
+   "radius": 0.114,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/all_purpose_cleaner.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/all_purpose_cleaner.lod0.glb",
+    "assets/int46/models/all_purpose_cleaner.lod1.glb",
+    "assets/int46/models/all_purpose_cleaner.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    4624,
+    1850,
+    554
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    1,
+    0.25,
+    0.02
+   ],
+   "bytes": [
+    113496,
+    45948,
+    9592
+   ],
+   "center": [
+    0.003,
+    0.16,
+    0
+   ],
+   "radius": 0.187,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/bananas.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/bananas.lod0.glb",
+    "assets/int46/models/bananas.lod1.glb",
+    "assets/int46/models/bananas.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    6000,
+    2400,
+    720
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    1,
+    0.25,
+    0.02
+   ],
+   "bytes": [
+    173668,
+    62404,
+    11800
+   ],
+   "center": [
+    0.055,
+    0.051,
+    0.008
+   ],
+   "radius": 0.336,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/boombox.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/boombox.lod0.glb",
+    "assets/int46/models/boombox.lod1.glb",
+    "assets/int46/models/boombox.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    5999,
+    2398,
+    719
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    1.67,
+    0.42,
+    0.04
+   ],
+   "bytes": [
+    270004,
+    90080,
+    18184
+   ],
+   "center": [
+    0,
+    0.235,
+    0.02
+   ],
+   "radius": 0.441,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/brass_pan_01.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/brass_pan_01.lod0.glb",
+    "assets/int46/models/brass_pan_01.lod1.glb",
+    "assets/int46/models/brass_pan_01.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    4050,
+    1620,
+    483
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    1,
+    0.25,
+    0.02
+   ],
+   "bytes": [
+    176592,
+    62020,
+    9784
+   ],
+   "center": [
+    0.001,
+    0.026,
+    -0.127
+   ],
+   "radius": 0.246,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/coffee_table_round_01.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/coffee_table_round_01.lod0.glb",
+    "assets/int46/models/coffee_table_round_01.lod1.glb",
+    "assets/int46/models/coffee_table_round_01.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    4044,
+    1618,
+    485
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    1,
+    0.25,
+    0.02
+   ],
+   "bytes": [
+    129296,
+    47068,
+    10888
+   ],
+   "center": [
+    0,
+    0.244,
+    0
+   ],
+   "radius": 0.952,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/dining_chair_02.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/dining_chair_02.lod0.glb",
+    "assets/int46/models/dining_chair_02.lod1.glb",
+    "assets/int46/models/dining_chair_02.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    6000,
+    2399,
+    718
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    1,
+    0.25,
+    0.02
+   ],
+   "bytes": [
+    171136,
+    63212,
+    11852
+   ],
+   "center": [
+    0,
+    0.488,
+    -0.043
+   ],
+   "radius": 0.606,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/dining_table.glb": {
+   "cls": "int_hero",
+   "lods": [
+    "assets/int46/models/dining_table.lod0.glb",
+    "assets/int46/models/dining_table.lod1.glb",
+    "assets/int46/models/dining_table.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    1048,
+    416,
+    126
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    1,
+    0.5,
+    0.08
+   ],
+   "bytes": [
+    341944,
+    143432,
+    20324
+   ],
+   "center": [
+    -0.005,
+    0.434,
+    0.017
+   ],
+   "radius": 1.396,
+   "switchM": [
+    8,
+    20
+   ]
+  },
+  "assets/int46/models/fancy_picture_frame_01.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/fancy_picture_frame_01.lod0.glb",
+    "assets/int46/models/fancy_picture_frame_01.lod1.glb",
+    "assets/int46/models/fancy_picture_frame_01.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    938,
+    377,
+    114
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    2,
+    0.5,
+    0.04
+   ],
+   "bytes": [
+    215884,
+    71712,
+    12236
+   ],
+   "center": [
+    0,
+    0,
+    0.012
+   ],
+   "radius": 0.381,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/food_apple_01.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/food_apple_01.lod0.glb",
+    "assets/int46/models/food_apple_01.lod1.glb",
+    "assets/int46/models/food_apple_01.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    6000,
+    2398,
+    720
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    1,
+    0.25,
+    0.02
+   ],
+   "bytes": [
+    114028,
+    43080,
+    10712
+   ],
+   "center": [
+    0,
+    0.043,
+    0.002
+   ],
+   "radius": 0.081,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/gamepad.glb": {
+   "cls": "int_hero",
+   "lods": [
+    "assets/int46/models/gamepad.lod0.glb",
+    "assets/int46/models/gamepad.lod1.glb",
+    "assets/int46/models/gamepad.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    9546,
+    3818,
+    1145
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    1,
+    0.5,
+    0.08
+   ],
+   "bytes": [
+    193744,
+    88188,
+    20088
+   ],
+   "center": [
+    -0.008,
+    0.009,
+    0.003
+   ],
+   "radius": 0.297,
+   "switchM": [
+    8,
+    20
+   ]
+  },
+  "assets/int46/models/gaming_console.glb": {
+   "cls": "int_hero",
+   "lods": [
+    "assets/int46/models/gaming_console.lod0.glb",
+    "assets/int46/models/gaming_console.lod1.glb",
+    "assets/int46/models/gaming_console.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    25738,
+    10294,
+    3088
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    1.33,
+    0.83,
+    0.17
+   ],
+   "bytes": [
+    327552,
+    165772,
+    37112
+   ],
+   "center": [
+    0,
+    0.05,
+    0.022
+   ],
+   "radius": 0.233,
+   "switchM": [
+    8,
+    20
+   ]
+  },
+  "assets/int46/models/hanging_picture_frame_01.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/hanging_picture_frame_01.lod0.glb",
+    "assets/int46/models/hanging_picture_frame_01.lod1.glb",
+    "assets/int46/models/hanging_picture_frame_01.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    2586,
+    1037,
+    310
+   ],
+   "draws": [
+    3,
+    3,
+    3
+   ],
+   "texMB": [
+    1.67,
+    0.42,
+    0.04
+   ],
+   "bytes": [
+    84688,
+    36960,
+    11564
+   ],
+   "center": [
+    0,
+    0,
+    0.008
+   ],
+   "radius": 0.515,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/hanging_picture_frame_02.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/hanging_picture_frame_02.lod0.glb",
+    "assets/int46/models/hanging_picture_frame_02.lod1.glb",
+    "assets/int46/models/hanging_picture_frame_02.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    3678,
+    1475,
+    438
+   ],
+   "draws": [
+    3,
+    3,
+    3
+   ],
+   "texMB": [
+    2,
+    0.5,
+    0.04
+   ],
+   "bytes": [
+    196676,
+    75036,
+    17436
+   ],
+   "center": [
+    0,
+    -0.029,
+    0.019
+   ],
+   "radius": 0.452,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/jug_01.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/jug_01.lod0.glb",
+    "assets/int46/models/jug_01.lod1.glb",
+    "assets/int46/models/jug_01.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    5670,
+    2268,
+    680
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    1,
+    0.25,
+    0.02
+   ],
+   "bytes": [
+    91508,
+    37716,
+    9184
+   ],
+   "center": [
+    -0.015,
+    0.106,
+    0
+   ],
+   "radius": 0.193,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/lemon.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/lemon.lod0.glb",
+    "assets/int46/models/lemon.lod1.glb",
+    "assets/int46/models/lemon.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    3986,
+    1594,
+    478
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    1,
+    0.25,
+    0.02
+   ],
+   "bytes": [
+    203264,
+    65844,
+    8708
+   ],
+   "center": [
+    -0.002,
+    -0.005,
+    -0.001
+   ],
+   "radius": 0.068,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/mid_century_lounge_chair.glb": {
+   "cls": "int_hero",
+   "lods": [
+    "assets/int46/models/mid_century_lounge_chair.lod0.glb",
+    "assets/int46/models/mid_century_lounge_chair.lod1.glb",
+    "assets/int46/models/mid_century_lounge_chair.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    6148,
+    2458,
+    738
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    1,
+    0.5,
+    0.08
+   ],
+   "bytes": [
+    330300,
+    145344,
+    24136
+   ],
+   "center": [
+    0,
+    0.585,
+    -0.066
+   ],
+   "radius": 0.975,
+   "switchM": [
+    8,
+    20
+   ]
+  },
+  "assets/int46/models/multi_cleaner_bottle.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/multi_cleaner_bottle.lod0.glb",
+    "assets/int46/models/multi_cleaner_bottle.lod1.glb",
+    "assets/int46/models/multi_cleaner_bottle.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    5999,
+    2399,
+    719
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    1,
+    0.25,
+    0.02
+   ],
+   "bytes": [
+    135344,
+    51120,
+    10420
+   ],
+   "center": [
+    0,
+    0.114,
+    0
+   ],
+   "radius": 0.131,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/painted_wooden_nightstand.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/painted_wooden_nightstand.lod0.glb",
+    "assets/int46/models/painted_wooden_nightstand.lod1.glb",
+    "assets/int46/models/painted_wooden_nightstand.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    470,
+    187,
+    64
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    1,
+    0.25,
+    0.02
+   ],
+   "bytes": [
+    179496,
+    56764,
+    7716
+   ],
+   "center": [
+    -0.001,
+    0.308,
+    0.005
+   ],
+   "radius": 0.472,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/plunger.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/plunger.lod0.glb",
+    "assets/int46/models/plunger.lod1.glb",
+    "assets/int46/models/plunger.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    3278,
+    1311,
+    393
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    1,
+    0.25,
+    0.02
+   ],
+   "bytes": [
+    151676,
+    52476,
+    8572
+   ],
+   "center": [
+    0,
+    0.211,
+    0
+   ],
+   "radius": 0.243,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/pot_enamel_01.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/pot_enamel_01.lod0.glb",
+    "assets/int46/models/pot_enamel_01.lod1.glb",
+    "assets/int46/models/pot_enamel_01.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    6000,
+    2400,
+    720
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    1,
+    0.25,
+    0.02
+   ],
+   "bytes": [
+    143940,
+    53016,
+    10576
+   ],
+   "center": [
+    0,
+    0.089,
+    0
+   ],
+   "radius": 0.183,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/potted_plant_01.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/potted_plant_01.lod0.glb",
+    "assets/int46/models/potted_plant_01.lod1.glb",
+    "assets/int46/models/potted_plant_01.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    6044,
+    2371,
+    718
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    2,
+    0.5,
+    0.04
+   ],
+   "bytes": [
+    402796,
+    136072,
+    22748
+   ],
+   "center": [
+    -0.045,
+    0.669,
+    -0.047
+   ],
+   "radius": 0.795,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/potted_plant_04.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/potted_plant_04.lod0.glb",
+    "assets/int46/models/potted_plant_04.lod1.glb",
+    "assets/int46/models/potted_plant_04.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    6000,
+    2397,
+    717
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    1,
+    0.25,
+    0.02
+   ],
+   "bytes": [
+    231144,
+    75808,
+    13128
+   ],
+   "center": [
+    0,
+    0.134,
+    0.008
+   ],
+   "radius": 0.183,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/proc_mug.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/proc_mug.lod0.glb",
+    "assets/int46/models/proc_mug.lod1.glb",
+    "assets/int46/models/proc_mug.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    180,
+    128,
+    62
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    0,
+    0,
+    0
+   ],
+   "bytes": [
+    2512,
+    2376,
+    2208
+   ],
+   "center": [
+    0.01,
+    0.048,
+    0
+   ],
+   "radius": 0.082,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/proc_remote.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/proc_remote.lod0.glb",
+    "assets/int46/models/proc_remote.lod1.glb",
+    "assets/int46/models/proc_remote.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    72,
+    72,
+    72
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    0,
+    0,
+    0
+   ],
+   "bytes": [
+    2132,
+    2132,
+    2132
+   ],
+   "center": [
+    0,
+    0.011,
+    0
+   ],
+   "radius": 0.089,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/proc_sneaker_pair.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/proc_sneaker_pair.lod0.glb",
+    "assets/int46/models/proc_sneaker_pair.lod1.glb",
+    "assets/int46/models/proc_sneaker_pair.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    1096,
+    436,
+    130
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    0,
+    0,
+    0
+   ],
+   "bytes": [
+    6120,
+    4052,
+    2628
+   ],
+   "center": [
+    0,
+    0.06,
+    -0.001
+   ],
+   "radius": 0.204,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/q_Plant.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/q_Plant.lod0.glb",
+    "assets/int46/models/q_Plant.lod1.glb",
+    "assets/int46/models/q_Plant.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    264,
+    106,
+    62
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    0,
+    0,
+    0
+   ],
+   "bytes": [
+    2380,
+    1972,
+    1776
+   ],
+   "center": [
+    0,
+    0.171,
+    -0.032
+   ],
+   "radius": 0.242,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/q_Vase2.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/q_Vase2.lod0.glb",
+    "assets/int46/models/q_Vase2.lod1.glb",
+    "assets/int46/models/q_Vase2.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    204,
+    156,
+    64
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    0,
+    0,
+    0
+   ],
+   "bytes": [
+    2144,
+    2016,
+    1724
+   ],
+   "center": [
+    0,
+    0.151,
+    0
+   ],
+   "radius": 0.194,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/rubber_boots.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/rubber_boots.lod0.glb",
+    "assets/int46/models/rubber_boots.lod1.glb",
+    "assets/int46/models/rubber_boots.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    6000,
+    2400,
+    720
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    2,
+    0.5,
+    0.04
+   ],
+   "bytes": [
+    195196,
+    75448,
+    14560
+   ],
+   "center": [
+    0,
+    0.186,
+    -0.001
+   ],
+   "radius": 0.501,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/rubber_duck_toy.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/rubber_duck_toy.lod0.glb",
+    "assets/int46/models/rubber_duck_toy.lod1.glb",
+    "assets/int46/models/rubber_duck_toy.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    4288,
+    1714,
+    514
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    1,
+    0.25,
+    0.02
+   ],
+   "bytes": [
+    86352,
+    36020,
+    8348
+   ],
+   "center": [
+    0,
+    0.143,
+    0.004
+   ],
+   "radius": 0.233,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/standing_picture_frame_01.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/standing_picture_frame_01.lod0.glb",
+    "assets/int46/models/standing_picture_frame_01.lod1.glb",
+    "assets/int46/models/standing_picture_frame_01.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    1634,
+    658,
+    200
+   ],
+   "draws": [
+    3,
+    3,
+    3
+   ],
+   "texMB": [
+    1.33,
+    0.33,
+    0.04
+   ],
+   "bytes": [
+    116604,
+    46800,
+    13696
+   ],
+   "center": [
+    -0.011,
+    0.124,
+    0
+   ],
+   "radius": 0.168,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/throw_pillows_01.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/throw_pillows_01.lod0.glb",
+    "assets/int46/models/throw_pillows_01.lod1.glb",
+    "assets/int46/models/throw_pillows_01.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    6000,
+    2400,
+    720
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    1,
+    0.25,
+    0.02
+   ],
+   "bytes": [
+    246996,
+    73396,
+    9948
+   ],
+   "center": [
+    0.006,
+    0.223,
+    0.05
+   ],
+   "radius": 0.568,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/vintage_electric_kettle.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/vintage_electric_kettle.lod0.glb",
+    "assets/int46/models/vintage_electric_kettle.lod1.glb",
+    "assets/int46/models/vintage_electric_kettle.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    6006,
+    2411,
+    718
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    1,
+    0.25,
+    0.02
+   ],
+   "bytes": [
+    213472,
+    73560,
+    13648
+   ],
+   "center": [
+    -0.005,
+    0.152,
+    0
+   ],
+   "radius": 0.253,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/wicker_basket_02.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/wicker_basket_02.lod0.glb",
+    "assets/int46/models/wicker_basket_02.lod1.glb",
+    "assets/int46/models/wicker_basket_02.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    6000,
+    2400,
+    716
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    1,
+    0.25,
+    0.02
+   ],
+   "bytes": [
+    259536,
+    81276,
+    11568
+   ],
+   "center": [
+    0.066,
+    0.1,
+    -0.018
+   ],
+   "radius": 0.237,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/wooden_bowl_01.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/wooden_bowl_01.lod0.glb",
+    "assets/int46/models/wooden_bowl_01.lod1.glb",
+    "assets/int46/models/wooden_bowl_01.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    4942,
+    1976,
+    592
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    1,
+    0.25,
+    0.02
+   ],
+   "bytes": [
+    159452,
+    53544,
+    9372
+   ],
+   "center": [
+    0,
+    0.047,
+    0.001
+   ],
+   "radius": 0.225,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/wooden_bowl_02.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/wooden_bowl_02.lod0.glb",
+    "assets/int46/models/wooden_bowl_02.lod1.glb",
+    "assets/int46/models/wooden_bowl_02.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    4624,
+    1850,
+    554
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    1,
+    0.25,
+    0.02
+   ],
+   "bytes": [
+    242000,
+    74828,
+    10688
+   ],
+   "center": [
+    0,
+    0.037,
+    0
+   ],
+   "radius": 0.097,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/int46/models/wooden_cutting_board.glb": {
+   "cls": "int_prop",
+   "lods": [
+    "assets/int46/models/wooden_cutting_board.lod0.glb",
+    "assets/int46/models/wooden_cutting_board.lod1.glb",
+    "assets/int46/models/wooden_cutting_board.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    2882,
+    1152,
+    346
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    1,
+    0.25,
+    0.02
+   ],
+   "bytes": [
+    142696,
+    50288,
+    9312
+   ],
+   "center": [
+    0.001,
+    0.021,
+    0
+   ],
+   "radius": 0.257,
+   "switchM": [
+    6,
+    15
+   ]
+  },
+  "assets/models/1994_lexus_ls400_ucf10/1994_lexus_ls400_ucf10.gltf": {
+   "cls": "car_hero",
+   "lods": [
+    "assets/models/1994_lexus_ls400_ucf10/1994_lexus_ls400_ucf10.lod0.glb",
+    "assets/models/1994_lexus_ls400_ucf10/1994_lexus_ls400_ucf10.lod1.glb",
+    "assets/models/1994_lexus_ls400_ucf10/1994_lexus_ls400_ucf10.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    116484,
+    13972,
+    3928
+   ],
+   "draws": [
+    31,
+    10,
+    4
+   ],
+   "texMB": [
+    10.93,
+    2.17,
+    0
+   ],
+   "bytes": [
+    1666148,
+    426364,
+    39212
+   ],
+   "center": [
+    -0.03,
+    0.869,
+    -0.134
+   ],
+   "radius": 2.813,
+   "switchM": [
+    25,
+    70
+   ],
+   "placements": 3
+  },
+  "assets/models/ac/ac.glb": {
+   "cls": "prop_street",
+   "lods": [
+    "assets/models/ac/ac.lod0.glb",
+    "assets/models/ac/ac.lod1.glb",
+    "assets/models/ac/ac.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    3000,
+    898,
+    300
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    1,
+    0.25,
+    0.02
+   ],
+   "bytes": [
+    173528,
+    65140,
+    12364
+   ],
+   "center": [
+    0.019,
+    0.22,
+    -0.041
+   ],
+   "radius": 0.535,
+   "switchM": [
+    20,
+    50
+   ],
+   "placements": 49
+  },
+  "assets/models/bench/bench.glb": {
+   "cls": "prop_street",
+   "lods": [
+    "assets/models/bench/bench.lod0.glb",
+    "assets/models/bench/bench.lod1.glb",
+    "assets/models/bench/bench.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    2997,
+    899,
+    296
+   ],
+   "draws": [
+    3,
+    3,
+    3
+   ],
+   "texMB": [
+    3,
+    0.75,
+    0.06
+   ],
+   "bytes": [
+    308292,
+    104724,
+    19148
+   ],
+   "center": [
+    0,
+    0,
+    0
+   ],
+   "radius": 1.154,
+   "switchM": [
+    20,
+    50
+   ],
+   "placements": 6
+  },
+  "assets/models/camaro_2015/camaro_2015.glb": {
+   "cls": "car",
+   "lods": [
+    "assets/models/camaro_2015/camaro_2015.lod0.glb",
+    "assets/models/camaro_2015/camaro_2015.lod1.glb",
+    "assets/models/camaro_2015/camaro_2015.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    58583,
+    9904,
+    2985
+   ],
+   "draws": [
+    13,
+    8,
+    3
+   ],
+   "texMB": [
+    1.93,
+    1.42,
+    0
+   ],
+   "bytes": [
+    633128,
+    332992,
+    31192
+   ],
+   "center": [
+    0,
+    0.667,
+    0.014
+   ],
+   "radius": 2.713,
+   "switchM": [
+    25,
+    70
+   ],
+   "placements": 1
+  },
+  "assets/models/cat/alley-cat.glb": {
+   "cls": "creature",
+   "lods": [
+    "assets/models/cat/alley-cat.lod0.glb",
+    "assets/models/cat/alley-cat.lod1.glb",
+    "assets/models/cat/alley-cat.lod2.glb"
+   ],
+   "geo": [
+    "meshopt",
+    "meshopt",
+    "meshopt"
+   ],
+   "tris": [
+    3176,
+    1587,
+    793
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    0,
+    0,
+    0
+   ],
+   "bytes": [
+    189544,
+    137400,
+    109148
+   ],
+   "center": [
+    0,
+    0.166,
+    0
+   ],
+   "radius": 0.29,
+   "switchM": [
+    10,
+    25
+   ]
+  },
+  "assets/models/dumpsters/dumpsters.glb": {
+   "cls": "prop_street",
+   "lods": [
+    "assets/models/dumpsters/dumpsters.lod0.glb",
+    "assets/models/dumpsters/dumpsters.lod1.glb",
+    "assets/models/dumpsters/dumpsters.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    4110,
+    898,
+    297
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    2,
+    0.5,
+    0.04
+   ],
+   "bytes": [
+    285656,
+    98312,
+    16392
+   ],
+   "center": [
+    1.421,
+    1.114,
+    0.452
+   ],
+   "radius": 2.892,
+   "switchM": [
+    20,
+    50
+   ],
+   "placements": 10
+  },
+  "assets/models/fleet/camaro_2015_hero.glb": {
+   "cls": "car",
+   "lods": [
+    "assets/models/fleet/camaro_2015_hero.lod0.glb",
+    "assets/models/fleet/camaro_2015_hero.lod1.glb",
+    "assets/models/fleet/camaro_2015_hero.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    58904,
+    9902,
+    2967
+   ],
+   "draws": [
+    13,
+    8,
+    3
+   ],
+   "texMB": [
+    1.93,
+    1.42,
+    0
+   ],
+   "bytes": [
+    634448,
+    332832,
+    31084
+   ],
+   "center": [
+    0,
+    0.671,
+    0.002
+   ],
+   "radius": 2.714,
+   "switchM": [
+    25,
+    70
+   ],
+   "placements": 1
+  },
+  "assets/models/fleet/car_concept_khronos.glb": {
+   "cls": "car",
+   "lods": [
+    "assets/models/fleet/car_concept_khronos.lod0.glb",
+    "assets/models/fleet/car_concept_khronos.lod1.glb",
+    "assets/models/fleet/car_concept_khronos.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    57633,
+    10008,
+    2978
+   ],
+   "draws": [
+    23,
+    14,
+    3
+   ],
+   "texMB": [
+    3.23,
+    0.29,
+    0
+   ],
+   "bytes": [
+    642768,
+    156664,
+    29864
+   ],
+   "center": [
+    0,
+    0.574,
+    0
+   ],
+   "radius": 2.587,
+   "switchM": [
+    25,
+    70
+   ],
+   "placements": 1
+  },
+  "assets/models/fleet/chevy_express_2003.glb": {
+   "cls": "car",
+   "lods": [
+    "assets/models/fleet/chevy_express_2003.lod0.glb",
+    "assets/models/fleet/chevy_express_2003.lod1.glb",
+    "assets/models/fleet/chevy_express_2003.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    12946,
+    9990,
+    2989
+   ],
+   "draws": [
+    14,
+    10,
+    3
+   ],
+   "texMB": [
+    4.75,
+    1.25,
+    0
+   ],
+   "bytes": [
+    598728,
+    195232,
+    27632
+   ],
+   "center": [
+    -0.001,
+    1.007,
+    0
+   ],
+   "radius": 3.249,
+   "switchM": [
+    25,
+    70
+   ],
+   "placements": 3
+  },
+  "assets/models/fleet/civic_type_r_1998.glb": {
+   "cls": "car",
+   "lods": [
+    "assets/models/fleet/civic_type_r_1998.lod0.glb",
+    "assets/models/fleet/civic_type_r_1998.lod1.glb",
+    "assets/models/fleet/civic_type_r_1998.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    45331,
+    9942,
+    2979
+   ],
+   "draws": [
+    6,
+    5,
+    4
+   ],
+   "texMB": [
+    3.33,
+    0.83,
+    0
+   ],
+   "bytes": [
+    461840,
+    167400,
+    29768
+   ],
+   "center": [
+    0,
+    0.679,
+    0
+   ],
+   "radius": 2.406,
+   "switchM": [
+    25,
+    70
+   ],
+   "placements": 21
+  },
+  "assets/models/fleet/ford_explorer_2011.glb": {
+   "cls": "car",
+   "lods": [
+    "assets/models/fleet/ford_explorer_2011.lod0.glb",
+    "assets/models/fleet/ford_explorer_2011.lod1.glb",
+    "assets/models/fleet/ford_explorer_2011.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    14231,
+    10013,
+    2986
+   ],
+   "draws": [
+    16,
+    15,
+    4
+   ],
+   "texMB": [
+    2.92,
+    1.25,
+    0
+   ],
+   "bytes": [
+    418088,
+    248160,
+    31396
+   ],
+   "center": [
+    0,
+    0.84,
+    -0.002
+   ],
+   "radius": 2.878,
+   "switchM": [
+    25,
+    70
+   ],
+   "placements": 6
+  },
+  "assets/models/fleet/lexus_nx_2022.glb": {
+   "cls": "car",
+   "lods": [
+    "assets/models/fleet/lexus_nx_2022.lod0.glb",
+    "assets/models/fleet/lexus_nx_2022.lod1.glb",
+    "assets/models/fleet/lexus_nx_2022.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    55594,
+    9969,
+    2995
+   ],
+   "draws": [
+    27,
+    18,
+    4
+   ],
+   "texMB": [
+    13.33,
+    1.83,
+    0
+   ],
+   "bytes": [
+    1545172,
+    325840,
+    43160
+   ],
+   "center": [
+    0,
+    0.787,
+    0
+   ],
+   "radius": 2.68,
+   "switchM": [
+    25,
+    70
+   ],
+   "placements": 16
+  },
+  "assets/models/fleet/ram_1500_trx_2021.glb": {
+   "cls": "car_hero",
+   "lods": [
+    "assets/models/fleet/ram_1500_trx_2021.lod0.glb",
+    "assets/models/fleet/ram_1500_trx_2021.lod1.glb",
+    "assets/models/fleet/ram_1500_trx_2021.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    59046,
+    14003,
+    3957
+   ],
+   "draws": [
+    26,
+    13,
+    4
+   ],
+   "texMB": [
+    4.48,
+    1.38,
+    0
+   ],
+   "bytes": [
+    1685316,
+    424468,
+    47432
+   ],
+   "center": [
+    0,
+    1.029,
+    -0.001
+   ],
+   "radius": 3.371,
+   "switchM": [
+    25,
+    70
+   ],
+   "placements": 3
+  },
+  "assets/models/hydrant/hydrant.glb": {
+   "cls": "prop_street",
+   "lods": [
+    "assets/models/hydrant/hydrant.lod0.glb",
+    "assets/models/hydrant/hydrant.lod1.glb",
+    "assets/models/hydrant/hydrant.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    4824,
+    899,
+    298
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    1,
+    0.25,
+    0.02
+   ],
+   "bytes": [
+    273116,
+    82252,
+    10744
+   ],
+   "center": [
+    -54.808,
+    89.005,
+    -8.029
+   ],
+   "radius": 107.708,
+   "switchM": [
+    20,
+    50
+   ],
+   "placements": 7,
+   "note": "lod files hold ONE hydrant: do not run the WD-3 split on them"
+  },
+  "assets/models/lamp/lamp.glb": {
+   "cls": "prop_street",
+   "lods": [
+    "assets/models/lamp/lamp.lod0.glb",
+    "assets/models/lamp/lamp.lod1.glb",
+    "assets/models/lamp/lamp.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    3081,
+    960,
+    314
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    1,
+    0.25,
+    0.02
+   ],
+   "bytes": [
+    58568,
+    24684,
+    6608
+   ],
+   "center": [
+    -2.336,
+    24.45,
+    0.001
+   ],
+   "radius": 24.7,
+   "switchM": [
+    20,
+    50
+   ],
+   "placements": 16
+  },
+  "assets/models/lexus_es/lexus_es.glb": {
+   "cls": "car_selector",
+   "lods": [
+    "assets/models/lexus_es/lexus_es.lod0.glb",
+    "assets/models/lexus_es/lexus_es.lod1.glb",
+    "assets/models/lexus_es/lexus_es.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    99441,
+    12324,
+    3480
+   ],
+   "draws": [
+    25,
+    9,
+    4
+   ],
+   "texMB": [
+    3,
+    1.08,
+    0
+   ],
+   "bytes": [
+    930072,
+    247892,
+    36984
+   ],
+   "center": [
+    0,
+    0.007,
+    0.002
+   ],
+   "radius": 0.028,
+   "switchM": [
+    25,
+    70
+   ]
+  },
+  "assets/models/lexus_lbx/lexus_lbx.glb": {
+   "cls": "car_selector",
+   "lods": [
+    "assets/models/lexus_lbx/lexus_lbx.lod0.glb",
+    "assets/models/lexus_lbx/lexus_lbx.lod1.glb",
+    "assets/models/lexus_lbx/lexus_lbx.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    117737,
+    12812,
+    3163
+   ],
+   "draws": [
+    41,
+    31,
+    5
+   ],
+   "texMB": [
+    2.73,
+    0.75,
+    0
+   ],
+   "bytes": [
+    1043568,
+    265904,
+    32488
+   ],
+   "center": [
+    0,
+    0.015,
+    -0.022
+   ],
+   "radius": 0.025,
+   "switchM": [
+    25,
+    70
+   ]
+  },
+  "assets/models/lexus_nx/lexus_nx.glb": {
+   "cls": "car_selector",
+   "lods": [
+    "assets/models/lexus_nx/lexus_nx.lod0.glb",
+    "assets/models/lexus_nx/lexus_nx.lod1.glb",
+    "assets/models/lexus_nx/lexus_nx.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    100360,
+    11853,
+    3467
+   ],
+   "draws": [
+    26,
+    17,
+    4
+   ],
+   "texMB": [
+    5.33,
+    1.83,
+    0
+   ],
+   "bytes": [
+    1206452,
+    322928,
+    37804
+   ],
+   "center": [
+    0,
+    0.006,
+    0
+   ],
+   "radius": 0.019,
+   "switchM": [
+    25,
+    70
+   ]
+  },
+  "assets/models/lilac/lilac.glb": {
+   "cls": "veg",
+   "lods": [
+    "assets/models/lilac/lilac.lod0.glb",
+    "assets/models/lilac/lilac.lod1.glb",
+    "assets/models/lilac/lilac.lod2.glb"
+   ],
+   "geo": [
+    "draco",
+    "draco",
+    "draco"
+   ],
+   "tris": [
+    19548,
+    5970,
+    1491
+   ],
+   "draws": [
+    5,
+    5,
+    5
+   ],
+   "texMB": [
+    3.12,
+    0.78,
+    0.34
+   ],
+   "bytes": [
+    1032252,
+    352588,
+    146000
+   ],
+   "center": [
+    24.331,
+    3.556,
+    -25.68
+   ],
+   "radius": 39.523,
+   "switchM": [
+    30,
+    80
+   ],
+   "placements": 2,
+   "note": "children 0+1 bush field, 11-13 billboards (impostor), others empty placeholders"
+  },
+  "assets/models/people/mix/andre.glb": {
+   "cls": "npc",
+   "lods": [
+    "assets/models/people/mix/andre.lod0.glb",
+    "assets/models/people/mix/andre.lod1.glb",
+    "assets/models/people/mix/andre.lod2.glb"
+   ],
+   "geo": [
+    "meshopt",
+    "meshopt",
+    "meshopt"
+   ],
+   "tris": [
+    16397,
+    8198,
+    3271
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    1.67,
+    0.92,
+    0.17
+   ],
+   "bytes": [
+    528996,
+    332904,
+    118236
+   ],
+   "center": [
+    0,
+    0.881,
+    0.033
+   ],
+   "radius": 1.263,
+   "switchM": [
+    15,
+    40
+   ]
+  },
+  "assets/models/people/mix/brandi.glb": {
+   "cls": "npc",
+   "lods": [
+    "assets/models/people/mix/brandi.lod0.glb",
+    "assets/models/people/mix/brandi.lod1.glb",
+    "assets/models/people/mix/brandi.lod2.glb"
+   ],
+   "geo": [
+    "meshopt",
+    "meshopt",
+    "meshopt"
+   ],
+   "tris": [
+    24969,
+    12479,
+    4992
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    1.67,
+    0.92,
+    0.17
+   ],
+   "bytes": [
+    558480,
+    352460,
+    150576
+   ],
+   "center": [
+    0,
+    0.882,
+    0.034
+   ],
+   "radius": 1.222,
+   "switchM": [
+    15,
+    40
+   ]
+  },
+  "assets/models/people/mix/chris.glb": {
+   "cls": "npc",
+   "lods": [
+    "assets/models/people/mix/chris.lod0.glb",
+    "assets/models/people/mix/chris.lod1.glb",
+    "assets/models/people/mix/chris.lod2.glb"
+   ],
+   "geo": [
+    "meshopt",
+    "meshopt",
+    "meshopt"
+   ],
+   "tris": [
+    29473,
+    14732,
+    5894
+   ],
+   "draws": [
+    3,
+    3,
+    3
+   ],
+   "texMB": [
+    2.67,
+    1.42,
+    0.25
+   ],
+   "bytes": [
+    717064,
+    457648,
+    190468
+   ],
+   "center": [
+    0,
+    0.888,
+    0.005
+   ],
+   "radius": 1.275,
+   "switchM": [
+    15,
+    40
+   ]
+  },
+  "assets/models/people/mix/clips/Arm_Stretching.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Arm_Stretching.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    71788
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Ascending_Stairs.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Ascending_Stairs.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    27688
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Bored.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Bored.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    71320
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Crouch_Idle.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Crouch_Idle.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    28964
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Descending_Stairs.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Descending_Stairs.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    22556
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Drinking.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Drinking.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    40784
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Driving.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Driving.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    30328
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Entering_Car.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Entering_Car.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    43584
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Exiting_Car.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Exiting_Car.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    51340
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Head_Nod_Yes.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Head_Nod_Yes.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    37168
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Hip_Hop_Dancing.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Hip_Hop_Dancing.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    29692
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Hip_Hop_Dancing_2.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Hip_Hop_Dancing_2.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    99080
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Idle.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Idle.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    40820
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Idle_2.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Idle_2.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    74972
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Idle_3.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Idle_3.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    25260
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Injured_Walking.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Injured_Walking.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    21644
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Jog_Forward.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Jog_Forward.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    24216
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Jogging.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Jogging.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    32960
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Kneeling_Idle.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Kneeling_Idle.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    37372
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Kneeling_Inspecting.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Kneeling_Inspecting.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    42924
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Laughing.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Laughing.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    69560
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Leaning_2.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Leaning_2.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    28348
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Leaning_On_A_Wall.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Leaning_On_A_Wall.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    31664
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Listening_To_Music.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Listening_To_Music.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    29948
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Look_Around.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Look_Around.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    43132
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/One_Shoulder_Lean.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/One_Shoulder_Lean.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    25312
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Opening_Door_Inwards.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Opening_Door_Inwards.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    53756
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Pacing_And_Talking_On_A_Phone.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Pacing_And_Talking_On_A_Phone.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    149364
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Picking_Up_Object.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Picking_Up_Object.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    27024
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Pointing.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Pointing.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    31632
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Running.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Running.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    33116
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Sad_Walk.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Sad_Walk.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    29456
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Shrugging.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Shrugging.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    23524
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Sitting_Clap.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Sitting_Clap.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    52180
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Sitting_Drinking.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Sitting_Drinking.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    85512
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Sitting_Idle.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Sitting_Idle.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    35672
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Sitting_Idle_2.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Sitting_Idle_2.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    58236
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Sitting_Idle_3.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Sitting_Idle_3.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    28024
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Sitting_Laughing.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Sitting_Laughing.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    62096
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Sitting_Talking.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Sitting_Talking.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    165228
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Sitting_Talking_2.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Sitting_Talking_2.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    150328
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Sleeping_Idle.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Sleeping_Idle.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    47524
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Smoking.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Smoking.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    81484
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Sprint.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Sprint.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    22052
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Stand_To_Sit.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Stand_To_Sit.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    33832
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Stand_Up.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Stand_Up.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    49804
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Standing_Arguing.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Standing_Arguing.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    115952
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Standing_Greeting.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Standing_Greeting.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    40020
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Standing_Yell.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Standing_Yell.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    50680
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Start_Walking.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Start_Walking.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    31832
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Strut_Walking.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Strut_Walking.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    22100
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Talking.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Talking.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    51356
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Talking_2.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Talking_2.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    79176
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Talking_3.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Talking_3.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    37212
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Talking_4.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Talking_4.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    37388
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Talking_5.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Talking_5.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    40404
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Talking_On_A_Cell_Phone.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Talking_On_A_Cell_Phone.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    137684
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Talking_On_Phone.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Talking_On_Phone.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    156588
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Texting.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Texting.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    89288
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Texting_And_Walking.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Texting_And_Walking.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    31768
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Texting_While_Standing.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Texting_While_Standing.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    127316
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Walking.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Walking.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    25128
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Walking_2.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Walking_2.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    21444
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Walking_3.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Walking_3.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    34456
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Walking_4.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Walking_4.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    28080
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Waving.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Waving.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    32648
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/clips/Yelling.glb": {
+   "cls": "clip",
+   "lods": [
+    "assets/models/people/mix/clips/Yelling.lod0.glb"
+   ],
+   "geo": [
+    "meshopt"
+   ],
+   "tris": [
+    0
+   ],
+   "draws": [
+    0
+   ],
+   "texMB": [
+    0
+   ],
+   "bytes": [
+    66340
+   ],
+   "note": "animation only: meshopt-compressed, same bone and clip names"
+  },
+  "assets/models/people/mix/dee.glb": {
+   "cls": "npc",
+   "lods": [
+    "assets/models/people/mix/dee.lod0.glb",
+    "assets/models/people/mix/dee.lod1.glb",
+    "assets/models/people/mix/dee.lod2.glb"
+   ],
+   "geo": [
+    "meshopt",
+    "meshopt",
+    "meshopt"
+   ],
+   "tris": [
+    23258,
+    11627,
+    4645
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    1.67,
+    0.92,
+    0.17
+   ],
+   "bytes": [
+    540236,
+    342200,
+    137456
+   ],
+   "center": [
+    0,
+    0.871,
+    0.034
+   ],
+   "radius": 1.215,
+   "switchM": [
+    15,
+    40
+   ]
+  },
+  "assets/models/people/mix/denise.glb": {
+   "cls": "npc",
+   "lods": [
+    "assets/models/people/mix/denise.lod0.glb",
+    "assets/models/people/mix/denise.lod1.glb",
+    "assets/models/people/mix/denise.lod2.glb"
+   ],
+   "geo": [
+    "meshopt",
+    "meshopt",
+    "meshopt"
+   ],
+   "tris": [
+    23534,
+    11766,
+    4705
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    1.67,
+    0.92,
+    0.17
+   ],
+   "bytes": [
+    551616,
+    358888,
+    146216
+   ],
+   "center": [
+    0,
+    0.874,
+    0.024
+   ],
+   "radius": 1.217,
+   "switchM": [
+    15,
+    40
+   ]
+  },
+  "assets/models/people/mix/grace.glb": {
+   "cls": "npc",
+   "lods": [
+    "assets/models/people/mix/grace.lod0.glb",
+    "assets/models/people/mix/grace.lod1.glb",
+    "assets/models/people/mix/grace.lod2.glb"
+   ],
+   "geo": [
+    "meshopt",
+    "meshopt",
+    "meshopt"
+   ],
+   "tris": [
+    22960,
+    14972,
+    5334
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    1.33,
+    0.83,
+    0.17
+   ],
+   "bytes": [
+    621176,
+    480220,
+    197388
+   ],
+   "center": [
+    0,
+    0.89,
+    0.035
+   ],
+   "radius": 1.23,
+   "switchM": [
+    15,
+    40
+   ]
+  },
+  "assets/models/people/mix/jasmine.glb": {
+   "cls": "npc",
+   "lods": [
+    "assets/models/people/mix/jasmine.lod0.glb",
+    "assets/models/people/mix/jasmine.lod1.glb",
+    "assets/models/people/mix/jasmine.lod2.glb"
+   ],
+   "geo": [
+    "meshopt",
+    "meshopt",
+    "meshopt"
+   ],
+   "tris": [
+    25915,
+    12956,
+    5181
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    1.33,
+    0.83,
+    0.17
+   ],
+   "bytes": [
+    531220,
+    347248,
+    153184
+   ],
+   "center": [
+    0,
+    0.883,
+    -0.002
+   ],
+   "radius": 1.227,
+   "switchM": [
+    15,
+    40
+   ]
+  },
+  "assets/models/people/mix/josiah.glb": {
+   "cls": "npc_hero",
+   "lods": [
+    "assets/models/people/mix/josiah.lod0.glb",
+    "assets/models/people/mix/josiah.lod1.glb",
+    "assets/models/people/mix/josiah.lod2.glb"
+   ],
+   "geo": [
+    "meshopt",
+    "meshopt",
+    "meshopt"
+   ],
+   "tris": [
+    23884,
+    11940,
+    4774
+   ],
+   "draws": [
+    3,
+    3,
+    3
+   ],
+   "texMB": [
+    8,
+    1,
+    0.17
+   ],
+   "bytes": [
+    2190372,
+    414848,
+    123556
+   ],
+   "center": [
+    0,
+    0.911,
+    0.024
+   ],
+   "radius": 1.289,
+   "switchM": [
+    15,
+    40
+   ]
+  },
+  "assets/models/people/mix/keisha.glb": {
+   "cls": "npc",
+   "lods": [
+    "assets/models/people/mix/keisha.lod0.glb",
+    "assets/models/people/mix/keisha.lod1.glb",
+    "assets/models/people/mix/keisha.lod2.glb"
+   ],
+   "geo": [
+    "meshopt",
+    "meshopt",
+    "meshopt"
+   ],
+   "tris": [
+    27658,
+    13828,
+    5530
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    1.67,
+    0.92,
+    0.17
+   ],
+   "bytes": [
+    617956,
+    383764,
+    160668
+   ],
+   "center": [
+    0,
+    0.88,
+    0.034
+   ],
+   "radius": 1.221,
+   "switchM": [
+    15,
+    40
+   ]
+  },
+  "assets/models/people/mix/larry.glb": {
+   "cls": "npc",
+   "lods": [
+    "assets/models/people/mix/larry.lod0.glb",
+    "assets/models/people/mix/larry.lod1.glb",
+    "assets/models/people/mix/larry.lod2.glb"
+   ],
+   "geo": [
+    "meshopt",
+    "meshopt",
+    "meshopt"
+   ],
+   "tris": [
+    22515,
+    13840,
+    4499
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    1,
+    0.5,
+    0.08
+   ],
+   "bytes": [
+    518900,
+    366296,
+    120272
+   ],
+   "center": [
+    0,
+    0.883,
+    0.046
+   ],
+   "radius": 1.263,
+   "switchM": [
+    15,
+    40
+   ]
+  },
+  "assets/models/people/mix/lil_tone.glb": {
+   "cls": "npc",
+   "lods": [
+    "assets/models/people/mix/lil_tone.lod0.glb",
+    "assets/models/people/mix/lil_tone.lod1.glb",
+    "assets/models/people/mix/lil_tone.lod2.glb"
+   ],
+   "geo": [
+    "meshopt",
+    "meshopt",
+    "meshopt"
+   ],
+   "tris": [
+    23543,
+    11771,
+    4707
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    1.33,
+    0.83,
+    0.17
+   ],
+   "bytes": [
+    524804,
+    346276,
+    144652
+   ],
+   "center": [
+    0,
+    0.898,
+    0.042
+   ],
+   "radius": 1.276,
+   "switchM": [
+    15,
+    40
+   ]
+  },
+  "assets/models/people/mix/marquis.glb": {
+   "cls": "npc",
+   "lods": [
+    "assets/models/people/mix/marquis.lod0.glb",
+    "assets/models/people/mix/marquis.lod1.glb",
+    "assets/models/people/mix/marquis.lod2.glb"
+   ],
+   "geo": [
+    "meshopt",
+    "meshopt",
+    "meshopt"
+   ],
+   "tris": [
+    17151,
+    8575,
+    3416
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    1,
+    0.5,
+    0.08
+   ],
+   "bytes": [
+    349444,
+    209404,
+    89668
+   ],
+   "center": [
+    0,
+    0.878,
+    0.038
+   ],
+   "radius": 1.265,
+   "switchM": [
+    15,
+    40
+   ]
+  },
+  "assets/models/people/mix/mr_freeman.glb": {
+   "cls": "npc",
+   "lods": [
+    "assets/models/people/mix/mr_freeman.lod0.glb",
+    "assets/models/people/mix/mr_freeman.lod1.glb",
+    "assets/models/people/mix/mr_freeman.lod2.glb"
+   ],
+   "geo": [
+    "meshopt",
+    "meshopt",
+    "meshopt"
+   ],
+   "tris": [
+    24484,
+    12240,
+    4869
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    1.33,
+    0.83,
+    0.17
+   ],
+   "bytes": [
+    638324,
+    430224,
+    173984
+   ],
+   "center": [
+    0,
+    0.889,
+    0.043
+   ],
+   "radius": 1.27,
+   "switchM": [
+    15,
+    40
+   ]
+  },
+  "assets/models/people/mix/ms_carter.glb": {
+   "cls": "npc",
+   "lods": [
+    "assets/models/people/mix/ms_carter.lod0.glb",
+    "assets/models/people/mix/ms_carter.lod1.glb",
+    "assets/models/people/mix/ms_carter.lod2.glb"
+   ],
+   "geo": [
+    "meshopt",
+    "meshopt",
+    "meshopt"
+   ],
+   "tris": [
+    17339,
+    8667,
+    3455
+   ],
+   "draws": [
+    3,
+    3,
+    3
+   ],
+   "texMB": [
+    2,
+    1,
+    0.17
+   ],
+   "bytes": [
+    448248,
+    254732,
+    97948
+   ],
+   "center": [
+    0,
+    0.887,
+    0.039
+   ],
+   "radius": 1.267,
+   "switchM": [
+    15,
+    40
+   ]
+  },
+  "assets/models/people/mix/ms_pearl.glb": {
+   "cls": "npc",
+   "lods": [
+    "assets/models/people/mix/ms_pearl.lod0.glb",
+    "assets/models/people/mix/ms_pearl.lod1.glb",
+    "assets/models/people/mix/ms_pearl.lod2.glb"
+   ],
+   "geo": [
+    "meshopt",
+    "meshopt",
+    "meshopt"
+   ],
+   "tris": [
+    23258,
+    11626,
+    4648
+   ],
+   "draws": [
+    4,
+    4,
+    4
+   ],
+   "texMB": [
+    1.67,
+    0.92,
+    0.17
+   ],
+   "bytes": [
+    610788,
+    403384,
+    161500
+   ],
+   "center": [
+    0,
+    0.883,
+    0.029
+   ],
+   "radius": 1.225,
+   "switchM": [
+    15,
+    40
+   ]
+  },
+  "assets/models/people/mix/ped01.glb": {
+   "cls": "npc_ped",
+   "lods": [
+    "assets/models/people/mix/ped01.lod0.glb",
+    "assets/models/people/mix/ped01.lod1.glb",
+    "assets/models/people/mix/ped01.lod2.glb"
+   ],
+   "geo": [
+    "meshopt",
+    "meshopt",
+    "meshopt"
+   ],
+   "tris": [
+    23413,
+    11693,
+    4679
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    1.67,
+    0.42,
+    0.04
+   ],
+   "bytes": [
+    576780,
+    278676,
+    117780
+   ],
+   "center": [
+    0,
+    0.876,
+    0.027
+   ],
+   "radius": 1.219,
+   "switchM": [
+    15,
+    40
+   ]
+  },
+  "assets/models/people/mix/ped02.glb": {
+   "cls": "npc_ped",
+   "lods": [
+    "assets/models/people/mix/ped02.lod0.glb",
+    "assets/models/people/mix/ped02.lod1.glb",
+    "assets/models/people/mix/ped02.lod2.glb"
+   ],
+   "geo": [
+    "meshopt",
+    "meshopt",
+    "meshopt"
+   ],
+   "tris": [
+    20741,
+    10369,
+    4146
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    1.67,
+    0.42,
+    0.04
+   ],
+   "bytes": [
+    507468,
+    254596,
+    111484
+   ],
+   "center": [
+    0,
+    0.881,
+    0.033
+   ],
+   "radius": 1.222,
+   "switchM": [
+    15,
+    40
+   ]
+  },
+  "assets/models/people/mix/ped03.glb": {
+   "cls": "npc_ped",
+   "lods": [
+    "assets/models/people/mix/ped03.lod0.glb",
+    "assets/models/people/mix/ped03.lod1.glb",
+    "assets/models/people/mix/ped03.lod2.glb"
+   ],
+   "geo": [
+    "meshopt",
+    "meshopt",
+    "meshopt"
+   ],
+   "tris": [
+    21470,
+    10733,
+    4292
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    1.67,
+    0.42,
+    0.04
+   ],
+   "bytes": [
+    546644,
+    267416,
+    116108
+   ],
+   "center": [
+    0,
+    0.893,
+    0.034
+   ],
+   "radius": 1.27,
+   "switchM": [
+    15,
+    40
+   ]
+  },
+  "assets/models/people/mix/ped04.glb": {
+   "cls": "npc_ped",
+   "lods": [
+    "assets/models/people/mix/ped04.lod0.glb",
+    "assets/models/people/mix/ped04.lod1.glb",
+    "assets/models/people/mix/ped04.lod2.glb"
+   ],
+   "geo": [
+    "meshopt",
+    "meshopt",
+    "meshopt"
+   ],
+   "tris": [
+    21037,
+    10518,
+    4197
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    1.67,
+    0.42,
+    0.04
+   ],
+   "bytes": [
+    522376,
+    248524,
+    102008
+   ],
+   "center": [
+    0,
+    0.871,
+    0.034
+   ],
+   "radius": 1.215,
+   "switchM": [
+    15,
+    40
+   ]
+  },
+  "assets/models/people/mix/ped05.glb": {
+   "cls": "npc_ped",
+   "lods": [
+    "assets/models/people/mix/ped05.lod0.glb",
+    "assets/models/people/mix/ped05.lod1.glb",
+    "assets/models/people/mix/ped05.lod2.glb"
+   ],
+   "geo": [
+    "meshopt",
+    "meshopt",
+    "meshopt"
+   ],
+   "tris": [
+    21386,
+    10691,
+    4267
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    1.67,
+    0.42,
+    0.04
+   ],
+   "bytes": [
+    591624,
+    279052,
+    117852
+   ],
+   "center": [
+    0,
+    0.892,
+    0.039
+   ],
+   "radius": 1.27,
+   "switchM": [
+    15,
+    40
+   ]
+  },
+  "assets/models/people/mix/ped06.glb": {
+   "cls": "npc_ped",
+   "lods": [
+    "assets/models/people/mix/ped06.lod0.glb",
+    "assets/models/people/mix/ped06.lod1.glb",
+    "assets/models/people/mix/ped06.lod2.glb"
+   ],
+   "geo": [
+    "meshopt",
+    "meshopt",
+    "meshopt"
+   ],
+   "tris": [
+    8031,
+    4006,
+    1606
+   ],
+   "draws": [
+    1,
+    1,
+    1
+   ],
+   "texMB": [
+    1,
+    0.25,
+    0.02
+   ],
+   "bytes": [
+    239908,
+    118832,
+    49484
+   ],
+   "center": [
+    0,
+    0.799,
+    0.034
+   ],
+   "radius": 1.07,
+   "switchM": [
+    15,
+    40
+   ]
+  },
+  "assets/models/people/mix/ped07.glb": {
+   "cls": "npc_ped",
+   "lods": [
+    "assets/models/people/mix/ped07.lod0.glb",
+    "assets/models/people/mix/ped07.lod1.glb",
+    "assets/models/people/mix/ped07.lod2.glb"
+   ],
+   "geo": [
+    "meshopt",
+    "meshopt",
+    "meshopt"
+   ],
+   "tris": [
+    23413,
+    11693,
+    4679
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    1.67,
+    0.42,
+    0.04
+   ],
+   "bytes": [
+    575500,
+    278472,
+    117764
+   ],
+   "center": [
+    0,
+    0.876,
+    0.027
+   ],
+   "radius": 1.219,
+   "switchM": [
+    15,
+    40
+   ]
+  },
+  "assets/models/people/mix/ped08.glb": {
+   "cls": "npc_ped",
+   "lods": [
+    "assets/models/people/mix/ped08.lod0.glb",
+    "assets/models/people/mix/ped08.lod1.glb",
+    "assets/models/people/mix/ped08.lod2.glb"
+   ],
+   "geo": [
+    "meshopt",
+    "meshopt",
+    "meshopt"
+   ],
+   "tris": [
+    21470,
+    10733,
+    4292
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    1.67,
+    0.42,
+    0.04
+   ],
+   "bytes": [
+    532344,
+    263860,
+    116116
+   ],
+   "center": [
+    0,
+    0.893,
+    0.034
+   ],
+   "radius": 1.27,
+   "switchM": [
+    15,
+    40
+   ]
+  },
+  "assets/models/people/mix/ped10.glb": {
+   "cls": "npc_ped",
+   "lods": [
+    "assets/models/people/mix/ped10.lod0.glb",
+    "assets/models/people/mix/ped10.lod1.glb",
+    "assets/models/people/mix/ped10.lod2.glb"
+   ],
+   "geo": [
+    "meshopt",
+    "meshopt",
+    "meshopt"
+   ],
+   "tris": [
+    23413,
+    11693,
+    4679
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    1.67,
+    0.42,
+    0.04
+   ],
+   "bytes": [
+    568360,
+    275724,
+    117712
+   ],
+   "center": [
+    0,
+    0.876,
+    0.027
+   ],
+   "radius": 1.219,
+   "switchM": [
+    15,
+    40
+   ]
+  },
+  "assets/models/people/mix/ped11.glb": {
+   "cls": "npc_ped",
+   "lods": [
+    "assets/models/people/mix/ped11.lod0.glb",
+    "assets/models/people/mix/ped11.lod1.glb",
+    "assets/models/people/mix/ped11.lod2.glb"
+   ],
+   "geo": [
+    "meshopt",
+    "meshopt",
+    "meshopt"
+   ],
+   "tris": [
+    20741,
+    10369,
+    4146
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    1.67,
+    0.42,
+    0.04
+   ],
+   "bytes": [
+    501448,
+    252640,
+    111572
+   ],
+   "center": [
+    0,
+    0.881,
+    0.033
+   ],
+   "radius": 1.222,
+   "switchM": [
+    15,
+    40
+   ]
+  },
+  "assets/models/people/mix/ped12.glb": {
+   "cls": "npc_ped",
+   "lods": [
+    "assets/models/people/mix/ped12.lod0.glb",
+    "assets/models/people/mix/ped12.lod1.glb",
+    "assets/models/people/mix/ped12.lod2.glb"
+   ],
+   "geo": [
+    "meshopt",
+    "meshopt",
+    "meshopt"
+   ],
+   "tris": [
+    21037,
+    10518,
+    4197
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    1.67,
+    0.42,
+    0.04
+   ],
+   "bytes": [
+    541504,
+    253608,
+    103480
+   ],
+   "center": [
+    0,
+    0.871,
+    0.034
+   ],
+   "radius": 1.215,
+   "switchM": [
+    15,
+    40
+   ]
+  },
+  "assets/models/people/mix/rob.glb": {
+   "cls": "npc",
+   "lods": [
+    "assets/models/people/mix/rob.lod0.glb",
+    "assets/models/people/mix/rob.lod1.glb",
+    "assets/models/people/mix/rob.lod2.glb"
+   ],
+   "geo": [
+    "meshopt",
+    "meshopt",
+    "meshopt"
+   ],
+   "tris": [
+    23524,
+    11760,
+    4697
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    1.67,
+    0.92,
+    0.17
+   ],
+   "bytes": [
+    603584,
+    385800,
+    156376
+   ],
+   "center": [
+    0,
+    0.892,
+    0.039
+   ],
+   "radius": 1.27,
+   "switchM": [
+    15,
+    40
+   ]
+  },
+  "assets/models/people/mix/tee.glb": {
+   "cls": "npc",
+   "lods": [
+    "assets/models/people/mix/tee.lod0.glb",
+    "assets/models/people/mix/tee.lod1.glb",
+    "assets/models/people/mix/tee.lod2.glb"
+   ],
+   "geo": [
+    "meshopt",
+    "meshopt",
+    "meshopt"
+   ],
+   "tris": [
+    14146,
+    7071,
+    2821
+   ],
+   "draws": [
+    2,
+    2,
+    2
+   ],
+   "texMB": [
+    1,
+    0.5,
+    0.08
+   ],
+   "bytes": [
+    310580,
+    188228,
+    80012
+   ],
+   "center": [
+    0,
+    0.882,
+    0.023
+   ],
+   "radius": 1.261,
+   "switchM": [
+    15,
+    40
+   ]
+  },
+  "assets/models/people/mix/unc.glb": {
+   "cls": "npc",
+   "lods": [
+    "assets/models/people/mix/unc.lod0.glb",
+    "assets/models/people/mix/unc.lod1.glb",
+    "assets/models/people/mix/unc.lod2.glb"
+   ],
+   "geo": [
+    "meshopt",
+    "meshopt",
+    "meshopt"
+   ],
+   "tris": [
+    29473,
+    14732,
+    5894
+   ],
+   "draws": [
+    3,
+    3,
+    3
+   ],
+   "texMB": [
+    2.67,
+    1.42,
+    0.25
+   ],
+   "bytes": [
+    727636,
+    469508,
+    193356
+   ],
+   "center": [
+    0,
+    0.888,
+    0.005
+   ],
+   "radius": 1.275,
+   "switchM": [
+    15,
+    40
+   ]
+  }
+ },
+ "textures": {
+  "assets/int46/tex/brown_leather/ao.webp": "assets/int46/tex/brown_leather/ao.ktx2",
+  "assets/int46/tex/brown_leather/diffuse.webp": "assets/int46/tex/brown_leather/diffuse.ktx2",
+  "assets/int46/tex/brown_leather/normal.webp": "assets/int46/tex/brown_leather/normal.ktx2",
+  "assets/int46/tex/brown_leather/rough.webp": "assets/int46/tex/brown_leather/rough.ktx2",
+  "assets/int46/tex/carpet_cream/ao.webp": "assets/int46/tex/carpet_cream/ao.ktx2",
+  "assets/int46/tex/carpet_cream/diffuse.webp": "assets/int46/tex/carpet_cream/diffuse.ktx2",
+  "assets/int46/tex/carpet_cream/normal.webp": "assets/int46/tex/carpet_cream/normal.ktx2",
+  "assets/int46/tex/carpet_cream/rough.webp": "assets/int46/tex/carpet_cream/rough.ktx2",
+  "assets/int46/tex/ceiling_interior/ao.webp": "assets/int46/tex/ceiling_interior/ao.ktx2",
+  "assets/int46/tex/ceiling_interior/diffuse.webp": "assets/int46/tex/ceiling_interior/diffuse.ktx2",
+  "assets/int46/tex/ceiling_interior/normal.webp": "assets/int46/tex/ceiling_interior/normal.ktx2",
+  "assets/int46/tex/ceiling_interior/rough.webp": "assets/int46/tex/ceiling_interior/rough.ktx2",
+  "assets/int46/tex/cotton_jersey/ao.webp": "assets/int46/tex/cotton_jersey/ao.ktx2",
+  "assets/int46/tex/cotton_jersey/diffuse.webp": "assets/int46/tex/cotton_jersey/diffuse.ktx2",
+  "assets/int46/tex/cotton_jersey/normal.webp": "assets/int46/tex/cotton_jersey/normal.ktx2",
+  "assets/int46/tex/cotton_jersey/rough.webp": "assets/int46/tex/cotton_jersey/rough.ktx2",
+  "assets/int46/tex/dirty_carpet/ao.webp": "assets/int46/tex/dirty_carpet/ao.ktx2",
+  "assets/int46/tex/dirty_carpet/diffuse.webp": "assets/int46/tex/dirty_carpet/diffuse.ktx2",
+  "assets/int46/tex/dirty_carpet/normal.webp": "assets/int46/tex/dirty_carpet/normal.ktx2",
+  "assets/int46/tex/dirty_carpet/rough.webp": "assets/int46/tex/dirty_carpet/rough.ktx2",
+  "assets/int46/tex/fabric_leather_02/ao.webp": "assets/int46/tex/fabric_leather_02/ao.ktx2",
+  "assets/int46/tex/fabric_leather_02/diffuse.webp": "assets/int46/tex/fabric_leather_02/diffuse.ktx2",
+  "assets/int46/tex/fabric_leather_02/normal.webp": "assets/int46/tex/fabric_leather_02/normal.ktx2",
+  "assets/int46/tex/fabric_leather_02/rough.webp": "assets/int46/tex/fabric_leather_02/rough.ktx2",
+  "assets/int46/tex/floor_tiles_08/ao.webp": "assets/int46/tex/floor_tiles_08/ao.ktx2",
+  "assets/int46/tex/floor_tiles_08/diffuse.webp": "assets/int46/tex/floor_tiles_08/diffuse.ktx2",
+  "assets/int46/tex/floor_tiles_08/normal.webp": "assets/int46/tex/floor_tiles_08/normal.ktx2",
+  "assets/int46/tex/floor_tiles_08/rough.webp": "assets/int46/tex/floor_tiles_08/rough.ktx2",
+  "assets/int46/tex/granite_tile/ao.webp": "assets/int46/tex/granite_tile/ao.ktx2",
+  "assets/int46/tex/granite_tile/diffuse.webp": "assets/int46/tex/granite_tile/diffuse.ktx2",
+  "assets/int46/tex/granite_tile/normal.webp": "assets/int46/tex/granite_tile/normal.ktx2",
+  "assets/int46/tex/granite_tile/rough.webp": "assets/int46/tex/granite_tile/rough.ktx2",
+  "assets/int46/tex/long_white_tiles/ao.webp": "assets/int46/tex/long_white_tiles/ao.ktx2",
+  "assets/int46/tex/long_white_tiles/diffuse.webp": "assets/int46/tex/long_white_tiles/diffuse.ktx2",
+  "assets/int46/tex/long_white_tiles/normal.webp": "assets/int46/tex/long_white_tiles/normal.ktx2",
+  "assets/int46/tex/long_white_tiles/rough.webp": "assets/int46/tex/long_white_tiles/rough.ktx2",
+  "assets/int46/tex/marble_01/ao.webp": "assets/int46/tex/marble_01/ao.ktx2",
+  "assets/int46/tex/marble_01/diffuse.webp": "assets/int46/tex/marble_01/diffuse.ktx2",
+  "assets/int46/tex/marble_01/normal.webp": "assets/int46/tex/marble_01/normal.ktx2",
+  "assets/int46/tex/marble_01/rough.webp": "assets/int46/tex/marble_01/rough.ktx2",
+  "assets/int46/tex/oak_veneer_01/ao.webp": "assets/int46/tex/oak_veneer_01/ao.ktx2",
+  "assets/int46/tex/oak_veneer_01/diffuse.webp": "assets/int46/tex/oak_veneer_01/diffuse.ktx2",
+  "assets/int46/tex/oak_veneer_01/normal.webp": "assets/int46/tex/oak_veneer_01/normal.ktx2",
+  "assets/int46/tex/oak_veneer_01/rough.webp": "assets/int46/tex/oak_veneer_01/rough.ktx2",
+  "assets/int46/tex/polar_fleece/ao.webp": "assets/int46/tex/polar_fleece/ao.ktx2",
+  "assets/int46/tex/polar_fleece/diffuse.webp": "assets/int46/tex/polar_fleece/diffuse.ktx2",
+  "assets/int46/tex/polar_fleece/normal.webp": "assets/int46/tex/polar_fleece/normal.ktx2",
+  "assets/int46/tex/polar_fleece/rough.webp": "assets/int46/tex/polar_fleece/rough.ktx2",
+  "assets/int46/tex/poly_wool_herringbone/ao.webp": "assets/int46/tex/poly_wool_herringbone/ao.ktx2",
+  "assets/int46/tex/poly_wool_herringbone/diffuse.webp": "assets/int46/tex/poly_wool_herringbone/diffuse.ktx2",
+  "assets/int46/tex/poly_wool_herringbone/normal.webp": "assets/int46/tex/poly_wool_herringbone/normal.ktx2",
+  "assets/int46/tex/poly_wool_herringbone/rough.webp": "assets/int46/tex/poly_wool_herringbone/rough.ktx2",
+  "assets/int46/tex/terlenka/ao.webp": "assets/int46/tex/terlenka/ao.ktx2",
+  "assets/int46/tex/terlenka/diffuse.webp": "assets/int46/tex/terlenka/diffuse.ktx2",
+  "assets/int46/tex/terlenka/normal.webp": "assets/int46/tex/terlenka/normal.ktx2",
+  "assets/int46/tex/terlenka/rough.webp": "assets/int46/tex/terlenka/rough.ktx2",
+  "assets/int46/tex/terry_cloth/ao.webp": "assets/int46/tex/terry_cloth/ao.ktx2",
+  "assets/int46/tex/terry_cloth/diffuse.webp": "assets/int46/tex/terry_cloth/diffuse.ktx2",
+  "assets/int46/tex/terry_cloth/normal.webp": "assets/int46/tex/terry_cloth/normal.ktx2",
+  "assets/int46/tex/terry_cloth/rough.webp": "assets/int46/tex/terry_cloth/rough.ktx2",
+  "assets/int46/tex/walnut_veneer_02/ao.webp": "assets/int46/tex/walnut_veneer_02/ao.ktx2",
+  "assets/int46/tex/walnut_veneer_02/diffuse.webp": "assets/int46/tex/walnut_veneer_02/diffuse.ktx2",
+  "assets/int46/tex/walnut_veneer_02/normal.webp": "assets/int46/tex/walnut_veneer_02/normal.ktx2",
+  "assets/int46/tex/walnut_veneer_02/rough.webp": "assets/int46/tex/walnut_veneer_02/rough.ktx2",
+  "assets/int46/tex/white_laminate/diffuse.webp": "assets/int46/tex/white_laminate/diffuse.ktx2",
+  "assets/int46/tex/white_laminate/normal.webp": "assets/int46/tex/white_laminate/normal.ktx2",
+  "assets/int46/tex/white_laminate/rough.webp": "assets/int46/tex/white_laminate/rough.ktx2",
+  "assets/int46/tex/white_oak_veneer/ao.webp": "assets/int46/tex/white_oak_veneer/ao.ktx2",
+  "assets/int46/tex/white_oak_veneer/diffuse.webp": "assets/int46/tex/white_oak_veneer/diffuse.ktx2",
+  "assets/int46/tex/white_oak_veneer/normal.webp": "assets/int46/tex/white_oak_veneer/normal.ktx2",
+  "assets/int46/tex/white_oak_veneer/rough.webp": "assets/int46/tex/white_oak_veneer/rough.ktx2",
+  "assets/int46/tex/white_stucco/ao.webp": "assets/int46/tex/white_stucco/ao.ktx2",
+  "assets/int46/tex/white_stucco/diffuse.webp": "assets/int46/tex/white_stucco/diffuse.ktx2",
+  "assets/int46/tex/white_stucco/normal.webp": "assets/int46/tex/white_stucco/normal.ktx2",
+  "assets/int46/tex/white_stucco/rough.webp": "assets/int46/tex/white_stucco/rough.ktx2",
+  "assets/textures/asphalt_ao.webp": "assets/textures/asphalt_ao.ktx2",
+  "assets/textures/asphalt_diffuse.webp": "assets/textures/asphalt_diffuse.ktx2",
+  "assets/textures/asphalt_normal.webp": "assets/textures/asphalt_normal.ktx2",
+  "assets/textures/asphalt_roughness.webp": "assets/textures/asphalt_roughness.ktx2",
+  "assets/textures/asphaltlot_ao.webp": "assets/textures/asphaltlot_ao.ktx2",
+  "assets/textures/asphaltlot_diffuse.webp": "assets/textures/asphaltlot_diffuse.ktx2",
+  "assets/textures/asphaltlot_normal.webp": "assets/textures/asphaltlot_normal.ktx2",
+  "assets/textures/asphaltlot_roughness.webp": "assets/textures/asphaltlot_roughness.ktx2",
+  "assets/textures/asphaltworn_ao.webp": "assets/textures/asphaltworn_ao.ktx2",
+  "assets/textures/asphaltworn_diffuse.webp": "assets/textures/asphaltworn_diffuse.ktx2",
+  "assets/textures/asphaltworn_normal.webp": "assets/textures/asphaltworn_normal.ktx2",
+  "assets/textures/asphaltworn_roughness.webp": "assets/textures/asphaltworn_roughness.ktx2",
+  "assets/textures/bark_ao.webp": "assets/textures/bark_ao.ktx2",
+  "assets/textures/bark_diffuse.webp": "assets/textures/bark_diffuse.ktx2",
+  "assets/textures/bark_normal.webp": "assets/textures/bark_normal.ktx2",
+  "assets/textures/bark_roughness.webp": "assets/textures/bark_roughness.ktx2",
+  "assets/textures/brick_ao.webp": "assets/textures/brick_ao.ktx2",
+  "assets/textures/brick_diffuse.webp": "assets/textures/brick_diffuse.ktx2",
+  "assets/textures/brick_normal.webp": "assets/textures/brick_normal.ktx2",
+  "assets/textures/brick_roughness.webp": "assets/textures/brick_roughness.ktx2",
+  "assets/textures/concrete_ao.webp": "assets/textures/concrete_ao.ktx2",
+  "assets/textures/concrete_diffuse.webp": "assets/textures/concrete_diffuse.ktx2",
+  "assets/textures/concrete_normal.webp": "assets/textures/concrete_normal.ktx2",
+  "assets/textures/concrete_roughness.webp": "assets/textures/concrete_roughness.ktx2",
+  "assets/textures/fencewood_ao.webp": "assets/textures/fencewood_ao.ktx2",
+  "assets/textures/fencewood_diffuse.webp": "assets/textures/fencewood_diffuse.ktx2",
+  "assets/textures/fencewood_normal.webp": "assets/textures/fencewood_normal.ktx2",
+  "assets/textures/fencewood_roughness.webp": "assets/textures/fencewood_roughness.ktx2",
+  "assets/textures/grass_ao.webp": "assets/textures/grass_ao.ktx2",
+  "assets/textures/grass_diffuse.webp": "assets/textures/grass_diffuse.ktx2",
+  "assets/textures/grass_normal.webp": "assets/textures/grass_normal.ktx2",
+  "assets/textures/grass_roughness.webp": "assets/textures/grass_roughness.ktx2",
+  "assets/textures/roof_ao.webp": "assets/textures/roof_ao.ktx2",
+  "assets/textures/roof_diffuse.webp": "assets/textures/roof_diffuse.ktx2",
+  "assets/textures/roof_normal.webp": "assets/textures/roof_normal.ktx2",
+  "assets/textures/roof_roughness.webp": "assets/textures/roof_roughness.ktx2",
+  "assets/textures/siding_ao.webp": "assets/textures/siding_ao.ktx2",
+  "assets/textures/siding_diffuse.webp": "assets/textures/siding_diffuse.ktx2",
+  "assets/textures/siding_normal.webp": "assets/textures/siding_normal.ktx2",
+  "assets/textures/siding_roughness.webp": "assets/textures/siding_roughness.ktx2",
+  "assets/textures/wood_ao.webp": "assets/textures/wood_ao.ktx2",
+  "assets/textures/wood_diffuse.webp": "assets/textures/wood_diffuse.ktx2",
+  "assets/textures/wood_normal.webp": "assets/textures/wood_normal.ktx2",
+  "assets/textures/wood_roughness.webp": "assets/textures/wood_roughness.ktx2",
+  "assets/textures/woodlight_ao.webp": "assets/textures/woodlight_ao.ktx2",
+  "assets/textures/woodlight_diffuse.webp": "assets/textures/woodlight_diffuse.ktx2",
+  "assets/textures/woodlight_normal.webp": "assets/textures/woodlight_normal.ktx2",
+  "assets/textures/woodlight_roughness.webp": "assets/textures/woodlight_roughness.ktx2",
+  "assets/veg/bird_frames.png": "assets/veg/bird_frames.ktx2",
+  "assets/veg/grass_clump.png": "assets/veg/grass_clump.ktx2"
+ },
+ "orm": {
+  "assets/int46/tex/brown_leather": "assets/int46/tex/brown_leather/orm.ktx2",
+  "assets/int46/tex/carpet_cream": "assets/int46/tex/carpet_cream/orm.ktx2",
+  "assets/int46/tex/ceiling_interior": "assets/int46/tex/ceiling_interior/orm.ktx2",
+  "assets/int46/tex/cotton_jersey": "assets/int46/tex/cotton_jersey/orm.ktx2",
+  "assets/int46/tex/dirty_carpet": "assets/int46/tex/dirty_carpet/orm.ktx2",
+  "assets/int46/tex/fabric_leather_02": "assets/int46/tex/fabric_leather_02/orm.ktx2",
+  "assets/int46/tex/floor_tiles_08": "assets/int46/tex/floor_tiles_08/orm.ktx2",
+  "assets/int46/tex/granite_tile": "assets/int46/tex/granite_tile/orm.ktx2",
+  "assets/int46/tex/long_white_tiles": "assets/int46/tex/long_white_tiles/orm.ktx2",
+  "assets/int46/tex/marble_01": "assets/int46/tex/marble_01/orm.ktx2",
+  "assets/int46/tex/oak_veneer_01": "assets/int46/tex/oak_veneer_01/orm.ktx2",
+  "assets/int46/tex/polar_fleece": "assets/int46/tex/polar_fleece/orm.ktx2",
+  "assets/int46/tex/poly_wool_herringbone": "assets/int46/tex/poly_wool_herringbone/orm.ktx2",
+  "assets/int46/tex/terlenka": "assets/int46/tex/terlenka/orm.ktx2",
+  "assets/int46/tex/terry_cloth": "assets/int46/tex/terry_cloth/orm.ktx2",
+  "assets/int46/tex/walnut_veneer_02": "assets/int46/tex/walnut_veneer_02/orm.ktx2",
+  "assets/int46/tex/white_laminate": "assets/int46/tex/white_laminate/orm.ktx2",
+  "assets/int46/tex/white_oak_veneer": "assets/int46/tex/white_oak_veneer/orm.ktx2",
+  "assets/int46/tex/white_stucco": "assets/int46/tex/white_stucco/orm.ktx2",
+  "assets/textures/asphalt": "assets/textures/asphalt_orm.ktx2",
+  "assets/textures/asphaltlot": "assets/textures/asphaltlot_orm.ktx2",
+  "assets/textures/asphaltworn": "assets/textures/asphaltworn_orm.ktx2",
+  "assets/textures/bark": "assets/textures/bark_orm.ktx2",
+  "assets/textures/brick": "assets/textures/brick_orm.ktx2",
+  "assets/textures/concrete": "assets/textures/concrete_orm.ktx2",
+  "assets/textures/fencewood": "assets/textures/fencewood_orm.ktx2",
+  "assets/textures/grass": "assets/textures/grass_orm.ktx2",
+  "assets/textures/roof": "assets/textures/roof_orm.ktx2",
+  "assets/textures/siding": "assets/textures/siding_orm.ktx2",
+  "assets/textures/wood": "assets/textures/wood_orm.ktx2",
+  "assets/textures/woodlight": "assets/textures/woodlight_orm.ktx2"
+ }
+}

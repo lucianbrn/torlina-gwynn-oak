@@ -343,7 +343,7 @@ Files ending `.ogg` + `.mp3` with the same name are the same sound in two codecs
 
 | Voice / tool | Licence | Our files |
 |---|---|---|
-| Piper voice **en_US-joe-medium** (rhasspy/piper-voices v1.0.0, https://huggingface.co/rhasspy/piper-voices/tree/v1.0.0/en/en_US/joe/medium; file taken from the PyPI wheel `joe-us-piper-voice` 1.0.0 and verified byte-identical, sha256 58afce03...baf06) | Training dataset CC0 (model card: https://github.com/NabuCasa/voice-datasets). The synthesizer (piper-tts) is GPL-3.0 software; its output audio is not covered by the GPL. Radio / megaphone / PA effects baked with ffmpeg. No real person's recorded voice is shipped. | 78 files under `speech/`: `speech/bus/announce_01-06.mp3`, `speech/police/{dispatch_01-20, part_*, air_01-04, chatter_01-08, megaphone_01-06, shout_01-08}.mp3` |
+| **espeak-ng 1.51** (Debian package `espeak-ng 1.51+dfsg-12build1`), rule-based formant synthesis with its built-in variants: `en-us+f4` (dispatcher, dispatch parts), `en-us+m3` (car-radio chatter, shouts), `en-us+m7` (air unit), `en-us+m1` (megaphone), `en-us+f2` (bus PA) | Project-original audio. espeak-ng is GPL-3.0 software; its output audio is not covered by the GPL. A formant synthesizer contains no recorded voice and no voice model trained on a dataset, so there is no dataset licence to inherit. Radio / megaphone / PA / shout effects baked with ffmpeg. Re-rendered 12-10 (SND FIX M1); render script `scratchpad/sndfix/tts_espeak.py`. No real person's recorded voice is shipped. | 78 files under `speech/`: `speech/bus/announce_01-06.mp3`, `speech/police/{dispatch_01-20, part_*, air_01-04, chatter_01-08, megaphone_01-06, shout_01-08}.mp3` |
 
 Line texts are stored in `manifest.json` (`texts`). Streets named: Security Blvd, Ingleside Ave, Forest Park Ave, Windsor Mill Rd, Mount Vernon Dr.
 
@@ -360,7 +360,8 @@ Same-name `.mp3` next to each existing `.ogg` (104 files): every file in `ui/`, 
 | Piper voices hfc_female / hfc_male (Hi-Fi-CAPTAIN) | CC BY-NC-SA dataset: rejected |
 | Piper voice ryan (RyanSpeech) | CC BY-NC-SA dataset: rejected |
 | Piper voices lessac, amy, l2arctic | unclear / non-commercial dataset terms: not used |
-| Other permissive Piper voices (kathleen, kristin, norman, bryce, john, libritts_r) | licence OK but the voice files are served from a CDN host this session cannot reach; only Joe (via PyPI) was used |
+| Piper voice en_US-joe-medium (used 12-09, REMOVED 12-10) | its model card says "Dataset License: CC0" but also "Finetuned from U.S. English lessac voice"; the lessac checkpoint was trained on the Blizzard 2013 Lessac data, whose licence page could not be read from this session and which this file already rejects as unclear. A fine-tuned model inherits those weights, so the 78 joe renders were replaced by espeak-ng renders (section E); no joe audio ships |
+| Other Piper voices (kathleen, kristin, norman, bryce, john, libritts_r) | not used: the voice files are served from a host this session cannot reach, and a Piper voice fine-tuned from lessac would carry the same provenance question as joe |
 | Recorded laughs, children, crowds, coughs (BSB / Freesound) | owner rule 12-09: no real people's recorded voices; these ids are procedural (N1/N2) |
 | BSB "iPhone - Camera" | Apple UI sound: not used; SLR shutters used instead |
 | Pixabay | host refused the connection (403) from this session; nothing taken |

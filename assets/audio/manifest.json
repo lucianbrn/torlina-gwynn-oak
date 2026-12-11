@@ -1,0 +1,4933 @@
+{
+ "version": 2,
+ "generated": "2026-12-09",
+ "_format": {
+  "files": "primary files (one-shots: mp3; loops: ogg vorbis; existing pre-12-09 sfx: ogg). Pick at random, never the same twice in a row.",
+  "alt": "map ogg -> mp3 twin for every ogg in files (Safari/iOS fallback when canPlayType(\"audio/ogg; codecs=vorbis\") is \"\" or a decode fails)",
+  "mp3LoopLen": "map mp3 twin -> exact loop length in seconds (loops only). If the decoded buffer is longer than loopLen, the decoder kept the LAME encoder delay: loop over [1105/sampleRate, 1105/sampleRate + loopLen]",
+  "proc": "WebAudio recipe from SOUND-PLAN 4.3 (U1..N2) or an existing procedural sound (RINGS, TEXT, RINGBACK, LIKE, DTMF, BUSY, SEQ, DSP, IR, ROOMTONE). Files + proc = layer both.",
+  "seq": "composite: play the listed ids in order",
+  "group": "1 = decode before control (small); 2 = idle-time / on schedule; 3 = rare, load on first use",
+  "gain": "bus-relative gain",
+  "refDist/maxDist": "metres, PannerNode inverse model",
+  "rate": "playbackRate to apply",
+  "fx": "baked: do not apply the radio/PA chain again",
+  "layerOf": "engine loops: file -> rpm layer (idle/low/mid/high/drive); crossfade layers by rpm and drive playbackRate"
+ },
+ "groups": {
+  "1": [
+   "ui.menu_move",
+   "ui.menu_select",
+   "ui.menu_confirm",
+   "ui.menu_back",
+   "ui.error",
+   "ui.pause_open",
+   "ui.pause_close",
+   "ui.map_zoom",
+   "ui.waypoint_set",
+   "ui.waypoint_clear",
+   "ui.gps_arrive",
+   "ui.help_popup",
+   "ui.feed_notify",
+   "ui.objective",
+   "ui.dialogue_blip",
+   "ui.cash_gain",
+   "ui.mission_start",
+   "ui.radio_wheel_open",
+   "ui.radio_wheel_close",
+   "ui.radio_wheel_tick",
+   "wanted.star_gain",
+   "wanted.warning_flash",
+   "wanted.star_lost",
+   "wanted.heat_icon",
+   "sting.busted",
+   "phone.open",
+   "phone.close",
+   "phone.tick",
+   "phone.select",
+   "phone.back",
+   "phone.ringtone",
+   "phone.text_in",
+   "phone.ringback",
+   "phone.connect",
+   "phone.hangup",
+   "phone.shutter",
+   "phone.like",
+   "radio.tune_static",
+   "radio.power",
+   "foot.step.asphalt",
+   "foot.step.concrete",
+   "foot.step.grass",
+   "foot.step.mud",
+   "foot.step.wood",
+   "foot.step.carpet",
+   "foot.step.metal",
+   "foot.step.wet",
+   "car.door_open",
+   "car.door_close",
+   "car.door_close_cabin",
+   "car.lock",
+   "car.unlock",
+   "car.horn.sedan",
+   "car.horn_tap",
+   "car.tire_roll",
+   "car.tire_wet",
+   "car.wind",
+   "car.bump",
+   "car.turn_signal",
+   "npc.voice_blip",
+   "amb.fog",
+   "amb.reverb_zones"
+  ],
+  "2": [
+   "ui.cash_spend",
+   "ui.mission_passed",
+   "ui.mission_failed",
+   "ui.save",
+   "ui.sleep",
+   "ui.camera_mode",
+   "sting.wasted",
+   "music.chase_bed",
+   "phone.vibrate",
+   "phone.text_send",
+   "phone.keytap",
+   "phone.dtmf",
+   "phone.caller_voice",
+   "phone.scanner_open",
+   "foot.step.gravel",
+   "foot.step.leaves",
+   "foot.step.stairwell",
+   "foot.jump",
+   "foot.land",
+   "foot.bodyfall",
+   "foot.cloth",
+   "foot.sit",
+   "foot.stand",
+   "foot.knock",
+   "foot.knock_glass",
+   "act.keys",
+   "act.keys_lock",
+   "act.lighter",
+   "act.cough",
+   "act.bottle",
+   "act.pickup",
+   "act.stash",
+   "act.mailbox",
+   "act.trash_toss",
+   "act.fence",
+   "car.door_open_heavy",
+   "car.door_close_heavy",
+   "car.ignition",
+   "car.ignition_diesel",
+   "car.crank_fail",
+   "car.engine.compact",
+   "car.engine.sedan",
+   "car.engine.v8",
+   "car.engine.suv",
+   "car.engine.diesel_van",
+   "car.engine.diesel_truck",
+   "car.rev",
+   "car.engine_off",
+   "car.horn.sedan_hold",
+   "car.horn.compact",
+   "car.horn.truck",
+   "car.trunk_open",
+   "car.trunk_close",
+   "car.hood",
+   "car.parking_brake",
+   "car.skid",
+   "car.skid_short",
+   "car.crash.light",
+   "car.crash.medium",
+   "car.crash.heavy",
+   "car.glass_shatter",
+   "car.scrape",
+   "car.chime",
+   "car.wipers",
+   "car.window",
+   "car.rain_roof",
+   "car.reverse_beep",
+   "car.alarm",
+   "car.brake_squeal",
+   "car.cooling_tick",
+   "traffic.engine",
+   "traffic.passby",
+   "traffic.passby_wet",
+   "traffic.depart_sequence",
+   "traffic.arrive_sequence",
+   "traffic.hazards",
+   "traffic.distant",
+   "bus.engine",
+   "bus.pullaway",
+   "bus.air_brake",
+   "bus.kneel",
+   "bus.doors",
+   "schoolbus.engine",
+   "schoolbus.air_brake",
+   "schoolbus.door",
+   "schoolbus.kids",
+   "schoolbus.*",
+   "van.slide_door",
+   "van.rollup",
+   "usps.llv",
+   "delivery.box_drop",
+   "delivery.call",
+   "trash.truck",
+   "trash.truck_pass",
+   "trash.backup_alarm",
+   "trash.lift",
+   "trash.compact",
+   "recycling.glass",
+   "pol.siren_wail",
+   "pol.siren_yelp",
+   "pol.siren_hilo",
+   "pol.chirp",
+   "pol.airhorn",
+   "pol.engine",
+   "pol.radio",
+   "npc.laugh",
+   "npc.callout",
+   "npc.bags",
+   "npc.bags_carry",
+   "npc.front_door",
+   "npc.stair_door",
+   "npc.kids",
+   "npc.crowd",
+   "npc.footsteps",
+   "npc.smoker",
+   "cat.meow",
+   "cat.purr",
+   "cat.hiss",
+   "dog.bark",
+   "dog.small_yap",
+   "dog.big",
+   "bird.crow",
+   "bird.pigeon",
+   "bird.sparrow",
+   "bird.sparrow_bed",
+   "int.front_door",
+   "int.inner_door",
+   "int.stairs",
+   "int.light_switch",
+   "int.tv",
+   "int.fridge",
+   "int.fridge_door",
+   "int.heat",
+   "int.heat_tick",
+   "int.ac_hum",
+   "int.bed",
+   "int.couch",
+   "int.room_tone",
+   "int.window_rain",
+   "amb.world",
+   "amb.traffic",
+   "amb.night_winter",
+   "amb.wind_gusts",
+   "amb.wind_branches",
+   "amb.branch_creak",
+   "amb.rain",
+   "amb.gutter",
+   "amb.drips",
+   "amb.rain_awning",
+   "amb.puddle_splash",
+   "amb.thunder_near",
+   "amb.thunder_far"
+  ],
+  "3": [
+   "ui.arc_stage",
+   "ui.affinity_up",
+   "ui.affinity_down",
+   "phone.busy",
+   "phone.voicemail_beep",
+   "phone.upload",
+   "radio.headphones",
+   "act.atm",
+   "car.engine.ev",
+   "car.hotwire",
+   "bus.announce",
+   "bus.stop_bell",
+   "bus.farebox",
+   "tow.winch",
+   "bge.truck",
+   "moving.truck",
+   "maint.tools",
+   "ems.siren",
+   "fire.siren",
+   "pol.rumbler",
+   "pol.dispatch",
+   "pol.dispatch_part.calltype",
+   "pol.dispatch_part.street",
+   "pol.dispatch_part.desc",
+   "pol.dispatch_part.dir",
+   "pol.air_callout",
+   "pol.megaphone",
+   "pol.shout",
+   "pol.taser",
+   "pol.cuffs",
+   "pol.tackle",
+   "pol.k9",
+   "pol.helicopter",
+   "pol.helicopter_flyby",
+   "pol.witness_911",
+   "pol.scanner_bed",
+   "pol.spikes",
+   "pol.swat",
+   "inc.pkg_grab",
+   "inc.breakin",
+   "inc.glass_step",
+   "inc.fire_alarm",
+   "inc.smoke_chirp",
+   "inc.power_down",
+   "inc.power_up",
+   "inc.flicker",
+   "inc.transformer",
+   "inc.generator",
+   "inc.jumpstart",
+   "inc.noise_complaint",
+   "inc.dispute",
+   "inc.burglar_alarm",
+   "npc.baby",
+   "npc.grill",
+   "npc.phone_speaker",
+   "npc.phonecall",
+   "bird.songbird_bed",
+   "int.microwave",
+   "int.microwave_door",
+   "int.toilet",
+   "int.sink",
+   "int.phone_table",
+   "int.closet",
+   "int.clock",
+   "int.neighbours",
+   "amb.night_crickets",
+   "amb.distant_siren",
+   "amb.aircraft",
+   "amb.streetlight"
+  ]
+ },
+ "sounds": {
+  "ui.menu_move": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "files": [
+    "sfx/ui/menu_move.ogg"
+   ],
+   "alt": {
+    "sfx/ui/menu_move.ogg": "sfx/ui/menu_move.mp3"
+   },
+   "gain": 0.8
+  },
+  "ui.menu_select": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "files": [
+    "sfx/ui/menu_select.ogg"
+   ],
+   "alt": {
+    "sfx/ui/menu_select.ogg": "sfx/ui/menu_select.mp3"
+   },
+   "gain": 0.8
+  },
+  "ui.menu_confirm": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "files": [
+    "sfx/ui/menu_confirm.ogg"
+   ],
+   "alt": {
+    "sfx/ui/menu_confirm.ogg": "sfx/ui/menu_confirm.mp3"
+   },
+   "gain": 0.8
+  },
+  "ui.menu_back": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "files": [
+    "sfx/ui/menu_back.ogg"
+   ],
+   "alt": {
+    "sfx/ui/menu_back.ogg": "sfx/ui/menu_back.mp3"
+   },
+   "gain": 0.8
+  },
+  "ui.error": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "files": [
+    "sfx/ui/error.ogg"
+   ],
+   "alt": {
+    "sfx/ui/error.ogg": "sfx/ui/error.mp3"
+   },
+   "gain": 0.8
+  },
+  "ui.pause_open": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "files": [
+    "sfx/ui/pause_open.ogg"
+   ],
+   "alt": {
+    "sfx/ui/pause_open.ogg": "sfx/ui/pause_open.mp3"
+   },
+   "gain": 0.8
+  },
+  "ui.pause_close": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "files": [
+    "sfx/ui/pause_close.ogg"
+   ],
+   "alt": {
+    "sfx/ui/pause_close.ogg": "sfx/ui/pause_close.mp3"
+   },
+   "gain": 0.8
+  },
+  "ui.map_zoom": {
+   "pri": "S",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "files": [
+    "sfx/ui/map_zoom_01.mp3",
+    "sfx/ui/map_zoom_02.mp3"
+   ],
+   "gain": 0.5,
+   "rateJitter": 0.05
+  },
+  "ui.waypoint_set": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "proc": "U1",
+   "gain": 0.8,
+   "variant": "set (+5th)"
+  },
+  "ui.waypoint_clear": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "proc": "U1",
+   "gain": 0.8,
+   "variant": "clear (-4th)"
+  },
+  "ui.gps_arrive": {
+   "pri": "S",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "proc": "U1",
+   "gain": 0.8,
+   "variant": "arrive (octave)"
+  },
+  "ui.help_popup": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "files": [
+    "sfx/ui/help_popup_01.mp3",
+    "sfx/ui/help_popup_02.mp3"
+   ],
+   "gain": 0.6
+  },
+  "ui.feed_notify": {
+   "pri": "S",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "files": [
+    "sfx/ui/feed_notify_01.mp3",
+    "sfx/ui/feed_notify_02.mp3"
+   ],
+   "gain": 0.6
+  },
+  "ui.objective": {
+   "pri": "S",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "files": [
+    "sfx/ui/objective_01.mp3",
+    "sfx/ui/objective_02.mp3"
+   ],
+   "gain": 0.6
+  },
+  "ui.dialogue_blip": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "files": [
+    "sfx/ui/dialogue_blip.ogg"
+   ],
+   "alt": {
+    "sfx/ui/dialogue_blip.ogg": "sfx/ui/dialogue_blip.mp3"
+   },
+   "proc": "N1",
+   "gain": 0.4,
+   "note": "NPC lines use npc.voice_blip (N1); the file is the menu-style fallback"
+  },
+  "ui.cash_gain": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "files": [
+    "sfx/ui/cash.ogg",
+    "sfx/ui/cash_gain_01.mp3",
+    "sfx/ui/cash_gain_02.mp3",
+    "sfx/ui/cash_gain_03.mp3"
+   ],
+   "alt": {
+    "sfx/ui/cash.ogg": "sfx/ui/cash.mp3"
+   },
+   "gain": 0.8
+  },
+  "ui.cash_spend": {
+   "pri": "S",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 2,
+   "files": [
+    "sfx/ui/cash_spend_01.mp3",
+    "sfx/ui/cash_spend_02.mp3",
+    "sfx/ui/cash_spend_03.mp3"
+   ],
+   "gain": 0.8
+  },
+  "ui.mission_start": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "sting",
+   "group": 1,
+   "files": [
+    "sfx/ui/mission_start.ogg"
+   ],
+   "alt": {
+    "sfx/ui/mission_start.ogg": "sfx/ui/mission_start.mp3"
+   },
+   "gain": 0.9
+  },
+  "ui.mission_passed": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "sting",
+   "group": 2,
+   "files": [
+    "sfx/ui/mission_complete.ogg",
+    "sfx/ui/mission_passed_01.mp3",
+    "sfx/ui/mission_passed_02.mp3"
+   ],
+   "alt": {
+    "sfx/ui/mission_complete.ogg": "sfx/ui/mission_complete.mp3"
+   },
+   "proc": "U4",
+   "gain": 0.9,
+   "variant": "brass stab layered under the jingle"
+  },
+  "ui.mission_failed": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "sting",
+   "group": 2,
+   "files": [
+    "sfx/ui/mission_failed_01.mp3",
+    "sfx/ui/mission_failed_02.mp3"
+   ],
+   "proc": "U4",
+   "gain": 0.9,
+   "variant": "minor"
+  },
+  "ui.arc_stage": {
+   "pri": "N",
+   "type": "1",
+   "space": "2D",
+   "bus": "sting",
+   "group": 3,
+   "files": [
+    "sfx/ui/arc_stage_01.mp3"
+   ],
+   "gain": 0.9
+  },
+  "ui.affinity_up": {
+   "pri": "N",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 3,
+   "proc": "U1",
+   "gain": 0.8,
+   "variant": "up two-note"
+  },
+  "ui.affinity_down": {
+   "pri": "N",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 3,
+   "proc": "U1",
+   "gain": 0.8,
+   "variant": "down two-note"
+  },
+  "ui.save": {
+   "pri": "S",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 2,
+   "files": [
+    "sfx/ui/save_01.mp3"
+   ],
+   "gain": 0.8
+  },
+  "ui.sleep": {
+   "pri": "S",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 2,
+   "proc": "U2",
+   "gain": 0.8,
+   "variant": "slow fade whoosh + int.clock tick"
+  },
+  "ui.camera_mode": {
+   "pri": "N",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 2,
+   "files": [
+    "sfx/ui/camera_mode_01.mp3"
+   ],
+   "gain": 0.5
+  },
+  "ui.radio_wheel_open": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "proc": "U2",
+   "gain": 0.8,
+   "variant": "open (400->3000 Hz)"
+  },
+  "ui.radio_wheel_close": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "proc": "U2",
+   "gain": 0.8,
+   "variant": "close (3000->400 Hz)"
+  },
+  "ui.radio_wheel_tick": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "files": [
+    "sfx/ui/menu_move.ogg"
+   ],
+   "alt": {
+    "sfx/ui/menu_move.ogg": "sfx/ui/menu_move.mp3"
+   },
+   "gain": 0.6,
+   "rate": 1.2
+  },
+  "wanted.star_gain": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "sting",
+   "group": 1,
+   "proc": "U3",
+   "gain": 0.9,
+   "variant": "gain (+2 semitones per star)"
+  },
+  "wanted.warning_flash": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "sting",
+   "group": 1,
+   "proc": "U3",
+   "gain": 0.9,
+   "variant": "warning (-18 dB, 90 ms)"
+  },
+  "wanted.star_lost": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "sting",
+   "group": 1,
+   "proc": "U3",
+   "gain": 0.9,
+   "variant": "lost (descending 3-note)"
+  },
+  "wanted.heat_icon": {
+   "pri": "S",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "proc": "U1",
+   "gain": 0.8,
+   "variant": "tick"
+  },
+  "sting.busted": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "sting",
+   "group": 1,
+   "proc": "U4",
+   "gain": 0.9,
+   "variant": "busted + bus low-pass/rate ramp"
+  },
+  "sting.wasted": {
+   "pri": "S",
+   "type": "1",
+   "space": "2D",
+   "bus": "sting",
+   "group": 2,
+   "proc": "U4",
+   "gain": 0.9,
+   "variant": "wasted + heartbeat"
+  },
+  "music.chase_bed": {
+   "pri": "S",
+   "type": "L",
+   "space": "2D",
+   "bus": "music",
+   "group": 2,
+   "proc": "M1",
+   "gain": 0.7
+  },
+  "phone.open": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "proc": "U2",
+   "gain": 0.8,
+   "variant": "open"
+  },
+  "phone.close": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "proc": "U2",
+   "gain": 0.8,
+   "variant": "close"
+  },
+  "phone.tick": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "files": [
+    "sfx/phone/tick_01.mp3",
+    "sfx/phone/tick_02.mp3"
+   ],
+   "gain": 0.6
+  },
+  "phone.select": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "files": [
+    "sfx/phone/select_01.mp3"
+   ],
+   "gain": 0.7
+  },
+  "phone.back": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "files": [
+    "sfx/phone/back_01.mp3"
+   ],
+   "gain": 0.7
+  },
+  "phone.ringtone": {
+   "pri": "M",
+   "type": "L",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "proc": "RINGS",
+   "gain": 0.8,
+   "note": "existing square-wave melodies; add phone-speaker filter HP 400 / LP 5k + light drive"
+  },
+  "phone.vibrate": {
+   "pri": "S",
+   "type": "L",
+   "space": "2D",
+   "bus": "ui",
+   "group": 2,
+   "proc": "P3",
+   "gain": 0.8
+  },
+  "phone.text_in": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "proc": "TEXT",
+   "gain": 0.8,
+   "note": "existing procedural text tone"
+  },
+  "phone.text_send": {
+   "pri": "S",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 2,
+   "proc": "U2",
+   "gain": 0.8,
+   "variant": "send whoosh"
+  },
+  "phone.keytap": {
+   "pri": "N",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 2,
+   "files": [
+    "sfx/phone/keytap_01.mp3",
+    "sfx/phone/keytap_02.mp3",
+    "sfx/phone/keytap_03.mp3"
+   ],
+   "gain": 0.4
+  },
+  "phone.dtmf": {
+   "pri": "S",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 2,
+   "proc": "DTMF",
+   "gain": 0.8,
+   "note": "exact US pairs 697-1633 Hz"
+  },
+  "phone.ringback": {
+   "pri": "M",
+   "type": "L",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "proc": "RINGBACK",
+   "gain": 0.8,
+   "note": "existing 440+480 Hz, 2 s on / 4 s off; route via ui bus + limiter"
+  },
+  "phone.connect": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "files": [
+    "sfx/phone/connect_01.mp3"
+   ],
+   "gain": 0.6
+  },
+  "phone.hangup": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "files": [
+    "sfx/phone/hangup_01.mp3"
+   ],
+   "gain": 0.6
+  },
+  "phone.busy": {
+   "pri": "N",
+   "type": "L",
+   "space": "2D",
+   "bus": "ui",
+   "group": 3,
+   "proc": "BUSY",
+   "gain": 0.8,
+   "note": "480+620 Hz 0.5/0.5"
+  },
+  "phone.voicemail_beep": {
+   "pri": "N",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 3,
+   "proc": "U1",
+   "gain": 0.8,
+   "variant": "1 kHz 0.5 s"
+  },
+  "phone.caller_voice": {
+   "pri": "S",
+   "type": "L",
+   "space": "2D",
+   "bus": "ui",
+   "group": 2,
+   "proc": "N1",
+   "gain": 0.8,
+   "variant": "telephone band-pass 300-3400 Hz"
+  },
+  "phone.shutter": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "files": [
+    "sfx/phone/shutter_01.mp3",
+    "sfx/phone/shutter_02.mp3"
+   ],
+   "proc": "P4",
+   "gain": 0.8
+  },
+  "phone.like": {
+   "pri": "S",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "proc": "LIKE",
+   "gain": 0.8,
+   "note": "existing procedural pop"
+  },
+  "phone.upload": {
+   "pri": "N",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 3,
+   "proc": "U2",
+   "gain": 0.8,
+   "variant": "upload"
+  },
+  "phone.scanner_open": {
+   "pri": "S",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 2,
+   "proc": "R1",
+   "gain": 0.8,
+   "variant": "squelch burst + carrier hiss"
+  },
+  "radio.tune_static": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "music",
+   "group": 1,
+   "proc": "R2",
+   "gain": 0.7
+  },
+  "radio.power": {
+   "pri": "S",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 1,
+   "files": [
+    "sfx/phone/radio_power_01.mp3",
+    "sfx/phone/radio_power_02.mp3"
+   ],
+   "gain": 0.6
+  },
+  "radio.headphones": {
+   "pri": "N",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 3,
+   "files": [
+    "sfx/world/cloth_rustle_01.ogg",
+    "sfx/world/cloth_rustle_02.ogg"
+   ],
+   "alt": {
+    "sfx/world/cloth_rustle_01.ogg": "sfx/world/cloth_rustle_01.mp3",
+    "sfx/world/cloth_rustle_02.ogg": "sfx/world/cloth_rustle_02.mp3"
+   },
+   "gain": 0.4,
+   "rate": 1.3
+  },
+  "foot.step.asphalt": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "player",
+   "group": 1,
+   "files": [
+    "sfx/footsteps/asphalt/step_01.ogg",
+    "sfx/footsteps/asphalt/step_02.ogg",
+    "sfx/footsteps/asphalt/step_03.ogg",
+    "sfx/footsteps/asphalt/step_04.ogg",
+    "sfx/footsteps/asphalt/step_05.ogg",
+    "sfx/footsteps/asphalt/step_06.ogg",
+    "sfx/footsteps/asphalt/step_07.ogg"
+   ],
+   "alt": {
+    "sfx/footsteps/asphalt/step_01.ogg": "sfx/footsteps/asphalt/step_01.mp3",
+    "sfx/footsteps/asphalt/step_02.ogg": "sfx/footsteps/asphalt/step_02.mp3",
+    "sfx/footsteps/asphalt/step_03.ogg": "sfx/footsteps/asphalt/step_03.mp3",
+    "sfx/footsteps/asphalt/step_04.ogg": "sfx/footsteps/asphalt/step_04.mp3",
+    "sfx/footsteps/asphalt/step_05.ogg": "sfx/footsteps/asphalt/step_05.mp3",
+    "sfx/footsteps/asphalt/step_06.ogg": "sfx/footsteps/asphalt/step_06.mp3",
+    "sfx/footsteps/asphalt/step_07.ogg": "sfx/footsteps/asphalt/step_07.mp3"
+   },
+   "gain": 0.55,
+   "note": "2D for the player; 3D (NPC copies) via npc.footsteps"
+  },
+  "foot.step.concrete": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "player",
+   "group": 1,
+   "files": [
+    "sfx/footsteps/concrete/step_01.ogg",
+    "sfx/footsteps/concrete/step_02.ogg",
+    "sfx/footsteps/concrete/step_03.ogg",
+    "sfx/footsteps/concrete/step_04.ogg",
+    "sfx/footsteps/concrete/step_05.ogg"
+   ],
+   "alt": {
+    "sfx/footsteps/concrete/step_01.ogg": "sfx/footsteps/concrete/step_01.mp3",
+    "sfx/footsteps/concrete/step_02.ogg": "sfx/footsteps/concrete/step_02.mp3",
+    "sfx/footsteps/concrete/step_03.ogg": "sfx/footsteps/concrete/step_03.mp3",
+    "sfx/footsteps/concrete/step_04.ogg": "sfx/footsteps/concrete/step_04.mp3",
+    "sfx/footsteps/concrete/step_05.ogg": "sfx/footsteps/concrete/step_05.mp3"
+   },
+   "gain": 0.55,
+   "note": "2D for the player; 3D (NPC copies) via npc.footsteps"
+  },
+  "foot.step.grass": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "player",
+   "group": 1,
+   "files": [
+    "sfx/footsteps/grass/step_01.ogg",
+    "sfx/footsteps/grass/step_02.ogg",
+    "sfx/footsteps/grass/step_03.ogg",
+    "sfx/footsteps/grass/step_04.ogg",
+    "sfx/footsteps/grass/step_05.ogg"
+   ],
+   "alt": {
+    "sfx/footsteps/grass/step_01.ogg": "sfx/footsteps/grass/step_01.mp3",
+    "sfx/footsteps/grass/step_02.ogg": "sfx/footsteps/grass/step_02.mp3",
+    "sfx/footsteps/grass/step_03.ogg": "sfx/footsteps/grass/step_03.mp3",
+    "sfx/footsteps/grass/step_04.ogg": "sfx/footsteps/grass/step_04.mp3",
+    "sfx/footsteps/grass/step_05.ogg": "sfx/footsteps/grass/step_05.mp3"
+   },
+   "gain": 0.55,
+   "note": "2D for the player; 3D (NPC copies) via npc.footsteps"
+  },
+  "foot.step.mud": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "player",
+   "group": 1,
+   "files": [
+    "sfx/footsteps/mud/step_01.ogg",
+    "sfx/footsteps/mud/step_02.ogg",
+    "sfx/footsteps/mud/step_03.ogg",
+    "sfx/footsteps/mud/step_04.ogg"
+   ],
+   "alt": {
+    "sfx/footsteps/mud/step_01.ogg": "sfx/footsteps/mud/step_01.mp3",
+    "sfx/footsteps/mud/step_02.ogg": "sfx/footsteps/mud/step_02.mp3",
+    "sfx/footsteps/mud/step_03.ogg": "sfx/footsteps/mud/step_03.mp3",
+    "sfx/footsteps/mud/step_04.ogg": "sfx/footsteps/mud/step_04.mp3"
+   },
+   "gain": 0.55,
+   "note": "2D for the player; 3D (NPC copies) via npc.footsteps"
+  },
+  "foot.step.wood": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "player",
+   "group": 1,
+   "files": [
+    "sfx/footsteps/wood/step_01.ogg",
+    "sfx/footsteps/wood/step_02.ogg",
+    "sfx/footsteps/wood/step_03.ogg",
+    "sfx/footsteps/wood/step_04.ogg",
+    "sfx/footsteps/wood/step_05.ogg"
+   ],
+   "alt": {
+    "sfx/footsteps/wood/step_01.ogg": "sfx/footsteps/wood/step_01.mp3",
+    "sfx/footsteps/wood/step_02.ogg": "sfx/footsteps/wood/step_02.mp3",
+    "sfx/footsteps/wood/step_03.ogg": "sfx/footsteps/wood/step_03.mp3",
+    "sfx/footsteps/wood/step_04.ogg": "sfx/footsteps/wood/step_04.mp3",
+    "sfx/footsteps/wood/step_05.ogg": "sfx/footsteps/wood/step_05.mp3"
+   },
+   "gain": 0.55,
+   "note": "2D for the player; 3D (NPC copies) via npc.footsteps"
+  },
+  "foot.step.carpet": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "player",
+   "group": 1,
+   "files": [
+    "sfx/footsteps/carpet/step_01.ogg",
+    "sfx/footsteps/carpet/step_02.ogg",
+    "sfx/footsteps/carpet/step_03.ogg",
+    "sfx/footsteps/carpet/step_04.ogg",
+    "sfx/footsteps/carpet/step_05.ogg",
+    "sfx/footsteps/carpet/cloth_01.ogg",
+    "sfx/footsteps/carpet/cloth_02.ogg",
+    "sfx/footsteps/carpet/cloth_03.ogg",
+    "sfx/footsteps/carpet/cloth_04.ogg"
+   ],
+   "alt": {
+    "sfx/footsteps/carpet/step_01.ogg": "sfx/footsteps/carpet/step_01.mp3",
+    "sfx/footsteps/carpet/step_02.ogg": "sfx/footsteps/carpet/step_02.mp3",
+    "sfx/footsteps/carpet/step_03.ogg": "sfx/footsteps/carpet/step_03.mp3",
+    "sfx/footsteps/carpet/step_04.ogg": "sfx/footsteps/carpet/step_04.mp3",
+    "sfx/footsteps/carpet/step_05.ogg": "sfx/footsteps/carpet/step_05.mp3",
+    "sfx/footsteps/carpet/cloth_01.ogg": "sfx/footsteps/carpet/cloth_01.mp3",
+    "sfx/footsteps/carpet/cloth_02.ogg": "sfx/footsteps/carpet/cloth_02.mp3",
+    "sfx/footsteps/carpet/cloth_03.ogg": "sfx/footsteps/carpet/cloth_03.mp3",
+    "sfx/footsteps/carpet/cloth_04.ogg": "sfx/footsteps/carpet/cloth_04.mp3"
+   },
+   "gain": 0.55,
+   "note": "2D for the player; 3D (NPC copies) via npc.footsteps"
+  },
+  "foot.step.metal": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "player",
+   "group": 1,
+   "files": [
+    "sfx/footsteps/metal/step_01.ogg",
+    "sfx/footsteps/metal/step_02.ogg",
+    "sfx/footsteps/metal/step_03.ogg",
+    "sfx/footsteps/metal/step_04.ogg"
+   ],
+   "alt": {
+    "sfx/footsteps/metal/step_01.ogg": "sfx/footsteps/metal/step_01.mp3",
+    "sfx/footsteps/metal/step_02.ogg": "sfx/footsteps/metal/step_02.mp3",
+    "sfx/footsteps/metal/step_03.ogg": "sfx/footsteps/metal/step_03.mp3",
+    "sfx/footsteps/metal/step_04.ogg": "sfx/footsteps/metal/step_04.mp3"
+   },
+   "gain": 0.55,
+   "note": "2D for the player; 3D (NPC copies) via npc.footsteps"
+  },
+  "foot.step.gravel": {
+   "pri": "S",
+   "type": "1",
+   "space": "2D",
+   "bus": "player",
+   "group": 2,
+   "files": [
+    "sfx/footsteps/gravel/step_01.ogg",
+    "sfx/footsteps/gravel/step_new_01.mp3",
+    "sfx/footsteps/gravel/step_new_02.mp3",
+    "sfx/footsteps/gravel/step_new_03.mp3",
+    "sfx/footsteps/gravel/step_new_04.mp3",
+    "sfx/footsteps/gravel/step_new_05.mp3",
+    "sfx/footsteps/gravel/step_new_06.mp3"
+   ],
+   "alt": {
+    "sfx/footsteps/gravel/step_01.ogg": "sfx/footsteps/gravel/step_01.mp3"
+   },
+   "gain": 0.55
+  },
+  "foot.step.leaves": {
+   "pri": "S",
+   "type": "1",
+   "space": "2D",
+   "bus": "player",
+   "group": 2,
+   "files": [
+    "sfx/footsteps/leaves/step_01.ogg",
+    "sfx/footsteps/leaves/step_02.ogg",
+    "sfx/footsteps/leaves/step_new_01.mp3",
+    "sfx/footsteps/leaves/step_new_02.mp3",
+    "sfx/footsteps/leaves/step_new_03.mp3",
+    "sfx/footsteps/leaves/step_new_04.mp3",
+    "sfx/footsteps/leaves/step_new_05.mp3"
+   ],
+   "alt": {
+    "sfx/footsteps/leaves/step_01.ogg": "sfx/footsteps/leaves/step_01.mp3",
+    "sfx/footsteps/leaves/step_02.ogg": "sfx/footsteps/leaves/step_02.mp3"
+   },
+   "gain": 0.5
+  },
+  "foot.step.wet": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "player",
+   "group": 1,
+   "files": [
+    "sfx/footsteps/wet/step_01.mp3",
+    "sfx/footsteps/wet/step_02.mp3",
+    "sfx/footsteps/wet/step_03.mp3",
+    "sfx/footsteps/wet/step_04.mp3",
+    "sfx/footsteps/wet/step_05.mp3",
+    "sfx/footsteps/wet/step_06.mp3",
+    "sfx/footsteps/wet/step_07.mp3",
+    "sfx/footsteps/wet/step_08.mp3",
+    "sfx/footsteps/wet/step_09.mp3"
+   ],
+   "proc": "W4",
+   "gain": 0.45,
+   "note": "layer over the dry step when WET.v>0.5 outdoors"
+  },
+  "foot.step.stairwell": {
+   "pri": "S",
+   "type": "1",
+   "space": "2D",
+   "bus": "player",
+   "group": 2,
+   "files": [
+    "sfx/footsteps/concrete/step_01.ogg",
+    "sfx/footsteps/concrete/step_02.ogg",
+    "sfx/footsteps/concrete/step_03.ogg",
+    "sfx/footsteps/concrete/step_04.ogg",
+    "sfx/footsteps/concrete/step_05.ogg"
+   ],
+   "alt": {
+    "sfx/footsteps/concrete/step_01.ogg": "sfx/footsteps/concrete/step_01.mp3",
+    "sfx/footsteps/concrete/step_02.ogg": "sfx/footsteps/concrete/step_02.mp3",
+    "sfx/footsteps/concrete/step_03.ogg": "sfx/footsteps/concrete/step_03.mp3",
+    "sfx/footsteps/concrete/step_04.ogg": "sfx/footsteps/concrete/step_04.mp3",
+    "sfx/footsteps/concrete/step_05.ogg": "sfx/footsteps/concrete/step_05.mp3"
+   },
+   "gain": 0.55,
+   "reverb": "stairwell",
+   "note": "concrete set through the stairwell IR (5.4)"
+  },
+  "foot.jump": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "player",
+   "group": 2,
+   "files": [
+    "sfx/foot/jump_01.mp3",
+    "sfx/foot/jump_02.mp3"
+   ],
+   "gain": 0.5,
+   "refDist": 2,
+   "maxDist": 18
+  },
+  "foot.land": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "player",
+   "group": 2,
+   "files": [
+    "sfx/foot/land_01.mp3",
+    "sfx/foot/land_02.mp3",
+    "sfx/foot/land_03.mp3"
+   ],
+   "gain": 0.6,
+   "refDist": 2,
+   "maxDist": 20
+  },
+  "foot.bodyfall": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/foot/bodyfall_01.mp3",
+    "sfx/foot/bodyfall_02.mp3",
+    "sfx/foot/bodyfall_03.mp3"
+   ],
+   "gain": 0.8,
+   "refDist": 3,
+   "maxDist": 30
+  },
+  "foot.cloth": {
+   "pri": "N",
+   "type": "1",
+   "space": "2D",
+   "bus": "player",
+   "group": 2,
+   "files": [
+    "sfx/world/cloth_rustle_01.ogg",
+    "sfx/world/cloth_rustle_02.ogg"
+   ],
+   "alt": {
+    "sfx/world/cloth_rustle_01.ogg": "sfx/world/cloth_rustle_01.mp3",
+    "sfx/world/cloth_rustle_02.ogg": "sfx/world/cloth_rustle_02.mp3"
+   },
+   "gain": 0.35
+  },
+  "foot.sit": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/world/cloth_rustle_01.ogg",
+    "sfx/world/floor_creak_01.ogg",
+    "sfx/world/floor_creak_02.ogg"
+   ],
+   "alt": {
+    "sfx/world/cloth_rustle_01.ogg": "sfx/world/cloth_rustle_01.mp3",
+    "sfx/world/floor_creak_01.ogg": "sfx/world/floor_creak_01.mp3",
+    "sfx/world/floor_creak_02.ogg": "sfx/world/floor_creak_02.mp3"
+   },
+   "gain": 0.5,
+   "refDist": 2,
+   "maxDist": 15
+  },
+  "foot.stand": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/world/cloth_rustle_02.ogg",
+    "sfx/world/floor_creak_03.ogg"
+   ],
+   "alt": {
+    "sfx/world/cloth_rustle_02.ogg": "sfx/world/cloth_rustle_02.mp3",
+    "sfx/world/floor_creak_03.ogg": "sfx/world/floor_creak_03.mp3"
+   },
+   "gain": 0.5,
+   "refDist": 2,
+   "maxDist": 15
+  },
+  "foot.knock": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/foot/knock_door_01.mp3",
+    "sfx/foot/knock_door_02.mp3",
+    "sfx/foot/knock_door_03.mp3"
+   ],
+   "gain": 0.8,
+   "refDist": 2,
+   "maxDist": 25
+  },
+  "foot.knock_glass": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/foot/knock_glass_01.mp3",
+    "sfx/foot/knock_glass_02.mp3",
+    "sfx/foot/knock_glass_03.mp3"
+   ],
+   "gain": 0.7,
+   "refDist": 2,
+   "maxDist": 20,
+   "note": "car window / glass door knock (row foot.knock)"
+  },
+  "act.keys": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/act/keys_01.mp3",
+    "sfx/act/keys_02.mp3",
+    "sfx/act/keys_03.mp3",
+    "sfx/act/keys_04.mp3"
+   ],
+   "gain": 0.6,
+   "refDist": 1.5,
+   "maxDist": 15
+  },
+  "act.keys_lock": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/act/keys_lock_01.mp3"
+   ],
+   "gain": 0.6,
+   "refDist": 1.5,
+   "maxDist": 15,
+   "note": "keys + front-door deadbolt (row act.keys)"
+  },
+  "act.lighter": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/act/lighter_01.mp3",
+    "sfx/act/lighter_02.mp3",
+    "sfx/act/lighter_03.mp3"
+   ],
+   "gain": 0.6,
+   "refDist": 1.5,
+   "maxDist": 12
+  },
+  "act.cough": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "proc": "N1",
+   "gain": 0.8,
+   "refDist": 2,
+   "maxDist": 20,
+   "variant": "cough: noise burst through vowel formants (no recorded human voices)"
+  },
+  "act.bottle": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/act/bottle_open_01.mp3",
+    "sfx/act/bottle_open_02.mp3",
+    "sfx/act/gulp_01.mp3"
+   ],
+   "gain": 0.6,
+   "refDist": 1.5,
+   "maxDist": 12
+  },
+  "act.pickup": {
+   "pri": "S",
+   "type": "1",
+   "space": "2D",
+   "bus": "player",
+   "group": 2,
+   "files": [
+    "sfx/act/pickup_01.mp3",
+    "sfx/act/pickup_02.mp3",
+    "sfx/act/pickup_03.mp3"
+   ],
+   "gain": 0.6
+  },
+  "act.stash": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/act/stash_01.mp3",
+    "sfx/act/stash_02.mp3",
+    "sfx/act/stash_03.mp3"
+   ],
+   "gain": 0.7,
+   "refDist": 2,
+   "maxDist": 15
+  },
+  "act.atm": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "files": [
+    "sfx/act/atm_01.mp3",
+    "sfx/act/atm_02.mp3"
+   ],
+   "proc": "U1",
+   "gain": 0.7,
+   "refDist": 2,
+   "maxDist": 15,
+   "variant": "1.2 kHz keypad beeps"
+  },
+  "act.mailbox": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/act/mailbox_01.mp3",
+    "sfx/act/mailbox_02.mp3"
+   ],
+   "gain": 0.7,
+   "refDist": 2,
+   "maxDist": 25
+  },
+  "act.trash_toss": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/act/trash_toss_01.mp3",
+    "sfx/act/dumpster_lid_01.mp3",
+    "sfx/act/dumpster_lid_02.mp3",
+    "sfx/act/dumpster_lid_03.mp3"
+   ],
+   "gain": 0.8,
+   "refDist": 3,
+   "maxDist": 40
+  },
+  "act.fence": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/act/fence_01.mp3",
+    "sfx/act/fence_02.mp3",
+    "sfx/act/fence_03.mp3",
+    "sfx/act/fence_04.mp3",
+    "sfx/act/fence_rattle_01.mp3"
+   ],
+   "gain": 0.8,
+   "refDist": 3,
+   "maxDist": 40
+  },
+  "car.door_open": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 1,
+   "files": [
+    "sfx/car/door_open.ogg",
+    "sfx/car/door_open_01.mp3",
+    "sfx/car/door_open_02.mp3",
+    "sfx/car/door_open_03.mp3",
+    "sfx/car/door_open_04.mp3",
+    "sfx/car/door_open_05.mp3"
+   ],
+   "alt": {
+    "sfx/car/door_open.ogg": "sfx/car/door_open.mp3"
+   },
+   "gain": 0.8,
+   "refDist": 3,
+   "maxDist": 30,
+   "weight": "light/medium"
+  },
+  "car.door_close": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 1,
+   "files": [
+    "sfx/car/door_close.ogg",
+    "sfx/car/door_close_01.mp3",
+    "sfx/car/door_close_02.mp3",
+    "sfx/car/door_close_03.mp3",
+    "sfx/car/door_close_04.mp3",
+    "sfx/car/door_close_05.mp3",
+    "sfx/car/door_close_06.mp3"
+   ],
+   "alt": {
+    "sfx/car/door_close.ogg": "sfx/car/door_close.mp3"
+   },
+   "gain": 0.85,
+   "refDist": 3,
+   "maxDist": 30,
+   "weight": "light/medium"
+  },
+  "car.door_open_heavy": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/door_open_heavy_01.mp3",
+    "sfx/car/door_open_heavy_02.mp3",
+    "sfx/car/door_open_heavy_03.mp3",
+    "sfx/car/door_open_heavy_04.mp3",
+    "sfx/car/door_open_heavy_05.mp3"
+   ],
+   "gain": 0.8,
+   "refDist": 3,
+   "maxDist": 30,
+   "weight": "heavy (SUV/van/pickup)"
+  },
+  "car.door_close_heavy": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/door_close_heavy_01.mp3",
+    "sfx/car/door_close_heavy_02.mp3",
+    "sfx/car/door_close_heavy_03.mp3",
+    "sfx/car/door_close_heavy_04.mp3",
+    "sfx/car/door_close_heavy_05.mp3",
+    "sfx/car/door_close_heavy_06.mp3"
+   ],
+   "gain": 0.9,
+   "refDist": 3,
+   "maxDist": 35,
+   "weight": "heavy (SUV/van/pickup)"
+  },
+  "car.door_close_cabin": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "traffic",
+   "group": 1,
+   "files": [
+    "sfx/car/door_close_cabin_01.mp3",
+    "sfx/car/door_close_cabin_02.mp3",
+    "sfx/car/door_close_cabin_03.mp3",
+    "sfx/car/door_close_cabin_04.mp3"
+   ],
+   "gain": 0.8,
+   "note": "heard from inside the cabin"
+  },
+  "car.lock": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 1,
+   "files": [
+    "sfx/car/lock_clunk_01.mp3",
+    "sfx/car/lock_clunk_02.mp3",
+    "sfx/car/lock_clunk_03.mp3"
+   ],
+   "proc": "U1",
+   "gain": 0.7,
+   "refDist": 3,
+   "maxDist": 30,
+   "variant": "fob chirp 1400+1700 Hz x2 (lock)"
+  },
+  "car.unlock": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 1,
+   "files": [
+    "sfx/car/unlock_clunk_01.mp3",
+    "sfx/car/unlock_clunk_02.mp3",
+    "sfx/car/unlock_clunk_03.mp3"
+   ],
+   "proc": "U1",
+   "gain": 0.7,
+   "refDist": 3,
+   "maxDist": 30,
+   "variant": "fob chirp x1 (unlock)"
+  },
+  "car.ignition": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/ignition_01.ogg",
+    "sfx/car/ignition_02.ogg",
+    "sfx/car/ignition_03.ogg",
+    "sfx/car/ignition_cold_01.mp3",
+    "sfx/car/ignition_cold_02.mp3"
+   ],
+   "alt": {
+    "sfx/car/ignition_01.ogg": "sfx/car/ignition_01.mp3",
+    "sfx/car/ignition_02.ogg": "sfx/car/ignition_02.mp3",
+    "sfx/car/ignition_03.ogg": "sfx/car/ignition_03.mp3"
+   },
+   "gain": 0.85,
+   "refDist": 4,
+   "maxDist": 60
+  },
+  "car.ignition_diesel": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/ignition_diesel_01.mp3"
+   ],
+   "gain": 0.85,
+   "refDist": 4,
+   "maxDist": 60
+  },
+  "car.crank_fail": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/crank_fail_01.mp3",
+    "sfx/car/crank_fail_02.mp3",
+    "sfx/car/crank_fail_03.mp3"
+   ],
+   "gain": 0.85,
+   "refDist": 4,
+   "maxDist": 50
+  },
+  "car.engine.compact": {
+   "pri": "S",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/engine_loop_a.ogg",
+    "sfx/car/engine_loop_b.ogg",
+    "sfx/car/engine/compact_idle.ogg"
+   ],
+   "alt": {
+    "sfx/car/engine_loop_a.ogg": "sfx/car/engine_loop_a.mp3",
+    "sfx/car/engine_loop_b.ogg": "sfx/car/engine_loop_b.mp3",
+    "sfx/car/engine/compact_idle.ogg": "sfx/car/engine/compact_idle.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/car/engine_loop_a.mp3": 2.966,
+    "sfx/car/engine_loop_b.mp3": 3.9847,
+    "sfx/car/engine/compact_idle.mp3": 3.0
+   },
+   "gain": 0.7,
+   "refDist": 5,
+   "maxDist": 80,
+   "layerOf": {
+    "sfx/car/engine_loop_a.ogg": "low",
+    "sfx/car/engine_loop_b.ogg": "mid",
+    "sfx/car/engine/compact_idle.ogg": "idle"
+   }
+  },
+  "car.engine.sedan": {
+   "pri": "M",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/engine/sedan_idle.ogg",
+    "sfx/car/engine/sedan_mid.ogg",
+    "sfx/car/engine/sedan_idle_b.ogg"
+   ],
+   "alt": {
+    "sfx/car/engine/sedan_idle.ogg": "sfx/car/engine/sedan_idle.mp3",
+    "sfx/car/engine/sedan_mid.ogg": "sfx/car/engine/sedan_mid.mp3",
+    "sfx/car/engine/sedan_idle_b.ogg": "sfx/car/engine/sedan_idle_b.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/car/engine/sedan_idle.mp3": 3.0,
+    "sfx/car/engine/sedan_mid.mp3": 3.0,
+    "sfx/car/engine/sedan_idle_b.mp3": 3.0
+   },
+   "gain": 0.7,
+   "refDist": 5,
+   "maxDist": 80,
+   "layerOf": {
+    "sfx/car/engine/sedan_idle.ogg": "idle",
+    "sfx/car/engine/sedan_mid.ogg": "mid",
+    "sfx/car/engine/sedan_idle_b.ogg": "idle"
+   }
+  },
+  "car.engine.v8": {
+   "pri": "M",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/engine/v8_idle.ogg",
+    "sfx/car/engine/v8_mid.ogg",
+    "sfx/car/engine/v8_high.ogg"
+   ],
+   "alt": {
+    "sfx/car/engine/v8_idle.ogg": "sfx/car/engine/v8_idle.mp3",
+    "sfx/car/engine/v8_mid.ogg": "sfx/car/engine/v8_mid.mp3",
+    "sfx/car/engine/v8_high.ogg": "sfx/car/engine/v8_high.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/car/engine/v8_idle.mp3": 3.0,
+    "sfx/car/engine/v8_mid.mp3": 3.0,
+    "sfx/car/engine/v8_high.mp3": 2.5
+   },
+   "gain": 0.7,
+   "refDist": 5,
+   "maxDist": 80,
+   "layerOf": {
+    "sfx/car/engine/v8_idle.ogg": "idle",
+    "sfx/car/engine/v8_mid.ogg": "mid",
+    "sfx/car/engine/v8_high.ogg": "high"
+   }
+  },
+  "car.engine.suv": {
+   "pri": "S",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/engine/suv_idle.ogg"
+   ],
+   "alt": {
+    "sfx/car/engine/suv_idle.ogg": "sfx/car/engine/suv_idle.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/car/engine/suv_idle.mp3": 3.5
+   },
+   "gain": 0.7,
+   "refDist": 5,
+   "maxDist": 80,
+   "layerOf": {
+    "sfx/car/engine/suv_idle.ogg": "idle"
+   }
+  },
+  "car.engine.diesel_van": {
+   "pri": "S",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/engine/diesel_van_idle.ogg",
+    "sfx/car/engine/diesel_van_mid.ogg"
+   ],
+   "alt": {
+    "sfx/car/engine/diesel_van_idle.ogg": "sfx/car/engine/diesel_van_idle.mp3",
+    "sfx/car/engine/diesel_van_mid.ogg": "sfx/car/engine/diesel_van_mid.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/car/engine/diesel_van_idle.mp3": 3.0,
+    "sfx/car/engine/diesel_van_mid.mp3": 2.2
+   },
+   "gain": 0.7,
+   "refDist": 5,
+   "maxDist": 80,
+   "layerOf": {
+    "sfx/car/engine/diesel_van_idle.ogg": "idle",
+    "sfx/car/engine/diesel_van_mid.ogg": "mid"
+   }
+  },
+  "car.engine.diesel_truck": {
+   "pri": "S",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/engine/diesel_truck_idle.ogg",
+    "sfx/car/engine/diesel_truck_idle_b.ogg"
+   ],
+   "alt": {
+    "sfx/car/engine/diesel_truck_idle.ogg": "sfx/car/engine/diesel_truck_idle.mp3",
+    "sfx/car/engine/diesel_truck_idle_b.ogg": "sfx/car/engine/diesel_truck_idle_b.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/car/engine/diesel_truck_idle.mp3": 3.5,
+    "sfx/car/engine/diesel_truck_idle_b.mp3": 3.5
+   },
+   "gain": 0.7,
+   "refDist": 5,
+   "maxDist": 80,
+   "layerOf": {
+    "sfx/car/engine/diesel_truck_idle.ogg": "idle",
+    "sfx/car/engine/diesel_truck_idle_b.ogg": "idle"
+   }
+  },
+  "car.engine.ev": {
+   "pri": "N",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 3,
+   "proc": "V3",
+   "gain": 0.85,
+   "refDist": 4,
+   "maxDist": 40
+  },
+  "car.rev": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/accel_a.ogg",
+    "sfx/car/accel_b.ogg",
+    "sfx/car/rev_v8_01.mp3",
+    "sfx/car/rev_v8_02.mp3",
+    "sfx/car/rev_far_01.mp3"
+   ],
+   "alt": {
+    "sfx/car/accel_a.ogg": "sfx/car/accel_a.mp3",
+    "sfx/car/accel_b.ogg": "sfx/car/accel_b.mp3"
+   },
+   "gain": 0.85,
+   "refDist": 5,
+   "maxDist": 100
+  },
+  "car.engine_off": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/engine_off.ogg"
+   ],
+   "alt": {
+    "sfx/car/engine_off.ogg": "sfx/car/engine_off.mp3"
+   },
+   "proc": "V-cooling-ticks",
+   "gain": 0.8,
+   "refDist": 4,
+   "maxDist": 40
+  },
+  "car.horn.sedan": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 1,
+   "files": [
+    "sfx/car/horn_sedan_01.mp3",
+    "sfx/car/horn_sedan_02.mp3",
+    "sfx/car/horn_sedan_03.mp3",
+    "sfx/car/horn_sedan_04.mp3",
+    "sfx/car/horn_sedan_05.mp3"
+   ],
+   "gain": 0.9,
+   "refDist": 6,
+   "maxDist": 120
+  },
+  "car.horn.sedan_hold": {
+   "pri": "M",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/horn_sedan_hold.ogg"
+   ],
+   "alt": {
+    "sfx/car/horn_sedan_hold.ogg": "sfx/car/horn_sedan_hold.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/car/horn_sedan_hold.mp3": 1.2
+   },
+   "gain": 0.9,
+   "refDist": 6,
+   "maxDist": 120,
+   "note": "held horn loop"
+  },
+  "car.horn.compact": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/horn_01.ogg",
+    "sfx/car/horn_compact_01.mp3",
+    "sfx/car/horn_compact_02.mp3"
+   ],
+   "alt": {
+    "sfx/car/horn_01.ogg": "sfx/car/horn_01.mp3"
+   },
+   "proc": "V4",
+   "gain": 0.9,
+   "refDist": 6,
+   "maxDist": 120
+  },
+  "car.horn.truck": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/horn_truck_01.mp3"
+   ],
+   "proc": "V4",
+   "gain": 0.95,
+   "refDist": 8,
+   "maxDist": 150,
+   "variant": "truck 300/360 Hz"
+  },
+  "car.horn_tap": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 1,
+   "files": [
+    "sfx/car/horn_tap_01.mp3",
+    "sfx/car/horn_tap_02.mp3",
+    "sfx/car/horn_tap_03.mp3"
+   ],
+   "gain": 0.8,
+   "refDist": 6,
+   "maxDist": 100
+  },
+  "car.trunk_open": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/trunk_open.ogg",
+    "sfx/car/trunk_open_01.mp3",
+    "sfx/car/trunk_open_02.mp3"
+   ],
+   "alt": {
+    "sfx/car/trunk_open.ogg": "sfx/car/trunk_open.mp3"
+   },
+   "gain": 0.8,
+   "refDist": 3,
+   "maxDist": 30
+  },
+  "car.trunk_close": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/trunk_close_01.mp3",
+    "sfx/car/trunk_close_02.mp3"
+   ],
+   "gain": 0.85,
+   "refDist": 3,
+   "maxDist": 30
+  },
+  "car.hood": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/hood_open.ogg",
+    "sfx/car/hood_close.ogg"
+   ],
+   "alt": {
+    "sfx/car/hood_open.ogg": "sfx/car/hood_open.mp3",
+    "sfx/car/hood_close.ogg": "sfx/car/hood_close.mp3"
+   },
+   "gain": 0.8,
+   "refDist": 3,
+   "maxDist": 30
+  },
+  "car.parking_brake": {
+   "pri": "S",
+   "type": "1",
+   "space": "2D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/parking_brake.ogg"
+   ],
+   "alt": {
+    "sfx/car/parking_brake.ogg": "sfx/car/parking_brake.mp3"
+   },
+   "gain": 0.6
+  },
+  "car.tire_roll": {
+   "pri": "S",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 1,
+   "proc": "V1",
+   "gain": 0.85,
+   "refDist": 4,
+   "maxDist": 60,
+   "variant": "roll (dry)"
+  },
+  "car.tire_wet": {
+   "pri": "M",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 1,
+   "proc": "V1",
+   "gain": 0.85,
+   "refDist": 4,
+   "maxDist": 60,
+   "variant": "wet hiss x WET.v"
+  },
+  "car.skid": {
+   "pri": "M",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/skid_loop.ogg",
+    "sfx/car/skid_loop_b.ogg"
+   ],
+   "alt": {
+    "sfx/car/skid_loop.ogg": "sfx/car/skid_loop.mp3",
+    "sfx/car/skid_loop_b.ogg": "sfx/car/skid_loop_b.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/car/skid_loop.mp3": 2.6,
+    "sfx/car/skid_loop_b.mp3": 1.4
+   },
+   "gain": 0.8,
+   "refDist": 5,
+   "maxDist": 100,
+   "note": "gain by slip"
+  },
+  "car.skid_short": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/skid_short_01.mp3",
+    "sfx/car/skid_short_02.mp3",
+    "sfx/car/skid_short_03.mp3",
+    "sfx/car/skid_short_04.mp3"
+   ],
+   "gain": 0.8,
+   "refDist": 5,
+   "maxDist": 100,
+   "note": "one-shot squeals (row car.skid)"
+  },
+  "car.wind": {
+   "pri": "S",
+   "type": "L",
+   "space": "2D",
+   "bus": "traffic",
+   "group": 1,
+   "proc": "V1",
+   "gain": 0.85,
+   "variant": "wind rush (band-passed noise, speed^2)"
+  },
+  "car.bump": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 1,
+   "files": [
+    "sfx/car/bump_01.mp3",
+    "sfx/car/bump_02.mp3",
+    "sfx/car/bump_03.mp3"
+   ],
+   "gain": 0.8,
+   "refDist": 3,
+   "maxDist": 40
+  },
+  "car.crash.light": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/crash_light_01.mp3",
+    "sfx/car/crash_light_02.mp3",
+    "sfx/car/crash_light_03.mp3"
+   ],
+   "gain": 0.85,
+   "refDist": 5,
+   "maxDist": 100
+  },
+  "car.crash.medium": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/crash_medium_01.mp3",
+    "sfx/car/crash_medium_02.mp3",
+    "sfx/car/crash_medium_03.mp3"
+   ],
+   "gain": 0.9,
+   "refDist": 5,
+   "maxDist": 120
+  },
+  "car.crash.heavy": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/crash_heavy_01.mp3",
+    "sfx/car/crash_heavy_02.mp3",
+    "sfx/car/crash_heavy_03.mp3"
+   ],
+   "gain": 1.0,
+   "refDist": 6,
+   "maxDist": 150
+  },
+  "car.glass_shatter": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/glass_shatter_01.mp3",
+    "sfx/car/glass_shatter_02.mp3",
+    "sfx/car/glass_shatter_03.mp3",
+    "sfx/car/glass_shatter_04.mp3"
+   ],
+   "gain": 0.9,
+   "refDist": 4,
+   "maxDist": 80
+  },
+  "car.scrape": {
+   "pri": "S",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/scrape_loop.ogg"
+   ],
+   "alt": {
+    "sfx/car/scrape_loop.ogg": "sfx/car/scrape_loop.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/car/scrape_loop.mp3": 3.0
+   },
+   "gain": 0.8,
+   "refDist": 4,
+   "maxDist": 60
+  },
+  "car.turn_signal": {
+   "pri": "S",
+   "type": "L",
+   "space": "2D",
+   "bus": "traffic",
+   "group": 1,
+   "proc": "V2",
+   "gain": 0.85
+  },
+  "car.chime": {
+   "pri": "N",
+   "type": "L",
+   "space": "2D",
+   "bus": "traffic",
+   "group": 2,
+   "proc": "U1",
+   "gain": 0.85,
+   "variant": "door-open chime"
+  },
+  "car.wipers": {
+   "pri": "S",
+   "type": "L",
+   "space": "2D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/wipers_loop.ogg"
+   ],
+   "alt": {
+    "sfx/car/wipers_loop.ogg": "sfx/car/wipers_loop.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/car/wipers_loop.mp3": 7.0
+   },
+   "gain": 0.5
+  },
+  "car.window": {
+   "pri": "N",
+   "type": "1",
+   "space": "2D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/window_up_01.mp3",
+    "sfx/car/window_down_01.mp3"
+   ],
+   "gain": 0.6
+  },
+  "car.rain_roof": {
+   "pri": "M",
+   "type": "L",
+   "space": "2D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/rain_roof_loop.ogg"
+   ],
+   "alt": {
+    "sfx/car/rain_roof_loop.ogg": "sfx/car/rain_roof_loop.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/car/rain_roof_loop.mp3": 20.0
+   },
+   "proc": "W2",
+   "gain": 0.6,
+   "variant": "roof grains layered over the recording"
+  },
+  "car.reverse_beep": {
+   "pri": "S",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "proc": "V5",
+   "gain": 0.85,
+   "refDist": 6,
+   "maxDist": 120
+  },
+  "car.alarm": {
+   "pri": "M",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "proc": "V6",
+   "gain": 0.85,
+   "refDist": 8,
+   "maxDist": 200
+  },
+  "car.hotwire": {
+   "pri": "S",
+   "type": "1",
+   "space": "2D",
+   "bus": "player",
+   "group": 3,
+   "files": [
+    "sfx/car/hotwire_01.mp3",
+    "sfx/car/hotwire_02.mp3",
+    "sfx/car/hotwire_03.mp3"
+   ],
+   "gain": 0.7
+  },
+  "car.brake_squeal": {
+   "pri": "N",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "proc": "V-brake-squeal",
+   "gain": 0.85,
+   "refDist": 4,
+   "maxDist": 60
+  },
+  "car.cooling_tick": {
+   "pri": "N",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/interior/heat_tick_01.mp3",
+    "sfx/interior/heat_tick_02.mp3",
+    "sfx/interior/heat_tick_03.mp3"
+   ],
+   "gain": 0.3,
+   "refDist": 1,
+   "maxDist": 8,
+   "note": "reuses the metal ticks"
+  },
+  "traffic.engine": {
+   "pri": "M",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/engine/sedan_idle.ogg",
+    "sfx/car/engine/sedan_mid.ogg",
+    "sfx/car/engine/sedan_idle_b.ogg"
+   ],
+   "alt": {
+    "sfx/car/engine/sedan_idle.ogg": "sfx/car/engine/sedan_idle.mp3",
+    "sfx/car/engine/sedan_mid.ogg": "sfx/car/engine/sedan_mid.mp3",
+    "sfx/car/engine/sedan_idle_b.ogg": "sfx/car/engine/sedan_idle_b.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/car/engine/sedan_idle.mp3": 3.0,
+    "sfx/car/engine/sedan_mid.mp3": 3.0,
+    "sfx/car/engine/sedan_idle_b.mp3": 3.0
+   },
+   "gain": 0.6,
+   "refDist": 5,
+   "maxDist": 150,
+   "note": "alias: pick car.engine.<class> per AI car; doppler from radial velocity",
+   "layerOf": {
+    "sfx/car/engine/sedan_idle.ogg": "idle",
+    "sfx/car/engine/sedan_mid.ogg": "mid",
+    "sfx/car/engine/sedan_idle_b.ogg": "idle"
+   }
+  },
+  "traffic.passby": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/traffic/passby_01.mp3",
+    "sfx/traffic/passby_02.mp3",
+    "sfx/traffic/passby_03.mp3",
+    "sfx/traffic/passby_04.mp3"
+   ],
+   "gain": 0.7,
+   "refDist": 8,
+   "maxDist": 150
+  },
+  "traffic.passby_wet": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/traffic/passby_wet_01.mp3",
+    "sfx/traffic/passby_wet_02.mp3",
+    "sfx/traffic/passby_wet_03.mp3",
+    "sfx/traffic/passby_wet_04.mp3"
+   ],
+   "gain": 0.7,
+   "refDist": 8,
+   "maxDist": 150,
+   "note": "wet variants (row traffic.passby)"
+  },
+  "traffic.depart_sequence": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "proc": "SEQ",
+   "gain": 0.85,
+   "refDist": 5,
+   "maxDist": 80,
+   "seq": [
+    "car.unlock",
+    "car.door_close",
+    "car.ignition",
+    "car.engine.<class>",
+    "car.reverse_beep (vans)"
+   ]
+  },
+  "traffic.arrive_sequence": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "proc": "SEQ",
+   "gain": 0.85,
+   "refDist": 5,
+   "maxDist": 80,
+   "seq": [
+    "car.engine_off",
+    "car.door_open",
+    "car.door_close",
+    "car.lock",
+    "car.trunk_open",
+    "npc.bags",
+    "car.trunk_close"
+   ]
+  },
+  "traffic.hazards": {
+   "pri": "N",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "proc": "V2",
+   "gain": 0.85,
+   "refDist": 2,
+   "maxDist": 8
+  },
+  "traffic.distant": {
+   "pri": "M",
+   "type": "L",
+   "space": "2D",
+   "bus": "ambience",
+   "group": 2,
+   "files": [
+    "sfx/ambience/amb_traffic_distant.ogg"
+   ],
+   "alt": {
+    "sfx/ambience/amb_traffic_distant.ogg": "sfx/ambience/amb_traffic_distant.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/ambience/amb_traffic_distant.mp3": 30.0
+   },
+   "gain": 0.5
+  },
+  "bus.engine": {
+   "pri": "M",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/bus/bus_idle.ogg",
+    "sfx/bus/bus_drive.ogg"
+   ],
+   "alt": {
+    "sfx/bus/bus_idle.ogg": "sfx/bus/bus_idle.mp3",
+    "sfx/bus/bus_drive.ogg": "sfx/bus/bus_drive.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/bus/bus_idle.mp3": 3.5,
+    "sfx/bus/bus_drive.mp3": 3.5
+   },
+   "gain": 0.85,
+   "refDist": 8,
+   "maxDist": 150,
+   "layerOf": {
+    "sfx/bus/bus_idle.ogg": "idle",
+    "sfx/bus/bus_drive.ogg": "drive"
+   }
+  },
+  "bus.pullaway": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/bus/pullaway_01.mp3",
+    "sfx/bus/pullaway_02.mp3"
+   ],
+   "gain": 0.9,
+   "refDist": 8,
+   "maxDist": 150
+  },
+  "bus.air_brake": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/bus/air_brake_01.mp3",
+    "sfx/bus/air_brake_02.mp3",
+    "sfx/bus/air_brake_03.mp3"
+   ],
+   "proc": "A1",
+   "gain": 0.9,
+   "refDist": 6,
+   "maxDist": 150,
+   "variant": "brake"
+  },
+  "bus.kneel": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "proc": "A1",
+   "gain": 0.85,
+   "refDist": 6,
+   "maxDist": 80,
+   "variant": "kneel 2.5 s + 2.8 kHz beep"
+  },
+  "bus.doors": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/bus/doors_01.mp3"
+   ],
+   "proc": "A1",
+   "gain": 0.85,
+   "refDist": 5,
+   "maxDist": 60,
+   "variant": "door hiss + E6-C6 chime"
+  },
+  "bus.announce": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "files": [
+    "sfx/speech/bus/announce_01.mp3",
+    "sfx/speech/bus/announce_02.mp3",
+    "sfx/speech/bus/announce_03.mp3",
+    "sfx/speech/bus/announce_04.mp3",
+    "sfx/speech/bus/announce_05.mp3",
+    "sfx/speech/bus/announce_06.mp3"
+   ],
+   "gain": 0.9,
+   "refDist": 5,
+   "maxDist": 60,
+   "fx": "baked PA chain (BP 250-5200, drive, slap-back)",
+   "texts": [
+    "CityLink Blue. To Bayview Medical Center.",
+    "CityLink Blue. To C. M. S.",
+    "Security Boulevard, at Mount Vernon Drive.",
+    "Please step back. Bus is kneeling.",
+    "LocalLink thirty-four.",
+    "LocalLink seventy-nine."
+   ]
+  },
+  "bus.stop_bell": {
+   "pri": "N",
+   "type": "1",
+   "space": "2D",
+   "bus": "ui",
+   "group": 3,
+   "proc": "U1",
+   "gain": 0.8,
+   "variant": "bell ding"
+  },
+  "bus.farebox": {
+   "pri": "N",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "proc": "U1",
+   "gain": 0.8,
+   "refDist": 1,
+   "maxDist": 6,
+   "variant": "CharmCard beep"
+  },
+  "schoolbus.engine": {
+   "pri": "S",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/bus/schoolbus_idle.ogg"
+   ],
+   "alt": {
+    "sfx/bus/schoolbus_idle.ogg": "sfx/bus/schoolbus_idle.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/bus/schoolbus_idle.mp3": 3.5
+   },
+   "gain": 0.85,
+   "refDist": 8,
+   "maxDist": 150,
+   "layerOf": {
+    "sfx/bus/schoolbus_idle.ogg": "idle"
+   }
+  },
+  "schoolbus.air_brake": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/bus/schoolbus_brake_01.mp3"
+   ],
+   "gain": 0.9,
+   "refDist": 6,
+   "maxDist": 150
+  },
+  "schoolbus.door": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "proc": "A1",
+   "gain": 0.85,
+   "refDist": 4,
+   "maxDist": 40,
+   "variant": "folding door"
+  },
+  "schoolbus.kids": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "proc": "N2",
+   "gain": 0.8,
+   "refDist": 4,
+   "maxDist": 40,
+   "variant": "kid pitches 260-330 Hz chatter burst"
+  },
+  "schoolbus.*": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "proc": "SEQ",
+   "gain": 0.85,
+   "refDist": 6,
+   "maxDist": 150,
+   "seq": [
+    "schoolbus.engine",
+    "schoolbus.air_brake",
+    "schoolbus.door",
+    "schoolbus.kids"
+   ],
+   "note": "plan row schoolbus.*: umbrella for the four ids"
+  },
+  "van.slide_door": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/service/van_slide_open_01.mp3",
+    "sfx/service/van_slide_close_01.mp3",
+    "sfx/service/van_slide_close_02.mp3",
+    "sfx/service/van_slide_01.mp3",
+    "sfx/service/van_slide_02.mp3"
+   ],
+   "gain": 0.85,
+   "refDist": 4,
+   "maxDist": 40
+  },
+  "van.rollup": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/service/rollup_open_01.mp3",
+    "sfx/service/rollup_close_01.mp3"
+   ],
+   "gain": 0.85,
+   "refDist": 4,
+   "maxDist": 50
+  },
+  "usps.llv": {
+   "pri": "S",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/engine/compact_idle.ogg"
+   ],
+   "alt": {
+    "sfx/car/engine/compact_idle.ogg": "sfx/car/engine/compact_idle.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/car/engine/compact_idle.mp3": 3.0
+   },
+   "gain": 0.6,
+   "refDist": 5,
+   "maxDist": 80,
+   "rate": 1.25,
+   "note": "compact engine pitched up; use car.parking_brake + foot.cloth at the stop",
+   "layerOf": {
+    "sfx/car/engine/compact_idle.ogg": "idle"
+   }
+  },
+  "delivery.box_drop": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/service/box_drop_01.mp3",
+    "sfx/service/box_drop_02.mp3",
+    "sfx/service/box_drop_03.mp3",
+    "sfx/service/box_drop_04.mp3",
+    "sfx/service/box_drop_05.mp3",
+    "sfx/service/box_drop_06.mp3"
+   ],
+   "gain": 0.8,
+   "refDist": 3,
+   "maxDist": 30
+  },
+  "delivery.call": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "proc": "SEQ",
+   "gain": 0.8,
+   "refDist": 3,
+   "maxDist": 40,
+   "seq": [
+    "foot.knock",
+    "npc.voice_blip (\"Package!\")"
+   ]
+  },
+  "trash.truck": {
+   "pri": "M",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/service/trash_truck_idle.ogg"
+   ],
+   "alt": {
+    "sfx/service/trash_truck_idle.ogg": "sfx/service/trash_truck_idle.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/service/trash_truck_idle.mp3": 4.0
+   },
+   "gain": 0.9,
+   "refDist": 10,
+   "maxDist": 150,
+   "layerOf": {
+    "sfx/service/trash_truck_idle.ogg": "idle"
+   }
+  },
+  "trash.truck_pass": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/service/trash_truck_pass_01.mp3"
+   ],
+   "gain": 0.9,
+   "refDist": 10,
+   "maxDist": 150,
+   "note": "drive-by (row trash.truck)"
+  },
+  "trash.backup_alarm": {
+   "pri": "M",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "proc": "V5",
+   "gain": 0.85,
+   "refDist": 8,
+   "maxDist": 200
+  },
+  "trash.lift": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/service/trash_lift_01.mp3",
+    "sfx/service/dumpster_bang_01.mp3",
+    "sfx/service/dumpster_bang_02.mp3"
+   ],
+   "proc": "A2",
+   "gain": 0.95,
+   "refDist": 8,
+   "maxDist": 150
+  },
+  "trash.compact": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "proc": "A2",
+   "gain": 0.85,
+   "refDist": 8,
+   "maxDist": 120,
+   "variant": "slow groan"
+  },
+  "recycling.glass": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/service/recycling_glass_01.mp3",
+    "sfx/service/recycling_glass_02.mp3",
+    "sfx/service/recycling_glass_03.mp3"
+   ],
+   "gain": 0.9,
+   "refDist": 6,
+   "maxDist": 120
+  },
+  "tow.winch": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 3,
+   "files": [
+    "sfx/service/winch_01.mp3",
+    "sfx/service/chain_01.mp3",
+    "sfx/service/chain_02.mp3",
+    "sfx/service/chain_03.mp3",
+    "sfx/service/chain_04.mp3"
+   ],
+   "proc": "A2",
+   "gain": 0.8,
+   "refDist": 4,
+   "maxDist": 60,
+   "variant": "winch motor"
+  },
+  "bge.truck": {
+   "pri": "S",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 3,
+   "files": [
+    "sfx/car/engine/diesel_truck_idle.ogg",
+    "sfx/car/engine/diesel_truck_idle_b.ogg"
+   ],
+   "alt": {
+    "sfx/car/engine/diesel_truck_idle.ogg": "sfx/car/engine/diesel_truck_idle.mp3",
+    "sfx/car/engine/diesel_truck_idle_b.ogg": "sfx/car/engine/diesel_truck_idle_b.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/car/engine/diesel_truck_idle.mp3": 3.5,
+    "sfx/car/engine/diesel_truck_idle_b.mp3": 3.5
+   },
+   "proc": "A2",
+   "gain": 0.8,
+   "refDist": 8,
+   "maxDist": 120,
+   "variant": "boom hydraulics + generator",
+   "layerOf": {
+    "sfx/car/engine/diesel_truck_idle.ogg": "idle",
+    "sfx/car/engine/diesel_truck_idle_b.ogg": "idle"
+   }
+  },
+  "moving.truck": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 3,
+   "files": [
+    "sfx/service/ramp_01.mp3",
+    "sfx/service/ramp_02.mp3",
+    "sfx/service/ramp_03.mp3",
+    "sfx/service/rollup_open_01.mp3",
+    "sfx/service/rollup_close_01.mp3",
+    "sfx/service/box_drop_01.mp3",
+    "sfx/service/box_drop_02.mp3",
+    "sfx/service/box_drop_03.mp3",
+    "sfx/service/box_drop_04.mp3",
+    "sfx/service/box_drop_05.mp3",
+    "sfx/service/box_drop_06.mp3"
+   ],
+   "gain": 0.85,
+   "refDist": 4,
+   "maxDist": 50
+  },
+  "maint.tools": {
+   "pri": "N",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "files": [
+    "sfx/service/chain_01.mp3",
+    "sfx/service/chain_02.mp3",
+    "sfx/service/chain_03.mp3",
+    "sfx/service/chain_04.mp3"
+   ],
+   "gain": 0.6,
+   "refDist": 3,
+   "maxDist": 30,
+   "note": "placeholder: chain/metal handling"
+  },
+  "ems.siren": {
+   "pri": "S",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 3,
+   "proc": "S1+S3",
+   "gain": 0.85,
+   "refDist": 15,
+   "maxDist": 400,
+   "variant": "wail/yelp/hi-lo + air horn"
+  },
+  "fire.siren": {
+   "pri": "S",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 3,
+   "proc": "S2+S3",
+   "gain": 0.85,
+   "refDist": 15,
+   "maxDist": 400
+  },
+  "pol.siren_wail": {
+   "pri": "M",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "proc": "S1",
+   "gain": 0.85,
+   "refDist": 15,
+   "maxDist": 400,
+   "variant": "wail"
+  },
+  "pol.siren_yelp": {
+   "pri": "M",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "proc": "S1",
+   "gain": 0.85,
+   "refDist": 15,
+   "maxDist": 400,
+   "variant": "yelp"
+  },
+  "pol.siren_hilo": {
+   "pri": "S",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "proc": "S1",
+   "gain": 0.85,
+   "refDist": 15,
+   "maxDist": 400,
+   "variant": "hi-lo / phaser"
+  },
+  "pol.chirp": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "proc": "S1",
+   "gain": 0.85,
+   "refDist": 10,
+   "maxDist": 250,
+   "variant": "chirp (single sweep 0.35 s)"
+  },
+  "pol.rumbler": {
+   "pri": "N",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 3,
+   "proc": "S1",
+   "gain": 0.85,
+   "refDist": 6,
+   "maxDist": 60,
+   "variant": "rumbler x0.25, LP 250 Hz"
+  },
+  "pol.airhorn": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "proc": "S3",
+   "gain": 0.85,
+   "refDist": 15,
+   "maxDist": 400
+  },
+  "pol.engine": {
+   "pri": "S",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/car/engine/suv_idle.ogg",
+    "sfx/car/engine/v8_idle.ogg",
+    "sfx/car/engine/v8_mid.ogg",
+    "sfx/car/engine/v8_high.ogg"
+   ],
+   "alt": {
+    "sfx/car/engine/suv_idle.ogg": "sfx/car/engine/suv_idle.mp3",
+    "sfx/car/engine/v8_idle.ogg": "sfx/car/engine/v8_idle.mp3",
+    "sfx/car/engine/v8_mid.ogg": "sfx/car/engine/v8_mid.mp3",
+    "sfx/car/engine/v8_high.ogg": "sfx/car/engine/v8_high.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/car/engine/suv_idle.mp3": 3.5,
+    "sfx/car/engine/v8_idle.mp3": 3.0,
+    "sfx/car/engine/v8_mid.mp3": 3.0,
+    "sfx/car/engine/v8_high.mp3": 2.5
+   },
+   "gain": 0.75,
+   "refDist": 5,
+   "maxDist": 100,
+   "rate": 1.08,
+   "note": "Interceptor: suv idle + v8 mid/high, pitched up",
+   "layerOf": {
+    "sfx/car/engine/suv_idle.ogg": "idle",
+    "sfx/car/engine/v8_idle.ogg": "idle",
+    "sfx/car/engine/v8_mid.ogg": "mid",
+    "sfx/car/engine/v8_high.ogg": "high"
+   }
+  },
+  "pol.radio": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/speech/police/chatter_01.mp3",
+    "sfx/speech/police/chatter_02.mp3",
+    "sfx/speech/police/chatter_03.mp3",
+    "sfx/speech/police/chatter_04.mp3",
+    "sfx/speech/police/chatter_05.mp3",
+    "sfx/speech/police/chatter_06.mp3",
+    "sfx/speech/police/chatter_07.mp3",
+    "sfx/speech/police/chatter_08.mp3"
+   ],
+   "proc": "R1",
+   "gain": 0.7,
+   "refDist": 3,
+   "maxDist": 35,
+   "variant": "random bursts 2-8 s apart; R1 key-up/babble between files",
+   "fx": "baked radio chain (BP 320-2900, drive, hiss, squelch tail)",
+   "texts": [
+    "Two one four, copy. En route.",
+    "Ten four.",
+    "Two two six, on scene.",
+    "Copy that. Show me en route.",
+    "Negative contact. Still searching.",
+    "Stand by.",
+    "Two three one. I will take it.",
+    "Go ahead."
+   ]
+  },
+  "pol.dispatch": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "files": [
+    "sfx/speech/police/dispatch_01.mp3",
+    "sfx/speech/police/dispatch_02.mp3",
+    "sfx/speech/police/dispatch_03.mp3",
+    "sfx/speech/police/dispatch_04.mp3",
+    "sfx/speech/police/dispatch_05.mp3",
+    "sfx/speech/police/dispatch_06.mp3",
+    "sfx/speech/police/dispatch_07.mp3",
+    "sfx/speech/police/dispatch_08.mp3",
+    "sfx/speech/police/dispatch_09.mp3",
+    "sfx/speech/police/dispatch_10.mp3",
+    "sfx/speech/police/dispatch_11.mp3",
+    "sfx/speech/police/dispatch_12.mp3",
+    "sfx/speech/police/dispatch_13.mp3",
+    "sfx/speech/police/dispatch_14.mp3",
+    "sfx/speech/police/dispatch_15.mp3",
+    "sfx/speech/police/dispatch_16.mp3",
+    "sfx/speech/police/dispatch_17.mp3",
+    "sfx/speech/police/dispatch_18.mp3",
+    "sfx/speech/police/dispatch_19.mp3",
+    "sfx/speech/police/dispatch_20.mp3"
+   ],
+   "gain": 0.75,
+   "refDist": 3,
+   "maxDist": 35,
+   "scanner2D": true,
+   "fx": "baked radio chain",
+   "parts": [
+    "pol.dispatch_part.calltype",
+    "pol.dispatch_part.street",
+    "pol.dispatch_part.desc",
+    "pol.dispatch_part.dir",
+    "pol.air_callout"
+   ],
+   "texts": [
+    "All units in the Woodlawn area, report of a stolen vehicle on Security Boulevard.",
+    "Units in precinct two, suspicious person, Ingleside Avenue.",
+    "Any unit near Forest Park Avenue, report of a disturbance.",
+    "All units, package theft reported, Windsor Mill Road area.",
+    "Report of a vehicle break-in, Mount Vernon Drive. Suspect fled on foot.",
+    "Be advised, suspect vehicle last seen eastbound on Security Boulevard.",
+    "Suspect is a male, medium build, wearing a dark hoodie.",
+    "Suspect last seen on foot, heading toward Ingleside Avenue.",
+    "All units, vehicle pursuit in progress, Windsor Mill Road, westbound.",
+    "Hit and run, Forest Park Avenue. Caller reports a dark sedan.",
+    "Respond code three.",
+    "Respond code two.",
+    "Use caution.",
+    "Air unit is en route.",
+    "K nine unit requested.",
+    "Suspect is in custody. Code four.",
+    "All units, suspect evaded. Cancel the search.",
+    "Noise complaint, apartment complex off Security Boulevard.",
+    "Traffic stop, Security Boulevard at Ingleside Avenue.",
+    "Reckless driver, Windsor Mill Road, black S U V."
+   ]
+  },
+  "pol.dispatch_part.calltype": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "files": [
+    "sfx/speech/police/part_calltype_01.mp3",
+    "sfx/speech/police/part_calltype_02.mp3",
+    "sfx/speech/police/part_calltype_03.mp3",
+    "sfx/speech/police/part_calltype_04.mp3",
+    "sfx/speech/police/part_calltype_05.mp3",
+    "sfx/speech/police/part_calltype_06.mp3",
+    "sfx/speech/police/part_calltype_07.mp3"
+   ],
+   "gain": 0.75,
+   "refDist": 3,
+   "maxDist": 35,
+   "scanner2D": true,
+   "fx": "baked radio chain",
+   "texts": [
+    "Report of a stolen vehicle.",
+    "Suspicious person.",
+    "Disturbance.",
+    "Package theft.",
+    "Vehicle break-in.",
+    "Reckless driver.",
+    "Hit and run."
+   ]
+  },
+  "pol.dispatch_part.street": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "files": [
+    "sfx/speech/police/part_street_01.mp3",
+    "sfx/speech/police/part_street_02.mp3",
+    "sfx/speech/police/part_street_03.mp3",
+    "sfx/speech/police/part_street_04.mp3",
+    "sfx/speech/police/part_street_05.mp3"
+   ],
+   "gain": 0.75,
+   "refDist": 3,
+   "maxDist": 35,
+   "scanner2D": true,
+   "fx": "baked radio chain",
+   "texts": [
+    "Security Boulevard.",
+    "Ingleside Avenue.",
+    "Forest Park Avenue.",
+    "Windsor Mill Road.",
+    "Mount Vernon Drive."
+   ]
+  },
+  "pol.dispatch_part.desc": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "files": [
+    "sfx/speech/police/part_desc_01.mp3",
+    "sfx/speech/police/part_desc_02.mp3",
+    "sfx/speech/police/part_desc_03.mp3",
+    "sfx/speech/police/part_desc_04.mp3",
+    "sfx/speech/police/part_desc_05.mp3",
+    "sfx/speech/police/part_desc_06.mp3",
+    "sfx/speech/police/part_desc_07.mp3",
+    "sfx/speech/police/part_desc_08.mp3",
+    "sfx/speech/police/part_desc_09.mp3",
+    "sfx/speech/police/part_desc_10.mp3"
+   ],
+   "gain": 0.75,
+   "refDist": 3,
+   "maxDist": 35,
+   "scanner2D": true,
+   "fx": "baked radio chain",
+   "texts": [
+    "Suspect is a male, medium build.",
+    "Wearing a black hoodie.",
+    "Wearing a gray hoodie.",
+    "Wearing a red jacket.",
+    "Blue jeans, white sneakers.",
+    "Last seen on foot.",
+    "In a dark sedan.",
+    "In a silver sedan.",
+    "In a black S U V.",
+    "In a white pickup truck."
+   ]
+  },
+  "pol.dispatch_part.dir": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "files": [
+    "sfx/speech/police/part_dir_01.mp3",
+    "sfx/speech/police/part_dir_02.mp3",
+    "sfx/speech/police/part_dir_03.mp3",
+    "sfx/speech/police/part_dir_04.mp3"
+   ],
+   "gain": 0.75,
+   "refDist": 3,
+   "maxDist": 35,
+   "scanner2D": true,
+   "fx": "baked radio chain",
+   "texts": [
+    "Northbound.",
+    "Southbound.",
+    "Eastbound.",
+    "Westbound."
+   ]
+  },
+  "pol.air_callout": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "files": [
+    "sfx/speech/police/air_01.mp3",
+    "sfx/speech/police/air_02.mp3",
+    "sfx/speech/police/air_03.mp3",
+    "sfx/speech/police/air_04.mp3"
+   ],
+   "gain": 0.75,
+   "refDist": 3,
+   "maxDist": 35,
+   "scanner2D": true,
+   "fx": "baked radio chain",
+   "texts": [
+    "Air one, we have eyes on the suspect, Security Boulevard.",
+    "Air one, suspect heading toward Ingleside Avenue.",
+    "Air one, suspect turning onto Forest Park Avenue.",
+    "Air one, suspect is on Windsor Mill Road."
+   ]
+  },
+  "pol.megaphone": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "files": [
+    "sfx/speech/police/megaphone_01.mp3",
+    "sfx/speech/police/megaphone_02.mp3",
+    "sfx/speech/police/megaphone_03.mp3",
+    "sfx/speech/police/megaphone_04.mp3",
+    "sfx/speech/police/megaphone_05.mp3",
+    "sfx/speech/police/megaphone_06.mp3"
+   ],
+   "gain": 1.0,
+   "refDist": 8,
+   "maxDist": 120,
+   "fx": "baked megaphone chain",
+   "texts": [
+    "Move along.",
+    "Step away from the vehicle.",
+    "Stop the vehicle!",
+    "Pull over, now!",
+    "Clear the area.",
+    "Show me your hands!"
+   ]
+  },
+  "pol.shout": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "files": [
+    "sfx/speech/police/shout_01.mp3",
+    "sfx/speech/police/shout_02.mp3",
+    "sfx/speech/police/shout_03.mp3",
+    "sfx/speech/police/shout_04.mp3",
+    "sfx/speech/police/shout_05.mp3",
+    "sfx/speech/police/shout_06.mp3",
+    "sfx/speech/police/shout_07.mp3",
+    "sfx/speech/police/shout_08.mp3"
+   ],
+   "gain": 0.95,
+   "refDist": 4,
+   "maxDist": 60,
+   "texts": [
+    "Hands where I can see them!",
+    "Get on the ground!",
+    "Police! Don't move!",
+    "Stop right there!",
+    "Stop resisting!",
+    "Taser! Taser!",
+    "Show me your hands!",
+    "Get down! Now!"
+   ]
+  },
+  "pol.taser": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "proc": "E2",
+   "gain": 0.8,
+   "refDist": 3,
+   "maxDist": 30
+  },
+  "pol.cuffs": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "files": [
+    "sfx/police/cuffs_01.mp3",
+    "sfx/police/cuffs_02.mp3",
+    "sfx/police/cuffs_03.mp3"
+   ],
+   "gain": 0.8,
+   "refDist": 2,
+   "maxDist": 20
+  },
+  "pol.tackle": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "files": [
+    "sfx/police/tackle_01.mp3",
+    "sfx/police/tackle_02.mp3"
+   ],
+   "gain": 0.9,
+   "refDist": 3,
+   "maxDist": 30
+  },
+  "pol.k9": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "files": [
+    "sfx/police/k9_bark_01.mp3",
+    "sfx/police/k9_bark_02.mp3",
+    "sfx/police/k9_bark_03.mp3",
+    "sfx/police/k9_bark_04.mp3",
+    "sfx/police/k9_bark_05.mp3",
+    "sfx/police/k9_growl_01.mp3",
+    "sfx/police/k9_growl_02.mp3"
+   ],
+   "gain": 0.95,
+   "refDist": 5,
+   "maxDist": 80
+  },
+  "pol.helicopter": {
+   "pri": "S",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 3,
+   "files": [
+    "sfx/police/helicopter_loop.ogg"
+   ],
+   "alt": {
+    "sfx/police/helicopter_loop.ogg": "sfx/police/helicopter_loop.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/police/helicopter_loop.mp3": 3.9
+   },
+   "proc": "H1",
+   "gain": 0.9,
+   "refDist": 30,
+   "maxDist": 600,
+   "panning": "HRTF on desktop"
+  },
+  "pol.helicopter_flyby": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 3,
+   "files": [
+    "sfx/police/helicopter_flyby_01.mp3"
+   ],
+   "gain": 0.8,
+   "refDist": 30,
+   "maxDist": 600,
+   "note": "row pol.helicopter"
+  },
+  "pol.witness_911": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "proc": "N1",
+   "gain": 0.8,
+   "refDist": 2,
+   "maxDist": 15,
+   "variant": "muffled phone-talk blips"
+  },
+  "pol.scanner_bed": {
+   "pri": "S",
+   "type": "L",
+   "space": "2D",
+   "bus": "ui",
+   "group": 3,
+   "proc": "R1",
+   "gain": 0.8,
+   "variant": "hiss bed + bursts; plays pol.dispatch files on top"
+  },
+  "pol.spikes": {
+   "pri": "N",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 3,
+   "files": [
+    "sfx/car/crash_light_01.mp3",
+    "sfx/car/crash_light_02.mp3",
+    "sfx/car/crash_light_03.mp3"
+   ],
+   "proc": "V-flat-flap",
+   "gain": 0.6,
+   "refDist": 5,
+   "maxDist": 80
+  },
+  "pol.swat": {
+   "pri": "N",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 3,
+   "files": [
+    "sfx/car/engine/diesel_truck_idle.ogg",
+    "sfx/car/engine/diesel_truck_idle_b.ogg"
+   ],
+   "alt": {
+    "sfx/car/engine/diesel_truck_idle.ogg": "sfx/car/engine/diesel_truck_idle.mp3",
+    "sfx/car/engine/diesel_truck_idle_b.ogg": "sfx/car/engine/diesel_truck_idle_b.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/car/engine/diesel_truck_idle.mp3": 3.5,
+    "sfx/car/engine/diesel_truck_idle_b.mp3": 3.5
+   },
+   "gain": 0.8,
+   "refDist": 8,
+   "maxDist": 150,
+   "layerOf": {
+    "sfx/car/engine/diesel_truck_idle.ogg": "idle",
+    "sfx/car/engine/diesel_truck_idle_b.ogg": "idle"
+   }
+  },
+  "inc.pkg_grab": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "files": [
+    "sfx/incident/pkg_grab_01.mp3",
+    "sfx/incident/pkg_grab_02.mp3"
+   ],
+   "gain": 0.7,
+   "refDist": 2,
+   "maxDist": 25
+  },
+  "inc.breakin": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 3,
+   "files": [
+    "sfx/car/glass_shatter_01.mp3",
+    "sfx/car/glass_shatter_02.mp3",
+    "sfx/car/glass_shatter_03.mp3",
+    "sfx/car/glass_shatter_04.mp3"
+   ],
+   "gain": 0.9,
+   "refDist": 5,
+   "maxDist": 120,
+   "seq": [
+    "car.glass_shatter",
+    "car.alarm"
+   ]
+  },
+  "inc.glass_step": {
+   "pri": "N",
+   "type": "1",
+   "space": "2D",
+   "bus": "player",
+   "group": 3,
+   "files": [
+    "sfx/car/glass_shatter_01.mp3",
+    "sfx/car/glass_shatter_02.mp3",
+    "sfx/car/glass_shatter_03.mp3",
+    "sfx/car/glass_shatter_04.mp3"
+   ],
+   "gain": 0.15,
+   "rate": 1.6,
+   "note": "placeholder: very quiet, high-rate glass under the step"
+  },
+  "inc.fire_alarm": {
+   "pri": "M",
+   "type": "L",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "proc": "E3",
+   "gain": 0.8,
+   "refDist": 6,
+   "maxDist": 120
+  },
+  "inc.smoke_chirp": {
+   "pri": "N",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "proc": "U1",
+   "gain": 0.8,
+   "refDist": 1,
+   "maxDist": 10,
+   "variant": "3.2 kHz 40 ms"
+  },
+  "inc.power_down": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "world",
+   "group": 3,
+   "files": [
+    "sfx/incident/relay_clunk_01.mp3",
+    "sfx/incident/relay_clunk_02.mp3"
+   ],
+   "proc": "E1",
+   "gain": 0.8,
+   "variant": "spin-down of live loops + relay clunk"
+  },
+  "inc.power_up": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "world",
+   "group": 3,
+   "files": [
+    "sfx/incident/relay_clunk_01.mp3",
+    "sfx/incident/relay_clunk_02.mp3"
+   ],
+   "proc": "E1",
+   "gain": 0.8,
+   "variant": "relay clunk + compressor kick-in"
+  },
+  "inc.flicker": {
+   "pri": "S",
+   "type": "1",
+   "space": "2D",
+   "bus": "world",
+   "group": 3,
+   "proc": "E1",
+   "gain": 0.8,
+   "variant": "60/120/180 Hz buzz + crackle"
+  },
+  "inc.transformer": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "proc": "W1",
+   "gain": 0.8,
+   "refDist": 20,
+   "maxDist": 600,
+   "variant": "low boom + HP crackle"
+  },
+  "inc.generator": {
+   "pri": "S",
+   "type": "L",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 3,
+   "proc": "E1",
+   "gain": 0.85,
+   "refDist": 5,
+   "maxDist": 80,
+   "variant": "generator: 30 Hz saw + harmonics + noise"
+  },
+  "inc.jumpstart": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 3,
+   "files": [
+    "sfx/incident/clamp_01.mp3",
+    "sfx/incident/clamp_02.mp3"
+   ],
+   "gain": 0.7,
+   "refDist": 3,
+   "maxDist": 30,
+   "seq": [
+    "inc.jumpstart",
+    "car.crank_fail",
+    "car.crank_fail",
+    "car.ignition"
+   ]
+  },
+  "inc.noise_complaint": {
+   "pri": "S",
+   "type": "L",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "proc": "M2",
+   "gain": 0.8,
+   "refDist": 4,
+   "maxDist": 60,
+   "variant": "through-wall LP 300 Hz"
+  },
+  "inc.dispute": {
+   "pri": "N",
+   "type": "L",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "proc": "N1",
+   "gain": 0.8,
+   "refDist": 4,
+   "maxDist": 40,
+   "variant": "loud, muffled"
+  },
+  "inc.burglar_alarm": {
+   "pri": "N",
+   "type": "L",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "proc": "V6",
+   "gain": 0.8,
+   "refDist": 6,
+   "maxDist": 120,
+   "variant": "unit alarm"
+  },
+  "npc.voice_blip": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 1,
+   "proc": "N1",
+   "gain": 0.8,
+   "refDist": 2,
+   "maxDist": 25
+  },
+  "npc.laugh": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "proc": "N1",
+   "gain": 0.8,
+   "refDist": 2,
+   "maxDist": 30,
+   "variant": "laugh (descending \"ha\" syllables); no recorded human voices"
+  },
+  "npc.callout": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "proc": "N1",
+   "gain": 0.8,
+   "refDist": 4,
+   "maxDist": 60,
+   "variant": "loud burst"
+  },
+  "npc.bags": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/people/bags_rustle_01.mp3",
+    "sfx/people/bags_rustle_02.mp3",
+    "sfx/people/bags_rustle_03.mp3",
+    "sfx/people/bags_rustle_04.mp3",
+    "sfx/people/bags_down_01.mp3"
+   ],
+   "gain": 0.7,
+   "refDist": 2,
+   "maxDist": 20
+  },
+  "npc.bags_carry": {
+   "pri": "M",
+   "type": "L",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/people/bags_carry_loop.ogg"
+   ],
+   "alt": {
+    "sfx/people/bags_carry_loop.ogg": "sfx/people/bags_carry_loop.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/people/bags_carry_loop.mp3": 2.6
+   },
+   "gain": 0.5,
+   "refDist": 2,
+   "maxDist": 15,
+   "note": "carry loop (row npc.bags)"
+  },
+  "npc.front_door": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/world/door_open_01.ogg",
+    "sfx/world/door_open_02.ogg",
+    "sfx/world/door_close_01.ogg",
+    "sfx/world/door_close_02.ogg",
+    "sfx/world/door_close_03.ogg",
+    "sfx/world/door_close_04.ogg",
+    "sfx/world/latch_01.ogg",
+    "sfx/world/latch_02.ogg",
+    "sfx/people/front_door_key_01.mp3",
+    "sfx/people/door_slam_01.mp3",
+    "sfx/people/door_slam_02.mp3",
+    "sfx/people/door_slam_03.mp3",
+    "sfx/people/door_slam_04.mp3"
+   ],
+   "alt": {
+    "sfx/world/door_open_01.ogg": "sfx/world/door_open_01.mp3",
+    "sfx/world/door_open_02.ogg": "sfx/world/door_open_02.mp3",
+    "sfx/world/door_close_01.ogg": "sfx/world/door_close_01.mp3",
+    "sfx/world/door_close_02.ogg": "sfx/world/door_close_02.mp3",
+    "sfx/world/door_close_03.ogg": "sfx/world/door_close_03.mp3",
+    "sfx/world/door_close_04.ogg": "sfx/world/door_close_04.mp3",
+    "sfx/world/latch_01.ogg": "sfx/world/latch_01.mp3",
+    "sfx/world/latch_02.ogg": "sfx/world/latch_02.mp3"
+   },
+   "gain": 0.8,
+   "refDist": 3,
+   "maxDist": 30
+  },
+  "npc.stair_door": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/people/stair_door_01.mp3",
+    "sfx/people/stair_door_02.mp3",
+    "sfx/people/stair_door_03.mp3"
+   ],
+   "gain": 0.85,
+   "refDist": 3,
+   "maxDist": 40,
+   "reverb": "stairwell"
+  },
+  "npc.kids": {
+   "pri": "M",
+   "type": "L",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "proc": "N2",
+   "gain": 0.8,
+   "refDist": 6,
+   "maxDist": 80,
+   "variant": "kid pitches 260-330 Hz + N1 shouts; no recorded children"
+  },
+  "npc.baby": {
+   "pri": "N",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "proc": "N1",
+   "gain": 0.8,
+   "refDist": 3,
+   "maxDist": 25,
+   "variant": "cry, muffled"
+  },
+  "npc.crowd": {
+   "pri": "S",
+   "type": "L",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "proc": "N2",
+   "gain": 0.8,
+   "refDist": 6,
+   "maxDist": 80
+  },
+  "npc.grill": {
+   "pri": "S",
+   "type": "L",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "files": [
+    "sfx/people/grill_loop.ogg"
+   ],
+   "alt": {
+    "sfx/people/grill_loop.ogg": "sfx/people/grill_loop.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/people/grill_loop.mp3": 7.0
+   },
+   "gain": 0.7,
+   "refDist": 3,
+   "maxDist": 30
+  },
+  "npc.phone_speaker": {
+   "pri": "S",
+   "type": "L",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "proc": "M2",
+   "gain": 0.8,
+   "refDist": 3,
+   "maxDist": 40,
+   "variant": "phone-speaker filter HP 350 / LP 6k"
+  },
+  "npc.footsteps": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/footsteps/asphalt/step_01.ogg",
+    "sfx/footsteps/asphalt/step_02.ogg",
+    "sfx/footsteps/asphalt/step_03.ogg",
+    "sfx/footsteps/asphalt/step_04.ogg",
+    "sfx/footsteps/asphalt/step_05.ogg",
+    "sfx/footsteps/asphalt/step_06.ogg",
+    "sfx/footsteps/asphalt/step_07.ogg",
+    "sfx/footsteps/concrete/step_01.ogg",
+    "sfx/footsteps/concrete/step_02.ogg",
+    "sfx/footsteps/concrete/step_03.ogg",
+    "sfx/footsteps/concrete/step_04.ogg",
+    "sfx/footsteps/concrete/step_05.ogg",
+    "sfx/footsteps/grass/step_01.ogg",
+    "sfx/footsteps/grass/step_02.ogg",
+    "sfx/footsteps/grass/step_03.ogg",
+    "sfx/footsteps/grass/step_04.ogg",
+    "sfx/footsteps/grass/step_05.ogg"
+   ],
+   "alt": {
+    "sfx/footsteps/asphalt/step_01.ogg": "sfx/footsteps/asphalt/step_01.mp3",
+    "sfx/footsteps/asphalt/step_02.ogg": "sfx/footsteps/asphalt/step_02.mp3",
+    "sfx/footsteps/asphalt/step_03.ogg": "sfx/footsteps/asphalt/step_03.mp3",
+    "sfx/footsteps/asphalt/step_04.ogg": "sfx/footsteps/asphalt/step_04.mp3",
+    "sfx/footsteps/asphalt/step_05.ogg": "sfx/footsteps/asphalt/step_05.mp3",
+    "sfx/footsteps/asphalt/step_06.ogg": "sfx/footsteps/asphalt/step_06.mp3",
+    "sfx/footsteps/asphalt/step_07.ogg": "sfx/footsteps/asphalt/step_07.mp3",
+    "sfx/footsteps/concrete/step_01.ogg": "sfx/footsteps/concrete/step_01.mp3",
+    "sfx/footsteps/concrete/step_02.ogg": "sfx/footsteps/concrete/step_02.mp3",
+    "sfx/footsteps/concrete/step_03.ogg": "sfx/footsteps/concrete/step_03.mp3",
+    "sfx/footsteps/concrete/step_04.ogg": "sfx/footsteps/concrete/step_04.mp3",
+    "sfx/footsteps/concrete/step_05.ogg": "sfx/footsteps/concrete/step_05.mp3",
+    "sfx/footsteps/grass/step_01.ogg": "sfx/footsteps/grass/step_01.mp3",
+    "sfx/footsteps/grass/step_02.ogg": "sfx/footsteps/grass/step_02.mp3",
+    "sfx/footsteps/grass/step_03.ogg": "sfx/footsteps/grass/step_03.mp3",
+    "sfx/footsteps/grass/step_04.ogg": "sfx/footsteps/grass/step_04.mp3",
+    "sfx/footsteps/grass/step_05.ogg": "sfx/footsteps/grass/step_05.mp3"
+   },
+   "gain": 0.4,
+   "refDist": 2,
+   "maxDist": 18,
+   "note": "same sets as foot.step.<surface>, played through the spatial pool"
+  },
+  "npc.smoker": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/act/lighter_01.mp3",
+    "sfx/act/lighter_02.mp3",
+    "sfx/act/lighter_03.mp3"
+   ],
+   "proc": "N1",
+   "gain": 0.5,
+   "refDist": 2,
+   "maxDist": 12,
+   "variant": "cough"
+  },
+  "npc.phonecall": {
+   "pri": "N",
+   "type": "L",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "proc": "N1",
+   "gain": 0.8,
+   "refDist": 2,
+   "maxDist": 15
+  },
+  "cat.meow": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/animals/cat_meow_01.mp3",
+    "sfx/animals/cat_meow_02.mp3",
+    "sfx/animals/cat_meow_03.mp3",
+    "sfx/animals/cat_meow_04.mp3",
+    "sfx/animals/cat_meow_05.mp3",
+    "sfx/animals/cat_meow_06.mp3",
+    "sfx/animals/cat_meow_07.mp3",
+    "sfx/animals/cat_meow_08.mp3"
+   ],
+   "gain": 0.8,
+   "refDist": 2,
+   "maxDist": 25
+  },
+  "cat.purr": {
+   "pri": "S",
+   "type": "L",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/animals/cat_purr_loop.ogg"
+   ],
+   "alt": {
+    "sfx/animals/cat_purr_loop.ogg": "sfx/animals/cat_purr_loop.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/animals/cat_purr_loop.mp3": 5.0
+   },
+   "proc": "C1",
+   "gain": 0.6,
+   "refDist": 1,
+   "maxDist": 6
+  },
+  "cat.hiss": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/animals/cat_hiss_01.mp3",
+    "sfx/animals/cat_hiss_02.mp3",
+    "sfx/animals/cat_growl_01.mp3"
+   ],
+   "gain": 0.8,
+   "refDist": 2,
+   "maxDist": 20
+  },
+  "dog.bark": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/life/dog_bark_01.ogg",
+    "sfx/life/dog_bark_02.ogg",
+    "sfx/life/dog_bark_03.ogg",
+    "sfx/life/dog_bark_04.ogg",
+    "sfx/life/dog_bark_05.ogg",
+    "sfx/life/dog_bark_06.ogg",
+    "sfx/life/dog_bark_07.ogg",
+    "sfx/life/dog_bark_08.ogg",
+    "sfx/life/dog_bark_09.ogg"
+   ],
+   "alt": {
+    "sfx/life/dog_bark_01.ogg": "sfx/life/dog_bark_01.mp3",
+    "sfx/life/dog_bark_02.ogg": "sfx/life/dog_bark_02.mp3",
+    "sfx/life/dog_bark_03.ogg": "sfx/life/dog_bark_03.mp3",
+    "sfx/life/dog_bark_04.ogg": "sfx/life/dog_bark_04.mp3",
+    "sfx/life/dog_bark_05.ogg": "sfx/life/dog_bark_05.mp3",
+    "sfx/life/dog_bark_06.ogg": "sfx/life/dog_bark_06.mp3",
+    "sfx/life/dog_bark_07.ogg": "sfx/life/dog_bark_07.mp3",
+    "sfx/life/dog_bark_08.ogg": "sfx/life/dog_bark_08.mp3",
+    "sfx/life/dog_bark_09.ogg": "sfx/life/dog_bark_09.mp3"
+   },
+   "gain": 0.7,
+   "refDist": 5,
+   "maxDist": 120,
+   "note": "mp3 twins of 01/02/07/08/09 are tail-trimmed to 1.6 s"
+  },
+  "dog.small_yap": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/animals/dog_small_01.mp3",
+    "sfx/animals/dog_small_02.mp3",
+    "sfx/animals/dog_small_03.mp3",
+    "sfx/animals/dog_small_04.mp3",
+    "sfx/animals/dog_small_05.mp3",
+    "sfx/animals/dog_small_06.mp3",
+    "sfx/animals/dog_small_07.mp3"
+   ],
+   "gain": 0.7,
+   "refDist": 4,
+   "maxDist": 90
+  },
+  "dog.big": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/animals/dog_big_01.mp3",
+    "sfx/animals/dog_big_02.mp3",
+    "sfx/animals/dog_big_03.mp3",
+    "sfx/animals/dog_big_04.mp3",
+    "sfx/animals/dog_big_05.mp3",
+    "sfx/animals/dog_big_06.mp3"
+   ],
+   "gain": 0.8,
+   "refDist": 5,
+   "maxDist": 120
+  },
+  "bird.crow": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/animals/crow_01.mp3",
+    "sfx/animals/crow_02.mp3",
+    "sfx/animals/crow_03.mp3",
+    "sfx/animals/crow_04.mp3",
+    "sfx/animals/crow_05.mp3",
+    "sfx/animals/crow_06.mp3"
+   ],
+   "gain": 0.6,
+   "refDist": 10,
+   "maxDist": 150
+  },
+  "bird.pigeon": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/animals/pigeon_coo_01.mp3",
+    "sfx/animals/pigeon_coo_02.mp3",
+    "sfx/animals/pigeon_coo_03.mp3",
+    "sfx/animals/pigeon_coo_04.mp3",
+    "sfx/animals/pigeon_flap_01.mp3"
+   ],
+   "gain": 0.6,
+   "refDist": 3,
+   "maxDist": 40
+  },
+  "bird.sparrow": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/animals/sparrow_01.mp3",
+    "sfx/animals/sparrow_02.mp3",
+    "sfx/animals/sparrow_03.mp3"
+   ],
+   "gain": 0.5,
+   "refDist": 4,
+   "maxDist": 50
+  },
+  "bird.sparrow_bed": {
+   "pri": "S",
+   "type": "L",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/animals/sparrows_bed.ogg"
+   ],
+   "alt": {
+    "sfx/animals/sparrows_bed.ogg": "sfx/animals/sparrows_bed.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/animals/sparrows_bed.mp3": 14.0
+   },
+   "gain": 0.4,
+   "refDist": 6,
+   "maxDist": 50,
+   "note": "shrub chatter bed (row bird.sparrow)"
+  },
+  "bird.songbird_bed": {
+   "pri": "-",
+   "type": "L",
+   "space": "2D",
+   "bus": "ambience",
+   "group": 3,
+   "files": [
+    "sfx/life/birds_amb_01.ogg",
+    "sfx/life/birds_amb_02.ogg"
+   ],
+   "gain": 0.5,
+   "season": "spring/summer only (mute in December); CC-BY Pompei2"
+  },
+  "int.front_door": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/world/door_open_01.ogg",
+    "sfx/world/door_open_02.ogg",
+    "sfx/world/door_close_01.ogg",
+    "sfx/world/door_close_02.ogg",
+    "sfx/world/door_close_03.ogg",
+    "sfx/world/door_close_04.ogg",
+    "sfx/world/latch_01.ogg",
+    "sfx/world/latch_02.ogg",
+    "sfx/act/keys_lock_01.mp3"
+   ],
+   "alt": {
+    "sfx/world/door_open_01.ogg": "sfx/world/door_open_01.mp3",
+    "sfx/world/door_open_02.ogg": "sfx/world/door_open_02.mp3",
+    "sfx/world/door_close_01.ogg": "sfx/world/door_close_01.mp3",
+    "sfx/world/door_close_02.ogg": "sfx/world/door_close_02.mp3",
+    "sfx/world/door_close_03.ogg": "sfx/world/door_close_03.mp3",
+    "sfx/world/door_close_04.ogg": "sfx/world/door_close_04.mp3",
+    "sfx/world/latch_01.ogg": "sfx/world/latch_01.mp3",
+    "sfx/world/latch_02.ogg": "sfx/world/latch_02.mp3"
+   },
+   "gain": 0.85,
+   "refDist": 3,
+   "maxDist": 30
+  },
+  "int.inner_door": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/world/door_open_01.ogg",
+    "sfx/world/door_open_02.ogg",
+    "sfx/world/door_close_01.ogg",
+    "sfx/world/door_close_02.ogg"
+   ],
+   "alt": {
+    "sfx/world/door_open_01.ogg": "sfx/world/door_open_01.mp3",
+    "sfx/world/door_open_02.ogg": "sfx/world/door_open_02.mp3",
+    "sfx/world/door_close_01.ogg": "sfx/world/door_close_01.mp3",
+    "sfx/world/door_close_02.ogg": "sfx/world/door_close_02.mp3"
+   },
+   "gain": 0.7,
+   "refDist": 2,
+   "maxDist": 20,
+   "rate": 1.15
+  },
+  "int.stairs": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "player",
+   "group": 2,
+   "files": [
+    "sfx/footsteps/wood/step_01.ogg",
+    "sfx/footsteps/wood/step_02.ogg",
+    "sfx/footsteps/wood/step_03.ogg",
+    "sfx/footsteps/wood/step_04.ogg",
+    "sfx/footsteps/wood/step_05.ogg",
+    "sfx/footsteps/carpet/step_01.ogg",
+    "sfx/footsteps/carpet/step_02.ogg",
+    "sfx/footsteps/carpet/step_03.ogg",
+    "sfx/footsteps/carpet/step_04.ogg",
+    "sfx/footsteps/carpet/step_05.ogg",
+    "sfx/world/floor_creak_01.ogg",
+    "sfx/world/floor_creak_02.ogg",
+    "sfx/world/floor_creak_03.ogg"
+   ],
+   "alt": {
+    "sfx/footsteps/wood/step_01.ogg": "sfx/footsteps/wood/step_01.mp3",
+    "sfx/footsteps/wood/step_02.ogg": "sfx/footsteps/wood/step_02.mp3",
+    "sfx/footsteps/wood/step_03.ogg": "sfx/footsteps/wood/step_03.mp3",
+    "sfx/footsteps/wood/step_04.ogg": "sfx/footsteps/wood/step_04.mp3",
+    "sfx/footsteps/wood/step_05.ogg": "sfx/footsteps/wood/step_05.mp3",
+    "sfx/footsteps/carpet/step_01.ogg": "sfx/footsteps/carpet/step_01.mp3",
+    "sfx/footsteps/carpet/step_02.ogg": "sfx/footsteps/carpet/step_02.mp3",
+    "sfx/footsteps/carpet/step_03.ogg": "sfx/footsteps/carpet/step_03.mp3",
+    "sfx/footsteps/carpet/step_04.ogg": "sfx/footsteps/carpet/step_04.mp3",
+    "sfx/footsteps/carpet/step_05.ogg": "sfx/footsteps/carpet/step_05.mp3",
+    "sfx/world/floor_creak_01.ogg": "sfx/world/floor_creak_01.mp3",
+    "sfx/world/floor_creak_02.ogg": "sfx/world/floor_creak_02.mp3",
+    "sfx/world/floor_creak_03.ogg": "sfx/world/floor_creak_03.mp3"
+   },
+   "gain": 0.55
+  },
+  "int.light_switch": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/interior/switch_01.mp3",
+    "sfx/interior/switch_02.mp3",
+    "sfx/interior/switch_03.mp3",
+    "sfx/interior/switch_04.mp3"
+   ],
+   "gain": 0.6,
+   "refDist": 1,
+   "maxDist": 10
+  },
+  "int.tv": {
+   "pri": "M",
+   "type": "L",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "proc": "N1+M2+N2",
+   "gain": 0.8,
+   "refDist": 2,
+   "maxDist": 25,
+   "variant": "4 channels through a TV-speaker filter; on/off click = int.light_switch"
+  },
+  "int.fridge": {
+   "pri": "M",
+   "type": "L",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/interior/fridge_hum_loop.ogg"
+   ],
+   "alt": {
+    "sfx/interior/fridge_hum_loop.ogg": "sfx/interior/fridge_hum_loop.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/interior/fridge_hum_loop.mp3": 10.0
+   },
+   "proc": "E1",
+   "gain": 0.4,
+   "refDist": 1,
+   "maxDist": 10,
+   "variant": "compressor cycle"
+  },
+  "int.fridge_door": {
+   "pri": "M",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/interior/fridge_open_01.mp3",
+    "sfx/interior/fridge_open_02.mp3",
+    "sfx/interior/fridge_close_01.mp3",
+    "sfx/interior/fridge_close_02.mp3"
+   ],
+   "gain": 0.7,
+   "refDist": 1.5,
+   "maxDist": 15,
+   "note": "row int.fridge"
+  },
+  "int.heat": {
+   "pri": "S",
+   "type": "L",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "proc": "E1",
+   "gain": 0.8,
+   "refDist": 1,
+   "maxDist": 10,
+   "variant": "forced-air vent rush (noise through a vent filter), 10-15 min thermostat cycle"
+  },
+  "int.heat_tick": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/interior/heat_tick_01.mp3",
+    "sfx/interior/heat_tick_02.mp3",
+    "sfx/interior/heat_tick_03.mp3"
+   ],
+   "gain": 0.4,
+   "refDist": 1,
+   "maxDist": 10,
+   "note": "baseboard / radiator ticks (row int.heat)"
+  },
+  "int.ac_hum": {
+   "pri": "-",
+   "type": "L",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/world/ac_hum_loop.ogg"
+   ],
+   "alt": {
+    "sfx/world/ac_hum_loop.ogg": "sfx/world/ac_hum_loop.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/world/ac_hum_loop.mp3": 12.0
+   },
+   "gain": 0.5,
+   "refDist": 3,
+   "maxDist": 25
+  },
+  "int.microwave": {
+   "pri": "S",
+   "type": "L",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "files": [
+    "sfx/interior/microwave_loop.ogg"
+   ],
+   "alt": {
+    "sfx/interior/microwave_loop.ogg": "sfx/interior/microwave_loop.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/interior/microwave_loop.mp3": 6.0
+   },
+   "gain": 0.5,
+   "refDist": 1,
+   "maxDist": 10
+  },
+  "int.microwave_door": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "files": [
+    "sfx/interior/microwave_open_01.mp3",
+    "sfx/interior/microwave_close_01.mp3",
+    "sfx/interior/microwave_bell_01.mp3"
+   ],
+   "gain": 0.6,
+   "refDist": 1,
+   "maxDist": 10,
+   "note": "row int.microwave"
+  },
+  "int.toilet": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "files": [
+    "sfx/interior/toilet_flush_01.mp3",
+    "sfx/interior/toilet_flush_02.mp3"
+   ],
+   "gain": 0.6,
+   "refDist": 1.5,
+   "maxDist": 15
+  },
+  "int.sink": {
+   "pri": "S",
+   "type": "L",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "files": [
+    "sfx/interior/faucet_loop.ogg",
+    "sfx/interior/faucet_loop_b.ogg"
+   ],
+   "alt": {
+    "sfx/interior/faucet_loop.ogg": "sfx/interior/faucet_loop.mp3",
+    "sfx/interior/faucet_loop_b.ogg": "sfx/interior/faucet_loop_b.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/interior/faucet_loop.mp3": 6.0,
+    "sfx/interior/faucet_loop_b.mp3": 4.5
+   },
+   "gain": 0.5,
+   "refDist": 1,
+   "maxDist": 10
+  },
+  "int.bed": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/world/floor_creak_01.ogg",
+    "sfx/world/floor_creak_02.ogg",
+    "sfx/world/cloth_rustle_01.ogg"
+   ],
+   "alt": {
+    "sfx/world/floor_creak_01.ogg": "sfx/world/floor_creak_01.mp3",
+    "sfx/world/floor_creak_02.ogg": "sfx/world/floor_creak_02.mp3",
+    "sfx/world/cloth_rustle_01.ogg": "sfx/world/cloth_rustle_01.mp3"
+   },
+   "gain": 0.5,
+   "refDist": 1.5,
+   "maxDist": 10,
+   "rate": 0.9
+  },
+  "int.couch": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 2,
+   "files": [
+    "sfx/world/floor_creak_03.ogg",
+    "sfx/world/cloth_rustle_02.ogg"
+   ],
+   "alt": {
+    "sfx/world/floor_creak_03.ogg": "sfx/world/floor_creak_03.mp3",
+    "sfx/world/cloth_rustle_02.ogg": "sfx/world/cloth_rustle_02.mp3"
+   },
+   "gain": 0.5,
+   "refDist": 1.5,
+   "maxDist": 10,
+   "rate": 0.85
+  },
+  "int.phone_table": {
+   "pri": "N",
+   "type": "L",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "proc": "P3",
+   "gain": 0.8,
+   "refDist": 1,
+   "maxDist": 8,
+   "variant": "table rattle"
+  },
+  "int.closet": {
+   "pri": "N",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "files": [
+    "sfx/world/door_open_02.ogg",
+    "sfx/world/door_close_02.ogg"
+   ],
+   "alt": {
+    "sfx/world/door_open_02.ogg": "sfx/world/door_open_02.mp3",
+    "sfx/world/door_close_02.ogg": "sfx/world/door_close_02.mp3"
+   },
+   "gain": 0.6,
+   "refDist": 1.5,
+   "maxDist": 12,
+   "rate": 0.9
+  },
+  "int.clock": {
+   "pri": "N",
+   "type": "L",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "proc": "U1",
+   "gain": 0.8,
+   "refDist": 1,
+   "maxDist": 6,
+   "variant": "tick"
+  },
+  "int.room_tone": {
+   "pri": "S",
+   "type": "L",
+   "space": "2D",
+   "bus": "ambience",
+   "group": 2,
+   "proc": "ROOMTONE",
+   "gain": 0.6,
+   "variant": "pink noise -50 dB, LP 2 kHz"
+  },
+  "int.neighbours": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "world",
+   "group": 3,
+   "files": [
+    "sfx/world/door_close_03.ogg",
+    "sfx/world/door_close_04.ogg",
+    "sfx/people/stair_door_01.mp3",
+    "sfx/people/stair_door_02.mp3",
+    "sfx/people/stair_door_03.mp3"
+   ],
+   "alt": {
+    "sfx/world/door_close_03.ogg": "sfx/world/door_close_03.mp3",
+    "sfx/world/door_close_04.ogg": "sfx/world/door_close_04.mp3"
+   },
+   "proc": "M2+N1",
+   "gain": 0.4,
+   "refDist": 3,
+   "maxDist": 20,
+   "variant": "through a 300-400 Hz low-pass"
+  },
+  "int.window_rain": {
+   "pri": "S",
+   "type": "L",
+   "space": "2D",
+   "bus": "ambience",
+   "group": 2,
+   "files": [
+    "sfx/ambience/rain_gutter_detail.ogg"
+   ],
+   "alt": {
+    "sfx/ambience/rain_gutter_detail.ogg": "sfx/ambience/rain_gutter_detail.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/ambience/rain_gutter_detail.mp3": 28.0
+   },
+   "proc": "W2",
+   "gain": 0.4,
+   "variant": "glass taps (sparse)"
+  },
+  "amb.world": {
+   "pri": "M",
+   "type": "L",
+   "space": "2D",
+   "bus": "ambience",
+   "group": 2,
+   "files": [
+    "world-ambience.mp3"
+   ],
+   "gain": 0.6,
+   "note": "owner's street recording (already mp3)"
+  },
+  "amb.traffic": {
+   "pri": "M",
+   "type": "L",
+   "space": "2D",
+   "bus": "ambience",
+   "group": 2,
+   "files": [
+    "sfx/ambience/amb_traffic_distant.ogg"
+   ],
+   "alt": {
+    "sfx/ambience/amb_traffic_distant.ogg": "sfx/ambience/amb_traffic_distant.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/ambience/amb_traffic_distant.mp3": 30.0
+   },
+   "gain": 0.5
+  },
+  "amb.night_winter": {
+   "pri": "M",
+   "type": "L",
+   "space": "2D",
+   "bus": "ambience",
+   "group": 2,
+   "files": [
+    "sfx/ambience/amb_night_winter.ogg"
+   ],
+   "alt": {
+    "sfx/ambience/amb_night_winter.ogg": "sfx/ambience/amb_night_winter.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/ambience/amb_night_winter.mp3": 32.0
+   },
+   "gain": 0.6,
+   "note": "replaces amb_night (crickets) in December"
+  },
+  "amb.night_crickets": {
+   "pri": "-",
+   "type": "L",
+   "space": "2D",
+   "bus": "ambience",
+   "group": 3,
+   "files": [
+    "sfx/ambience/amb_night.ogg"
+   ],
+   "gain": 0.5,
+   "season": "summer only (gate off in December)"
+  },
+  "amb.wind_gusts": {
+   "pri": "M",
+   "type": "L",
+   "space": "2D",
+   "bus": "ambience",
+   "group": 2,
+   "files": [
+    "sfx/ambience/amb_wind_gusts.ogg"
+   ],
+   "alt": {
+    "sfx/ambience/amb_wind_gusts.ogg": "sfx/ambience/amb_wind_gusts.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/ambience/amb_wind_gusts.mp3": 30.0
+   },
+   "gain": 0.5
+  },
+  "amb.wind_branches": {
+   "pri": "S",
+   "type": "L",
+   "space": "3D",
+   "bus": "ambience",
+   "group": 2,
+   "proc": "W2",
+   "gain": 0.6,
+   "refDist": 4,
+   "maxDist": 40,
+   "variant": "bare-branch whistle: moving band-pass noise"
+  },
+  "amb.branch_creak": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "ambience",
+   "group": 2,
+   "files": [
+    "sfx/world/floor_creak_01.ogg",
+    "sfx/world/floor_creak_02.ogg",
+    "sfx/world/floor_creak_03.ogg"
+   ],
+   "alt": {
+    "sfx/world/floor_creak_01.ogg": "sfx/world/floor_creak_01.mp3",
+    "sfx/world/floor_creak_02.ogg": "sfx/world/floor_creak_02.mp3",
+    "sfx/world/floor_creak_03.ogg": "sfx/world/floor_creak_03.mp3"
+   },
+   "gain": 0.3,
+   "refDist": 4,
+   "maxDist": 40,
+   "rate": 0.6,
+   "note": "branch creaks (row amb.wind_branches)"
+  },
+  "amb.rain": {
+   "pri": "M",
+   "type": "L",
+   "space": "2D",
+   "bus": "ambience",
+   "group": 2,
+   "files": [
+    "sfx/ambience/amb_rain_a.ogg",
+    "sfx/ambience/amb_rain_b.ogg"
+   ],
+   "alt": {
+    "sfx/ambience/amb_rain_a.ogg": "sfx/ambience/amb_rain_a.mp3",
+    "sfx/ambience/amb_rain_b.ogg": "sfx/ambience/amb_rain_b.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/ambience/amb_rain_a.mp3": 24.0,
+    "sfx/ambience/amb_rain_b.mp3": 23.0
+   },
+   "gain": 0.6
+  },
+  "amb.gutter": {
+   "pri": "M",
+   "type": "L",
+   "space": "3D",
+   "bus": "ambience",
+   "group": 2,
+   "files": [
+    "sfx/ambience/rain_gutter_detail.ogg"
+   ],
+   "alt": {
+    "sfx/ambience/rain_gutter_detail.ogg": "sfx/ambience/rain_gutter_detail.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/ambience/rain_gutter_detail.mp3": 28.0
+   },
+   "gain": 0.5,
+   "refDist": 2,
+   "maxDist": 20
+  },
+  "amb.drips": {
+   "pri": "M",
+   "type": "L",
+   "space": "3D",
+   "bus": "ambience",
+   "group": 2,
+   "files": [
+    "sfx/world/drips_loop.ogg"
+   ],
+   "alt": {
+    "sfx/world/drips_loop.ogg": "sfx/world/drips_loop.mp3"
+   },
+   "mp3LoopLen": {
+    "sfx/world/drips_loop.mp3": 15.0
+   },
+   "gain": 0.4,
+   "refDist": 2,
+   "maxDist": 15
+  },
+  "amb.rain_awning": {
+   "pri": "S",
+   "type": "L",
+   "space": "3D",
+   "bus": "ambience",
+   "group": 2,
+   "proc": "W2",
+   "gain": 0.6,
+   "refDist": 2,
+   "maxDist": 15,
+   "variant": "awning 2-5 kHz grains"
+  },
+  "amb.puddle_splash": {
+   "pri": "S",
+   "type": "1",
+   "space": "3D",
+   "bus": "traffic",
+   "group": 2,
+   "files": [
+    "sfx/traffic/puddle_splash_01.mp3",
+    "sfx/traffic/puddle_splash_02.mp3",
+    "sfx/traffic/puddle_splash_03.mp3"
+   ],
+   "gain": 0.6,
+   "refDist": 4,
+   "maxDist": 40
+  },
+  "amb.thunder_near": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "ambience",
+   "group": 2,
+   "files": [
+    "sfx/ambience/thunder_near_01.mp3",
+    "sfx/ambience/thunder_near_02.mp3",
+    "sfx/ambience/thunder_near_03.mp3"
+   ],
+   "proc": "W1",
+   "gain": 0.9,
+   "variant": "crack layer; delay = d/343 s"
+  },
+  "amb.thunder_far": {
+   "pri": "M",
+   "type": "1",
+   "space": "2D",
+   "bus": "ambience",
+   "group": 2,
+   "files": [
+    "sfx/ambience/thunder_far_01.mp3",
+    "sfx/ambience/thunder_far_02.mp3",
+    "sfx/ambience/thunder_far_03.mp3"
+   ],
+   "proc": "W1",
+   "gain": 0.8,
+   "variant": "rumble"
+  },
+  "amb.distant_siren": {
+   "pri": "S",
+   "type": "1",
+   "space": "2D",
+   "bus": "ambience",
+   "group": 3,
+   "proc": "S1",
+   "gain": 0.6,
+   "variant": "far: LP 1.5 kHz + far-city IR"
+  },
+  "amb.aircraft": {
+   "pri": "N",
+   "type": "1",
+   "space": "2D",
+   "bus": "ambience",
+   "group": 3,
+   "proc": "W1",
+   "gain": 0.6,
+   "variant": "brown-noise swell with slow sweep"
+  },
+  "amb.streetlight": {
+   "pri": "N",
+   "type": "L",
+   "space": "3D",
+   "bus": "ambience",
+   "group": 3,
+   "proc": "E1",
+   "gain": 0.6,
+   "refDist": 1,
+   "maxDist": 3,
+   "variant": "120 Hz buzz"
+  },
+  "amb.fog": {
+   "pri": "S",
+   "type": "L",
+   "space": "2D",
+   "bus": "ambience",
+   "group": 1,
+   "proc": "DSP",
+   "gain": 0.6,
+   "variant": "LP 6 kHz on traffic + world buses"
+  },
+  "amb.reverb_zones": {
+   "pri": "S",
+   "type": "L",
+   "space": "2D",
+   "bus": "ambience",
+   "group": 1,
+   "proc": "IR",
+   "gain": 0.6,
+   "variant": "4 generated IRs (5.4): courtyard, stairwell, small room, far city"
+  }
+ }
+}
