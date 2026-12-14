@@ -6525,9 +6525,10 @@ var MUS=(function(){
       g.gain.setValueAtTime(vol||0.15,t0); g.gain.exponentialRampToValueAtTime(0.001,t0+d); o.connect(g); g.connect(c.inp); o.start(t0); o.stop(t0+d+0.05); }catch(e){} }
   /* ---------- state ---------- */
   /* Car station defaults come from playlists.json; empty defaults fall back to Trap House. */
-  function defaultCarRadio(c){ var map=M.manifest&&M.manifest.carDefaults||{}, cls=carClass(c), id=Object.prototype.hasOwnProperty.call(map,cls)?map[cls]:'trap-house-1069';
-    if(id==null)return {idx:stationIndex('trap-house-1069'),off:true};
-    var i=stationIndex(id), trap=stationIndex('trap-house-1069');
+  function defaultCarRadio(c){ var map=M.manifest&&M.manifest.carDefaults||{}, cls=carClass(c), id=Object.prototype.hasOwnProperty.call(map,cls)?map[cls]:'trap-house-1069', trap=stationIndex('trap-house-1069');
+    if((M.manifest&&M.manifest.radioOffClasses||[]).indexOf(cls)>=0)return {idx:trap,off:true};
+    if(id==null)id='trap-house-1069'; /* null = standard fallback; explicit off uses radioOffClasses */
+    var i=stationIndex(id);
     if(i<0||!STATIONS[i].tracks.length)i=trap;
     return {idx:i,off:false}; }
   function carR(c){ if(!c)return null; var R=c.__radio;

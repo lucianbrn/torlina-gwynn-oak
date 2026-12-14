@@ -366,5 +366,8 @@
       ],
       "cover": "assets/radio/logos/trap-house-106.9.webp"
     }
+  ],
+  "radioOffClasses": [
+    "beater-class"
   ]
 }
