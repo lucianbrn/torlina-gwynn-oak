@@ -357,7 +357,8 @@ body.phoneUp #touchBtns{display:none}
 .phQuick span{font-size:.56em;letter-spacing:.08em;text-transform:uppercase;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.22);border-radius:.4em;padding:.28em .55em;cursor:pointer;text-shadow:0 1px 1px #000}
 .phRow{display:flex;align-items:center;gap:.55em;padding:.5em .7em;border-bottom:1px solid rgba(255,255,255,.08);cursor:pointer}
 .phRow.sel{background:rgba(255,255,255,.93);color:#0d1117}
-.phRow .av{width:1.9em;height:1.9em;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.8em;color:#fff}
+.phRow .av{width:1.9em;height:1.9em;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.8em;color:#fff;overflow:hidden}
+.av img{width:100%;height:100%;object-fit:cover;display:block}
 .phRow .tx{flex:1;min-width:0}
 .phRow .tx b{display:block;font-size:.8em;letter-spacing:.03em}
 .phRow .tx small{display:block;font-size:.64em;opacity:.78;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -6791,8 +6792,8 @@ var PHB=(function(){
   var phoneEl=$('phone');
   var T={ring:6000,rings:3,busy:1100,busyText:4500,answerAfter:2600,incomingTimeout:24000,autoClose:5000,likeTick:18000,unlockGap:2600,text:1600};
   /* CONTACTS FINAL LIST (owner): 15 contacts, alphabetical like GTA V; same BUSY rule for all. Contacts only, NEVER on Snapmatic (owner 12-09): Ant (close friend), his older brothers Bryce and Brandon, Josiah's little brothers Caesar (shares his room, top bunk) and Zeph (the locked room upstairs), and Mom (Brandi). Snapmatic posters: Chayse, Jonie, Kam, Kendall, Lucian, Matthew, Vu. */
-  var NAMES=['Abdul','Ant','Brandon','Bryce','Caesar','Chayse','Jonie','Kam','Kendall','Lucian','Matthew','Mom','Philippe','Vu','Zeph'];
-  var COL={Abdul:'#2f7fd0',Ant:'#d9483b',Brandon:'#5a6f8c',Bryce:'#3fa34d',Caesar:'#c87e4e',Jonie:'#8a4fc9',Kam:'#b8922a',Lucian:'#2b2f34',Mom:'#c45c8a',Josiah:'#4aa3df',Kendall:'#5fb0a0',Matthew:'#6b7178',Vu:'#a03a3a',Chayse:'#3a7fa0',Philippe:'#d08a2e',Zeph:'#7a9a3a'};
+  var NAMES=['Abdul','Ant','Brandon','Bryce','Caesar','Chayse','Daouda','Jonie','Kam','Kendall','Lucian','Matthew','Mom','Philippe','Vu','Zeph'];
+  var COL={Abdul:'#2f7fd0',Ant:'#d9483b',Brandon:'#5a6f8c',Bryce:'#3fa34d',Caesar:'#c87e4e',Jonie:'#8a4fc9',Kam:'#b8922a',Lucian:'#2b2f34',Mom:'#c45c8a',Josiah:'#4aa3df',Kendall:'#5fb0a0',Matthew:'#6b7178',Vu:'#a03a3a',Chayse:'#3a7fa0',Philippe:'#d08a2e',Zeph:'#7a9a3a',Daouda:'#1f9d8a'};
   var VOICE={Abdul:2,Ant:4,Brandon:5,Bryce:1,Caesar:3,Jonie:6,Kam:5,Lucian:0,Mom:7,Chayse:4,Kendall:6,Matthew:1,Philippe:2,Vu:3,Zeph:6};
   var BUSY_TEXT={Abdul:"Can't talk, I'm at my cousin's. Hit me later.",Ant:"In class. What's good?",Brandon:"At work. Ant with you? Call you after.",Bryce:"Working a double. Text me.",Caesar:"Busy rn. What you need?",Jonie:"In the studio, call you after.",Kam:"Phone on 2%. Later.",Lucian:"On the road. Pull up later.",Mom:"Call you back baby, at work.",
     Chayse:"Tied up rn. Hit me after.",Kendall:"Can't talk rn. Text me.",Matthew:"In a lecture. What's up?",Philippe:"Driving. Call you back.",Vu:"Family thing. Later.",Zeph:"I'm in my room. Knock. Or don't."};
@@ -6802,7 +6803,8 @@ var PHB=(function(){
   function body(){ return $('phBody'); }
   function chrome(title,soft){ var t=document.querySelector('#phApp .phTitle'); if(t)t.textContent=title; var s=document.querySelector('#phApp .phSoft span'); if(s)s.textContent=soft; }
   function rows(b,fn){ b.querySelectorAll('[data-i]').forEach(function(r){ r.onclick=function(ev){ ev.stopPropagation(); fn(+r.getAttribute('data-i'),r); }; }); var s=b.querySelector('.sel'); if(s&&s.scrollIntoView)try{s.scrollIntoView({block:'nearest'});}catch(e){} }
-  function av(n,cls){ return '<div class="av '+(cls||'')+'" style="background:'+(COL[n]||'#2f7fd0')+'">'+esc(String(n).charAt(0))+'</div>'; }
+  var PFP={Lucian:'lucian',Daouda:'daouda',Abdul:'abdul',Kam:'kam',Philippe:'philippe',Vu:'vu',Matthew:'matthew',Chayse:'chayse',Jonie:'jonie',Kendall:'kendall'}; /* contact PFPs, Lucian-confirmed mapping 2026-12-14 (Juju photo on Abdul) */
+  function av(n,cls){ if(PFP[n])return '<div class="av '+(cls||'')+'" style="background:'+(COL[n]||'#2f7fd0')+'"><img src="assets/ui/pfp/'+PFP[n]+'.webp" alt=""></div>'; return '<div class="av '+(cls||'')+'" style="background:'+(COL[n]||'#2f7fd0')+'">'+esc(String(n).charAt(0))+'</div>'; }
   function okUI(){ return started&&!paused&&!loadActive&&!zoomActive&&!vigActive&&!walkActive&&!document.querySelector('.panel.on'); }
   /* ---------- audio: call tones go straight to the destination (not ducked); game audio (master) ducks 50% while connected ---------- */
   var cg=null; function CG(){ ensureAudio(); if(!AC)return null; if(!cg){cg=AC.createGain(); cg.gain.value=0.55; cg.connect((window.AudioDept&&AudioDept.out&&AudioDept.out('ui'))||AC.destination);} /* SND v2: call tones through the ui bus (slider + limiter; ui is never ducked) */ return cg; }
