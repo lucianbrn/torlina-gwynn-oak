@@ -491,6 +491,9 @@ body.phoneUp #touchBtns{display:none}
 .phBub{max-width:84%;align-self:flex-start;background:#2b3138;border-radius:.8em .8em .8em .2em;padding:.4em .6em;font-size:.72em;line-height:1.35;color:#eef1f3}
 .phBub.me{align-self:flex-end;background:#2f7fd0;border-radius:.8em .8em .2em .8em}
 .phBub small{display:block;font-size:.72em;opacity:.6;margin-top:.15em;text-align:right}
+.phQR{display:flex;flex-wrap:wrap;gap:.35em;justify-content:center;text-transform:none;letter-spacing:0}
+.phQB{flex:1 1 40%;min-height:2.6em;border:0;border-radius:1.3em;background:#1b1f24;color:#fff;font:inherit;font-size:1.25em;font-weight:700;padding:.35em .6em;cursor:pointer;touch-action:manipulation}
+.phQB.on,.phQB.yes{background:#2f7fd0}.phQH{flex-basis:100%;font-size:.95em;opacity:.7}
 .phOffer{position:sticky;bottom:0;background:rgba(240,200,80,.95);color:#1b1f24;font-size:.62em;font-weight:700;letter-spacing:.08em;text-transform:uppercase;text-align:center;padding:.5em .5em}
 .phFeed{padding:.4em .4em .6em;display:flex;flex-direction:column;gap:.45em}
 .phPost{background:#15191e;border-radius:.5em;border:2px solid transparent;overflow:hidden;cursor:pointer}
@@ -1464,6 +1467,7 @@ kbd.gj-tch,.gj-tch{display:inline-flex;align-items:center;justify-content:center
 /* ============================================ end GRAND THEFT JEFE UI SYSTEM ======================================== */
 
 </style>
+<style id="noTypeTalk">/* OWNER 12-13: no typing to NPCs - the GTA-style choices replace the text box (a later UI sheet forced it visible) */ #dlgTypeRow,#dlgTypeHint{display:none!important}</style>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -2383,6 +2387,33 @@ var DEM_GRID=[
 [8.56,8.89,9.23,9.41,9.50,9.38,9.23,8.92,8.46,8.02,7.12,6.42,5.82,5.00,4.22,3.56,2.82,1.95,0.62,-1.58,-3.83,-6.66,-8.72,-9.30,-10.08,-11.13,-11.83,-12.66,-13.43,-14.20,-14.55,-14.93,-15.35,-15.60,-15.77,-16.03,-16.24,-16.44,-16.56,-16.45,-17.17,-17.77,-19.03,-19.33,-19.80,-17.29,-17.26],
 [5.60,5.59,5.93,6.05,6.18,6.32,6.85,7.62,7.95,7.29,6.39,5.64,4.91,4.20,3.51,2.73,2.10,1.20,-0.75,-3.01,-5.25,-8.60,-8.90,-9.61,-10.45,-11.61,-12.57,-13.37,-13.92,-14.45,-14.90,-15.16,-15.50,-15.77,-15.86,-16.08,-16.91,-17.46,-18.06,-18.54,-17.83,-17.30,-17.54,-17.70,-17.36,-17.44,-17.26],
 [1.90,2.21,2.39,2.64,2.71,2.79,3.40,4.20,5.18,6.08,5.72,4.94,4.17,3.54,2.84,2.11,1.56,-0.09,-2.41,-4.87,-7.36,-9.10,-9.82,-10.35,-11.15,-12.39,-12.88,-13.78,-14.16,-14.63,-15.00,-15.29,-15.44,-15.78,-16.87,-17.07,-16.31,-16.44,-16.71,-16.70,-16.77,-16.91,-17.01,-17.32,-17.32,-17.31,-17.35]];
+/* OWNER 12-13: "some of the hills are unrealistically steep" - the 5 m LiDAR grid keeps retaining walls and embankments as 45-65% grass cliffs.
+   Slope-limit the grid to a 32% grade (1.6 m per 5 m cell, about the steepest mowable lawn) by sharing each excess between the two
+   neighbours (mass-preserving, so hills keep their shape). Cells around 46's slab, the bulb and the stepped walk are frozen so the
+   house, walk and interior keep their heights. Everything (ground mesh, pads, roads, cars, scatter) reads the grid at runtime. */
+(function(){var G=DEM_GRID,R=G.length,C=G[0].length,MX=1.25,F=[],j,i,k; /* OWNER 12-13 "whole geography ... realistic as possible": 25% max grass grade (~14 deg) */
+ for(j=0;j<R;j++){F.push([]);for(i=0;i<C;i++)F[j].push(Math.hypot(-110+i*5-6,-150+j*5-10)<30);}
+ /* OWNER 12-13 geography pass: 6 passes of a 3x3 blur (about a 10 m soften) turn the raw survey bumps into rolling ground; 46's frozen ring is untouched */
+ for(var bp=0;bp<6;bp++){ var N=G.map(function(r){return r.slice();}); for(j=1;j<R-1;j++)for(i=1;i<C-1;i++){ if(F[j][i])continue; var sm=0; for(var dj=-1;dj<=1;dj++)for(var di=-1;di<=1;di++)sm+=G[j+dj][i+di]; N[j][i]=sm/9; } for(j=0;j<R;j++)for(i=0;i<C;i++)G[j][i]=N[j][i]; }
+ /* OWNER 12-13 "the parking lot should have same elevation level as circle in front of josiahs house" (both lots): the west lot (was ~3 m above)
+    and the long east lot (was 7-13 m below, sloping) are set to the bulb's height and frozen; the limiter below then grades the ground around them */
+ var H=(function(x,z){var fx=(x+110)/5,fz=(z+150)/5,x0=Math.floor(fx),z0=Math.floor(fz),tx=fx-x0,tz=fz-z0;return (G[z0][x0]*(1-tx)+G[z0][x0+1]*tx)*(1-tz)+(G[z0+1][x0]*(1-tx)+G[z0+1][x0+1]*tx)*tz;})(-3,17);
+ var LOTS=[[-101,-39,9,74],[41,76,-86,71]];
+ for(j=0;j<R;j++)for(i=0;i<C;i++){var lx=-110+i*5,lz=-150+j*5; for(var li=0;li<LOTS.length;li++){var L=LOTS[li]; if(lx>=L[0]&&lx<=L[1]&&lz>=L[2]&&lz<=L[3]){G[j][i]=H;F[j][i]=true;}}}
+ /* the four buildings that front the east lot (BLDG_PADS 1,3,5,6) sit at lot grade too, so the lot is not dragged down by their pads */
+ var PADX=[[38.22,-61.25,-0.3652,28.82,9.54],[38.8,-37.74,-0.3171,48.6,9.49],[65.33,33.95,-2.7676,37.49,9.95]]; /* pad 5 (next to 46's slope) keeps its own grade */
+ for(j=0;j<R;j++)for(i=0;i<C;i++){ if(F[j][i])continue; var qx=-110+i*5,qz=-150+j*5; for(var pi=0;pi<PADX.length;pi++){var Q=PADX[pi],rc=Math.cos(Q[2]),rs=Math.sin(Q[2]),dx=qx-Q[0],dz=qz-Q[1];
+   if(Math.abs(dx*rc-dz*rs)<=Q[3]/2+4.5&&Math.abs(dx*rs+dz*rc)<=Q[4]/2+4.5){G[j][i]=H;F[j][i]=true;break;}}}
+ window.__LOT_LEVEL=+H.toFixed(2);
+ for(k=0;k<2000;k++){var ch=0;
+  for(j=0;j<R;j++)for(i=0;i<C;i++){
+   for(var n=0;n<2;n++){var j2=j+(n?1:0),i2=i+(n?0:1); if(j2>=R||i2>=C)continue;
+    var a=G[j][i],b=G[j2][i2],d=a-b,e=Math.abs(d)-MX; if(e<=0.005)continue;
+    var fa=F[j][i],fb=F[j2][i2]; if(fa&&fb)continue; var sg=d>0?1:-1;
+    if(fa){G[j2][i2]+=sg*e;} else if(fb){G[j][i]-=sg*e;} else {G[j][i]-=sg*e/2;G[j2][i2]+=sg*e/2;}
+    ch++;}}
+  if(!ch)break;}
+ window.__DEM_LIMIT={maxStep:MX,iters:k};})();
 function demGrid(x,z){
   var fx=Math.max(0,Math.min(45.999,(x+110)/5));
   var fz=Math.max(0,Math.min(48.999,(z+150)/5));
@@ -2468,11 +2499,21 @@ function demBase(x,z){
    west-lot zone) are excluded. Data = window.__WORLD_DATA.buildings (static). */
 var BLDG_PADS=[[-8.7,-70.1,3.0778,47.99,9.72,8],[38.22,-61.25,-0.3652,28.82,9.54,6],[-33.6,-48.48,3.1226,40.68,10.05,6],[38.8,-37.74,-0.3171,48.6,9.49,8],[-58.86,-3.63,3.0996,28.2,9.17,6],[33.6,-12.25,-0.5001,36.29,9.51,8],[65.33,33.95,-2.7676,37.49,9.95,8],[-23.55,38.97,2.0631,35.34,10.18,6],[19.4,38.35,-2.7214,38.77,8.04,6],[-16.44,-8.37,0.1786,38.27,8.53,8],[1.7,93.7,1.4146,12.31,6.03,5],[40.44,110.08,1.862,14.77,7.24,5],[-46.1,-25.55,-3.1166,35.02,9.83,6],[10.88,130.51,-0.9566,11.33,6.82,5],[27.71,112.94,2.1796,8.38,6.81,5]];
 var FLATS=BLDG_PADS.map(function(p){return {cx:p[0],cz:p[1],rot:p[2],hl:p[3]/2+2.0,hw:p[4]/2+2.0,m:p[5],mode:'level',pad:true};}).concat([
- {x0:-11.3,x1:11.8,z0:-55.5,z1:-24.5,cx:0,cz:-40,m:3.5,mode:'level'},
+ {x0:-11.3,x1:11.8,z0:-55.5,z1:-24.5,cx:0,cz:-40,m:9,mode:'level'} /* OWNER 12-13 geography: pool deck bank 3.5 -> 9 m (it was a cliff ring) */,
  {x0:13.5,x1:24.5,z0:-96.5,z1:-86.5,cx:19,cz:-91.5,m:3.0,mode:'level'}, /* S28: corral 2 moved off the Mount Vernon sidewalk (cz -94 -> -91.5) */
  {x0:-96,x1:-44,z0:14,z1:69,cx:-70,cz:41.5,m:4.0,mode:'level'},
  {x0:-16,x1:8,z0:2,z1:28,cx:-3,cz:17,m:3.5,mode:'plane'}
 ]);
+/* OWNER 12-13 lots level with the bulb: east-lot buildings at lot grade + the east lot itself as a level flat (never over a building pad) */
+(function(){ var H=window.__LOT_LEVEL; if(H==null)return; [1,3,6].forEach(function(i){ if(FLATS[i])FLATS[i].t=H; });
+  FLATS.push({x0:44,x1:70,z0:-80,z1:64,cx:57,cz:-8,m:3,mode:'level',t:H,lot:true}); })();
+/* OWNER 12-13 geography pass: every building pad's grass bank is widened until it is no steeper than about 1:3 (was cliff-edged 40-150% banks),
+   capped at 16 m and kept 12 m clear of 46's door / slab so the house and its walk are untouched */
+(function(){ FLATS.forEach(function(F){ if(!F.pad)return; var t=flatTarget(F), rc=Math.cos(F.rot), rs=Math.sin(F.rot), dh=0;
+  for(var a=0;a<24;a++){ var an=a/24*Math.PI*2, ux=Math.cos(an), uz=Math.sin(an), sc=1/Math.max(Math.abs(ux)/(F.hl+6),Math.abs(uz)/(F.hw+6)), lx=ux*sc, lz=uz*sc;
+    var x=F.cx+lx*rc+lz*rs, z=F.cz-lx*rs+lz*rc; dh=Math.max(dh,Math.abs(demBase(x,z)-t)); }
+  var dx=9.5-F.cx, dz=6.1-F.cz, d46=Math.max(Math.abs(dx*rc-dz*rs)-F.hl,Math.abs(dx*rs+dz*rc)-F.hw);
+  F.m0=F.m; F.m=Math.max(F.m,Math.min(16,dh*4.5,d46-12)); }); })();
 function flatTarget(F){
   if(F.t!==undefined)return F.t;
   if(F.mode==='level'){F.t=demBase(F.cx,F.cz); return F.t;}
@@ -2489,7 +2530,7 @@ function flatTarget(F){
 function demHeight(x,z){
   var y=demBase(x,z), inPad=-1;
   for(var fi=0;fi<FLATS.length;fi++){
-    var F=FLATS[fi];
+    var F=FLATS[fi]; if(F.lot&&inPad>=0)continue;
     var dxo,dzo;
     if(F.rot!==undefined){var rdx=x-F.cx,rdz=z-F.cz,rc=Math.cos(F.rot),rs=Math.sin(F.rot),rlx=rdx*rc-rdz*rs,rlz=rdx*rs+rdz*rc; dxo=Math.max(0,Math.abs(rlx)-F.hl); dzo=Math.max(0,Math.abs(rlz)-F.hw);} /* STRUCTURE FIX: rotated building pads (same local frame as inFootprint) */
     else {dxo=Math.max(F.x0-x,0,x-F.x1); dzo=Math.max(F.z0-z,0,z-F.z1);}
@@ -4767,6 +4808,7 @@ function vegMudNear(x,z,f){
     var x,z; if(rnd()<0.68){x=-66+rnd()*134; z=-84+rnd()*150;}else{x=-98+rnd()*206; z=-148+rnd()*236;} /* WORLD DETAIL: 68% of the field lands in the court core where the player walks (~0.8 tufts/m2), the rest site-wide */
     if(surfaceAt(x,z)!=='grass'&&!vegGrassRing(x,z))continue;
     if(asphaltAt(x,z)&&!vegGrassRing(x,z))continue; /* Lucian 2026-12-06: no blades on asphalt (stalls/aprons the classifier misses) */
+    { var gR=0.6, gBad=false, gO=[gR,0,-gR,0,0,gR,0,-gR]; for(var gi=0;gi<8;gi+=2){ var gx2=x+gO[gi], gz2=z+gO[gi+1]; if(asphaltAt(gx2,gz2)||(surfaceAt(gx2,gz2)!=='grass'&&!vegGrassRing(gx2,gz2))){gBad=true;break;} } if(gBad)continue; } /* OWNER 12-13: grass on roads: a tuft is ~0.85 m wide, so its whole footprint (not just its centre) must be on grass */
     if(inFootprint(x,z,0.25))continue;
     if(vegFrontBand(x,z))continue;
     if(inForest(x,z))continue;
@@ -6794,17 +6836,30 @@ var PHB=(function(){
     if(M.view==='thread'&&M.contact){ var n=M.contact; chrome(n,'↑↓ Scroll'); var p=PD(), h='<div class="phThread">', pend=null;
       p.msgs.forEach(function(m){ if(m.from!==n)return; h+='<div class="phBub'+(m.me?' me':'')+'">'+esc(m.text)+'<small>'+stamp(m)+'</small></div>'; pend=(m.offer&&!m.me&&OFFERS[m.offer])?m:null; });
       if(h==='<div class="phThread">')h+='<div class="phMsg" style="padding-top:2.4em">No messages with '+esc(n)+' yet.</div>'; /* FIX 12-10: an empty thread (Message from a Snapmatic profile) is not a blank screen */
-      h+='</div>'+(pend?'<div class="phOffer">⏎ Reply YES &nbsp;·&nbsp; ⌫ Reply NO</div>':''); b.innerHTML=h; M.pending=pend; b.scrollTop=b.scrollHeight; return; }
+      h+='</div>'+(pend?'<div class="phOffer phQR"><button class="phQB yes" data-yn="1">YES</button><button class="phQB" data-yn="0">NO</button><div class="phQH">Tap · or ⏎ YES / ⌫ NO</div></div>'
+        :'<div class="phOffer phQR">'+QR.map(function(q,i){return '<button class="phQB'+(i===(M.qs|0)?' on':'')+'" data-qr="'+i+'">'+esc(q)+'</button>';}).join('')+'<div class="phQH">Tap to send · or ←→ then ⏎</div></div>');
+      b.innerHTML=h; M.pending=pend; b.scrollTop=b.scrollHeight; /* OWNER 12-13 "texting shouldn't be difficult": tappable YES/NO + one-tap quick replies (touch, mouse, keys, pad) */
+      b.querySelectorAll('[data-yn]').forEach(function(x){ x.onclick=function(ev){ ev.stopPropagation(); reply(x.getAttribute('data-yn')==='1'); }; });
+      b.querySelectorAll('[data-qr]').forEach(function(x){ x.onclick=function(ev){ ev.stopPropagation(); quick(+x.getAttribute('data-qr')); }; });
+      return; }
     chrome('Messages','⏎ Open'); var th=threads(); if(!th.length){ b.innerHTML='<div class="phMsg" style="padding-top:2.4em">No messages yet.</div>'; return; }
     if(M.sel>=th.length)M.sel=th.length-1; var hh=''; th.forEach(function(t,i){ hh+='<div class="phRow'+(i===M.sel?' sel':'')+'" data-i="'+i+'">'+av(t.name)+'<div class="tx"><b>'+esc(t.name)+'</b><small>'+esc((t.last.me?'You: ':'')+t.last.text)+'</small></div><div class="val">'+stamp(t.last).split(' ')[1]+'</div></div>'; });
     b.innerHTML=hh; rows(b,function(i){ if(M.sel===i)openThread(th[i].name); else {M.sel=i; rMessages(b);} });
   }
   function openThread(n){ M.view='thread'; M.contact=n; M.keep=true; if(PH.current()!=='MESSAGES')PH.goApp('MESSAGES'); else PH.refresh(); M.keep=false; }
+  var QR=['What the hell 😭','Bet','On my way','Wya?'];
+  var QRESP={Abdul:['alright bro 😭','alright bro, pull up','bro 😭😭 what'],Kam:['*sucks teeth* ...bet. bet','yo. yo ok. say less','nah u. u wildin 😭'],Chayse:['Bet.','Say less.','On the way.'],
+    Lucian:['Calm.','Pull up.','Say less.'],Jonie:['LMAO okay','Bet. Bring snacks','Jo I\'m busy 😭'],Mom:['Love you. Be careful out there.','Did you eat?','Where are you??'],
+    Caesar:['bro I\'m sleep','bring me something back','ok'],Zeph:['I\'m in my room. Knock. Or don\'t.','k'],Ant:['😭 fr','bet bro','say less'],
+    FOS:['Kam: ...bet. bet','Chayse: Say less','Lucian: Calm','Jonie: LMAO jo']};
+  function quick(i){ var n=M.contact; if(!n||M.pending)return false; i=Math.max(0,Math.min(QR.length-1,i|0)); M.qs=i; text(n,QR[i],{me:true});
+    var L=QRESP[n]||[BUSY_TEXT[n]||'Bet.']; var r=L[PD().seq%L.length]; setTimeout(function(){ text(n,r,{open:false}); },T.text); PH.refresh(); return true; }
+  window.__TXTQA={thread:function(n){ if(!PH.isOpen())PH.open(); openThread(n); return document.querySelectorAll('#phBody [data-qr]').length; },msgs:function(n){ return PD().msgs.filter(function(m){return m.from===n;}).map(function(m){return (m.me?'ME: ':'')+m.text;}); }};
   function reply(yes){ var m=M.pending; if(!m)return false; var o=OFFERS[m.offer]; m.offer=null; M.pending=null; text(m.from,yes?'YES':'NO',{me:true}); try{ (yes?o.yes:o.no)(); }catch(e){} PH.refresh(); return true; }
   PH.registerApp('MESSAGES',{title:'Messages',soft:'⏎ Open',render:function(b){ rMessages(b); softTap(); },
     onOpen:function(){ if(!M.keep){ M.view='list'; M.pending=null; M.ret=null; } clearUnread('MESSAGES'); PH.refresh(); }, /* GTA V: the app always opens on the thread list (unless a text just opened its thread) */
     onKey:function(e){ var b=body(); if(!b)return false; var th=threads();
-      if(M.view==='thread'){ if(e.code==='Enter'&&M.pending)return reply(true); if(e.code==='Backspace'){ if(M.pending)return reply(false); if(M.ret){ var rt=M.ret; M.ret=null; M.view='list'; S.resume=true; PH.goApp(rt); return true; } M.view='list'; rMessages(b); return true; } if(e.code==='ArrowDown'){b.scrollTop+=40; return true;} if(e.code==='ArrowUp'){b.scrollTop-=40; return true;} return true; }
+      if(M.view==='thread'){ if(e.code==='Enter'&&M.pending)return reply(true); if(!M.pending){ if(e.code==='Enter')return quick(M.qs|0); if(e.code==='ArrowLeft'||e.code==='ArrowRight'){ M.qs=((M.qs|0)+(e.code==='ArrowRight'?1:QR.length-1))%QR.length; rMessages(b); return true; } } if(e.code==='Backspace'){ if(M.pending)return reply(false); if(M.ret){ var rt=M.ret; M.ret=null; M.view='list'; S.resume=true; PH.goApp(rt); return true; } M.view='list'; rMessages(b); return true; } if(e.code==='ArrowDown'){b.scrollTop+=40; return true;} if(e.code==='ArrowUp'){b.scrollTop-=40; return true;} return true; }
       if(e.code==='ArrowDown'){ if(M.sel<th.length-1){M.sel++; rMessages(b);} return true; } if(e.code==='ArrowUp'){ if(M.sel>0){M.sel--; rMessages(b);} return true; }
       if(e.code==='Enter'||e.code==='ArrowRight'){ if(th[M.sel])openThread(th[M.sel].name); return true; } return false; }});
   /* ---------- CONTACTS + calls ---------- */
@@ -7829,10 +7884,21 @@ window.__GAMEPAD={setVirtual:function(s){GP.virtual=s||null;},state:function(){r
 var dragging=false,lx=0,ly=0;
 canvas.addEventListener('pointerdown',function(e){dragging=true;lx=e.clientX;ly=e.clientY;ensureAudio();});
 addEventListener('pointerup',function(){dragging=false;});
-addEventListener('pointermove',function(e){if(!dragging)return; var dxm=e.clientX-lx, dym=e.clientY-ly;
+addEventListener('pointermove',function(e){if(!dragging||e.pointerType==='touch')return; var dxm=e.clientX-lx, dym=e.clientY-ly;
   if(curCar&&camMode===3){carLookYaw=Math.max(-1.25,Math.min(1.25,carLookYaw-dxm*0.004)); carLookPitch=Math.max(-0.5,Math.min(0.6,carLookPitch+dym*0.003));}
   else{camYaw-=dxm*0.005; camPitch=Math.max(0.08,Math.min(1.1,camPitch+dym*0.004));}
   lx=e.clientX;ly=e.clientY;});
+/* OWNER 12-13: RIGHT-THUMB CAMERA, like normal mobile games: drag anywhere on the right side of the screen (not on a button) to look around.
+   Each finger is tracked by its own pointerId, so the left thumb on the stick and the right thumb looking never fight. */
+(function(){ var lookId=null, tx=0, ty=0, sx=0, sy=0, live=false;
+  function blocked(t){ return !!(t&&t.closest&&t.closest('#touch,#stick,#touchBtns,#tc2bar,#tcCarBtns,button,a,input,select,#phone,.panel,#pausePanel,#boot,#radioUI,#dlg')); }
+  window.addEventListener('pointerdown',function(e){ if(e.pointerType!=='touch'||lookId!==null)return; if(e.clientX<innerWidth*0.4||blocked(e.target))return; lookId=e.pointerId; tx=e.clientX; ty=e.clientY; sx=tx; sy=ty; live=false; },true);
+  window.addEventListener('pointermove',function(e){ if(e.pointerId!==lookId)return; if(!live){ if(Math.hypot(e.clientX-sx,e.clientY-sy)<6)return; live=true; tx=e.clientX; ty=e.clientY; return; } var dx=e.clientX-tx, dy=e.clientY-ty; tx=e.clientX; ty=e.clientY; if(Math.abs(dx)>80||Math.abs(dy)>80)return;
+    try{ if(curCar&&camMode===3){carLookYaw=Math.max(-1.25,Math.min(1.25,carLookYaw-dx*0.005)); carLookPitch=Math.max(-0.5,Math.min(0.6,carLookPitch+dy*0.004));}
+      else{camYaw-=dx*0.006; camPitch=Math.max(0.08,Math.min(1.1,camPitch+dy*0.005));} }catch(err){} },true);
+  function end(e){ if(e.pointerId===lookId)lookId=null; }
+  window.addEventListener('pointerup',end,true); window.addEventListener('pointercancel',end,true);
+})();
 /* Touch joystick */
 var joy={x:0,y:0};
 var stick=$('stick'),nub=$('nub');
@@ -8948,8 +9014,9 @@ function npcTick(dt,t){
     /* PLACEMENT P17/P29: a rain-shelter or startle target inside a building footprint (or the pool house / behind a collider) is
        dropped — the wall-huggers used to lerp into their own facades. */
     if((tx!==n.homeX||tz!==n.homeZ)&&(inFootprint(tx,tz,0.45)||collide(tx,tz,0.3))){tx=n.homeX; tz=n.homeZ;}
+    var held=(talkNpc===n&&dlg.open); if(held){tx=n.curX; tz=n.curZ;} /* OWNER 12-13: whoever Jo is talking to stops and stays put */
     n.moving=false; var nsp=n.speed||1.05;
-    if(n.beh==='walk'){var wdx=n.wx-n.curX, wdz=n.wz-n.curZ, wd=Math.hypot(wdx,wdz); if(wd<0.7){var ox=n.homeX,oz=n.homeZ; n.homeX=n.wx; n.homeZ=n.wz; n.wx=ox; n.wz=oz;} else {n.curX+=wdx/wd*nsp*dt; n.curZ+=wdz/wd*nsp*dt; n.g.rotation.y=Math.atan2(wdx,wdz); n.moving=true;}}
+    if(n.beh==='walk'&&!held){var wdx=n.wx-n.curX, wdz=n.wz-n.curZ, wd=Math.hypot(wdx,wdz); if(wd<0.7){var ox=n.homeX,oz=n.homeZ; n.homeX=n.wx; n.homeZ=n.wz; n.wx=ox; n.wz=oz;} else {n.curX+=wdx/wd*nsp*dt; n.curZ+=wdz/wd*nsp*dt; n.g.rotation.y=Math.atan2(wdx,wdz); n.moving=true;}}
     else{var rdx=tx-n.curX, rdz=tz-n.curZ, rd=Math.hypot(rdx,rdz);
       if(rd>0.15){var stp=Math.min(rd,nsp*dt); n.curX+=rdx/rd*stp; n.curZ+=rdz/rd*stp; n.g.rotation.y=Math.atan2(rdx,rdz); n.moving=true;} /* CAST: routine waypoints are WALKED (the walk clip plays), not lerped; LIFE-FIX 12-10: walked to within 15 cm (the old 0.6 m lerp read as a glide on idle clips) */
       else{n.curX+=(tx-n.curX)*Math.min(1,dt*2); n.curZ+=(tz-n.curZ)*Math.min(1,dt*2);}}
@@ -9062,6 +9129,8 @@ function composeExchange(n){
 }
 /* Pokémon box driver: typewriter, blips pitched per NPC, E/click completes then advances */
 var dlg={open:false,npc:null,lines:[],li:0,shown:0,timer:null,after:null,free:false,names:null};
+/* OWNER 12-13: "u talk to npc then they walk away the text box wont disappear" - the talk box closes itself once Jo and the person are more than 6 m apart (either one walked off) */
+setInterval(function(){ try{ if(!dlg.open||!dlg.npc)return; var n=dlg.npc; if(n.phone||n.curX==null||typeof P==='undefined')return; if(Math.hypot(P.x-n.curX,P.z-n.curZ)>6)dlgClose(); }catch(e){} },400);
 function dlgShow(n,lines,after){dlgShowN(n,lines,null,after);}
 function dlgShowN(n,lines,names,after){
   dlg.open=true; dlg.npc=n; dlg.lines=lines; dlg.names=names; dlg.li=0; dlg.after=after||null; talkNpc=n;
@@ -9088,7 +9157,26 @@ function dlgAdvance(){
   dlgType();
 }
 function dlgFinish(){ if(dlg.after){var a=dlg.after; dlg.after=null; a();} if(dlg.endAfter){dlg.endAfter=false; dlgClose(); return;} if(dlg.free&&dlg.open)freePrompt(); }
-function freePrompt(){ var box=$('dlgChoices'); box.style.display='flex'; if(!box.querySelector('[data-leave]')){var btn=document.createElement('button'); btn.textContent='Leave'; btn.setAttribute('data-leave','1'); btn.onclick=function(){dlgClose();}; box.appendChild(btn);} var r=$('dlgTypeRow'); r.classList.add('on'); $('dlgTypeHint').style.display=SAVE.typeHintSeen?'none':'inline'; }
+function freePrompt(){ /* OWNER 12-13: "instead of typing to npcs make the interactions just like gta 6" - no text box; contextual choices (tap / click / pad / number keys) feed the same intent brain the typed lines used */
+  var n=dlg.npc, box=$('dlgChoices'); box.innerHTML=''; box.style.display='flex'; $('dlgTypeRow').classList.remove('on'); if(!n)return;
+  var near=null,nd=99; try{ near=curCar||nearestCar(); if(!near&&typeof cars!=='undefined')cars.forEach(function(c){ if(c.proxy)return; var d=Math.hypot(P.x-c.x,P.z-c.z); if(d<nd){nd=d;near=c;} }); if(near)nd=Math.hypot(P.x-near.x,P.z-near.z); }catch(e){}
+  var m=npcMem(n), O=[];
+  O.push(['Greet',"What's good?","what's up"]);
+  if(n.larry)O.push(['Car trouble',"Larry, the car's acting up. Can you look at it?",'car fix']);
+  O.push(['Ask for work','You got any work? I need cash.','any work, need cash']);
+  if(near&&nd<18&&!n.larry)O.push(['Ride with me','Come ride with me.','ride shotgun']);
+  if(smoking||(SAVE.smokeSupply|0)>0)O.push(['Smoke together','Smoke with me.','smoke with me']);
+  if(!m.topics.name)O.push(['Who are you?','What the hell is your name anyway?','who are you']);
+  O.push(['Compliment','Respect. Nice fit.','respect nice fit']);
+  O.push(['Ask about the court',"What's the word around the court?",'word around the court']);
+  O.push(['Diss','Shut up, you trash.','shut up trash']);
+  O.push(['Later','Aight, later.','bye']);
+  O.slice(0,8).concat(O.length>8?[O[O.length-1]]:[]).forEach(function(o,k){ var b=document.createElement('button'); b.innerHTML=o[0]+'<span class="gj-dlgchip">'+(k+1)+'</span>'; if(o[2]==='bye')b.setAttribute('data-leave','1');
+    b.onclick=function(ev){ if(ev)ev.stopPropagation(); if(!dlg.open||dlg.npc!==n)return; box.style.display='none'; var res=npcIntent(n,o[2]); var lines=[o[1]], names=['JO'];
+      res.lines.forEach(function(l){lines.push(l); names.push(null);}); dlgShowN(n,lines,names,null); if(res.act)res.act(); if(res.end)dlg.endAfter=true; dlg.free=true; };
+    box.appendChild(b); });
+}
+window.addEventListener('keydown',function(e){ if(!dlg||!dlg.open)return; var box=$('dlgChoices'); if(!box||box.style.display==='none')return; var k=/^Digit([1-9])$/.exec(e.code); if(!k)return; var bs=box.querySelectorAll('button'); var b=bs[+k[1]-1]; if(b){ e.preventDefault(); e.stopPropagation(); b.click(); } },true);
 function dlgChoices(btns){
   var box=$('dlgChoices'); box.innerHTML=''; box.style.display='flex'; $('dlgNext').style.display='none';
   btns.forEach(function(b){var btn=document.createElement('button'); btn.textContent=b.label; btn.onclick=function(){box.style.display='none'; b.fn();}; box.appendChild(btn);});
@@ -16989,10 +17077,10 @@ var CAL={
    rv:{c:[0,1.17,0.18],w:0.22,h:0.06},sm:{c:[0.995,0.99,0.28],w:0.095,h:0.10},dash:[1.00,0.49],minZ:-2.5},
  'concept':{eye:[0,0.86,0.02],pitch:-8,fov:58,wheel:[0,0.64,0.66],tilt:-36,r:0.15,rg:0.149,dish:0.05,roll:0.6,style:'holo',max:180,centre:true,
    cluster:{c:[0,0.70,0.73],w:0.24},screen:{c:[0.22,0.70,0.74],w:0.14,h:0.08,tilt:15},phone:null,rv:null,sm:null,dash:null,sheet:[0.80,1.0,1.10,0.45],minZ:-2.18},
- 'express':{head:1.94,eye:[0.494,1.60,0.66],pitch:-12,fov:62,wheel:[0.494,1.261,1.198],tilt:-25,r:0.19,rg:0.171,dish:0.05,roll:0.7,style:'analog',max:120,
+ 'express':{head:1.94,eye:[0.494,1.60,0.66],pitch:-12,fov:62,wheel:[0.494,1.261,1.198],tilt:-25,r:0.19,rg:0.171,dish:0.05,roll:0.7,style:'analog',max:120,stack:{c:[0,1.30,1.385],w:0.24,h:0.30,tilt:28},
    cluster:{c:[0.494,1.34,1.255],w:0.30},lcd:{c:[0,1.30,1.385],w:0.17,h:0.045,tilt:28},phone:[0.14,1.465,1.37],
    rv:{c:[0,1.71,1.15],w:0.24,h:0.065},sm:{c:[1.11,1.445,1.28],w:0.15,h:0.21},dash:[1.39,1.35],minZ:-2.85},
- 'civic':{head:1.3,eye:[0.35,1.08,-0.36],pitch:-6,fov:58,wheel:[0.337,0.816,0.277],tilt:-28,r:0.175,rg:0.162,dish:0.05,roll:0.6,style:'civic',max:140,
+ 'civic':{head:1.3,eye:[0.35,1.08,-0.36],pitch:-6,fov:58,wheel:[0.337,0.816,0.277],tilt:-28,r:0.175,rg:0.162,dish:0.05,roll:0.6,style:'civic',max:140,cut:false,stack:{c:[0.016,0.717,0.328],w:0.19,h:0.23,tilt:20},shift:[0,0.5,0.06],knob:0xb9bbbe,
    cluster:{c:[0.35,0.875,0.485],w:0.26},lcd:{c:[0,0.70,0.36],w:0.15,h:0.04,tilt:20,pull:0.955},phone:[0.12,0.955,0.42],
    rv:{c:[0,1.155,0.08],w:0.21,h:0.055},sm:{c:[0.92,0.925,0.32],w:0.09,h:0.10},dash:[0.88,0.40],minZ:-2.09},
  'explorer':{head:1.62,eye:[0.45,1.32,0.05],pitch:-7,fov:60,wheel:[0.456,1.008,0.544],tilt:-25,r:0.20,rg:0.19,dish:0.05,roll:0.65,style:'analog',max:120,
@@ -17427,6 +17515,18 @@ function buildOverlays(k,root){
 }
 function buildDressing(c,k,root){
   var gb=new GB(), rnd=rngOf(hashStr(c.name||'car')), sd=S.seatSign, m=new THREE.Matrix4(), lm=new THREE.Matrix4(), black=rgb(0x111214), grey=rgb(0x2a2c30);
+  /* OWNER 12-13 "car interiors evenly densely detailed and accurate to the car": a bezel behind every infotainment screen (it read as floating),
+     a centre-stack kit (twin vents, button row, three climate knobs) for the plain cabins (Civic, Express), and a console shifter where the real car has one */
+  (function(){ var xA=new THREE.Vector3(),yA=new THREE.Vector3(),zA=new THREE.Vector3(), bm=new THREE.Matrix4(), q=new THREE.Vector3();
+    function at(base,p,dx,dy,dz){ base.extractBasis(xA,yA,zA); q.copy(p).addScaledVector(xA,dx).addScaledVector(yA,dy).addScaledVector(zA,dz); bm.copy(base); bm.setPosition(q); return bm; }
+    var sc=k.screen; if(sc&&k.style!=='holo'){ var sc2=k.screen.pull?pulled(k,sc):sc, ns=towardEye(k,sc2.c,0.35,tiltN(sc2.tilt)), ps=V(sc2.c); faceMat(ps,ns,m); gb.box(at(m,ps,0,0,-0.01),sc2.w+0.024,sc2.h+0.024,0.03,rgb(0x0c0d0f)); }
+    var st=k.stack; if(st){ var nn=towardEye(k,st.c,0.35,tiltN(st.tilt)), pp=V(st.c), W=st.w, H=st.h, vc=rgb(0x141518), kc=rgb(0x2c2e33), ac=rgb(st.accent||0x8a8d93); faceMat(pp,nn,m);
+      gb.box(at(m,pp,0,0,-0.008),W,H,0.02,rgb(st.bezel||0x1d1f23));
+      for(var vi=-1;vi<=1;vi+=2){ gb.box(at(m,pp,vi*W*0.24,H*0.33,0.003),W*0.42,H*0.22,0.012,vc); for(var sl=0;sl<4;sl++)gb.box(at(m,pp,vi*W*0.24,H*(0.25+sl*0.055),0.01),W*0.4,0.004,0.008,kc); }
+      for(var bt=0;bt<5;bt++)gb.box(at(m,pp,(bt-2)*W*0.17,-H*0.15,0.004),W*0.13,0.014,0.01,kc);
+      for(var kn=-1;kn<=1;kn++){ at(m,pp,kn*W*0.3,-H*0.33,0.003); var k0=new THREE.Vector3().setFromMatrixPosition(bm), k1=k0.clone().addScaledVector(nn,0.022); gb.tube(k0,k1,0.018,0.016,12,kc); gb.tube(k1,k1.clone().addScaledVector(nn,0.002),0.016,0.005,12,ac); } }
+    var sh=k.shift; if(sh){ var b0=V(sh), top=b0.clone().add(new THREE.Vector3(0,0.17,-0.03)); gb.ell(b0,_a1.set(0.06,0,0),_a2.set(0,0.035,0),_a3.set(0,0,0.06),10,4,rgb(0x141414)); gb.tube(b0,top,0.011,0.009,8,rgb(0x2a2a2a)); gb.ell(top,_a1.set(0.024,0,0),_a2.set(0,0.026,0),_a3.set(0,0,0.024),10,6,rgb(k.knob||0x101010)); }
+  })();
   if(k.phone){ var n=towardEye(k,k.phone,1,null), p=V(k.phone); faceMat(p,n,m); gb.box(m,0.072,0.148,0.009,black);
     var back=p.clone().addScaledVector(n,-0.012), foot=new THREE.Vector3(p.x,(k.dash?k.dash[0]:p.y-0.09)+0.006,p.z+0.035);
     gb.tube(back,foot,0.008,0.009,8,grey); gb.ell(foot,_a1.set(0.026,0,0),_a2.set(0,0.008,0),_a3.set(0,0,0.026),10,4,grey);
@@ -19357,6 +19457,15 @@ function perfFree46(){ try{ if(inside==='46'||!SHELL46||!SHELL46.g)return; var G
 (function(){ var was=null; setInterval(function(){ try{ var now=inside; if(was==='46'&&now!=='46')setTimeout(perfFree46,2500); was=now; }catch(e){} },1000); })();
 /* entering 46: its non-colour maps are drawn down in one batch behind the door fade (instead of one by one on first sight) */
 function perfShrink46(){ try{ if(SHELL46&&SHELL46.g){ var n=perfShrinkScene(SHELL46.g); if(n)console.info('GTJ PERF: 46 interior - '+n+' normal/roughness/AO maps uploaded at '+PERF_T.texNC+' px'); } }catch(e){} }
+/* OWNER 12-13: Pause > Display > Full screen (PC + phones). iPhone Safari has no full-screen API for pages: show the Add to Home Screen tip instead. */
+(function(){ try{ var td=document.getElementById('tab-display'); if(!td||document.getElementById('fsRow'))return; var de=document.documentElement;
+  var can=!!(de.requestFullscreen||de.webkitRequestFullscreen); var isFs=function(){return !!(document.fullscreenElement||document.webkitFullscreenElement);};
+  var d=document.createElement('div'); d.id='fsRow'; d.innerHTML='<h4 style="margin:12px 0 4px">Full screen</h4><div class="chipRow"><button id="fsBtn"></button></div><p id="fsNote" style="color:#8a8a8a;font-size:11.5px;line-height:1.5;margin:6px 0 0"></p>'; td.insertBefore(d,td.firstChild);
+  var b=d.querySelector('#fsBtn'), note=d.querySelector('#fsNote');
+  function upd(){ if(!can){ b.textContent='How to play full screen'; note.textContent='On iPhone: tap the Share button, then Add to Home Screen, and open Grand Theft Jefe from your home screen. It plays full screen with no browser bars.'; return; } b.textContent=isFs()?'Full screen: ON':'Full screen: OFF'; b.classList.toggle('active',isFs()); note.textContent='Fills the whole screen with no browser bars. Press Esc (PC) or swipe (phone) to leave.'; }
+  b.onclick=function(){ if(!can){ note.style.color='#e8e8e8'; return; } try{ if(isFs()){ (document.exitFullscreen||document.webkitExitFullscreen).call(document); } else { var r=(de.requestFullscreen||de.webkitRequestFullscreen).call(de,{navigationUI:'hide'}); if(r&&r.then)r.then(function(){ try{ if(screen.orientation&&screen.orientation.lock&&/Mobi|Android/i.test(navigator.userAgent))screen.orientation.lock('landscape').catch(function(){}); }catch(e){} }).catch(function(){}); } }catch(e){} setTimeout(upd,300); };
+  document.addEventListener('fullscreenchange',upd); document.addEventListener('webkitfullscreenchange',upd); upd();
+}catch(e){ console.warn('fs row',e); } })();
 /* Pause > Display > Graphics quality (Auto / Low / Medium / High): stored in localStorage 'gtj-quality', applied on the next load */
 (function(){ try{ var td=document.getElementById('tab-display'); if(!td||document.getElementById('perfQRow'))return;
   var d=document.createElement('div'); d.id='perfQRow'; d.innerHTML='<h4 style="margin:12px 0 4px">Graphics quality</h4><div class="chipRow" id="perfQChips"></div><p id="perfQNote" style="color:#8a8a8a;font-size:11.5px;line-height:1.5;margin:6px 0 0"></p>'; td.appendChild(d);
@@ -19936,6 +20045,8 @@ body.tc-incar #tcFootBtns,body.tc-incar #tAct,body.tc-incar #tJump,body.tc-incar
 body.tc-live #touch{visibility:visible;}
 #tc2bar{position:fixed;top:calc(6px + env(safe-area-inset-top));right:10px;z-index:26;display:none;gap:8px;pointer-events:none;}
 body.tc-live #tc2bar{display:flex;}
+#tc2bar{right:auto!important;left:calc(10px + env(safe-area-inset-left))!important;} /* OWNER 12-13: buttons never overlap - was on top of the clock */
+@media (hover:hover) and (pointer:fine){ body.tc-live #tc2bar{display:none;} }
 #tc2bar button{pointer-events:auto;width:52px;height:40px;border-radius:10px;background:rgba(10,12,14,.72);border:1px solid rgba(255,255,255,.35);color:#fff;font:700 11px/1.1 system-ui,sans-serif;}
 #tc2hint{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:26;display:none;background:rgba(10,12,14,.8);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:10px;padding:8px 14px;font:600 12px system-ui,sans-serif;pointer-events:none;}
 @media(pointer:coarse) and (orientation:portrait){ body.tc-live #tc2hint{display:block;} }

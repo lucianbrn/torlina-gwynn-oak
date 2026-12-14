@@ -622,7 +622,7 @@ window.__INT46.buildLiving=function(ctx){
   place('q_Vase2',DT.x-0.55,0.754,DT.z-0.15,0,0.8,{mats:function(q){return MM.ceramic;}});
   pieces+=models;
   if(typeof window.__INT46.cat46==='function'){try{window.__INT46.cat46(ctx);}catch(e){console.error('TORLINA INT46: house cat failed',e);}} /* OWNER 12-09: Josiah's black cat roams 46 */
-  if(typeof window.__INT46.mom46==='function'){try{window.__INT46.mom46(ctx);}catch(e){console.error('TORLINA INT46: Mom failed',e);}} /* OWNER 12-09: Mom (Brandi) reading + smoking in her armchair */
+  if(false&&typeof window.__INT46.mom46==='function'){try{window.__INT46.mom46(ctx);}catch(e){console.error('TORLINA INT46: Mom failed',e);}} /* OWNER 12-09: Mom (Brandi) reading + smoking in her armchair */
   window.__INT46.rooms.living={built:true,pieces:pieces,statics:statics.length,models:models};
   console.log('TORLINA INT46: living room — '+pieces+' pieces ('+statics.length+' merged meshes, '+models+' model placements)');
 };
