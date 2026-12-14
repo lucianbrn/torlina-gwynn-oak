@@ -166,6 +166,12 @@
           "title": "Nwa Baby (Ashawo Remix)",
           "artist": "Flavour",
           "genre": "Afrobeats / Highlife"
+        },
+        {
+          "file": "../../radio/mixes/dub-oak-radio-on-u.mp3",
+          "title": "Radio On-U — Full Station Mix",
+          "artist": "On-U Sound",
+          "genre": "Dub / Reggae"
         }
       ],
       "defaultCars": [
@@ -185,7 +191,14 @@
       "host": "",
       "introLines": [],
       "dir": "tracks",
-      "tracks": [],
+      "tracks": [
+        {
+          "file": "../../radio/mixes/sazon-radio-la-ola.mp3",
+          "title": "Radio La Ola — Full Station",
+          "artist": "Bro Town",
+          "genre": "Latin"
+        }
+      ],
       "defaultCars": [
         "fleet-rideshare-sedan"
       ],
@@ -203,7 +216,14 @@
       "host": "",
       "introLines": [],
       "dir": "tracks",
-      "tracks": [],
+      "tracks": [
+        {
+          "file": "../../radio/mixes/paid-in-full-nino-mix.mp3",
+          "title": "Nino Paid Mix",
+          "artist": "Vari Brisk",
+          "genre": "Hip-Hop"
+        }
+      ],
       "defaultCars": [
         "camaro-2015"
       ],
@@ -239,7 +259,14 @@
       "host": "",
       "introLines": [],
       "dir": "tracks",
-      "tracks": [],
+      "tracks": [
+        {
+          "file": "../../radio/mixes/baba-booey-prank-calls.mp3",
+          "title": "Tradio Prank Calls Compilation",
+          "artist": "Howard Stern Show",
+          "genre": "Talk"
+        }
+      ],
       "defaultCars": [
         "lexus-nx"
       ],
@@ -289,12 +316,31 @@
       "tagline": "Broadcasting from down here.",
       "art": "assets/radio/logos/low-places-104.1.webp",
       "kind": "station",
-      "genre": "Alternative",
-      "sub": "Alternative",
+      "genre": "Country",
+      "sub": "Country",
       "host": "",
       "introLines": [],
       "dir": "tracks",
-      "tracks": [],
+      "tracks": [
+        {
+          "file": "the-night-the-lights-went-out-in-georgia.mp3",
+          "title": "The Night the Lights Went Out in Georgia",
+          "artist": "Reba McEntire",
+          "genre": "Country"
+        },
+        {
+          "file": "luckenbach-texas.mp3",
+          "title": "Luckenbach, Texas (Back to the Basics of Love)",
+          "artist": "Waylon Jennings",
+          "genre": "Country"
+        },
+        {
+          "file": "friends-in-low-places.mp3",
+          "title": "Friends in Low Places",
+          "artist": "Garth Brooks",
+          "genre": "Country"
+        }
+      ],
       "defaultCars": [],
       "cover": "assets/radio/logos/low-places-104.1.webp"
     },
