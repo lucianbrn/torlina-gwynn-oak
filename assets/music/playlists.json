@@ -1,218 +1,370 @@
 {
- "_readme": "Grand Theft Jefe music sources. Each playlist becomes a source in the shared music engine (phone + every car radio). All MP3s live in assets/music/tracks/. kind: 'playlist' (phone library) or 'station' (car radio station with host lines).",
- "base": "assets/music/",
- "playlists": [
-  {
-   "id": "liked-songs",
-   "name": "Liked Songs",
-   "sub": "Josiah · 15 songs",
-   "owner": "Josiah",
-   "kind": "playlist",
-   "dir": "tracks",
-   "cover": "assets/music/art/liked-songs.webp",
-   "tracks": [
+  "_readme": "Music sources. Radio stations are frequency ordered; phone playlists are separate. MP3s stay in tracks/. Station schema: id, name, freq, tagline, art, tracks, defaultCars.",
+  "base": "assets/music/",
+  "playlists": [
     {
-     "file": "national-treasures.mp3",
-     "title": "National Treasures (Instrumental)",
-     "artist": "Drake"
-    },
-    {
-     "file": "long-island.mp3",
-     "title": "Long Island",
-     "artist": "Drake"
-    },
-    {
-     "file": "shrek-2.mp3",
-     "title": "Shrek 2",
-     "artist": "Xasper"
-    },
-    {
-     "file": "4x4.mp3",
-     "title": "4x4",
-     "artist": "Playboi Carti"
-    },
-    {
-     "file": "nino-1.mp3",
-     "title": "Nino1 (Instrumental)",
-     "artist": ""
-    },
-    {
-     "file": "frontline-dub.mp3",
-     "title": "Frontline Dub",
-     "artist": "Creation Rebel"
-    },
-    {
-     "file": "ashawo-remix.mp3",
-     "title": "Ashawo (Remix)",
-     "artist": "Flavour"
-    },
-    {
-     "file": "every-girl.mp3",
-     "title": "Every Girl",
-     "artist": "Young Money"
-    },
-    {
-     "file": "bold-generation.mp3",
-     "title": "Bold Generation",
-     "artist": "Prince"
-    },
-    {
-     "file": "burn.mp3",
-     "title": "BURN",
-     "artist": "Kanye West & Ty Dolla $ign"
-    },
-    {
-     "file": "calling-for-you.mp3",
-     "title": "Calling For You (feat. 21 Savage)",
-     "artist": "Drake"
-    },
-    {
-     "file": "weeknd-unreleased.mp3",
-     "title": "Go To Waste",
-     "artist": "The Weeknd"
-    },
-    {
-     "file": "barbie-dolled-up.mp3",
-     "title": "Barbie Dolled Up",
-     "artist": "Drake"
-    },
-    {
-     "file": "beautiful-ones.mp3",
-     "title": "The Beautiful Ones",
-     "artist": "Prince"
-    },
-    {
-     "file": "overtime.mp3",
-     "title": "Overtime",
-     "artist": "Bryson Tiller"
-    }
-   ]
-  },
-  {
-   "id": "claw-fm",
-   "name": "Claw FM 106.9",
-   "sub": "Hip-Hop & Trap",
-   "kind": "station",
-   "freq": "106.9",
-   "genre": "Hip-Hop & Trap",
-   "tagline": "Hard rap with the shell still on.",
-   "host": "Mook the Mayor",
-   "introLines": [
-    "Claw FM, 106.9! Hard rap with the shell still on. Can't handle the pinch? Get out the pot.",
-    "Mook the Mayor, live from the back of the carry-out. Nobody voted. I won anyway.",
-    "December in the 410. Windows down anyway. Seat warmers are for quitters.",
-    "Eleven minutes, no ads, unless somebody pays me. Somebody please pay me.",
-    "If your speakers ain't rattling the rowhouse, call your landlord, not me. Claw FM."
-   ],
-   "cover": "assets/music/art/claw-fm.webp",
-   "dir": "tracks",
-   "tracks": [
-    {
-     "file": "national-treasures.mp3",
-     "title": "National Treasures (Instrumental)",
-     "artist": "Drake",
-     "genre": "Hip-Hop / Trap (Instrumental)"
-    },
-    {
-     "file": "shrek-2.mp3",
-     "title": "Shrek 2",
-     "artist": "Xasper",
-     "genre": "Rage Rap"
-    },
+      "id": "liked-songs",
+      "name": "Liked Songs",
+      "sub": "Josiah · 15 songs",
+      "owner": "Josiah",
+      "kind": "playlist",
+      "dir": "tracks",
+      "cover": "assets/music/art/liked-songs.webp",
+      "tracks": [
         {
-     "file": "4x4.mp3",
-     "title": "4x4",
-     "artist": "Playboi Carti",
-     "genre": "Rage / Trap"
-    },
-    {
-     "file": "nino-1.mp3",
-     "title": "Nino1 (Instrumental)",
-     "artist": "",
-     "genre": "Type Beat (Instrumental)"
-    },
-    {
-     "file": "barbie-dolled-up.mp3",
-     "title": "Barbie Dolled Up",
-     "artist": "Drake",
-     "genre": "Hip-Hop"
-    },
-    {
-     "file": "every-girl.mp3",
-     "title": "Every Girl",
-     "artist": "Young Money",
-     "genre": "Hip-Hop (2009 Throwback)"
-    },
-    {
-     "file": "calling-for-you.mp3",
-     "title": "Calling For You (feat. 21 Savage)",
-     "artist": "Drake",
-     "genre": "Hip-Hop / Jersey Club"
+          "file": "national-treasures.mp3",
+          "title": "National Treasures (Instrumental)",
+          "artist": "Drake"
+        },
+        {
+          "file": "long-island.mp3",
+          "title": "Long Island",
+          "artist": "Drake"
+        },
+        {
+          "file": "shrek-2.mp3",
+          "title": "Shrek 2",
+          "artist": "Xasper"
+        },
+        {
+          "file": "4x4.mp3",
+          "title": "4x4",
+          "artist": "Playboi Carti"
+        },
+        {
+          "file": "nino-1.mp3",
+          "title": "Nino1 (Instrumental)",
+          "artist": ""
+        },
+        {
+          "file": "frontline-dub.mp3",
+          "title": "Frontline Dub",
+          "artist": "Creation Rebel"
+        },
+        {
+          "file": "ashawo-remix.mp3",
+          "title": "Nwa Baby (Ashawo Remix)",
+          "artist": "Flavour"
+        },
+        {
+          "file": "every-girl.mp3",
+          "title": "Every Girl",
+          "artist": "Young Money"
+        },
+        {
+          "file": "bold-generation.mp3",
+          "title": "Bold Generation",
+          "artist": "Prince"
+        },
+        {
+          "file": "burn.mp3",
+          "title": "BURN",
+          "artist": "Kanye West & Ty Dolla $ign"
+        },
+        {
+          "file": "calling-for-you.mp3",
+          "title": "Calling For You (feat. 21 Savage)",
+          "artist": "Drake"
+        },
+        {
+          "file": "weeknd-unreleased.mp3",
+          "title": "Go To Waste",
+          "artist": "The Weeknd"
+        },
+        {
+          "file": "barbie-dolled-up.mp3",
+          "title": "Barbie Dolled Up",
+          "artist": "Drake"
+        },
+        {
+          "file": "beautiful-ones.mp3",
+          "title": "The Beautiful Ones",
+          "artist": "Prince"
+        },
+        {
+          "file": "overtime.mp3",
+          "title": "Overtime",
+          "artist": "Bryson Tiller"
+        }
+      ],
+      "art": "assets/music/art/liked-songs.webp",
+      "headphonesRequired": true
     }
-   ]
+  ],
+  "carDefaults": {
+    "starter-player": "trap-house-1069",
+    "camaro-2015": "paid-in-full-999",
+    "lexus-ls400": "mothership-1039",
+    "lexus-es": "aunties-house-917",
+    "lexus-nx": "baba-booey-1027",
+    "lexus-lbx": "trap-house-1069",
+    "civic": "no-hook-1015",
+    "ram-pickup": null,
+    "fleet-rideshare-sedan": "sazon-985",
+    "hooptie": "dub-oak-961",
+    "beater-class": null
   },
-  {
-   "id": "the-stoop",
-   "name": "The Stoop 91.7",
-   "sub": "Soul, R&B & Dub",
-   "kind": "station",
-   "freq": "91.7",
-   "genre": "Soul, R&B & Dub",
-   "tagline": "Grown-folks music from the front steps.",
-   "host": "Miss Bernie",
-   "introLines": [
-    "You're on the Stoop, 91.7. Pull up a chair. The steps are cold and I'm not getting up.",
-    "Miss Bernie here. Thirty years behind the wheel of a city bus, so hear me: use your blinker, baby.",
-    "Slow jams, old funk and a little something from overseas. Grown-folks music. Kids, don't turn it down. Turn it up. You might learn something.",
-    "If this next one don't make you call somebody you shouldn't, check your pulse.",
-    "The Stoop, 91.7. Smooth as a fresh-scrubbed step, cold as a December one."
-   ],
-   "cover": "assets/music/art/the-stoop.webp",
-   "dir": "tracks",
-   "tracks": [
+  "stations": [
     {
-     "file": "frontline-dub.mp3",
-     "title": "Frontline Dub",
-     "artist": "Creation Rebel",
-     "genre": "Dub / Reggae"
+      "id": "aunties-house-917",
+      "name": "AUNTIE'S HOUSE 91.7",
+      "freq": "91.7",
+      "tagline": "Grown-folks music from the front steps.",
+      "art": "assets/radio/logos/aunties-house-91.7.webp",
+      "kind": "station",
+      "genre": "Soul, R&B & Dub",
+      "sub": "Soul, R&B & Dub",
+      "host": "Miss Bernie",
+      "introLines": [
+        "You're on the Stoop, 91.7. Pull up a chair. The steps are cold and I'm not getting up.",
+        "Miss Bernie here. Thirty years behind the wheel of a city bus, so hear me: use your blinker, baby.",
+        "Slow jams, old funk and a little something from overseas. Grown-folks music. Kids, don't turn it down. Turn it up. You might learn something.",
+        "If this next one don't make you call somebody you shouldn't, check your pulse.",
+        "The Stoop, 91.7. Smooth as a fresh-scrubbed step, cold as a December one."
+      ],
+      "dir": "tracks",
+      "tracks": [
+        {
+          "file": "overtime.mp3",
+          "title": "Overtime",
+          "artist": "Bryson Tiller",
+          "genre": "Trap-Soul / R&B"
+        },
+        {
+          "file": "weeknd-unreleased.mp3",
+          "title": "Go To Waste",
+          "artist": "The Weeknd",
+          "genre": "R&B"
+        }
+      ],
+      "defaultCars": [
+        "lexus-es"
+      ],
+      "cover": "assets/radio/logos/aunties-house-91.7.webp"
     },
     {
-     "file": "ashawo-remix.mp3",
-     "title": "Ashawo (Remix)",
-     "artist": "Flavour",
-     "genre": "Afrobeats / Highlife"
+      "id": "dub-oak-961",
+      "name": "DUB OAK 96.1",
+      "freq": "96.1",
+      "tagline": "Dub from the oak shade.",
+      "art": "assets/radio/logos/dub-oak-96.1.webp",
+      "kind": "station",
+      "genre": "Dub / Reggae & Afrobeats",
+      "sub": "Dub / Reggae & Afrobeats",
+      "host": "",
+      "introLines": [],
+      "dir": "tracks",
+      "tracks": [
+        {
+          "file": "frontline-dub.mp3",
+          "title": "Frontline Dub",
+          "artist": "Creation Rebel",
+          "genre": "Dub / Reggae"
+        },
+        {
+          "file": "ashawo-remix.mp3",
+          "title": "Nwa Baby (Ashawo Remix)",
+          "artist": "Flavour",
+          "genre": "Afrobeats / Highlife"
+        }
+      ],
+      "defaultCars": [
+        "hooptie"
+      ],
+      "cover": "assets/radio/logos/dub-oak-96.1.webp"
     },
     {
-     "file": "bold-generation.mp3",
-     "title": "Bold Generation",
-     "artist": "Prince",
-     "genre": "Funk"
+      "id": "sazon-985",
+      "name": "SAZÓN 98.5",
+      "freq": "98.5",
+      "tagline": "The rhythm rides with you.",
+      "art": "assets/radio/logos/sazon-98.5.webp",
+      "kind": "station",
+      "genre": "Latin",
+      "sub": "Latin",
+      "host": "",
+      "introLines": [],
+      "dir": "tracks",
+      "tracks": [],
+      "defaultCars": [
+        "fleet-rideshare-sedan"
+      ],
+      "cover": "assets/radio/logos/sazon-98.5.webp"
     },
     {
-     "file": "burn.mp3",
-     "title": "BURN",
-     "artist": "Kanye West & Ty Dolla $ign",
-     "genre": "Soul Rap"
+      "id": "paid-in-full-999",
+      "name": "PAID IN FULL 99.9",
+      "freq": "99.9",
+      "tagline": "All the way up.",
+      "art": "assets/radio/logos/paid-in-full-99.9.webp",
+      "kind": "station",
+      "genre": "Hip-Hop",
+      "sub": "Hip-Hop",
+      "host": "",
+      "introLines": [],
+      "dir": "tracks",
+      "tracks": [],
+      "defaultCars": [
+        "camaro-2015"
+      ],
+      "cover": "assets/radio/logos/paid-in-full-99.9.webp"
     },
     {
-     "file": "weeknd-unreleased.mp3",
-     "title": "Go To Waste",
-     "artist": "The Weeknd",
-     "genre": "R&B"
+      "id": "no-hook-1015",
+      "name": "NO HOOK 101.5",
+      "freq": "101.5",
+      "tagline": "Straight through. No chorus.",
+      "art": "assets/radio/logos/no-hook-101.5.webp",
+      "kind": "station",
+      "genre": "Rap",
+      "sub": "Rap",
+      "host": "",
+      "introLines": [],
+      "dir": "tracks",
+      "tracks": [],
+      "defaultCars": [
+        "civic"
+      ],
+      "cover": "assets/radio/logos/no-hook-101.5.webp"
     },
     {
-     "file": "beautiful-ones.mp3",
-     "title": "The Beautiful Ones",
-     "artist": "Prince",
-     "genre": "Soul / R&B Ballad"
+      "id": "baba-booey-1027",
+      "name": "BABA BOOEY 102.7",
+      "freq": "102.7",
+      "tagline": "Big sound for big rides.",
+      "art": "assets/radio/logos/baba-booey-102.7.webp",
+      "kind": "station",
+      "genre": "Talk & Music",
+      "sub": "Talk & Music",
+      "host": "",
+      "introLines": [],
+      "dir": "tracks",
+      "tracks": [],
+      "defaultCars": [
+        "lexus-nx"
+      ],
+      "cover": "assets/radio/logos/baba-booey-102.7.webp"
     },
     {
-     "file": "overtime.mp3",
-     "title": "Overtime",
-     "artist": "Bryson Tiller",
-     "genre": "Trap-Soul / R&B"
+      "id": "mothership-1039",
+      "name": "THE MOTHERSHIP 103.9",
+      "freq": "103.9",
+      "tagline": "Funk for the ride home.",
+      "art": "assets/radio/logos/the-mothership-103.9.webp",
+      "kind": "station",
+      "genre": "Funk & Soul",
+      "sub": "Funk & Soul",
+      "host": "",
+      "introLines": [],
+      "dir": "tracks",
+      "tracks": [
+        {
+          "file": "bold-generation.mp3",
+          "title": "Bold Generation",
+          "artist": "Prince",
+          "genre": "Funk"
+        },
+        {
+          "file": "beautiful-ones.mp3",
+          "title": "The Beautiful Ones",
+          "artist": "Prince",
+          "genre": "Soul / R&B Ballad"
+        },
+        {
+          "file": "burn.mp3",
+          "title": "BURN",
+          "artist": "Kanye West & Ty Dolla $ign",
+          "genre": "Soul Rap"
+        }
+      ],
+      "defaultCars": [
+        "lexus-ls400"
+      ],
+      "cover": "assets/radio/logos/the-mothership-103.9.webp"
+    },
+    {
+      "id": "low-places-1041",
+      "name": "LOW PLACES 104.1",
+      "freq": "104.1",
+      "tagline": "Broadcasting from down here.",
+      "art": "assets/radio/logos/low-places-104.1.webp",
+      "kind": "station",
+      "genre": "Alternative",
+      "sub": "Alternative",
+      "host": "",
+      "introLines": [],
+      "dir": "tracks",
+      "tracks": [],
+      "defaultCars": [],
+      "cover": "assets/radio/logos/low-places-104.1.webp"
+    },
+    {
+      "id": "trap-house-1069",
+      "name": "THE TRAP HOUSE 106.9",
+      "freq": "106.9",
+      "tagline": "Hard rap with the shell still on.",
+      "art": "assets/radio/logos/trap-house-106.9.webp",
+      "kind": "station",
+      "genre": "Hip-Hop & Trap",
+      "sub": "Hip-Hop & Trap",
+      "host": "Mook the Mayor",
+      "introLines": [
+        "Claw FM, 106.9! Hard rap with the shell still on. Can't handle the pinch? Get out the pot.",
+        "Mook the Mayor, live from the back of the carry-out. Nobody voted. I won anyway.",
+        "December in the 410. Windows down anyway. Seat warmers are for quitters.",
+        "Eleven minutes, no ads, unless somebody pays me. Somebody please pay me.",
+        "If your speakers ain't rattling the rowhouse, call your landlord, not me. Claw FM."
+      ],
+      "dir": "tracks",
+      "tracks": [
+        {
+          "file": "national-treasures.mp3",
+          "title": "National Treasures (Instrumental)",
+          "artist": "Drake",
+          "genre": "Hip-Hop / Trap (Instrumental)"
+        },
+        {
+          "file": "shrek-2.mp3",
+          "title": "Shrek 2",
+          "artist": "Xasper",
+          "genre": "Rage Rap"
+        },
+        {
+          "file": "4x4.mp3",
+          "title": "4x4",
+          "artist": "Playboi Carti",
+          "genre": "Rage / Trap"
+        },
+        {
+          "file": "nino-1.mp3",
+          "title": "Nino1 (Instrumental)",
+          "artist": "",
+          "genre": "Type Beat (Instrumental)"
+        },
+        {
+          "file": "barbie-dolled-up.mp3",
+          "title": "Barbie Dolled Up",
+          "artist": "Drake",
+          "genre": "Hip-Hop"
+        },
+        {
+          "file": "every-girl.mp3",
+          "title": "Every Girl",
+          "artist": "Young Money",
+          "genre": "Hip-Hop (2009 Throwback)"
+        },
+        {
+          "file": "calling-for-you.mp3",
+          "title": "Calling For You (feat. 21 Savage)",
+          "artist": "Drake",
+          "genre": "Hip-Hop / Jersey Club"
+        }
+      ],
+      "defaultCars": [
+        "starter-player",
+        "lexus-lbx"
+      ],
+      "cover": "assets/radio/logos/trap-house-106.9.webp"
     }
-   ]
-  }
- ]
+  ]
 }
