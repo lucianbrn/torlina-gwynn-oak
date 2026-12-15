@@ -2257,6 +2257,104 @@ function addColliderR(x,z,hx,hz,rotY,floor){var cc=Math.cos(rotY),ss=Math.sin(ro
 function collide(px,pz,r){var floor=(P&&P.y>1.5)?1:0;for(var i=0;i<colliders.length;i++){var c=colliders[i];if(c.floor!==undefined&&c.floor!==floor)continue;if(px+r>c.x1&&px-r<c.x2&&pz+r>c.z1&&pz-r<c.z2){if(!c.rot)return c;var R=c.rot,dx=px-R.cx,dz=pz-R.cz;var ex=Math.max(Math.abs(dx*R.cos-dz*R.sin)-R.hx,0),ez=Math.max(Math.abs(dx*R.sin+dz*R.cos)-R.hz,0);if(ex*ex+ez*ez<r*r)return c;}}return null;}
 function resolve(px,pz,r){var c=collide(px,pz,r);if(!c)return{x:px,z:pz};if(c.rot){var R=c.rot,dx=px-R.cx,dz=pz-R.cz;var lx=dx*R.cos-dz*R.sin,lz=dx*R.sin+dz*R.cos;var ox=(R.hx+r)-Math.abs(lx),oz=(R.hz+r)-Math.abs(lz);if(ox<oz)lx=(lx<0?-1:1)*(R.hx+r);else lz=(lz<0?-1:1)*(R.hz+r);return{x:R.cx+lx*R.cos+lz*R.sin,z:R.cz-lx*R.sin+lz*R.cos};}var dx1=Math.abs(px-c.x1),dx2=Math.abs(px-c.x2),dz1=Math.abs(pz-c.z1),dz2=Math.abs(pz-c.z2);var m=Math.min(dx1,dx2,dz1,dz2);if(m===dx1)px=c.x1-r;else if(m===dx2)px=c.x2+r;else if(m===dz1)pz=c.z1-r;else pz=c.z2+r;return{x:px,z:pz};}
 
+/* ================= CARCOL — VP-056 / VP-098 (2026-12-15) =================
+   The driven car collides as an ORIENTED BOX (per-model dims — the same sources VEHCOL
+   uses for the walking player) instead of the old r=1.5 centre circle (up to +0.60 m of
+   phantom width per side, nose/tail under-covered by up to 1.46 m), and car-vs-car is
+   OBB-vs-OBB instead of the 3.4 m centre-distance rule (long cars interpenetrated ~2.4 m).
+   Ground-plane SAT throughout. An OBB is {x,z,ca,sa,hx,hz}: centre, cos/sin of heading,
+   half extents along the local axes — side S=(ca,-sa), forward F=(sa,ca) (local +z is the
+   nose, the same frame as collide()'s rot test and VEHCOL's pushBox). Broadphase is a
+   bounding-circle vs AABB reject per collider / centre cull per car — no O(n^2) sweeps. */
+var CARCOL=(function(){
+  var REAL={camaro:[4.78,1.90],civic:[4.18,1.695],explorer:[5.00,2.00],express:[5.69,2.01],ram:[5.92,2.235],nx:[4.66,1.865]}; /* VEHCOL's REAL table: real body L x W, no mirrors */
+  function dims(c){
+    var key=(c.glbVisual||null)+'|'+(c.__fleetSolid||'')+'|'+(c.__dims?(c.__dims.lx+','+c.__dims.rx+','+c.__dims.zr+','+c.__dims.zf):'')+'|'+(c.type||'');
+    if(c.__hbD&&c.__hbKey===key)return c.__hbD;
+    var D=null,d;
+    if(c.__vcD){ d=c.__vcD; D={hx:(d.x1-d.x0)/2, hz:(d.z1-d.z0)/2, ox:(d.x0+d.x1)/2, oz:(d.z0+d.z1)/2, src:'vehcol'}; }
+    else if(c.__dims){ d=c.__dims; D={hx:(d.rx-d.lx)/2, hz:(d.zf-d.zr)/2, ox:(d.lx+d.rx)/2, oz:(d.zr+d.zf)/2, src:'dims'}; }
+    else if(c.__fleetSolid&&REAL[c.__fleetSolid]){ var rl=REAL[c.__fleetSolid]; D={hx:rl[1]/2+0.03, hz:rl[0]/2+0.1, ox:0, oz:0, src:'real'}; }
+    else { var cf=c.cfg||CAR_DEFS[c.type]||CAR_DEFS.sedan; D={hx:cf.w/2+0.03, hz:cf.l/2+0.2, ox:0, oz:0, src:'cfg'}; } /* kit allowances match VEHCOL kitDims */
+    c.__hbD=D; c.__hbKey=key; return D;
+  }
+  function obbAt(c,x,z){
+    var D=dims(c), ca=Math.cos(c.ang), sa=Math.sin(c.ang), s=(c.g&&c.g.scale)?(c.g.scale.x||1):1;
+    return {x:x+D.ox*s*ca+D.oz*s*sa, z:z-D.ox*s*sa+D.oz*s*ca, ca:ca, sa:sa, hx:D.hx*s, hz:D.hz*s, r:Math.hypot(D.hx,D.hz)*s};
+  }
+  function obb(c){ return obbAt(c,c.x,c.z); }
+  function colObb(c){
+    if(c.rot){ var R=c.rot; return {x:R.cx, z:R.cz, ca:R.cos, sa:R.sin, hx:R.hx, hz:R.hz}; }
+    return {x:(c.x1+c.x2)/2, z:(c.z1+c.z2)/2, ca:1, sa:0, hx:(c.x2-c.x1)/2, hz:(c.z2-c.z1)/2};
+  }
+  /* SAT on the ground plane; returns {pen,nx,nz} with n pointing from B toward A, or null */
+  function sat(A,B){
+    var dx=A.x-B.x, dz=A.z-B.z, best=null;
+    var axes=[[A.ca,-A.sa],[A.sa,A.ca],[B.ca,-B.sa],[B.sa,B.ca]];
+    for(var i=0;i<4;i++){ var ux=axes[i][0], uz=axes[i][1];
+      var rA=A.hx*Math.abs(ux*A.ca-uz*A.sa)+A.hz*Math.abs(ux*A.sa+uz*A.ca);
+      var rB=B.hx*Math.abs(ux*B.ca-uz*B.sa)+B.hz*Math.abs(ux*B.sa+uz*B.ca);
+      var d=dx*ux+dz*uz, pen=rA+rB-Math.abs(d);
+      if(pen<0)return null;
+      if(!best||pen<best.pen)best={pen:pen, nx:d>=0?ux:-ux, nz:d>=0?uz:-uz};
+    }
+    return best;
+  }
+  /* deepest world contact for a car OBB, or null. Same floor filter as collide(). */
+  function hitWorld(b){
+    var floor=(typeof P!=='undefined'&&P&&P.y>1.5)?1:0, best=null;
+    for(var i=0;i<colliders.length;i++){ var c=colliders[i];
+      if(c.floor!==undefined&&c.floor!==floor)continue;
+      if(b.x+b.r<c.x1||b.x-b.r>c.x2||b.z+b.r<c.z1||b.z-b.r>c.z2)continue; /* broadphase reject */
+      var s=sat(b,colObb(c));
+      if(s&&(!best||s.pen>best.pen)){ s.c=c; best=s; }
+    }
+    return best;
+  }
+  /* Driven car vs every other car: OBB contact, positional separation shared by mass
+     (a parked car gives; an AI/rail car is a wall), simple impulse on velocities.
+     Damage/feedback thresholds mirror the old bump rule (closing > 5). */
+  function carCar(c,dt){
+    var A=obb(c), moveAng=c.ang-(c.slip||0);
+    var fwx=Math.sin(moveAng), fwz=Math.cos(moveAng), sdx=Math.cos(moveAng), sdz=-Math.sin(moveAng);
+    var v1x=fwx*c.speed, v1z=fwz*c.speed;
+    var mA=Math.max(1,(A.hx*2)*(A.hz*2));
+    var any=false;
+    for(var i=0;i<cars.length;i++){ var o=cars[i];
+      if(o===c||!o||!o.g||o.proxy)continue;
+      if(o.g.visible===false&&!o.__instanced&&!o.instanced)continue;
+      if(o.__L&&o.__L.state==='garage')continue;
+      var dx=o.x-A.x, dz=o.z-A.z, rr=A.r+3.4; /* 3.4 = largest other half-diagonal in the fleet (bus excluded; it is not a cars[] entry) */
+      if(dx>rr||dx<-rr||dz>rr||dz<-rr)continue;
+      var B=obb(o), s=sat(A,B); if(!s)continue;
+      any=true;
+      var movable=(!o.__L&&!o.__pool)||(o.__L&&o.__L.state==='parked'&&!o.__L.ai);
+      var mB=Math.max(1,(B.hx*2)*(B.hz*2));
+      var cShare=movable?(mB/(mA+mB)):1, oShare=movable?(mA/(mA+mB)):0;
+      c.x+=s.nx*s.pen*cShare; c.z+=s.nz*s.pen*cShare; A.x+=s.nx*s.pen*cShare; A.z+=s.nz*s.pen*cShare;
+      if(oShare>0){ o.x-=s.nx*s.pen*oShare; o.z-=s.nz*s.pen*oShare; o.__playerTouched=true; try{ seatCar(o); }catch(e){} }
+      /* the other car's velocity, from its own motion since last frame (VEHCOL's method) */
+      var v2x=0, v2z=0;
+      if(dt>0&&o.__hbPX!==undefined){ v2x=(o.x-o.__hbPX)/dt; v2z=(o.z-o.__hbPZ)/dt; var sp2=Math.hypot(v2x,v2z); if(sp2>40){ v2x*=40/sp2; v2z*=40/sp2; } }
+      o.__hbPX=o.x; o.__hbPZ=o.z;
+      var rvn=(v1x-v2x)*s.nx+(v1z-v2z)*s.nz;
+      if(rvn<0){
+        var closing=-rvn, e=0.1, j=-(1+e)*rvn/(1/mA+(movable?1/mB:0));
+        v1x+=s.nx*(j/mA); v1z+=s.nz*(j/mA);
+        if(closing>5){ damageCar(c,4); if(movable)damageCar(o,Math.min(10,closing*0.5)); shake=Math.max(shake||0,0.25); carCrunch(0.45); }
+      }
+    }
+    if(any){
+      var ns=v1x*fwx+v1z*fwz, lat=v1x*sdx+v1z*sdz, sp=Math.hypot(v1x,v1z);
+      c.speed=ns;
+      if(sp>1.5){ var nsl=c.ang-Math.atan2(v1x,v1z); while(nsl>Math.PI)nsl-=2*Math.PI; while(nsl<-Math.PI)nsl+=2*Math.PI; c.slip=Math.max(-0.7,Math.min(0.7,nsl)); }
+    }
+    return any;
+  }
+  return {dims:dims, obb:obb, obbAt:obbAt, sat:sat, hitWorld:hitWorld, carCar:carCar};
+})();
+/* ================= end CARCOL ================= */
+
 /* ============ WORLD: TORLINA CT ONLY ============ */
 var world=new THREE.Group(); scene.add(world);
 function box(w,h,d,mat,x,y,z,parent){var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;(parent||world).add(m);return m;}
@@ -4452,6 +4550,16 @@ var VEG_SPOTS_NEW=[[-8,34,'maple',11],[36,-47,'oak',13],[-30,-44,'pine',12],[44,
 (function(){
   var rnd=vegRng(9001);
   function hash(x,z){var h=Math.sin(x*12.9898+z*78.233)*43758.5453; return h-Math.floor(h);}
+  /* VP-057: the archetype's true trunk base radius, measured off its own geometry —
+     the widest vertex below 0.6 m (the trunk's base ring; branches start at the trunk
+     top). Cached per archetype; place() scales it by the tree's own placed scale.
+     Generalises the WIDEN trim (which hand-measured exactly one oak) to every tree. */
+  function trunkR(arch){
+    if(arch.__trunkR!==undefined)return arch.__trunkR;
+    var geo=arch.geo||arch.trunk, pos=geo&&geo.getAttribute?geo.getAttribute('position'):null, r=0.17;
+    if(pos){ r=0; for(var vi=0;vi<pos.count;vi++){ if(pos.getY(vi)<0.6){ var vx=pos.getX(vi), vz=pos.getZ(vi), dd=Math.sqrt(vx*vx+vz*vz); if(dd>r)r=dd; } } }
+    arch.__trunkR=r; return r;
+  }
   function place(x,z,kind,targetH){
     var g=new THREE.Group();
     g.position.set(x,surfY(x,z)-0.12,z); /* VEG FIX (VL-27/28): seat on the RENDERED facet, not the DEM */
@@ -4485,7 +4593,12 @@ var VEG_SPOTS_NEW=[[-8,34,'maple',11],[36,-47,'oak',13],[-30,-44,'pine',12],[44,
     g.add(branchMesh); if(folMesh){folMesh.castShadow=true; folMesh.userData.noStaticBatch=true; g.add(folMesh);}
     world.add(g);
     window.__KIT_CANOPY.push(branchMesh); if(folMesh)window.__KIT_CANOPY.push(folMesh); if(canMesh)window.__KIT_CANOPY.push(canMesh);
-    addCollider(x,z,kind==='orn'?0.7:1.1,kind==='orn'?0.7:1.1);
+    /* VP-057: the collider is the measured trunk at this tree's own scale — not the flat
+       1.1 / 0.7 box (up to +0.33 m of invisible standoff per side). Ornamentals grow as a
+       3-stem cluster, so their span is discounted toward the stems (clamped 0.15–0.28). */
+    var trR=trunkR(arch)*(g.scale.x+g.scale.z)*0.5;
+    if(kind==='orn')trR=Math.min(0.28,Math.max(0.15,trR*0.62));
+    addCollider(x,z,trR*2,trR*2);
     if(typeof tally==='function')tally('sat',1);
     VEG.trees++; VEG.spots.push([x,z,kind]);
   }
@@ -8714,15 +8827,29 @@ function frame(){
         var moveAng=c.ang-(c.slip||0);
         var nx=c.x+Math.sin(moveAng)*c.speed*dt, nz=c.z+Math.cos(moveAng)*c.speed*dt;
         nx=Math.max(-118,Math.min(118,nx)); nz=Math.max(-132,Math.min(122,nz));
-        var hit=collide(nx,nz,1.5);
+        /* CARCOL (VP-056): the car moves as its true oriented box, substepped so a fast car
+           stops AT the surface (nose/tail covered), and only the into-surface velocity dies
+           (28% restitution — the old bounce) while the tangential part survives as a scrape.
+           The old r=1.5 centre circle froze the whole move and reversed all speed. */
+        var sx0=c.x, sz0=c.z, stepLen=Math.hypot(nx-sx0,nz-sz0), nSub=Math.max(1,Math.min(3,Math.ceil(stepLen/0.6))), hit=null;
+        for(var sbi=0;sbi<nSub;sbi++){
+          var tx2=sx0+(nx-sx0)*(sbi+1)/nSub, tz2=sz0+(nz-sz0)*(sbi+1)/nSub;
+          var th=CARCOL.hitWorld(CARCOL.obbAt(c,tx2,tz2));
+          if(th){ hit=th; c.x=tx2+th.nx*th.pen; c.z=tz2+th.nz*th.pen; break; }
+          c.x=tx2; c.z=tz2;
+        }
         if(hit){ var impact=av;
           if(impact>3){shake=Math.min(0.65,0.12+impact*0.035); c.pitchVel=(c.pitchVel||0)+Math.min(3.2,impact*0.28)*Math.sign(c.speed||1); c.rollVel=(c.rollVel||0)+(wrnd()-0.5)*Math.min(2.4,impact*0.2); carCrunch(Math.min(1,impact/16));}
           if(impact>7)damageCar(c,impact*0.55);
           if(impact>13)c.ang+=(wrnd()-0.5)*0.3; // kerb/building hit at speed unsettles the car
-          c.speed*=-0.28; c.slip=0; }
-        else{c.x=nx;c.z=nz;}
-        // car-car bump
-        cars.forEach(function(o){if(o!==c&&Math.hypot(c.x-o.x,c.z-o.z)<3.4){if(Math.abs(c.speed)>5){damageCar(c,4);shake=0.25; carCrunch(0.45);} c.speed*=0.45; o.x+=(o.x-c.x)*0.12; o.z+=(o.z-c.z)*0.12; seatCar(o); /* VEHICLES FIX V27: bumped cars re-seat on the rendered surface with the 4-wheel fit (was demHeight: up to 0.47 m off the lot plane) */}});
+          var fvx=Math.sin(moveAng)*c.speed, fvz=Math.cos(moveAng)*c.speed, vn=fvx*hit.nx+fvz*hit.nz;
+          if(vn<0){ fvx-=hit.nx*vn*1.28; fvz-=hit.nz*vn*1.28;
+            c.speed=fvx*Math.sin(moveAng)+fvz*Math.cos(moveAng);
+            if(Math.hypot(fvx,fvz)>1.5){ var nsl2=c.ang-Math.atan2(fvx,fvz); while(nsl2>Math.PI)nsl2-=2*Math.PI; while(nsl2<-Math.PI)nsl2+=2*Math.PI; c.slip=Math.max(-0.7,Math.min(0.7,nsl2)); } else c.slip=0;
+          }
+        }
+        // car-car: OBB vs OBB (VP-098) — replaces the 3.4 m centre-distance bump rule
+        CARCOL.carCar(c,dt);
         // soft suspension: roll follows lateral load (7-9 deg at the grip limit), pitch follows throttle / brake — under-damped springs that settle visibly
         var rollTarget=-Math.sign(yawRate||c.steer||1)*Math.min(0.165,latAcc*0.0145)*(c.speed<0?-1:1);
         var pitchTarget=((c.engine&&throttle&&c.speed>=0)?-0.028*throttle*Math.max(0.35,1-av/topV):0)+((brake&&c.speed>0.6)?0.055*Math.min(1,av/6)*brake:0)+Math.sin(t*9)*0.003*Math.min(1,av/10);
