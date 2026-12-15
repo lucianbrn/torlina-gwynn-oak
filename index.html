@@ -5722,14 +5722,14 @@ var bootTimers=[];
 function bootLater(fn,ms){bootTimers.push(setTimeout(fn,ms));}
 function bootClearTimers(){bootTimers.forEach(clearTimeout); bootTimers=[];}
 function bootShow(id){document.querySelectorAll('.bootStage').forEach(function(s){s.classList.toggle('on',s.id===id);}); $('boot').style.display=id?'block':'none';}
-function resetSave(){SAVE.cash=247; SAVE.missionsDone=[]; SAVE.talks={}; SAVE.supplyUnlocked=false; SAVE.smokeSupply=2; SAVE.chainStep=0; SAVE.poolIdx=0; SAVE.larryDone=false; SAVE.larryMissions=0; SAVE.driveTime=0; SAVE.breakdownArmed=false; SAVE.uncMet=false; SAVE.found={}; SAVE.borrowedCar=null; SAVE.playSec=0; SAVE.pullupDone=false; SAVE.pullupStarted=false; SAVE.lineupDone=false; SAVE.carId=null; SAVE.npcMem={}; SAVE.typeHintSeen=false; health=100; armour=40; clockMin=395; dayIdx=2; timeIdx=0; wxIdx=1; if(window.__STASH_BEAM)window.__STASH_BEAM.visible=false; syncMoney(); refreshCloset();}
+function resetSave(){SAVE.cash=247; SAVE.missionsDone=[]; SAVE.talks={}; SAVE.supplyUnlocked=false; SAVE.smokeSupply=2; SAVE.chainStep=0; SAVE.poolIdx=0; SAVE.larryDone=false; SAVE.larryMissions=0; SAVE.driveTime=0; SAVE.breakdownArmed=false; SAVE.uncMet=false; SAVE.found={}; SAVE.borrowedCar=null; SAVE.playSec=0; SAVE.pullupDone=false; SAVE.pullupStarted=false; SAVE.lineupDone=false; SAVE.carId=null; SAVE.npcMem={}; SAVE.typeHintSeen=false; health=100; armour=40; clockMin=395; dayIdx=2; timeIdx=0; wxIdx=1; if(window.__STASH_BEAM)window.__STASH_BEAM.visible=false; syncMoney(); refreshCloset(); if(window.__fitReset)window.__fitReset();}
 /* ---------- persistence: game save (localStorage gwynn-oak-save-v1) ---------- */
 var SAVE_KEY='gwynn-oak-save-v1';
 function readStoredSave(){try{var s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null'); return (s&&s.save)?s:null;}catch(e){return null;}}
 function saveExists(){return !!readStoredSave();}
 function persistSave(reason){try{var snap={v:1,reason:reason||'manual',when:Date.now(),save:JSON.parse(JSON.stringify(SAVE)),clockMin:clockMin,dayIdx:dayIdx,health:health,px:P.x,pz:P.z,outfit:outfitIdx}; localStorage.setItem(SAVE_KEY,JSON.stringify(snap)); SAVE_SNAP=snap; if(reason==='auto')console.info('TORLINA AUTOSAVE — mission passed'); return true;}catch(e){return false;}}
 function clearStoredSave(){try{localStorage.removeItem(SAVE_KEY);}catch(e){} SAVE_SNAP=null;}
-function applySaveData(s){Object.keys(s.save).forEach(function(k){SAVE[k]=s.save[k];}); clockMin=s.clockMin; dayIdx=s.dayIdx; health=s.health; exitCar(true); P.x=s.px; P.z=s.pz; P.y=0; P.vx=0; P.vz=0; if(typeof s.outfit==='number')applyOutfit(s.outfit); camMode=0; syncMoney(); refreshCloset(); applyEnv();}
+function applySaveData(s){Object.keys(s.save).forEach(function(k){SAVE[k]=s.save[k];}); clockMin=s.clockMin; dayIdx=s.dayIdx; health=s.health; exitCar(true); P.x=s.px; P.z=s.pz; P.y=0; P.vx=0; P.vz=0; if(typeof s.outfit==='number')applyOutfit(s.outfit); if(s.save&&s.save.fit&&window.__applyFitSlots)window.__applyFitSlots(s.save.fit); camMode=0; syncMoney(); refreshCloset(); applyEnv();}
 var pendingCarRestore=false, restoringCar=false;
 function applySavedCarVisuals(){
   if(!SAVE.carId)return;
@@ -8784,6 +8784,7 @@ function frame(){
         if(Math.abs(joy.x)>0.15||Math.abs(joy.y)>0.15){var jf=-joy.y, jr=joy.x; mx=jf*-sin+jr*cos; mz=jf*-cos+jr*-sin;} /* OWNER 12-10: touch stick was mirrored left/right on foot; now same mapping as W/A/S/D and the gamepad stick */
         if(PAD.active&&PAD.mag>0.05){var pf=-PAD.moveY, pr2=PAD.moveX; mx=pf*-sin+pr2*cos; mz=pf*-cos+pr2*-sin;} // gamepad stick, camera-relative
         if(RAG.on){mx=0;mz=0;} /* RAGDOLL: no input while he's down — the slide below is the only motion */
+        if(window.__WARD&&__WARD.active){mx=0;mz=0;} /* WARDROBE (Job 05): he stands and models the fit — no walking away mid-change */
         var ml=Math.hypot(mx,mz); var moving=ml>0.1;
         /* MOVEMENT VI PASS: MOVE.step integrates velocity (accel / momentum turn / caps / sprint
            ramp) — the old exponential blend toward a directly-set target speed is gone. Pad pace
@@ -8873,7 +8874,10 @@ function frame(){
         else if(Math.hypot(P.x-homePos.x,P.z-homePos.z)<3.4){pr.style.display='block';pr.innerHTML='★ <b>46 Torlina Ct — Home</b> &nbsp; <b>E</b> Enter · his room &amp; dresser are upstairs';}
         else pr.style.display='none';
         promptOverride(pr);
-        if(camMode===3){ /* FIRST PERSON ON FOOT — eye height, head hidden, arms/body stay visible looking down,
+        if(window.__WARD&&__WARD.active){ /* WARDROBE (Job 05): SA-style dresser framing — fixed front camera, he models the fit live */
+          headG.visible=true; var wy=__WARD.yaw; player.rotation.y=wy; P.angle=wy; camYaw=wy-Math.PI;
+          camera.position.set(P.x+Math.sin(wy)*2.35,P.y+1.34,P.z+Math.cos(wy)*2.35); camera.lookAt(P.x,P.y+1.05,P.z);
+        } else if(camMode===3){ /* FIRST PERSON ON FOOT — eye height, head hidden, arms/body stay visible looking down,
                             gait head-bob + blackboard sway (drunk heavy, high gentle), lean shows in turns */
           headG.visible=false;
           var mpF=P.mp||MOTION_TYPES.normal;
@@ -10252,7 +10256,7 @@ function interactKey(){
     var d0=DOORS.find(function(x){return x.id===inside;});
     if(d0&&pd(d0.inn[0],d0.inn[1])<2.4){exitInterior(); return;}
     if(inside==='46'){for(var li2=0;li2<LOCKED_DOORS.length;li2++){var ld=LOCKED_DOORS[li2]; if(Math.abs(P.y-ld.y)<1.2&&pd(ld.x,ld.z)<1.7){if(!(window.AudioDept&&AudioDept.event('error'))){beep(210,0.07,'square',0.07); setTimeout(function(){beep(170,0.09,'square',0.07);},95);} toast(ld.label+' — locked. Handle jiggles, nothing gives.'); return;}}}
-    if(inside==='46'&&P.y>2&&pd(WIC_POS.x,WIC_POS.z)<2.2){openPanel('wardrobePanel'); renderOutfits(); return;}
+    if(inside==='46'&&P.y>2&&pd(WIC_POS.x,WIC_POS.z)<2.2){if(window.wardEnter)wardEnter(); return;}
     if(inside==='46'&&P.y>2&&pd(BED_POS.x,BED_POS.z)<2.3){sleepSave(); return;}
     if(inside==='46'&&P.y<1.2&&window.__INT46&&window.__INT46.momTalk&&window.__INT46.momTalk())return; /* MOM 12-10: talk to Mom in her armchair (int46.js mom46) */
     for(var pi=0;pi<PICKUPS.length;pi++){var pk=PICKUPS[pi]; if(pk.inside===inside&&!SAVE.found[pk.id]&&pd(pk.x,pk.z)<2){SAVE.found[pk.id]=true; pk.mesh.visible=false; refreshCloset(); if(!(window.AudioDept&&AudioDept.event('pickup'))){beep(880,0.1,'sine',0.09); setTimeout(function(){beep(1174,0.14,'sine',0.08);},100);} toast('Picked up: '+pk.name+' — it\'s in the dresser in Josiah\'s room at 46 now. Upstairs, down the hall, to wear it.'); return;}}
@@ -14503,6 +14507,294 @@ console.log('TORLINA WORLD DETAIL: '+JSON.stringify({materials:WD.materials,deca
   }
   var _applyOutfit=applyOutfit; applyOutfit=function(i){ _applyOutfit.apply(this,arguments); try{heroRetint();}catch(e){console.warn('TORLINA CHARACTER: retint failed',e);} };
 
+  /* ================= WARDROBE PHASE B (Job 05, owner order 2026-12-15) =================
+     The mix body finally dresses: tops/bottoms/shoes are PAINTED onto josiah.glb's own two
+     diffuse sheets through UV masks re-derived from the model's OWN skin weights (see
+     wardrobe-gate/GATE-RESULT.md — gate PASSED, front+back renders viewed). Per the owner's
+     item rule (2026-12-15 ~00:55 ET) the catalog is COLORWAY/BRAND variants of the pieces
+     already on the model — same hoodie / pants / sneakers, different colours, logos and
+     brand treatment painted in. Hats/accessories stay bone-attached geometry. */
+  /*FITPAINTER-BEGIN*/
+  function fitCss(h){return '#'+('000000'+(((h==null?0xffffff:h)>>>0)&0xffffff).toString(16)).slice(-6);}
+  var FIT_ISL={FT:[12,4,306,372],BT:[303,6,579,382],TF1:[10,935,315,1019],TF2:[84,464,233,504],
+    SHL:[132,507,336,939],SHR:[7,502,196,935],SHC:[690,8,889,445],SHD:[576,4,765,436],
+    FU1:[340,218,586,514],FU2:[600,313,846,609]}; /* UV islands (px @1024) from the rig's own island analysis */
+  function fitSwoosh(g,cx,cy,w,col){ g.save(); g.strokeStyle=col; g.lineWidth=Math.max(3,w*0.15); g.lineCap='round';
+    g.beginPath(); g.moveTo(cx-w*0.52,cy+w*0.02); g.quadraticCurveTo(cx-w*0.02,cy+w*0.36,cx+w*0.58,cy-w*0.30); g.stroke(); g.restore(); }
+  /* Motif placement — FINAL CALL (measured, then parked): this atlas reuses UV space
+     across body parts (chest and shin demonstrably sample shared texels), so drawn
+     text/logos GHOST onto other body parts no matter the placement method (island
+     bboxes and bind-space affine zone fits both tried in the rig, 2026-12-15). Text
+     motifs are therefore OUT. Brand treatment is done with placement-free, mask-true
+     effects instead: colourway + contrast sleeves + contrast hem (the white undershirt
+     hem is the brightest torso texels in the base sheet — a luminance gate inside the
+     torso mask always lands on the hem) + two-tone legs. Shoe motifs survive: the two
+     shoe-upper UV patches are clean, and their bands/checks rendered on the shoes in
+     every rig test. */
+  function fitBrandShoes(g,sho){
+    var brand=sho.brand, accent=fitCss(sho.accent==null?0xf2f2f2:sho.accent);
+    g.save();
+    [FIT_ISL.FU1,FIT_ISL.FU2].forEach(function(b){ var w=b[2]-b[0],h=b[3]-b[1],cx=b[0]+w/2,cy=b[1]+h/2;
+      if(brand==='swoosh')fitSwoosh(g,cx,cy,w*0.30,accent);
+      else if(brand==='stripe'||brand==='unc'){ g.fillStyle=accent; g.fillRect(b[0],b[1]+h*0.52,w,h*0.13); }
+      else if(brand==='jersey'){ g.fillStyle=accent; g.fillRect(b[0],b[1]+h*0.52,w,h*0.13); g.font='900 24px Arial,sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('46',cx,b[1]+h*0.36); }
+      else if(brand==='boot'){ g.fillStyle='rgba(0,0,0,0.5)'; g.fillRect(b[0],b[1]+h*0.60,w,h*0.40); }
+      else if(brand==='deluxe'){ g.fillStyle=accent; g.fillRect(b[0],b[1]+h*0.46,w,h*0.07); }
+    });
+    g.restore();
+  }
+  function fitMotifSheet(g,S,which,top,bot,sho){
+    if(which==='s2'){ g.save(); g.scale(S/1024,S/1024); fitBrandShoes(g,sho); g.restore(); }
+  }
+  /* shading-preserving region tint (same math as paintOutfit) + mask-clipped motif composite.
+     alphaMap: {region:Uint8Array alpha}, hexMap: {region:hex}. Returns a canvas. */
+  function fitPaintSheet(baseImg,alphaMap,hexMap,motifFn,hemHex){
+    var W=baseImg.width||1024, H=baseImg.height||1024, n=W*H;
+    var c=document.createElement('canvas'); c.width=W; c.height=H; var ctx=c.getContext('2d'); ctx.drawImage(baseImg,0,0,W,H);
+    var img=ctx.getImageData(0,0,W,H), o=img.data, lum=new Float32Array(n), i, j;
+    for(i=0;i<n;i++){ j=i*4; lum[i]=(o[j]*0.299+o[j+1]*0.587+o[j+2]*0.114)/255; }
+    /* ONE shared reference luminance for the whole sheet's garment area (65th percentile):
+       per-region means made the same garment render different shades per region (the black
+       base hoodie has a near-black cloth mean, so light targets died to grey on the torso
+       while surviving on the sleeves). A shared percentile ref keeps torso/sleeves and
+       thigh/shin the SAME colour while the base folds still shade it. */
+    var samp=[], regsAll=Object.keys(hexMap);
+    for(i=0;i<n;i+=3){ var anyA=false; for(j=0;j<regsAll.length;j++){ var aa0=alphaMap[regsAll[j]]; if(aa0&&aa0[i]>40){ anyA=true; break; } } if(anyA)samp.push(lum[i]); }
+    samp.sort(function(a,b){return a-b;});
+    var ref=samp.length?samp[Math.floor(samp.length*0.65)]:0.5; if(!(ref>0.03))ref=0.03;
+    Object.keys(hexMap).forEach(function(nm){ var a=alphaMap[nm]; if(!a)return; var hex=hexMap[nm];
+      var tr=(hex>>16)&255,tg=(hex>>8)&255,tb=hex&255,q,av;
+      for(q=0;q<n;q++){ av=a[q]; if(!av)continue; var sh=Math.pow(lum[q]/ref,0.85); if(sh>1.8)sh=1.8; if(sh<0.04)sh=0.04; var k=av/255, jj=q*4;
+        o[jj]+=(Math.min(255,tr*sh)-o[jj])*k; o[jj+1]+=(Math.min(255,tg*sh)-o[jj+1])*k; o[jj+2]+=(Math.min(255,tb*sh)-o[jj+2])*k; }
+    });
+    /* contrast hem: the white undershirt hem is the brightest cloth in the torso mask
+       (base lum > 0.55); painting just those texels in the accent colour gives every
+       top a signature hem band with zero UV placement risk. */
+    if(hemHex!=null&&alphaMap.torso){ var ta=alphaMap.torso, hr=(hemHex>>16)&255, hg=(hemHex>>8)&255, hb=hemHex&255;
+      for(var q2=0;q2<n;q2++){ var av2=ta[q2]; if(!av2||lum[q2]<0.55)continue; var sh2=Math.pow(lum[q2]/ref,0.85); if(sh2>1.8)sh2=1.8; var k2=(av2/255)*0.95, jj3=q2*4;
+        o[jj3]+=(Math.min(255,hr*sh2)-o[jj3])*k2; o[jj3+1]+=(Math.min(255,hg*sh2)-o[jj3+1])*k2; o[jj3+2]+=(Math.min(255,hb*sh2)-o[jj3+2])*k2; } }
+    ctx.putImageData(img,0,0);
+    if(motifFn){ var mc=document.createElement('canvas'); mc.width=W; mc.height=H; var mg=mc.getContext('2d'); motifFn(mg,W);
+      var md=mg.getImageData(0,0,W,H).data, out=ctx.getImageData(0,0,W,H), od=out.data, regs=Object.keys(hexMap);
+      for(i=0;i<n;i++){ var ma=md[i*4+3]; if(!ma)continue; var ga=0;
+        for(j=0;j<regs.length;j++){ var aa=alphaMap[regs[j]]; if(aa&&aa[i]>ga)ga=aa[i]; }
+        if(ga<110)continue; var kk=Math.min(1,ma/255)*(ga/255), jj2=i*4;
+        od[jj2]+=(md[jj2]-od[jj2])*kk; od[jj2+1]+=(md[jj2+1]-od[jj2+1])*kk; od[jj2+2]+=(md[jj2+2]-od[jj2+2])*kk; }
+      ctx.putImageData(out,0,0);
+    }
+    return c;
+  }
+  function fitShade(hex,f){ var r=Math.round(((hex>>16)&255)*f), g=Math.round(((hex>>8)&255)*f), b=Math.round((hex&255)*f);
+    return ((Math.min(255,r)<<16)|(Math.min(255,g)<<8)|Math.min(255,b))>>>0; }
+  /* per-item paint specs for both sheets: colourway + sleeve treatment + hem + leg shade */
+  function fitSheetSpecs(top,bot,sho){
+    var sleeveHex=top.sleeves==='accent'?(top.accent==null?0xf2f2f2:top.accent):top.sleeves==='dark'?fitShade(top.hex,0.55):top.hex;
+    var shinHex=fitShade(bot.hex,bot.legShade||1);
+    return { s1:{ hex:{torso:top.hex,uparm:sleeveHex,forearm:sleeveHex,thigh:bot.hex,shin:shinHex}, hemHex:top.hem?(top.accent==null?0xf2f2f2:top.accent):null },
+             s2:{ hex:{shin:shinHex,foot:sho.hex} } };
+  }
+  /*FITPAINTER-END*/
+
+  /* ----- the catalog: colorway/brand variants of the pieces already on the model ----- */
+  var TOPS=[
+    {name:'Black Hoodie — Swoosh',hex:0x141414,brand:'swoosh',accent:0xf2f2f2,use:'smoke',sleeves:'match',hem:true},
+    {name:'Navy Hoodie — Polo',hex:0x1d2a52,brand:'polo',accent:0xd8b25a,use:'drink',sleeves:'match',hem:false},
+    {name:'Navy Track Hoodie',hex:0x1d3557,brand:'track',accent:0xf2f2f2,use:'smoke',sleeves:'match',hem:true},
+    {name:'Smoke Cartel Hoodie',hex:0x141414,brand:'cartel',accent:0xf2ead8,use:'smoke',sleeves:'match',hem:true},
+    {name:'Red Jersey Hoodie — 46',hex:0xb01e24,brand:'jersey',accent:0xf2f2f2,use:'drink',sleeves:'accent',hem:true},
+    {name:'Cream Hoodie — Deluxe Trim',hex:0xe6dcc3,brand:'deluxe',accent:0x8a6d2f,use:'drink',sleeves:'match',hem:true},
+    {name:'Studio Cut Hoodie',hex:0x181818,brand:'studio',accent:0xf2ead8,use:'smoke',find:'studio',sleeves:'dark',hem:true},
+    {name:"Larry's Work Hoodie",hex:0x4a3b28,brand:'larry',accent:0xd8cfb8,use:'drink',find:'larry',sleeves:'dark',hem:false},
+    {name:'Teal Knit Hoodie — Deluxe',hex:0x2e5e6e,brand:'deluxe',accent:0xf2f2f2,use:'smoke',find:'deluxe',sleeves:'match',hem:true},
+    {name:"Unc's Burgundy Velour Hoodie",hex:0x5e1e2e,brand:'unc',accent:0xd8d2c2,use:'smoke',find:'unc',sleeves:'accent',hem:true}];
+  var BOTTOMS=[
+    {name:'Black Joggers',hex:0x141414,brand:'swoosh',accent:0xf2f2f2},
+    {name:'Khaki Chinos',hex:0xc9b18a,brand:'crease',accent:0x8a7a5a},
+    {name:'Navy Track Pants',hex:0x1d3557,brand:'track',accent:0xf2f2f2,legShade:0.8},
+    {name:'Olive Cargo Pants',hex:0x3a3f2f,brand:'cargo',accent:0x24261e,legShade:0.85},
+    {name:'Black Pants',hex:0x181818,brand:'plain'},
+    {name:'Navy Trousers',hex:0x1e2a44,brand:'crease',accent:0x0f1626},
+    {name:'Slate Work Pants',hex:0x2e3138,brand:'larry',accent:0x1c1e22,legShade:0.85},
+    {name:'Clean White Pants',hex:0xe8e6df,brand:'deluxe',accent:0x8a6d2f},
+    {name:'Charcoal Pants — Unc',hex:0x1c1c22,brand:'unc',accent:0xd8d2c2,legShade:0.8},
+    {name:'Charcoal Joggers — Studio',hex:0x22242a,brand:'studio',accent:0xf2ead8}];
+  var SHOES=[
+    {name:'Black Sneakers — Swoosh',hex:0x111111,brand:'swoosh',accent:0xf2f2f2},
+    {name:'Brown Work Sneakers',hex:0x2a1f14,brand:'boot',accent:0x171008},
+    {name:'White Runners',hex:0xf2f2f2,brand:'stripe',accent:0x1d3557},
+    {name:'White High-Tops — 46',hex:0xf2f2f2,brand:'jersey',accent:0xb01e24},
+    {name:'Brown Dress Sneakers',hex:0x4a2c14,brand:'deluxe',accent:0xd8b25a},
+    {name:'Cream Sneakers — Unc',hex:0xd8d2c2,brand:'unc',accent:0x5e1e2e}];
+  var HATS=[
+    {name:'His Fitted (already on him)',hex:null,style:null},
+    {name:'Black Beanie',hex:0x101013,style:'beanie'},
+    {name:'Burgundy Beanie',hex:0x5e1e2e,style:'beanie'},
+    {name:'Navy Snapback',hex:0x1d3557,style:'cap'},
+    {name:'Black Snapback',hex:0x141414,style:'cap'}];
+  var ACCS=[
+    {name:'Nothing extra'},
+    {name:'Shades'},
+    {name:'Gold Watch'},
+    {name:'Gold Chain'},
+    {name:'Shades + Gold Watch'},
+    {name:'Full Kit — Shades, Watch, Chain'}];
+  var FIT_CATS=[['top','TOPS',TOPS],['bottom','BOTTOMS',BOTTOMS],['shoes','SHOES',SHOES],['hat','HATS',HATS],['acc','ACCESSORIES',ACCS]];
+  /* the 10 legacy presets expressed as slot combos (same colours as OUTFITS) */
+  var PRESET_FIT=[{top:0,bottom:0,shoes:0,hat:0,acc:4},{top:1,bottom:1,shoes:1,hat:0,acc:2},
+    {top:2,bottom:2,shoes:2,hat:3,acc:0},{top:3,bottom:3,shoes:1,hat:4,acc:0},
+    {top:4,bottom:4,shoes:3,hat:0,acc:0},{top:5,bottom:5,shoes:4,hat:0,acc:0},
+    {top:6,bottom:9,shoes:1,hat:4,acc:0},{top:7,bottom:6,shoes:1,hat:0,acc:0},
+    {top:8,bottom:7,shoes:2,hat:0,acc:0},{top:9,bottom:8,shoes:5,hat:0,acc:0}];
+  var FIT={top:0,bottom:0,shoes:0,hat:0,acc:4}; /* = preset 0, today's visible state (shades + watch on) */
+  window.__FIT=FIT;
+  if(OUTFITS.length===10)OUTFITS.push({name:'Custom Mix',desc:'',use:null,top:0x141414,pants:0x141414,shoes:0x111111,hat:null,skin:0x8a5a3b});
+  function fitItemUnlocked(it){ return !it.find||!!(typeof SAVE!=='undefined'&&SAVE.found&&SAVE.found[it.find]); }
+
+  /* ----- mix masks: josiah_mix_mask1 (sheet 1001: R torso / G uparm / B forearm),
+         josiah_mix_mask1b (sheet 1001: R thigh / G shin), josiah_mix_mask2 (sheet 1002: R shin / G foot) ----- */
+  var MIXM={img:{},alpha:null,mats:null,pending:false,didInit:false};
+  function mixLoadMask(key,url){ var im=new Image(); im.onload=function(){ MIXM.img[key]=im; if(MIXM.pending)paintMix(); }; im.onerror=function(){ console.warn('WARDROBE: mix mask failed '+url); }; im.src=url; }
+  mixLoadMask('a','assets/character/josiah_mix_mask1.png'); mixLoadMask('b','assets/character/josiah_mix_mask1b.png'); mixLoadMask('c','assets/character/josiah_mix_mask2.png');
+  function mixAlpha(){ if(MIXM.alpha||!MIXM.img.a||!MIXM.img.b||!MIXM.img.c)return MIXM.alpha;
+    function chan(im,ch){ var W=im.width,H=im.height,c=document.createElement('canvas'); c.width=W; c.height=H; var x=c.getContext('2d'); x.drawImage(im,0,0); var d=x.getImageData(0,0,W,H).data, n=W*H, a=new Uint8Array(n); for(var i=0;i<n;i++)a[i]=d[i*4+ch]; return a; }
+    MIXM.alpha={ s1:{torso:chan(MIXM.img.a,0),uparm:chan(MIXM.img.a,1),forearm:chan(MIXM.img.a,2),thigh:chan(MIXM.img.b,0),shin:chan(MIXM.img.b,1)},
+                 s2:{shin:chan(MIXM.img.c,0),foot:chan(MIXM.img.c,1)} };
+    return MIXM.alpha; }
+  function mixMats(){ if(MIXM.mats||!HERO.root)return MIXM.mats;
+    var byName={}, list=[];
+    HERO.root.traverse(function(o){ if(!o.isMesh||!o.material)return; (Array.isArray(o.material)?o.material:[o.material]).forEach(function(m){
+      if(!m||!m.map||!m.map.image)return; if(m.name==='Ch06_body')byName.s1=m; else if(m.name==='Ch06_body1')byName.s2=m;
+      list.push({m:m,verts:o.geometry&&o.geometry.attributes&&o.geometry.attributes.position?o.geometry.attributes.position.count:0}); }); });
+    var s1=byName.s1, s2=byName.s2;
+    if(!s1&&list.length){ list.sort(function(a,b){return b.verts-a.verts;}); s1=list[0].m; if(!s2&&list.length>1)s2=list[1].m; }
+    if(!s1)return null;
+    [s1,s2].forEach(function(m){ if(m&&!m.userData.__baseImg)m.userData.__baseImg=m.map.image; });
+    MIXM.mats={s1:s1,s2:s2}; return MIXM.mats; }
+  function mixSetTex(mat,canvas){ if(!mat.userData.__fitTex){ mat.userData.__fitTex=makeTex(canvas,mat.map); mat.map=mat.userData.__fitTex; mat.needsUpdate=true; } else mat.userData.__fitTex.needsUpdate=true; }
+  function paintMix(){ var mats=mixMats(), al=mixAlpha(); if(!mats||!al){ MIXM.pending=true; return false; }
+    var t=TOPS[FIT.top], b=BOTTOMS[FIT.bottom], s=SHOES[FIT.shoes], spec=fitSheetSpecs(t,b,s);
+    try{
+      var c1=fitPaintSheet(mats.s1.userData.__baseImg, al.s1, spec.s1.hex, null, spec.s1.hemHex);
+      mixSetTex(mats.s1,c1);
+      if(mats.s2){ var c2=fitPaintSheet(mats.s2.userData.__baseImg, al.s2, spec.s2.hex,
+        function(g,S){ fitMotifSheet(g,S,'s2',t,b,s); });
+        mixSetTex(mats.s2,c2); }
+    }catch(e){ console.warn('WARDROBE: mix paint failed',e); return false; }
+    MIXM.pending=false; return true; }
+  /* ----- props: hat (existing heroHat geometry, restyled), shades, watch, chain ----- */
+  function ensureChain(){ if(HERO.chainG!==undefined)return HERO.chainG; HERO.chainG=null;
+    var b=HERO.bones&&HERO.bones['DEF-spine.003']; if(!b||!HERO.measured)return null;
+    try{ player.updateWorldMatrix(true,true); var k=1/Math.max(1e-6,b.getWorldScale(new THREE.Vector3()).x);
+      var g=new THREE.Group(); g.name='heroChain';
+      var tor=new THREE.Mesh(new THREE.TorusGeometry(0.088,0.0075,8,28),mats.gold); tor.rotation.x=1.15; tor.castShadow=true; g.add(tor);
+      var pen=new THREE.Mesh(new THREE.BoxGeometry(0.02,0.03,0.006),mats.gold); pen.position.set(0,-0.088,0.028); g.add(pen);
+      g.scale.setScalar(k); g.visible=false; keepTree(g); b.add(g); HERO.chainG=g;
+    }catch(e){ HERO.chainG=null; }
+    return HERO.chainG; }
+  function applyFitProps(){ if(!HERO.ready)return;
+    var hat=HATS[FIT.hat], acc=FIT.acc;
+    if(HERO.hatG){ HERO.hatG.visible=!!hat.style;
+      if(hat.style){ try{ mats.hat.color.setHex(hat.hex); }catch(e){}
+        if(typeof hatMesh!=='undefined'&&hatMesh){ if(hat.style==='beanie'){ hatMesh.scale.set(1.12,0.52,1.18); if(typeof brimMesh!=='undefined'&&brimMesh)brimMesh.visible=false; }
+          else { hatMesh.scale.set(1,0.74,1.1); if(typeof brimMesh!=='undefined'&&brimMesh)brimMesh.visible=true; } } } }
+    if(typeof shades!=='undefined'&&shades)shades.visible=(acc===1||acc===4||acc===5);
+    if(HERO.watchG)HERO.watchG.visible=(acc===2||acc===4||acc===5);
+    var ch=ensureChain(); if(ch)ch.visible=(acc===3||acc===5); }
+  /* ----- apply the whole slot state: paint + props + legacy coherence + save ----- */
+  function applyFit(){
+    var match=-1, i, pf;
+    for(i=0;i<10;i++){ pf=PRESET_FIT[i]; if(pf.top===FIT.top&&pf.bottom===FIT.bottom&&pf.shoes===FIT.shoes&&pf.hat===FIT.hat&&pf.acc===FIT.acc){ match=i; break; } }
+    if(match>=0){ outfitIdx=match; }
+    else { outfitIdx=10; var ce=OUTFITS[10], t=TOPS[FIT.top], b=BOTTOMS[FIT.bottom], s=SHOES[FIT.shoes];
+      ce.name='Custom Mix'; ce.desc=t.name+' · '+b.name+' · '+s.name; ce.top=t.hex; ce.pants=b.hex; ce.shoes=s.hex;
+      ce.hat=HATS[FIT.hat].hex; ce.use=t.use||null; ce.find=t.find||null; }
+    if(typeof BLACKBOARD!=='undefined'&&BLACKBOARD)BLACKBOARD.outfit=OUTFITS[outfitIdx].name;
+    if(typeof SAVE!=='undefined'&&SAVE)SAVE.fit={top:FIT.top,bottom:FIT.bottom,shoes:FIT.shoes,hat:FIT.hat,acc:FIT.acc};
+    paintMix(); applyFitProps();
+  }
+  /* any legacy applyOutfit(i) (save load, closet, story) now also drives the slot state */
+  var _applyOutfit2=applyOutfit; applyOutfit=function(i){ _applyOutfit2.apply(this,arguments);
+    if(typeof i==='number'&&PRESET_FIT[i]){ var pf=PRESET_FIT[i]; FIT.top=pf.top; FIT.bottom=pf.bottom; FIT.shoes=pf.shoes; FIT.hat=pf.hat; FIT.acc=pf.acc; try{applyFit();}catch(e){console.warn('WARDROBE: preset fit sync failed',e);} } };
+  window.__applyFitSlots=function(f){ if(!f)return;
+    function cl(v,arr){ v=+v||0; return Math.max(0,Math.min(arr.length-1,v)); }
+    FIT.top=cl(f.top,TOPS); FIT.bottom=cl(f.bottom,BOTTOMS); FIT.shoes=cl(f.shoes,SHOES); FIT.hat=cl(f.hat,HATS); FIT.acc=cl(f.acc,ACCS);
+    try{applyFit();}catch(e){console.warn('WARDROBE: saved fit restore failed',e);} };
+  window.__fitReset=function(){ FIT.top=0; FIT.bottom=0; FIT.shoes=0; FIT.hat=0; FIT.acc=4; outfitIdx=0; try{applyFit();}catch(e){} };
+  setInterval(function(){ if(MIXM.pending)paintMix();
+    if(!MIXM.didInit&&typeof HERO!=='undefined'&&HERO.ready){ MIXM.didInit=true; try{applyFit();}catch(e){} } },700);
+
+  /* ================= THE DRESSER SEQUENCE (mirrors GTA San Andreas' wardrobe) =================
+     SA beats: walk to the wardrobe marker -> fade -> he stands in the closet on a fixed
+     front camera -> category menu -> highlight a piece and he MODELS it live -> confirm
+     wears it -> exit fades back and hands control over. Here: E at the dresser in 46
+     upstairs -> fade -> he steps in front of the dresser, camera fixed front-on ->
+     TOPS/BOTTOMS/SHOES/HATS/ACCESSORIES/OUTFITS -> click = live preview on the model ->
+     CONFIRM keeps (SA's buy/wear) / EXIT reverts to the fit he walked in with (SA's leave). */
+  var WARD={active:false,cat:'top',entry:null,yaw:0,savedCamMode:null};
+  window.__WARD=WARD;
+  function wardEnter(){ if(WARD.active)return;
+    WARD.entry={top:FIT.top,bottom:FIT.bottom,shoes:FIT.shoes,hat:FIT.hat,acc:FIT.acc};
+    WARD.active=true; WARD.cat='top'; WARD.yaw=0;
+    var f=$('fadeBlack'); if(f)f.style.opacity=1;
+    setTimeout(function(){ P.x=WIC_POS.x; P.z=WIC_POS.z+1.35; P.vx=0; P.vz=0;
+      try{ player.position.set(P.x,P.y,P.z); }catch(e){}
+      WARD.savedCamMode=camMode; camMode=0;
+      openPanel('wardrobePanel'); wardRender();
+      if(f)setTimeout(function(){ f.style.opacity=0; },60);
+    },380); }
+  function wardExit(keep){ if(!WARD.active)return;
+    var f=$('fadeBlack'); if(f)f.style.opacity=1;
+    setTimeout(function(){
+      if(!keep&&WARD.entry){ FIT.top=WARD.entry.top; FIT.bottom=WARD.entry.bottom; FIT.shoes=WARD.entry.shoes; FIT.hat=WARD.entry.hat; FIT.acc=WARD.entry.acc; applyFit(); }
+      else { try{ persistSave('wardrobe'); }catch(e){} }
+      WARD.active=false; WARD.entry=null;
+      camMode=(WARD.savedCamMode!=null?WARD.savedCamMode:3); WARD.savedCamMode=null;
+      openPanel(null);
+      if(f)setTimeout(function(){ f.style.opacity=0; },60);
+    },380); }
+  window.wardEnter=wardEnter; window.wardExit=wardExit;
+  function wardNowText(){ var t=TOPS[FIT.top],b=BOTTOMS[FIT.bottom],s=SHOES[FIT.shoes];
+    return 'Now wearing: <b>'+OUTFITS[outfitIdx].name+'</b> — '+t.name+' · '+b.name+' · '+s.name+' · '+HATS[FIT.hat].name+' · '+ACCS[FIT.acc].name; }
+  function wardRender(){ var p=$('wardrobePanel'); if(!p)return;
+    var html='<h3>Wardrobe — the dresser at 46</h3>'+
+      '<p style="margin:4px 0 10px">Pick a category, tap a piece — he models it live, right here in front of the dresser. <b>CONFIRM</b> keeps the fit; <b>EXIT</b> puts back what he walked in with. <kbd>Q</kbd> / <kbd>E</kbd> turn him around. What he wears decides what <kbd>X</kbd> does: smoke fits light up, drink fits pour.</p>'+
+      '<div style="display:flex;gap:14px;align-items:flex-start"><div style="display:flex;flex-direction:column;gap:6px;min-width:132px">';
+    FIT_CATS.forEach(function(c){ html+='<button class="wardCat" data-cat="'+c[0]+'" style="text-align:left;padding:8px 10px;border-radius:8px;border:1px solid '+(WARD.cat===c[0]?'#f0c850':'#3a3f4a')+';background:'+(WARD.cat===c[0]?'#2c2f38':'#1d1f26')+';color:#eee;cursor:pointer">'+c[1]+'</button>'; });
+    html+='<button class="wardCat" data-cat="outfits" style="text-align:left;padding:8px 10px;border-radius:8px;border:1px solid '+(WARD.cat==='outfits'?'#f0c850':'#3a3f4a')+';background:'+(WARD.cat==='outfits'?'#2c2f38':'#1d1f26')+';color:#eee;cursor:pointer">OUTFITS</button></div>';
+    html+='<div style="flex:1;display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow:auto;padding-right:2px">';
+    if(WARD.cat==='outfits'){
+      OUTFITS.forEach(function(o,i){ if(i>=10)return; var un=outfitUnlocked(i);
+        html+='<button class="wardItem" data-preset="'+i+'" '+(un?'':'disabled')+' style="text-align:left;padding:8px 10px;border-radius:8px;border:1px solid '+(outfitIdx===i?'#f0c850':'#3a3f4a')+';background:#1d1f26;color:'+(un?'#eee':'#777')+';cursor:'+(un?'pointer':'not-allowed')+'"><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:'+hex6(o.top)+';margin-right:8px;vertical-align:-1px"></span><b>'+o.name+'</b>'+(un?'':' — 🔒 not found yet')+'<br><span style="opacity:.75;font-size:12px">'+o.desc+'</span></button>'; });
+    } else {
+      var catDef=null; FIT_CATS.forEach(function(c){ if(c[0]===WARD.cat)catDef=c; });
+      var items=catDef[2];
+      items.forEach(function(it,i){ var un=fitItemUnlocked(it), sel=FIT[WARD.cat]===i;
+        var sw=(WARD.cat==='hat'&&!it.hex)?'#888':(it.hex!=null?hex6(it.hex):'#888');
+        html+='<button class="wardItem" data-slot="'+WARD.cat+'" data-idx="'+i+'" '+(un?'':'disabled')+' style="text-align:left;padding:8px 10px;border-radius:8px;border:1px solid '+(sel?'#f0c850':'#3a3f4a')+';background:#1d1f26;color:'+(un?'#eee':'#777')+';cursor:'+(un?'pointer':'not-allowed')+'"><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:'+sw+';margin-right:8px;vertical-align:-1px"></span><b>'+it.name+'</b>'+(sel?' — on him now':'')+(un?'':' — 🔒 find it in the world first')+'</button>'; });
+    }
+    html+='</div></div>'+
+      '<div style="display:flex;gap:8px;margin-top:12px"><button id="wardConfirm" style="flex:1;padding:10px;border-radius:8px;border:1px solid #f0c850;background:#3a3520;color:#fff;cursor:pointer;font-weight:700">CONFIRM — keep this fit</button>'+
+      '<button id="wardExitBtn" style="flex:1;padding:10px;border-radius:8px;border:1px solid #3a3f4a;background:#1d1f26;color:#eee;cursor:pointer">EXIT — back to what he had</button></div>'+
+      '<p style="margin:10px 0 0;opacity:.85;font-size:13px">'+wardNowText()+'</p>';
+    p.innerHTML=html;
+    p.querySelectorAll('.wardCat').forEach(function(b){ b.onclick=function(){ WARD.cat=b.getAttribute('data-cat'); wardRender(); }; });
+    p.querySelectorAll('.wardItem').forEach(function(b){ b.onclick=function(){
+      if(b.hasAttribute('disabled'))return;
+      var pr=b.getAttribute('data-preset');
+      if(pr!=null){ applyOutfit(+pr); }
+      else { FIT[b.getAttribute('data-slot')]=+b.getAttribute('data-idx'); applyFit(); }
+      wardRender(); }; });
+    var cf=$('wardConfirm'); if(cf)cf.onclick=function(){ wardExit(true); };
+    var ex=$('wardExitBtn'); if(ex)ex.onclick=function(){ wardExit(false); };
+  }
+  window.addEventListener('keydown',function(e){ if(!WARD.active)return;
+    var ae=document.activeElement; if(ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'))return;
+    if(e.code==='KeyQ'){ WARD.yaw+=Math.PI/8; e.preventDefault(); e.stopPropagation(); }
+    else if(e.code==='KeyE'){ WARD.yaw-=Math.PI/8; e.preventDefault(); e.stopPropagation(); }
+    else if(e.code==='Escape'){ wardExit(false); e.preventDefault(); e.stopPropagation(); }
+    else if(e.code==='Enter'||e.code==='NumpadEnter'){ wardExit(true); e.preventDefault(); e.stopPropagation(); }
+  },true);
+
   /* ---------- props onto bones, placed from the bind pose (finger bones, eye mesh, wrist) ---------- */
   function keepTree(o){o.traverse(function(x){x.userData.keep=true;});}
   function W(bone){return bone.getWorldPosition(new THREE.Vector3());}
@@ -18033,7 +18325,7 @@ function mirrorAllowed(){
 
 /* ---------- 10) the first-person camera rig + the living cabin, run from the frame loop's camMode 3 branch (after physics) ---------- */
 var _cq=new THREE.Quaternion(),_cq2=new THREE.Quaternion(),_tq=new THREE.Quaternion(),_ce=new THREE.Euler(0,0,0,'YXZ'),_eyeW=new THREE.Vector3(),_carM=new THREE.Matrix4(),_zAx=new THREE.Vector3(0,0,1),_sunD=new THREE.Vector3();
-function lookOf(){ var key=(typeof outfitIdx!=='undefined'?outfitIdx:0)+'|'+(smoking?1:0)+(drinking?1:0); if(S.look&&S.lookKey===key)return S.look; S.lookKey=key; S.look=outfitLook(); return S.look; }
+function lookOf(){ var key=(typeof outfitIdx!=='undefined'?outfitIdx:0)+'|'+(smoking?1:0)+(drinking?1:0)+'|'+(window.__FIT?__FIT.top+'-'+__FIT.bottom+'-'+__FIT.shoes+'-'+__FIT.hat+'-'+__FIT.acc:''); if(S.look&&S.lookKey===key)return S.look; S.lookKey=key; S.look=outfitLook(); return S.look; }
 function applyCamera(c,dt,t){
   try{
     if(!c||S.broken)return false;
