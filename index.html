@@ -5169,6 +5169,84 @@ var MOTION_TYPES={
  seated:{spd:1.0,stride:0.0,swayAmp:0.0,swayFreq:1.0,leanK:1.0,noise:0.0,correct:0.0,lift:0.0}};
 P.mp={spd:1,stride:1,swayAmp:0.012,swayFreq:1.8,leanK:1,noise:0,correct:0,lift:1};
 P.leanVel=0; P.pitchVel=0; P.pitch=0; P.prevSpd=0; P.gaitBlend=0; P.runBlend=0; P.gaitState='idle'; P.leanTarget=0;
+P.sprintT=0; P.faceDa=0; P.slopePitch=0; P.landImpact=0;
+/* ================= MOVEMENT VI PASS (owner 12-15: "make his movement way more physics and
+   natural — do a GTA 6 pass for movement") =================
+   Josiah (canon: 6'0", 180 lb, cornrows) is INTEGRATED, never placed: input asks for a desired
+   velocity and the body answers with real acceleration (m/s^2, not an exponential blend), a
+   speed-scaled turn-rate limit on the velocity direction (momentum: tight arcs at a walk, wide
+   arcs at a sprint), facing-relative strafe/backpedal caps, and a staged sprint ramp. Top speeds
+   are UNCHANGED from the old direct-set model (walk 3.4 / run 6.4 / pad sprint 7.6, x MOTION_TYPES
+   spd) — this pass is feel, not a speed buff. MOVE.step / MOVE.face are pure (state in/out on the
+   passed object; P carries the state: vx, vz, angle, sprintT) so the model can be simulated
+   headlessly. Keyboard, gamepad and touch all feed this one model. */
+/* MOVE-MODEL-BEGIN */
+var MOVE={
+  walkAccel:14,     /* m/s^2 toward the desired velocity at a walk */
+  sprintAccel:11,   /* m/s^2 while the sprint ramp is engaged */
+  decel:18,         /* m/s^2 ground friction with no input (shaped: full bite at speed, soft tail) */
+  airK:0.35,        /* airborne authority: ~35% of ground accel, almost no air friction */
+  turnRef:3.4,      /* speed (m/s) at which turnRate is quoted */
+  turnRate:7.0,     /* rad/s the velocity direction may rotate at turnRef; scales ~1/speed above it */
+  turnMin:2.6,      /* rad/s floor at top speed — a full sprint still arcs, never pivots */
+  strafeCap:0.78,   /* lateral desired-speed cap, relative to facing */
+  backCap:0.55,     /* backpedal desired-speed cap, relative to facing */
+  sprintRamp:0.8,   /* seconds of held sprint for the run target to stage fully in */
+  step:function(st,inp){
+    var dt=inp.dt; if(!(dt>0))return st;
+    /* sprint staging: the run TARGET ramps in over ~0.8 s of held sprint (smoothstep) */
+    if(inp.run&&inp.mag>0.05&&inp.onGround)st.sprintT=Math.min(1,(st.sprintT||0)+dt/MOVE.sprintRamp);
+    else st.sprintT=Math.max(0,(st.sprintT||0)-dt/0.35);
+    var se=st.sprintT*st.sprintT*(3-2*st.sprintT);
+    var top=inp.walkTop+(inp.runTop-inp.walkTop)*se;
+    /* desired velocity, decomposed against facing: backpedal and strafe are capped, so a
+       reversal bleeds speed while he comes around instead of snapping 180 degrees */
+    var dx=0,dz=0;
+    if(inp.mag>0.05){
+      var fx=Math.sin(st.angle),fz=Math.cos(st.angle),rx=fz,rz=-fx;
+      var f=inp.dx*fx+inp.dz*fz, s=inp.dx*rx+inp.dz*rz;
+      var capS=1-(1-MOVE.strafeCap)*inp.capScale, capB=1-(1-MOVE.backCap)*inp.capScale;
+      if(f<0)f*=capB; s*=capS;
+      var dl=Math.hypot(f,s); if(dl>1){f/=dl;s/=dl;}
+      var want=top*Math.min(1,inp.mag);
+      dx=(fx*f+rx*s)*want; dz=(fz*f+rz*s)*want;
+    }
+    var vx=st.vx, vz=st.vz, spd=Math.hypot(vx,vz);
+    /* momentum: rotate the velocity direction toward the desired direction, rate-limited by
+       speed (indoors capScale=0: free direction, the accel budget alone shapes the move) */
+    if(inp.onGround&&inp.capScale>0&&spd>0.4&&inp.mag>0.05){
+      var om=MOVE.turnRate*(MOVE.turnRef/Math.max(spd,MOVE.turnRef)); if(om<MOVE.turnMin)om=MOVE.turnMin;
+      var va=Math.atan2(vx,vz), da=Math.atan2(dx,dz)-va;
+      while(da>Math.PI)da-=Math.PI*2; while(da<-Math.PI)da+=Math.PI*2;
+      var mxR=om*dt; if(da>mxR)da=mxR; else if(da<-mxR)da=-mxR;
+      if(da){ var na=va+da; vx=Math.sin(na)*spd; vz=Math.cos(na)*spd; }
+    }
+    /* accelerate / decelerate toward desired under one fixed m/s^2 budget */
+    var A;
+    if(!inp.onGround)A=(inp.mag>0.05?MOVE.walkAccel*MOVE.airK:0.6);
+    else if(inp.mag>0.05)A=MOVE.walkAccel+(MOVE.sprintAccel-MOVE.walkAccel)*se;
+    else A=MOVE.decel*(0.35+0.65*Math.min(1,spd/6.4)); /* shaped stop: full ~18 only at sprint speed, easing off as he slows — weighty settle, no ice-skate glide (stop from a sprint sims at ~1.5 m) */
+    if(inp.onGround&&inp.mag>0.05&&(vx*dx+vz*dz)<0)A*=0.62; /* reversal: when the ask opposes the momentum, the turn-rate limit does the talking — speed bleeds while he comes around */
+    var ddx=dx-vx, ddz=dz-vz, dl2=Math.hypot(ddx,ddz), mxD=A*dt;
+    if(dl2>mxD){ ddx*=mxD/dl2; ddz*=mxD/dl2; }
+    st.vx=vx+ddx; st.vz=vz+ddz;
+    return st;
+  },
+  /* facing chases the velocity direction (or the input direction from a standstill) with a
+     speed-aware rate; the residual turn error is kept on st.faceDa for the lean spring */
+  face:function(st,inp,dt){
+    if(!(dt>0))return;
+    var spd=Math.hypot(st.vx,st.vz), ta=null;
+    if(spd>0.4)ta=Math.atan2(st.vx,st.vz);
+    else if(inp&&inp.mag>0.05)ta=Math.atan2(inp.dx,inp.dz);
+    if(ta===null){st.faceDa=0;return;}
+    var da=ta-st.angle; while(da>Math.PI)da-=Math.PI*2; while(da<-Math.PI)da+=Math.PI*2;
+    st.faceDa=da;
+    var k=spd<0.3?10:Math.max(4.5,Math.min(9,9-spd*0.55));
+    st.angle+=da*Math.min(1,dt*k);
+  }
+};
+/* MOVE-MODEL-END */
 function groundH(x,z){var pl=padLift(x,z); return pl>0?demHeight(x,z)+pl:surfY(x,z);} window.groundH=groundH; /* PLACEMENT P30 / D018: feet follow the RENDERED facet mesh (surfY) on banks, not the analytic DEM — walkers used to float/sink up to 0.5 m */
 /* 46 Torlina interior levels (local frame: shell origin x=400,z=0). Layout per Lucian's
    hand-drawn Level 1 + Level 2 sketches (Dec 2026): stairs on the east side of Level 1
@@ -8693,8 +8771,8 @@ function frame(){
         /* --- WALK --- */
         ragStep(dt); /* RAGDOLL 12-14: advances the knockdown (slide decay, tumble pose, get-up) while RAG.on */
         var run=keys['ShiftLeft']||keys['ShiftRight'];
-        var spd=(run?6.4:3.4)*(P.mp?P.mp.spd:1); // Motion Type scales gait speed (blackboard-selected)
-        if(PAD.active&&PAD.mag>0.05){run=PAD.run; spd=(PAD.run?(PAD.sprint?7.6:6.4):3.4*Math.max(0.3,PAD.mag))*(P.mp?P.mp.spd:1);} // gamepad: stick magnitude = pace; GTA VI L3 tap = run, tap again = sprint
+        var mvWalkTop=3.4*(P.mp?P.mp.spd:1), mvRunTop=6.4*(P.mp?P.mp.spd:1); // Motion Type scales gait speed (blackboard-selected) — MOVEMENT VI PASS: tops feed MOVE.step, velocity is integrated
+        if(PAD.active&&PAD.mag>0.05){run=PAD.run; mvWalkTop=3.4*Math.max(0.3,PAD.mag)*(P.mp?P.mp.spd:1); mvRunTop=(PAD.sprint?7.6:6.4)*(P.mp?P.mp.spd:1);} // gamepad: stick magnitude = pace; GTA VI L3 tap = run, tap again = sprint
         if(fallT>0){fallT-=dt; P.vx*=0.75; P.vz*=0.75;}
         else if(!RAG.on&&drinkMeter>85&&wrnd()<dt*0.22){fallT=1.25; toast('You stumbled — too much.'); padRumble(0.45,0.3,260);}
         var mx=0,mz=0;
@@ -8707,13 +8785,19 @@ function frame(){
         if(PAD.active&&PAD.mag>0.05){var pf=-PAD.moveY, pr2=PAD.moveX; mx=pf*-sin+pr2*cos; mz=pf*-cos+pr2*-sin;} // gamepad stick, camera-relative
         if(RAG.on){mx=0;mz=0;} /* RAGDOLL: no input while he's down — the slide below is the only motion */
         var ml=Math.hypot(mx,mz); var moving=ml>0.1;
-        // GTA IV inertia: velocity builds and bleeds — several steps to stop from a sprint
-        var accel=moving?(run?10.5:14):(P.onGround?5.5:2); // MOVEMENT PASS: weightier IV-style ramp (was run 14 / walk 20 / decel 7)
-        P.vx+= ((moving?mx/Math.max(ml,0.001)*spd:0)-P.vx)*Math.min(1,dt*accel*0.42);
-        P.vz+= ((moving?mz/Math.max(ml,0.001)*spd:0)-P.vz)*Math.min(1,dt*accel*0.42);
-        if(RAG.on){P.vx=RAG.vx; P.vz=RAG.vz;} /* RAGDOLL: the impact slide overrides the inertia blend */
+        /* MOVEMENT VI PASS: MOVE.step integrates velocity (accel / momentum turn / caps / sprint
+           ramp) — the old exponential blend toward a directly-set target speed is gone. Pad pace
+           stays in the tops (as before); keyboard/touch magnitude is analog. Indoors the facing
+           caps and turn limit are off (capScale 0) so first-person interior feel is unchanged.
+           Ragdoll and the drunk fall keep sole ownership of the body while they run. */
+        if(RAG.on){P.vx=RAG.vx; P.vz=RAG.vz;} /* RAGDOLL: the impact slide overrides the movement model */
+        else if(fallT<=0){
+          var mDir=Math.max(ml,0.001), mMag=moving?((PAD.active&&PAD.mag>0.05)?1:Math.min(1,ml)):0;
+          var mInp={dx:mx/mDir,dz:mz/mDir,mag:mMag,run:!!run,walkTop:mvWalkTop,runTop:mvRunTop,onGround:!!P.onGround,capScale:inside?0:1,dt:dt};
+          MOVE.step(P,mInp); MOVE.face(P,mInp,dt);
+        }
         var spdNow=Math.hypot(P.vx,P.vz); moving=spdNow>0.35;
-        if(spdNow>0.05){var targetA=Math.atan2(P.vx,P.vz); var da=targetA-P.angle; while(da>Math.PI)da-=Math.PI*2; while(da<-Math.PI)da+=Math.PI*2; P.angle+=da*Math.min(1,dt*7); P.leanTarget=THREE.MathUtils.clamp(-da*0.12,-0.05,0.05)*Math.min(1,spdNow/4)*(P.mp?P.mp.leanK:1); /* OWNER FIX 12-09: was clamp(-da*1.7,+-0.38): a 22-degree whole-body tilt on every left/right turn looked like a racing motorcycle; now a barely-visible <=3 degree lean that only shows at running speed */
+        if(spdNow>0.05){P.leanTarget=THREE.MathUtils.clamp(-(P.faceDa||0)*0.12,-0.05,0.05)*Math.min(1,spdNow/4)*(P.mp?P.mp.leanK:1); /* OWNER FIX 12-09: barely-visible <=3 degree lean that only shows at running speed (da is now MOVE.face's residual turn error) */
           var nx2=P.x+P.vx*dt, nz2=P.z+P.vz*dt; if(inside){nx2=Math.max(380,Math.min(600,nx2)); nz2=Math.max(-30,Math.min(30,nz2));} else {nx2=Math.max(-118,Math.min(118,nx2)); nz2=Math.max(-132,Math.min(122,nz2));}
           var rr=resolve(nx2,nz2,0.45); if(Math.abs(rr.x-nx2)>0.01||Math.abs(rr.z-nz2)>0.01){if(P.stagger<=0&&spdNow>4)padRumble(0.22,0.35,110); /* GTA VI PAD: running into a wall */ P.stagger=0.45; P.vx*=0.3; P.vz*=0.3;} if(typeof VEHCOL!=='undefined'&&VEHCOL)VEHCOL.walk(P.x,P.z,rr,dt); /* VEHCOL: cars + people are solid (swept) */ P.x=rr.x;P.z=rr.z; P.walkPhase+=dt*(4+spdNow*1.6)*(0.92+(P.runBlend||0)*0.25);
         } else {P.walkPhase*=0.85; P.leanTarget=0;}
@@ -8722,15 +8806,25 @@ function frame(){
         /* ground level: 0 everywhere except inside 46, where the STAIRS and the upstairs
            floor (Josiah's room level) carry him — the full walk up is real geometry */
         var gy=(inside==='46')?floor46(P.x,P.z):groundH(P.x,P.z);
+        var wasGround=P.onGround;
         P.vy-=22*dt; P.y+=P.vy*dt;
-        if(P.y<=gy){P.y=gy;P.vy=0;P.onGround=true;}
-        else if(P.y-gy<0.34&&P.vy<=0){P.y=gy;P.vy=0;P.onGround=true;}
+        if(P.y<=gy){
+          if(!wasGround&&P.vy<-3.5){P.landImpact=Math.min(9,-P.vy); P.y=gy; P.vy=0; P.onGround=true;} /* MOVEMENT VI PASS: a real landing snaps and reports its impact for the hero crouch */
+          else { P.y+=(gy-P.y)*Math.min(1,dt*18); if(gy-P.y<0.004)P.y=gy; P.vy=0; P.onGround=true; } /* grounded: ride curbs/small steps smoothly instead of popping (foot IK plants on groundH, so feet stay down while the body eases) */
+        }
+        else if(wasGround&&P.y-gy<0.34&&P.vy<=0){P.y+=(gy-P.y)*Math.min(1,dt*18); if(P.y-gy<0.004)P.y=gy; P.vy=0; P.onGround=true;} /* step-down ease, same 0.34 m window as before */
         else P.onGround=false;
+        /* MOVEMENT VI PASS: slope alignment — ease a body pitch toward the terrain grade along
+           his facing (outdoors only; interiors keep the old flat read) */
+        if(P.onGround&&!inside){ var sfA=Math.sin(P.angle), cfA=Math.cos(P.angle);
+          var slpA=Math.atan2(groundH(P.x+sfA*0.55,P.z+cfA*0.55)-groundH(P.x-sfA*0.55,P.z-cfA*0.55),1.1);
+          P.slopePitch=(P.slopePitch||0)+(THREE.MathUtils.clamp(slpA,-0.3,0.3)-(P.slopePitch||0))*Math.min(1,dt*8);
+        } else P.slopePitch=(P.slopePitch||0)*(1-Math.min(1,dt*8));
         /* GAIT BLENDING — idle / start / walk / run / stop are separate phases:
            starts attack fast, stops decay slower, run blends in above 4.2 m/s */
         var gTarget=(spdNow>0.4&&!RAG.on)?1:0; /* RAGDOLL: gait weights bleed to idle while he's down */
         P.gaitBlend+=(gTarget-P.gaitBlend)*Math.min(1,dt*(gTarget?5.2:2.6));
-        P.runBlend+=(((spdNow>4.2&&!RAG.on)?1:0)-P.runBlend)*Math.min(1,dt*2.4);
+        P.runBlend+=(((RAG.on?0:THREE.MathUtils.clamp((spdNow-3.9)/1.7,0,1))-P.runBlend)*Math.min(1,dt*2.4)); /* MOVEMENT VI PASS: jog->run is a speed BAND (walk below 3.9, full run above 5.6), so the gait tracks actual velocity through the sprint ramp instead of switching at 4.2 */
         P.gaitState=spdNow>4.2?'run':(spdNow>0.4?(P.gaitBlend<0.65?(gTarget?'start':'stop'):'walk'):(P.gaitBlend>0.15?'stop':'idle'));
         /* FOOT IK — two-bone solve per leg, ground-raycast planting (DEM + kerb lift) */
         var mp=P.mp||MOTION_TYPES.normal;
@@ -8765,7 +8859,7 @@ function frame(){
         var pitchT=THREE.MathUtils.clamp(accelNow*0.007,-0.06,0.13)+Math.min(0.14,spdNow*0.018);
         P.pitchVel+=((pitchT-P.pitch)*70-P.pitchVel*10)*dt; P.pitch+=P.pitchVel*dt;
         player.rotation.z=P.lean+(P.stagger>0?Math.sin(t*26)*0.09:0);
-        player.rotation.x=P.pitch;
+        player.rotation.x=P.pitch-(P.slopePitch||0); /* MOVEMENT VI PASS: accel pitch spring minus terrain grade (uphill leans him back, downhill forward) */
         /* drunk stagger (GTA IV-style balance loss) + high sway, on top of the base lean */
         /* Motion-Type sway layer (blackboard): drunk = big slow noise sway + pitch wander; high = gentle drift */
         var mpS=P.mp||MOTION_TYPES.normal;
@@ -14644,6 +14738,26 @@ console.log('TORLINA WORLD DETAIL: '+JSON.stringify({materials:WD.materials,deca
     HERO.turn=(HERO.turn||0)+(clamp(yawRate,-6,6)-(HERO.turn||0))*Math.min(1,dt*6);
     if(!inCar&&gb>0.02){ var lean=clamp(-HERO.turn*spd*CFG.turnLeanK,-0.06,0.06)*gb;
       if(Math.abs(lean)>1e-3){ _fwd.set(Math.sin(yawNow),0,Math.cos(yawNow)); addWorldRot(b['DEF-spine.001'],_fwd,lean*0.6); addWorldRot(b['DEF-spine.003'],_fwd,lean*0.4); } }
+    /* MOVEMENT VI PASS (owner 12-15): physics body-feel layer — post-mixer, same pattern as the
+       ragdoll limp layer below. Lean pitches into acceleration (capped ~7 deg), rolls with lateral
+       accel, a settle crouch dips him on hard stops and landings, arm swing and a subtle head-bob
+       track ACTUAL speed. Skipped in a car; the ragdoll layer (later, additive) still wins. */
+    if(!inCar&&!(typeof RAG!=='undefined'&&RAG.on)){
+      var pvx=HERO.mvPx||0, pvz=HERO.mvPz||0; HERO.mvPx=P.vx||0; HERO.mvPz=P.vz||0;
+      var aX=dt>0?((P.vx||0)-pvx)/dt:0, aZ=dt>0?((P.vz||0)-pvz)/dt:0;
+      var fAx=Math.sin(yawNow), fAz=Math.cos(yawNow);
+      var fA=aX*fAx+aZ*fAz, lA=aX*fAz-aZ*fAx; /* acceleration along / across his facing */
+      HERO.mvLean=(HERO.mvLean||0)+(clamp(fA*0.0087,-0.045,0.122)-(HERO.mvLean||0))*Math.min(1,dt*9);
+      HERO.mvRoll=(HERO.mvRoll||0)+(clamp(-lA*0.005,-0.055,0.055)-(HERO.mvRoll||0))*Math.min(1,dt*9);
+      if(Math.abs(HERO.mvLean)>0.002){ addWorldRot(b['DEF-spine.001'],R,HERO.mvLean*0.6); addWorldRot(b['DEF-spine.003'],R,HERO.mvLean*0.4); }
+      if(Math.abs(HERO.mvRoll)>0.002){ _fwd.set(fAx,0,fAz); addWorldRot(b['DEF-spine.003'],_fwd,HERO.mvRoll); }
+      var crT=0; if(fA<-11)crT=Math.min(0.45,0.18+(-fA-11)*0.03); /* hard stop: braking past ~11 m/s^2 */
+      if(P.landImpact){ crT=Math.max(crT,Math.min(0.5,0.16+P.landImpact*0.035)); P.landImpact=0; }
+      HERO.mvCrouch=(HERO.mvCrouch||0)+(crT-(HERO.mvCrouch||0))*Math.min(1,dt*(crT>(HERO.mvCrouch||0)?16:5.5));
+      if(HERO.mvCrouch>0.01)addWorldRot(b['DEF-spine.001'],R,HERO.mvCrouch*0.30);
+      if(gb>0.02){ var kSpd=1+0.35*clamp(spd/6.4,0,1)*gb; amplify(b['DEF-upper_arm.L'],kSpd); amplify(b['DEF-upper_arm.R'],kSpd); }
+      HERO.mvBob=gb>0.02?Math.abs(Math.sin(P.walkPhase||0))*0.02*clamp(spd/3.4,0,1.25)*gb:0;
+    } else { HERO.mvBob=0; HERO.mvCrouch=(HERO.mvCrouch||0)*(1-Math.min(1,dt*5.5)); }
     /* seated: legs tucked to the car's floor pan, hands up toward the wheel, recline when the roof is low */
     if(s>0.01){ var sp=HERO.sitPos||computeSitFit(curCar||HERO.lastCar);
       if(sp.tuck>0.002)legTuck(b,R,sp.tuck*s,null);
@@ -14672,7 +14786,7 @@ console.log('TORLINA WORLD DETAIL: '+JSON.stringify({materials:WD.materials,deca
     if(tr&&tr.type==='enter'){ var spE=HERO.sitPos||computeSitFit(curCar||HERO.lastCar); w.position.set(tr.lx*(1-e)+spE.x*e, spE.y*e, tr.lz*(1-e)+spE.z*e); w.rotation.y=baseYaw+tr.yaw*(1-e); }
     else if(tr&&tr.type==='exit'){ w.position.set(tr.lx*(1-e), tr.y*(1-e), tr.lz*(1-e)); w.rotation.y=baseYaw+tr.yaw*(1-e); }
     else if(inCar){ var spC=HERO.sitPos||computeSitFit(curCar); w.position.set(spC.x,spC.y,spC.z); w.rotation.y=baseYaw; }
-    else { w.position.set(0,0,0); w.rotation.y=baseYaw; }
+    else { w.position.set(0,-(HERO.mvCrouch||0)*0.13+(HERO.mvBob||0),0); w.rotation.y=baseYaw; } /* MOVEMENT VI PASS: settle-crouch dip + speed head-bob ride the wrap */
     if(!inCar&&!(fallT>0))player.position.y=P.y;
     if(!HERO.shown){HERO.shown=true; w.visible=true;}
   }
@@ -18374,7 +18488,7 @@ frame=function(){
     if(started&&!paused&&!loadActive&&!zoomActive&&!vigActive&&!csActive){
       if(!curCar){
         var mv=keys['KeyW']||keys['KeyS']||keys['KeyA']||keys['KeyD']||keys['ArrowUp']||keys['ArrowDown']||keys['ArrowLeft']||keys['ArrowRight']||Math.abs(joy.x)>0.15||Math.abs(joy.y)>0.15||(PAD.active&&PAD.mag>0.18);
-        if(!mv&&P.onGround&&fallT<=0&&!walkActive){ var kd=Math.exp(-2.1*dt); P.vx*=kd; P.vz*=kd; if(Math.hypot(P.vx,P.vz)<0.04){P.vx=0; P.vz=0;} } /* IV stop: ~0.25 s to settle from a walk instead of 0.45 */
+        if(!mv&&P.onGround&&fallT<=0&&!walkActive){ if(Math.hypot(P.vx,P.vz)<0.04){P.vx=0; P.vz=0;} } /* MOVEMENT VI PASS: the stop curve lives in MOVE.step now (shaped ~18 m/s^2) — this hook only snaps residual creep to zero, it no longer double-decays velocity */
         if(GPLAY.prevGround&&!P.onGround&&P.vy>0)P.vy*=0.84; /* the IV hop: lower, heavier arc */
         GPLAY.prevGround=P.onGround;
       } else GPLAY.prevGround=true;
