@@ -23138,5 +23138,609 @@ html,body{touch-action:none;overscroll-behavior:none;}
   }catch(e){} },400);
 })();
 </script>
+<script id="onlinejs">
+/* ================================================================
+   GTA DMV ONLINE — v1 FOUNDATION (Online build, 2026-12-15)
+   Add-on block. The whole game lives inside one closure (the main
+   script is a setTimeout callback), so this block touches the game
+   ONLY through the sanctioned window surface — the same doors the
+   shipped QA/dept blocks use:
+     window.__TORLINA__  (live SAVE / P / cars / npcs / player)
+     window.__WORLDLIFE  (LIFE_NAV drive paths)
+     window.__LOOP.save  (the game's own persist)
+     window.__GTJ_RADAR  (chained minimap hook — Job 09/03 pattern)
+     DOM                 (SA menu list, HUD lines, overlays)
+   ZERO edits to shipped code.
+
+   WHAT THIS IS: a playable SINGLE-SESSION Online foundation.
+   There is NO networking / multiplayer transport in this pass —
+   the V5 server scaffold is a design doc; no server exists in the
+   repo. Session state is structured (ONL.session, SAVE.online) so
+   the V1–V9 systems (properties, same-session break-ins,
+   departments) can attach later.
+
+   CANON WIRING:
+   - Unlock: isOnlineUnlocked() = story complete OR dev unlock
+     (structure spec §3, one function — checklist C4). Story
+     complete = SAVE.storyComplete (set by the future finale) OR
+     'WOODLAWN TAKEOVER' in SAVE.missionsDone. NO developer
+     password mechanism exists in the shipped code and no value was
+     ever set by the owner — the dev path is a flag only
+     (SAVE.online.devUnlock); the lock screen says so honestly.
+   - Two purses, never mixed (C7): entering Online swaps the live
+     SAVE.cash to the Online purse. A blob guardian rewrites any
+     mid-session save so the blob's cash field always holds the
+     STORY purse and save.online.cash the ONLINE purse; exit (and
+     page-hide) restores the live purse before the final save.
+     BUSTED fines / EMS fees (Job 09) draw from SAVE.cash, i.e.
+     the Online purse while Online is active.
+   - Wanted / 911 / EMS (Job 09) are shared-layer systems and stay
+     live in Online, per canon (both modes).
+   - Minimap law: no GPS route line in Online (that is story
+     Mission 1 only). The mission marker is a radar blip via the
+     chained __GTJ_RADAR hook, like every other mission marker.
+   - Nobody plays as Josiah online: the created character is the
+     account identity; Josiah is an NPC contact (the Lamar pattern).
+   ================================================================ */
+(function(){
+'use strict';
+function $(id){ return document.getElementById(id); }
+function hyp(ax,az,bx,bz){ var dx=ax-bx, dz=az-bz; return Math.sqrt(dx*dx+dz*dz); }
+function nowMs(){ return (typeof performance!=='undefined'&&performance.now)?performance.now():Date.now(); }
+
+/* ---------------- sanctioned game access (all lazy, all nullable) ---------------- */
+function T(){ return window.__TORLINA__||null; }
+function gSAVE(){ var t=T(); if(!t)return null; try{ return t.save(); }catch(e){ return null; } }
+function gP(){ var t=T(); return t?t.P:null; }
+function gPlayer(){ var t=T(); return t?t.player:null; }
+function gCars(){ var t=T(); return (t&&t.cars)?t.cars:[]; }
+function gNpcs(){ var t=T(); if(!t)return []; try{ return t.npcs()||[]; }catch(e){ return []; } }
+function gameStarted(){ var t=T(); if(!t)return false; try{ return !!t.state().started; }catch(e){ return false; } }
+function navPath(ax,az,bx,bz){
+  try{ var W=window.__WORLDLIFE; if(W&&W.path)return W.path('drive',ax,az,bx,bz); }catch(e){}
+  return undefined;
+}
+function navReady(){ try{ var W=window.__WORLDLIFE; return !!(W&&W.nav&&W.nav().ready); }catch(e){ return false; } }
+function gameSave(){ try{ if(window.__LOOP&&window.__LOOP.save)return window.__LOOP.save(); }catch(e){} return false; }
+
+/* ---------------- SAVE.online ---------------- */
+var ONL_LANES={
+  wheelman:{label:'Wheelman', cash:250, blurb:'You came up driving. Nothing fancy, just fast hands and a clean record — so far.'},
+  hustler:{label:'Hustler', cash:500, blurb:'You came up moving product. Heavier pockets, heavier attention.'},
+  ghost:{label:'Ghost', cash:250, blurb:'Nobody in the DMV knows your face yet. Keep it that way.'}
+};
+function onlDefault(){ return {v:1, devUnlock:false, character:null, cash:0,
+  missions:{gasrun:{done:false, completions:0}}, lastPos:null, sessions:0}; }
+function onlSave(){
+  var S=gSAVE(); if(!S)return null;
+  if(!S.online||typeof S.online!=='object')S.online=onlDefault();
+  var o=S.online;
+  if(!o.missions||typeof o.missions!=='object')o.missions={gasrun:{done:false,completions:0}};
+  if(!o.missions.gasrun)o.missions.gasrun={done:false,completions:0};
+  if(typeof o.cash!=='number')o.cash=0;
+  return o;
+}
+
+/* ---------------- unlock (structure spec §3, checklist C4) ---------------- */
+function onlStoryComplete(){
+  var S=gSAVE(); if(!S)return false;
+  if(S.storyComplete)return true;
+  var md=S.missionsDone||[];
+  for(var i=0;i<md.length;i++){ if(/^WOODLAWN TAKEOVER/i.test(String(md[i])))return true; }
+  return false;
+}
+function isOnlineUnlocked(){
+  var o=onlSave();
+  return !!(onlStoryComplete()||(o&&o.devUnlock));
+}
+
+/* ---------------- runtime state ---------------- */
+var ONL={active:false, pendingEnter:false, pendingAt:0, enteredAt:0, storyCash:0, session:null,
+  menuItemWired:false, radarWired:false, lastClickAt:0, padPrev:false,
+  mission:{stage:'off', car:null, josiah:null, t0:0, arriveHold:0, retried:false, promptOn:false, stallAt:0, lastS:0},
+  drive:null, ride:null};
+
+/* ---------------- HUD via DOM (the shipped HUD elements) ---------------- */
+var subTimer=null;
+function gToast(t){ try{ var el=$('toast'); if(el){ el.textContent=t; el.style.display='block';
+  clearTimeout(gToast._t); gToast._t=setTimeout(function(){ el.style.display='none'; },2600); } }catch(e){} }
+function gSub(t,ms){ try{ var el=$('subLine'); if(!el)return; el.textContent=t; el.style.display='block';
+  clearTimeout(subTimer); subTimer=setTimeout(function(){ el.style.display='none'; },ms||3400); }catch(e){} }
+function gObj(h,t){ try{ var el=$('objLine'); if(!el)return;
+  $('objHead').textContent=h; $('objText').textContent=t; el.style.display='block'; }catch(e){} }
+function gObjClear(){ try{ var el=$('objLine'); if(el)el.style.display='none'; }catch(e){} }
+function gMoney(){ try{ var S=gSAVE(), el=$('moneyLine'); if(S&&el)el.textContent='$'+S.cash; }catch(e){} }
+
+/* ---------------- world helpers ---------------- */
+function josiah(){ var ns=gNpcs(); for(var i=0;i<ns.length;i++)if(ns[i].name==='Josiah')return ns[i]; return null; }
+var HOME_STALL={x:10.85, z:12.72, ang:1.87};
+function josiahCar(){
+  var cs=gCars(); if(!cs.length)return null;
+  var nm=null; try{ nm=T().personalCar(); }catch(e){}
+  var best=null, bd=1e12;
+  for(var i=0;i<cs.length;i++){ var c=cs[i]; if(!c||!c.g)continue;
+    if(nm&&c.name!==nm)continue;
+    var d=hyp(c.x,c.z,HOME_STALL.x,HOME_STALL.z); if(d<bd){ bd=d; best=c; } }
+  if(!best){ for(var j=0;j<cs.length;j++){ var c2=cs[j]; if(!c2||!c2.g)continue;
+    var d2=hyp(c2.x,c2.z,HOME_STALL.x,HOME_STALL.z); if(d2<bd){ bd=d2; best=c2; } } }
+  return best;
+}
+function accountName(){
+  var n=null; try{ n=localStorage.getItem('gtj-account'); }catch(e){}
+  if(!n||n==='Josiah')n='Guest'; /* canon: nobody plays as Josiah online */
+  return n;
+}
+/* Seat offsets: CABIN does not publish seatX/passengerSeat on its window
+   handle, so these are the game's standard sedan offsets (the values the
+   shipped NPC-passenger code falls back to). Driver left, passenger right. */
+function seatLocal(side){ return side==='pass'?{x:-0.44,z:0.05}:{x:0.44,z:0.05}; }
+function localToWorld(c,lx,lz){ var ca=Math.cos(c.ang), sa=Math.sin(c.ang);
+  return {x:c.x+lx*ca+lz*sa, z:c.z-lx*sa+lz*ca}; }
+function doorPoint(c,side){ var s=seatLocal(side); var out=(s.x>=0?1:-1)*1.05;
+  return localToWorld(c, s.x+out, 0.25); }
+function seatPoint(c){ var s=seatLocal('pass'); return localToWorld(c, s.x, s.z); }
+
+/* ---------------- DOM: styles + overlays + chip + prompt ---------------- */
+function injectDOM(){
+  if($('onlStyle'))return;
+  var st=document.createElement('style'); st.id='onlStyle';
+  st.textContent=
+  '.onlOv{position:fixed;inset:0;z-index:200;background:rgba(4,6,10,.88);display:none;align-items:center;justify-content:center;font-family:Archivo,system-ui,sans-serif;color:#e8e4da}'+
+  '.onlOv.on{display:flex}'+
+  '.onlCard{width:min(560px,92vw);max-height:88vh;overflow:auto;background:#101318;border:1px solid #2c3138;border-radius:14px;padding:26px 28px;box-shadow:0 24px 60px rgba(0,0,0,.6)}'+
+  '.onlCard h2{margin:0 0 4px;font-size:26px;letter-spacing:.04em;color:#fff}'+
+  '.onlCard h2 b{color:#f2c98a}'+
+  '.onlSub{color:#9aa0a8;font-size:13px;margin:0 0 16px;line-height:1.5}'+
+  '.onlLane{display:block;width:100%;text-align:left;margin:8px 0;padding:12px 14px;border-radius:10px;border:1px solid #333842;background:#161a20;color:#e8e4da;cursor:pointer}'+
+  '.onlLane.sel{border-color:#f2c98a;background:#1d2126}'+
+  '.onlLane b{font-size:16px;color:#fff}.onlLane span{display:block;font-size:12.5px;color:#9aa0a8;margin-top:3px;line-height:1.45}'+
+  '.onlRow{display:flex;align-items:center;gap:10px;margin:14px 0}'+
+  '.onlRow button,.onlBtn{padding:9px 16px;border-radius:9px;border:1px solid #333842;background:#1a1e24;color:#e8e4da;cursor:pointer;font-size:14px}'+
+  '.onlBtn.primary{background:#f2c98a;color:#16130c;border-color:#f2c98a;font-weight:700}'+
+  '#onlChip{position:fixed;top:10px;left:10px;z-index:120;display:none;padding:7px 12px;border-radius:999px;background:rgba(10,12,14,.78);border:1px solid rgba(242,201,138,.55);color:#f2c98a;font:700 11.5px Archivo,system-ui,sans-serif;letter-spacing:.06em;cursor:pointer}'+
+  'body.onl-live #onlChip{display:block}'+
+  '#onlPrompt{position:fixed;left:50%;bottom:19%;transform:translateX(-50%);z-index:130;display:none;background:rgba(10,12,14,.82);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:10px;padding:9px 16px;font:600 13.5px Archivo,system-ui,sans-serif}'+
+  '#onlPrompt b{color:#f2c98a;border:1px solid #f2c98a;border-radius:5px;padding:0 6px;margin-right:8px}';
+  document.head.appendChild(st);
+  var lock=document.createElement('div'); lock.className='onlOv'; lock.id='onlLock';
+  lock.innerHTML='<div class="onlCard"><h2>GTA DMV <b>ONLINE</b></h2>'+
+    '<p class="onlSub">Online is locked. Two ways in:</p>'+
+    '<p class="onlSub"><b style="color:#e8e4da">1 — Finish the story.</b> Beat the Woodlawn Takeover and Online opens for this account.</p>'+
+    '<p class="onlSub"><b style="color:#e8e4da">2 — Developer access.</b> A developer code opens Online early — but no code has been set by the owner yet, so this door is closed until he sets one.</p>'+
+    '<div class="onlRow"><button class="onlBtn primary" id="onlLockBack">Back</button></div></div>';
+  document.body.appendChild(lock);
+  var cr=document.createElement('div'); cr.className='onlOv'; cr.id='onlCreator';
+  cr.innerHTML='<div class="onlCard"><h2>GTA DMV <b>ONLINE</b></h2>'+
+    '<p class="onlSub">Create your character. This is <b style="color:#e8e4da">not</b> Josiah — he lives in this world as a contact. You arrive as yourself.</p>'+
+    '<div class="onlRow"><span style="color:#9aa0a8;font-size:13px">Name</span><b id="onlCrName" style="font-size:16px"></b><span style="color:#666e77;font-size:12px">(your account name — locked)</span></div>'+
+    '<div id="onlLanes"></div>'+
+    '<div class="onlRow"><span style="color:#9aa0a8;font-size:13px">Starter fit</span><button id="onlFitPrev">&#9664;</button><b id="onlFitName" style="min-width:150px;text-align:center"></b><button id="onlFitNext">&#9654;</button></div>'+
+    '<div class="onlRow"><button class="onlBtn primary" id="onlCrGo">Arrive in Gwynn Oak</button><button class="onlBtn" id="onlCrBack">Back</button></div></div>';
+  document.body.appendChild(cr);
+  var chip=document.createElement('button'); chip.id='onlChip'; chip.type='button';
+  chip.textContent='GTA DMV ONLINE \u00B7 EXIT TO TITLE'; document.body.appendChild(chip);
+  var pr=document.createElement('div'); pr.id='onlPrompt'; document.body.appendChild(pr);
+  $('onlLockBack').addEventListener('click',hideOverlays);
+  $('onlCrBack').addEventListener('click',hideOverlays);
+  $('onlCrGo').addEventListener('click',function(){ var f=discoverFits(); var oi=f?f[CR.fit].i:0;
+    var c=createCharacter(CR.lane,oi); if(c)beginEntry(); });
+  $('onlFitPrev').addEventListener('click',function(){ fitStep(-1); });
+  $('onlFitNext').addEventListener('click',function(){ fitStep(1); });
+  chip.addEventListener('click',function(){ exitOnline(); });
+}
+function hideOverlays(){ var a=$('onlLock'),b=$('onlCreator'); if(a)a.classList.remove('on'); if(b)b.classList.remove('on'); }
+function showLock(){ injectDOM(); hideOverlays(); $('onlLock').classList.add('on'); }
+/* Starter-fit discovery: OUTFITS is closure-private; probe the sanctioned
+   __TORLINA__.outfit(i)/state().outfit pair to learn the real list. */
+var CR={lane:'hustler', fit:0, fits:null};
+function discoverFits(){
+  if(CR.fits)return CR.fits;
+  var t=T(); if(!t)return null;
+  var names=[], seen={};
+  try{
+    var cur=t.state().outfit;
+    for(var i=0;i<24;i++){ t.outfit(i); var nm=t.state().outfit;
+      if(nm&&!seen[nm]){ seen[nm]=1; names.push({i:i,name:nm}); } }
+    /* restore the outfit that was on */
+    for(var j=0;j<names.length;j++)if(names[j].name===cur)t.outfit(names[j].i);
+  }catch(e){}
+  CR.fits=names.length?names:[{i:0,name:'Fit 1'}];
+  return CR.fits;
+}
+function fitStep(d){ var f=discoverFits(); if(!f)return;
+  CR.fit=((CR.fit+d)%f.length+f.length)%f.length; crFitShow(); }
+function crFitShow(){ var f=discoverFits(); var el=$('onlFitName');
+  if(el)el.textContent=f?f[CR.fit].name:'—'; }
+function showCreator(){
+  injectDOM(); hideOverlays();
+  CR.fit=0; CR.lane='hustler';
+  $('onlCrName').textContent=accountName();
+  var L=$('onlLanes'); L.innerHTML='';
+  Object.keys(ONL_LANES).forEach(function(k){
+    var b=document.createElement('button'); b.className='onlLane'+(k===CR.lane?' sel':''); b.type='button';
+    b.innerHTML='<b>'+ONL_LANES[k].label+' — $'+ONL_LANES[k].cash+'</b><span>'+ONL_LANES[k].blurb+'</span>';
+    b.addEventListener('click',function(){ CR.lane=k; var cs=L.children; for(var i=0;i<cs.length;i++)cs[i].classList.toggle('sel',cs[i]===b); });
+    L.appendChild(b);
+  });
+  crFitShow();
+  $('onlCreator').classList.add('on');
+}
+
+/* ---------------- character creation (structure spec §2, shrunk to v1) ---------------- */
+function createCharacter(lane,fitIdx){
+  var o=onlSave(); if(!o)return null;
+  if(!ONL_LANES[lane])lane='hustler';
+  o.character={name:accountName(), lane:lane, outfit:(fitIdx|0), createdAt:Date.now()};
+  o.cash=ONL_LANES[lane].cash;
+  gameSave();
+  return o.character;
+}
+
+/* ---------------- purse guardian (C7: two purses, never mixed) ---------------- */
+var GTJ_BLOB_KEY='gtj-save-v2';
+function purseGuardian(){
+  if(!ONL.active)return;
+  var S=gSAVE(); if(!S)return;
+  try{
+    var raw=localStorage.getItem(GTJ_BLOB_KEY); if(!raw)return;
+    var blob=JSON.parse(raw); if(!blob||!blob.save)return;
+    if(blob.save.cash!==ONL.storyCash){
+      blob.save.cash=ONL.storyCash;
+      if(blob.save.online)blob.save.online.cash=S.cash; /* live purse right now is Online's */
+      localStorage.setItem(GTJ_BLOB_KEY,JSON.stringify(blob));
+    }
+  }catch(e){}
+}
+function purseRestore(){
+  var S=gSAVE(); if(!S||!ONL.active)return;
+  S.online.cash=S.cash; S.cash=ONL.storyCash;
+}
+window.addEventListener('pagehide',function(){ if(ONL.active){ purseRestore(); gameSave(); var S=gSAVE(); if(S)S.cash=S.online.cash; } });
+
+/* ---------------- menu entry (DOM add-on; the SA menu is closure-private) ---------------- */
+function menuTopVisible(){
+  var m=$('saMenu'); if(!m||!m.classList.contains('on'))return false;
+  var L=$('saList'); if(!L)return false;
+  for(var i=0;i<L.children.length;i++)if(L.children[i].textContent==='Start Game')return true;
+  return false;
+}
+function wireMenuItem(){
+  var L=$('saList'); if(!L||!menuTopVisible())return;
+  for(var i=0;i<L.children.length;i++)if(L.children[i].id==='onlMenuItem')return;
+  var d=document.createElement('div'); d.className='saIt'; d.id='onlMenuItem'; d.setAttribute('role','button');
+  var s=document.createElement('span'); s.textContent='GTA DMV Online'; d.appendChild(s);
+  d.addEventListener('click',function(){ openFromMenu(); });
+  L.appendChild(d);
+  try{ if(typeof saLayout==='function')saLayout(); }catch(e){}
+}
+document.addEventListener('keydown',function(e){
+  if(e.code==='KeyO'&&menuTopVisible()&&!ONL.active){ openFromMenu(); }
+});
+function padPollMenu(){
+  if(ONL.active||!menuTopVisible())return;
+  try{ var gs=navigator.getGamepads?navigator.getGamepads():[];
+    for(var i=0;i<gs.length;i++){ var g=gs[i]; if(!g||!g.connected)continue;
+      var y=!!(g.buttons[3]&&g.buttons[3].pressed); /* Y / triangle */
+      if(y&&!ONL.padPrev)openFromMenu();
+      ONL.padPrev=y; break; } }catch(e){}
+}
+function openFromMenu(){
+  if(!onlSave()){ gToast('World still loading — one second.'); return; }
+  if(!isOnlineUnlocked()){ showLock(); return; }
+  if(!onlSave().character){ showCreator(); return; }
+  beginEntry();
+}
+/* Entry drives the SHIPPED menu flow with real clicks (Resume preferred —
+   New Game is only clicked when no save exists, so nothing can be wiped),
+   then enterWorld() takes over once the world reports started. */
+function beginEntry(){
+  hideOverlays();
+  ONL.pendingEnter=true; ONL.pendingAt=nowMs(); ONL.lastClickAt=0;
+}
+function clickMenuText(txt){
+  var L=$('saList'); if(!L)return false;
+  for(var i=0;i<L.children.length;i++){ if(L.children[i].textContent===txt){ L.children[i].click(); return true; } }
+  return false;
+}
+function entryDriver(){
+  if(!ONL.pendingEnter)return;
+  if(gameStarted()){ enterWorld(); return; }
+  if(nowMs()-ONL.pendingAt>120000){ ONL.pendingEnter=false; return; }
+  if(nowMs()-ONL.lastClickAt<1200)return;
+  var clicked=false;
+  if(clickMenuText('Resume'))clicked=true;
+  else if(clickMenuText('Yes'))clicked=true;
+  else if(clickMenuText('New Game'))clicked=true;
+  else if(clickMenuText('Start Game'))clicked=true;
+  if(clicked)ONL.lastClickAt=nowMs();
+}
+
+/* ---------------- entering / leaving Online ---------------- */
+function enterWorld(){
+  var o=onlSave(), S=gSAVE(), P=gP(); if(!o||!o.character||!S||!P)return;
+  ONL.active=true; ONL.pendingEnter=false; ONL.enteredAt=nowMs();
+  ONL.storyCash=S.cash; S.cash=o.cash|0; gMoney();
+  o.sessions=(o.sessions|0)+1;
+  ONL.session={id:'onl-'+Date.now(), t0:Date.now(), mode:'online', transport:'local-single-session'};
+  document.body.classList.add('onl-live');
+  try{ var t=T(); if(t&&t.state().inCar)t.exit(); }catch(e){}
+  try{ T().outfit(o.character.outfit|0); }catch(e){}
+  P.x=15.5; P.z=18.5; P.vx=0; P.vz=0; P.angle=Math.atan2(HOME_STALL.x-15.5,HOME_STALL.z-18.5);
+  setupGasRun();
+  gameSave();
+  gToast('GTA DMV ONLINE — welcome to Gwynn Oak, '+o.character.name+'.');
+}
+function exitOnline(){
+  if(!ONL.active)return;
+  endRide(false);
+  purseRestore();
+  gameSave();
+  ONL.active=false;
+  try{ location.reload(); }catch(e){}
+}
+
+/* ---------------- GAS RUN — first Online mission ----------------
+   Owner's beat (2026-12-15): the player gets in Josiah's car and
+   JOSIAH drives them to the gas station.
+   GAS STATION TRUTH: no gas station exists in the built world
+   (Job 09's own audit names it unbuilt) and no design names a fuel
+   location. The drive therefore routes to ONL_GAS_SITE — a roadside
+   stop on the Lafayette road (x=89) — as a STAND-IN SITE ONLY,
+   pending the real gas station build (residual #1). Nothing in the
+   world is dressed up or labelled as a gas station. */
+var ONL_GAS_SITE={x:89, z:30, label:'the gas stop on the Lafayette road'};
+var ONL_GAS_REWARD=50;
+function setupGasRun(){
+  var J=josiah(), c=josiahCar(), M=ONL.mission;
+  if(!J||!c){ M.stage='off'; return false; }
+  M.josiah=J; M.car=c; M.retried=false; M.arriveHold=0;
+  /* session setup: Josiah + his car wait at his home stall by 46 */
+  try{
+    if(!c.g.visible||hyp(c.x,c.z,HOME_STALL.x,HOME_STALL.z)>40){
+      c.x=HOME_STALL.x; c.z=HOME_STALL.z; c.ang=HOME_STALL.ang; c.speed=0; c.g.visible=true;
+      c.g.position.set(c.x,c.g.position.y,c.z); c.g.rotation.y=c.ang;
+    }
+  }catch(e){}
+  anchorJosiah();
+  M.stage='toCar';
+  if(!onlSave().missions.gasrun.done){
+    gObj('OBJECTIVE','Get in Josiah\u2019s car — he\u2019s driving you to the gas station.');
+  }
+  return true;
+}
+function anchorJosiah(){
+  var J=ONL.mission.josiah||josiah(), c=ONL.mission.car||josiahCar(); if(!J||!c)return;
+  var P=gP();
+  try{
+    if(J.L){ J.L.task=null; J.L.tasks=[]; J.L.inCar=null; }
+    J.away=false; J.passenger=false;
+    var dp=doorPoint(c,'driver');
+    J.curX=dp.x; J.curZ=dp.z; J.homeX=dp.x; J.homeZ=dp.z; J.beh='loiter';
+    J.g.position.set(dp.x,J.g.position.y,dp.z);
+    if(P)J.g.rotation.y=Math.atan2(P.x-dp.x,P.z-dp.z);
+    J.g.visible=true;
+  }catch(e){}
+}
+/* --- own driver over the shipped LIFE_NAV drive graph ---
+   (TRAFFIC's rail driver is closure-private; __WORLDLIFE.path is the
+   sanctioned route source. Lawful speeds, curve slowdowns, obstacle
+   stops; the car is posed directly each tick.) */
+function buildRoute(c,tx,tz){
+  var nav=navPath(c.x,c.z,tx,tz);
+  if(nav===undefined)return undefined;
+  if(!nav||nav.length<2)return null;
+  var pts=[[c.x,c.z]];
+  pts.push([c.x+Math.sin(c.ang)*4, c.z+Math.cos(c.ang)*4]); /* roll out of the stall first */
+  for(var i=0;i<nav.length;i++){ var np=nav[i];
+    if(hyp(np[0],np[1],c.x,c.z)<3)continue; /* the graph snap of the start point — following it would double the car back on itself */
+    pts.push([np[0],np[1]]); }
+  pts.push([tx,tz]);
+  var out=[]; for(var j=0;j<pts.length;j++){ var p=pts[j];
+    if(!out.length||hyp(p[0],p[1],out[out.length-1][0],out[out.length-1][1])>0.6)out.push(p); }
+  if(out.length<3)return null;
+  var cum=[0]; for(var k=1;k<out.length;k++)cum.push(cum[k-1]+hyp(out[k][0],out[k][1],out[k-1][0],out[k-1][1]));
+  return {pts:out, cum:cum, len:cum[cum.length-1]};
+}
+function routeSample(R,s){
+  s=Math.max(0,Math.min(R.len,s));
+  var i=1; while(i<R.cum.length-1&&R.cum[i]<s)i++;
+  var s0=R.cum[i-1], s1=R.cum[i], f=(s1>s0)?(s-s0)/(s1-s0):0;
+  var a=R.pts[i-1], b=R.pts[i];
+  return {x:a[0]+(b[0]-a[0])*f, z:a[1]+(b[1]-a[1])*f,
+    hx:b[0]-a[0], hz:b[1]-a[1]};
+}
+function driveTick(dt){
+  var D=ONL.drive, M=ONL.mission; if(!D||!D.active)return;
+  var c=M.car; if(!c){ D.active=false; return; }
+  var ahead=routeSample(D.route, Math.min(D.route.len, D.s+9));
+  var here=routeSample(D.route, D.s);
+  var turn=Math.abs(Math.atan2(ahead.hx,ahead.hz)-Math.atan2(here.hx,here.hz));
+  if(turn>Math.PI)turn=2*Math.PI-turn;
+  var target=9-Math.min(6,turn*4); /* lawful pace, slower into curves */
+  /* obstacle stop: any other car or pedestrian close ahead */
+  var fx=Math.sin(c.ang), fz=Math.cos(c.ang), blocked=false;
+  var cs=gCars();
+  for(var i=0;i<cs.length&&!blocked;i++){ var o=cs[i]; if(o===c||!o.g||!o.g.visible)continue;
+    var dx=o.x-c.x, dz=o.z-c.z, fwd=dx*fx+dz*fz, lat=Math.abs(dx*fz-dz*fx);
+    if(fwd>0.5&&fwd<6&&lat<1.7)blocked=true; }
+  var ns=gNpcs();
+  for(var j=0;j<ns.length&&!blocked;j++){ var n=ns[j]; if(!n.g||!n.g.visible||n.away)continue;
+    var dx2=n.curX-c.x, dz2=n.curZ-c.z, fwd2=dx2*fx+dz2*fz, lat2=Math.abs(dx2*fz-dz2*fx);
+    if(fwd2>0.5&&fwd2<5&&lat2<1.4)blocked=true; }
+  if(blocked)target=0;
+  if(D.v<target)D.v=Math.min(target,D.v+3.5*dt); else D.v=Math.max(target,D.v-7*dt);
+  D.s+=D.v*dt;
+  var pos=routeSample(D.route, D.s);
+  var hd=Math.atan2(pos.hx,pos.hz);
+  c.x=pos.x; c.z=pos.z; c.ang=hd; c.speed=D.v;
+  try{ c.g.position.set(c.x,c.g.position.y,c.z); c.g.rotation.y=hd; }catch(e){}
+  if(D.s>=D.route.len-0.5||hyp(c.x,c.z,ONL_GAS_SITE.x,ONL_GAS_SITE.z)<3){
+    D.active=false; c.speed=0; try{ c.engine=false; }catch(e){}
+    arriveGasRun();
+  }
+}
+function startDrive(){
+  var M=ONL.mission, c=M.car; if(!c)return;
+  if(!navReady()){ setTimeout(function(){ if(ONL.mission.stage==='boarding')startDrive(); },800); return; }
+  var route=buildRoute(c,ONL_GAS_SITE.x,ONL_GAS_SITE.z);
+  if(route===undefined||route===null){
+    if(!M.retried){ M.retried=true; setTimeout(function(){ if(ONL.mission.stage==='boarding')startDrive(); },1200); return; }
+    M.stage='toCar'; showPlayerAt(doorPoint(c,'pass')); showJosiahAt(doorPoint(c,'driver'));
+    gSub('Josiah: \u201CRoad\u2019s blocked up right now — give it a second and we\u2019ll roll.\u201D',3200);
+    return;
+  }
+  try{ c.engine=true; }catch(e){}
+  ONL.drive={route:route, s:0, v:0, active:true};
+  M.stage='driving'; M.t0=nowMs(); M.arriveHold=0; M.lastS=0; M.stallAt=nowMs();
+  ONL.ride={car:c};
+  gObj('ONLINE — GAS RUN','Ride with Josiah to the gas station.');
+  gSub('Josiah: \u201CGas station run. Sit back — I got the wheel.\u201D',3000);
+}
+function boardCar(){
+  var M=ONL.mission; if(M.stage!=='toCar'||!M.car)return false;
+  M.stage='boarding'; M.t0=nowMs();
+  setPrompt(false);
+  /* Josiah gets in (driver), the player gets in (passenger) — the game's
+     own convention for AI-driven cars: occupants ride hidden. */
+  hideJosiah(); hidePlayer();
+  gSub('Josiah: \u201CGet in. We\u2019re going to the gas station.\u201D',2600);
+  setTimeout(function(){ if(ONL.mission.stage==='boarding')startDrive(); },900);
+  return true;
+}
+function hidePlayer(){ var pl=gPlayer(); try{ if(pl)pl.visible=false; }catch(e){} }
+function showPlayerAt(pt){ var P=gP(), pl=gPlayer();
+  try{ if(P){ P.x=pt.x; P.z=pt.z; } if(pl)pl.visible=true; }catch(e){} }
+function hideJosiah(){ var J=ONL.mission.josiah; if(!J)return; try{ J.g.visible=false; J.away=true; }catch(e){} }
+function showJosiahAt(pt){ var J=ONL.mission.josiah; if(!J)return;
+  try{ J.curX=pt.x; J.curZ=pt.z; J.homeX=pt.x; J.homeZ=pt.z; J.away=false; J.beh='loiter';
+    J.g.position.set(pt.x,J.g.position.y,pt.z); J.g.visible=true; }catch(e){} }
+function endRide(restore){
+  var M=ONL.mission, c=M.car;
+  if(ONL.drive)ONL.drive.active=false;
+  ONL.ride=null;
+  if(c){ try{ c.speed=0; c.engine=false; }catch(e){} }
+  if(restore&&c){ showPlayerAt(doorPoint(c,'pass')); showJosiahAt(doorPoint(c,'driver')); }
+}
+function arriveGasRun(){
+  var M=ONL.mission; if(M.stage!=='driving')return;
+  M.stage='arrived';
+  ONL.ride=null; if(ONL.drive)ONL.drive.active=false;
+  showPlayerAt(doorPoint(M.car,'pass'));
+  showJosiahAt(doorPoint(M.car,'driver'));
+  var o=onlSave(), S=gSAVE(), P=gP(), g=o.missions.gasrun, first=!g.done;
+  g.done=true; g.completions=(g.completions|0)+1;
+  if(P)o.lastPos={x:Math.round(P.x*10)/10, z:Math.round(P.z*10)/10};
+  if(first&&S){ S.cash=(S.cash|0)+ONL_GAS_REWARD; gMoney(); }
+  gameSave();
+  gObjClear();
+  gSub('Josiah: \u201CHere we go — '+ONL_GAS_SITE.label+'. Don\u2019t wander off, this road gets busy.\u201D',3600);
+  gToast(first?('GAS RUN — MISSION PASSED  +$'+ONL_GAS_REWARD):'GAS RUN — DONE');
+  M.stage='toCar'; M.retried=false; /* replayable: walk back to the car and ride again */
+  anchorJosiah();
+}
+
+/* ---------------- prompts + input ---------------- */
+function setPrompt(on,text){
+  var M=ONL.mission; var el=$('onlPrompt'); if(!el)return;
+  if(on){ el.innerHTML='<b>E</b>'+(text||'Get in — Josiah drives'); el.style.display='block'; M.promptOn=true; }
+  else { el.style.display='none'; M.promptOn=false; }
+}
+document.addEventListener('keydown',function(e){
+  if(!ONL.active)return;
+  if(e.code!=='KeyE')return;
+  var M=ONL.mission;
+  if(M.stage==='driving'||M.stage==='boarding'){ e.preventDefault(); e.stopImmediatePropagation(); return; } /* no hopping out mid-ride */
+  if(M.stage==='toCar'&&M.promptOn){ e.preventDefault(); e.stopImmediatePropagation(); boardCar(); }
+},true);
+
+/* ---------------- minimap marker (chained radar hook; blip, never a route line) ---------------- */
+function wireRadar(){
+  if(ONL.radarWired)return;
+  var prev=window.__GTJ_RADAR;
+  if(typeof prev!=='function')return;
+  ONL.radarWired=true;
+  window.__GTJ_RADAR=function(mm,fx,fz,ph,R,k){
+    if(prev){ try{ prev(mm,fx,fz,ph,R,k); }catch(e){} }
+    try{
+      if(!ONL.active||!mm.canvas||mm.canvas.id!=='minimap')return;
+      var M=ONL.mission, tgt=null;
+      if(M.stage==='toCar'&&M.car)tgt={x:M.car.x,z:M.car.z};
+      else if(M.stage==='driving')tgt=ONL_GAS_SITE;
+      if(!tgt)return;
+      var cx=R+(tgt.x-fx)*k, cy=R+(tgt.z-fz)*k;
+      mm.save(); mm.beginPath(); mm.arc(cx,cy,5,0,7);
+      mm.fillStyle='#f0c850'; mm.fill(); mm.lineWidth=2; mm.strokeStyle='rgba(0,0,0,.8)'; mm.stroke(); mm.restore();
+    }catch(e){}
+  };
+}
+
+/* ---------------- polls ---------------- */
+setInterval(function(){ /* slow tick */
+  try{
+    wireRadar();
+    if(!ONL.active){ wireMenuItem(); padPollMenu(); entryDriver(); return; }
+    purseGuardian();
+    var M=ONL.mission, P=gP();
+    /* hold the Online spawn through the story load-in ceremony — but never
+       fight the player once they have walked to Josiah's car */
+    if(nowMs()-ONL.enteredAt<5000&&M.stage==='toCar'&&P&&M.car&&!ONL.ride){
+      var dp0=doorPoint(M.car,'pass');
+      if(hyp(P.x,P.z,15.5,18.5)>3&&hyp(P.x,P.z,dp0.x,dp0.z)>3.5){ P.x=15.5; P.z=18.5; }
+    }
+    if(M.stage==='toCar'&&M.car&&P){
+      var J=M.josiah, dp=doorPoint(M.car,'driver');
+      if(J&&(!J.g.visible||hyp(J.curX,J.curZ,dp.x,dp.z)>7))anchorJosiah();
+      var pp=doorPoint(M.car,'pass');
+      var st=T()?T().state():null;
+      var near=hyp(P.x,P.z,pp.x,pp.z)<2.4&&!(st&&st.inCar);
+      setPrompt(near, onlSave().missions.gasrun.done?'Ride with Josiah again':'Get in — Josiah drives');
+    } else if(M.promptOn)setPrompt(false);
+    if(M.stage==='driving'&&M.car){ /* arrival backup + stall watchdog */
+      var d=hyp(M.car.x,M.car.z,ONL_GAS_SITE.x,ONL_GAS_SITE.z);
+      if(d<7&&Math.abs(M.car.speed||0)<0.5){ M.arriveHold+=0.4; if(M.arriveHold>=1.6)arriveGasRun(); }
+      else M.arriveHold=0;
+      if(ONL.drive&&ONL.drive.s>M.lastS+0.5){ M.lastS=ONL.drive.s; M.stallAt=nowMs(); }
+      if(nowMs()-M.stallAt>25000){ endRide(true); M.stage='toCar';
+        gSub('Josiah: \u201CTraffic\u2019s jammed solid. We\u2019ll run it again in a minute.\u201D',3200); }
+    }
+  }catch(e){}
+},400);
+var lastFast=nowMs();
+setInterval(function(){ /* fast tick: driver + passenger pin */
+  var t=nowMs(), dt=Math.min(0.05,(t-lastFast)/1000); lastFast=t;
+  try{
+    if(!ONL.active)return;
+    if(ONL.drive&&ONL.drive.active)driveTick(dt);
+    if(ONL.ride){ var c=ONL.ride.car, sp=seatPoint(c), P=gP();
+      if(P){ P.x=sp.x; P.z=sp.z; P.vx=0; P.vz=0; P.angle=c.ang; } }
+  }catch(e){}
+},40);
+
+/* ---------------- session + test API ---------------- */
+var ONL_MISSIONS=[{id:'gasrun', title:'GAS RUN', giver:'Josiah',
+  desc:'Get in Josiah\u2019s car at 46 — he drives you to the gas station.'}];
+window.__ONLINE={
+  state:function(){ var o=null; try{ o=onlSave(); }catch(e){}
+    var S=gSAVE();
+    return {active:ONL.active, unlocked:isOnlineUnlocked(), storyComplete:onlStoryComplete(),
+      character:o?o.character:null, onlineCash:o?o.cash:0, liveCash:S?S.cash:null,
+      session:ONL.session, missionStage:ONL.mission.stage,
+      gasrun:o?o.missions.gasrun:null, gasSite:ONL_GAS_SITE,
+      carAt:ONL.mission.car?{x:Math.round(ONL.mission.car.x*10)/10,z:Math.round(ONL.mission.car.z*10)/10}:null}; },
+  unlocked:isOnlineUnlocked,
+  storyComplete:onlStoryComplete,
+  open:openFromMenu,
+  createCharacter:createCharacter,
+  enter:beginEntry,
+  exit:exitOnline,
+  missions:function(){ return ONL_MISSIONS.slice(); },
+  startMission:function(id){ if(id!=='gasrun')return false; if(!ONL.active)return false; return setupGasRun(); },
+  board:function(){ return boardCar(); },
+  site:function(){ return ONL_GAS_SITE; }
+};
+try{ injectDOM(); }catch(e){}
+})();
+
+</script>
 </body></body>
 </html>
