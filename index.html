@@ -5412,6 +5412,175 @@ var CAR_DEFS={
  suv:{w:2.0,l:4.75,h:0.85,cabH:0.78,top:102,accel:11,grip:2.3,wheel:0.39},
  coupe:{w:1.8,l:4.3,h:0.5,cabH:0.45,top:138,accel:16,grip:3.1,wheel:0.35},
  beater:{w:1.85,l:4.6,h:0.6,cabH:0.55,top:88,accel:9,grip:2.0,wheel:0.36}};
+/*__DRIVE_MODEL_START__*/
+/* ===== DRIVING REALISM PASS (2026-12-15 — owner: "extremely realistic") =====
+   HANDLING = the per-car sheets from car-research/CAR-HANDLING-SHEETS.md in their
+   native 0-1 space (top is real mph); deriveSpec() maps them into model units.
+   driveStep() is a true bicycle model replacing the old kinematic yaw/slip blend:
+   state = world velocity (c.pvx,c.pvz) + yaw rate (c.yawR). Per-axle slip angles
+   run through a peak-and-falloff tyre curve with relaxation length; longitudinal
+   slip (wheelspin, brake lock) is capped by driven-axle load; load transfers
+   front<->rear with the smoothed longitudinal accel (so lift-off tucks the nose
+   and unloads the tail); total lateral capacity bleeds off as lateral transfer
+   grows (load sensitivity). Drifting is an emergent sustained slip-angle state —
+   the handbrake locks the rear axle's lateral force away, counter-steer holds
+   the angle, and grip comes back progressively as the car straightens. */
+var HANDLING={
+ 'lexus-ls400':{top:150,accel:0.52,grip:0.42,steerSpd:0.32,steerLock:0.35,roll:0.72,soft:0.85,brake:0.48,launch:0.62,stab:0.82,wt:0.75,drive:'RWD'},
+ 'lexus-es300h':{top:112,accel:0.48,grip:0.50,steerSpd:0.40,steerLock:0.42,roll:0.58,soft:0.78,brake:0.50,launch:0.55,stab:0.78,wt:0.55,drive:'FWD',eBoost:0.45,ts:0.25},
+ 'lexus-lbx':{top:106,accel:0.38,grip:0.55,steerSpd:0.62,steerLock:0.60,roll:0.35,soft:0.42,brake:0.62,launch:0.58,stab:0.62,wt:0.40,drive:'FWD',eBoost:0.6,ts:0.3},
+ 'lexus-nx350h':{top:124,accel:0.52,grip:0.55,steerSpd:0.55,steerLock:0.45,roll:0.65,soft:0.72,brake:0.55,launch:0.85,stab:0.68,wt:0.65,drive:'AWD',eBoost:0.55,ts:0.15},
+ 'civic-typer':{top:140,accel:0.68,grip:0.78,steerSpd:0.90,steerLock:0.55,roll:0.18,soft:0.25,brake:0.72,launch:0.55,stab:0.55,wt:0.45,drive:'FWD',vtec:1,ts:0.05,liftK:2.6},
+ 'explorer':{top:108,accel:0.55,grip:0.48,steerSpd:0.48,steerLock:0.40,roll:0.58,soft:0.68,brake:0.58,launch:0.45,stab:0.60,wt:0.70,drive:'FWD',ts:1.0},
+ 'ram-trx':{top:118,accel:0.95,grip:0.38,steerSpd:0.45,steerLock:0.40,roll:0.70,soft:0.85,brake:0.45,launch:0.95,stab:0.60,wt:0.85,drive:'AWD'},
+ 'express-van':{top:100,accel:0.36,grip:0.28,steerSpd:0.20,steerLock:0.30,roll:0.90,soft:0.30,brake:0.40,launch:0.30,stab:0.25,wt:0.65,drive:'RWD'},
+ 'camaro-lucians':{top:155,accel:0.68,grip:0.82,steerSpd:0.62,steerLock:0.60,roll:0.35,soft:0.42,brake:0.80,launch:0.45,stab:0.75,wt:0.50,drive:'RWD'}
+};
+/* generic traffic defaults, same sheet space (roughly the old archetype balance) */
+var HANDLING_ARCH={
+ sedan:{top:118,accel:0.50,grip:0.50,steerSpd:0.45,steerLock:0.45,roll:0.55,soft:0.65,brake:0.55,launch:0.55,stab:0.65,wt:0.55,drive:'FWD'},
+ suv:{top:110,accel:0.46,grip:0.46,steerSpd:0.44,steerLock:0.40,roll:0.60,soft:0.66,brake:0.55,launch:0.55,stab:0.58,wt:0.62,drive:'AWD'},
+ coupe:{top:132,accel:0.62,grip:0.66,steerSpd:0.58,steerLock:0.55,roll:0.38,soft:0.45,brake:0.68,launch:0.50,stab:0.68,wt:0.50,drive:'RWD'},
+ beater:{top:92,accel:0.36,grip:0.34,steerSpd:0.38,steerLock:0.42,roll:0.66,soft:0.55,brake:0.44,launch:0.42,stab:0.45,wt:0.58,drive:'FWD'},
+ pickup:{top:112,accel:0.55,grip:0.40,steerSpd:0.42,steerLock:0.40,roll:0.68,soft:0.70,brake:0.48,launch:0.60,stab:0.55,wt:0.72,drive:'RWD'},
+ van:{top:96,accel:0.34,grip:0.30,steerSpd:0.24,steerLock:0.32,roll:0.85,soft:0.35,brake:0.42,launch:0.34,stab:0.30,wt:0.62,drive:'RWD'}
+};
+function drvClamp(v,a,b){return v<a?a:(v>b?b:v);}
+function drvSstep(x,e0,e1){var t=drvClamp((x-e0)/(e1-e0),0,1);return t*t*(3-2*t);}
+function deriveSpec(H){
+ return {
+  topMS:H.top*0.215,                       /* sheet mph -> game m/s (drag equilibrium lands ~90% of this) */
+  a0:2.3+H.accel*5.6,                      /* peak engine accel, m/s^2 before the top-speed fade */
+  muLat:0.50+H.grip*0.66, muLong:0.50+H.grip*0.58,   /* tyre friction, g at the curve peak */
+  aP:0.080+(1-H.grip)*0.060, slideK:0.88-H.grip*0.18, /* slip angle at peak grip (rad) / fraction kept fully sliding */
+  brakeDecel:5.0+H.brake*5.8, launch:H.launch,
+  d0:0.46+(0.5-H.steerLock)*0.18, vRef:12+H.stab*10, steerRate:2.0+H.steerSpd*5.2,
+  roll:H.roll, soft:H.soft, wt:H.wt, drive:H.drive,
+  eBoost:H.eBoost||0, vtec:!!H.vtec, ts:H.ts||0, liftK:H.liftK||1
+ };
+}
+function handlingIdFor(c){
+ try{
+  if(c.__radioClass&&HANDLING[c.__radioClass])return c.__radioClass;
+  if(c.__fleetWant&&typeof LINEUP_REGISTRY!=='undefined'&&LINEUP_REGISTRY[c.__fleetWant]&&HANDLING[LINEUP_REGISTRY[c.__fleetWant]])return LINEUP_REGISTRY[c.__fleetWant];
+  if(typeof personalCar!=='undefined'&&c===personalCar&&typeof SAVE!=='undefined'&&SAVE.carId&&HANDLING[SAVE.carId])return SAVE.carId;
+  if(c.name==="Camaro (Lucian's)")return 'camaro-lucians';
+  if(c.name==="Larry's Ram")return 'ram-trx';
+ }catch(e){}
+ return null;
+}
+function handlingFor(c){
+ var id=handlingIdFor(c), raw=id?HANDLING[id]:(HANDLING_ARCH[c.type]||HANDLING_ARCH.sedan);
+ var s=deriveSpec(raw); s.id=id||('arch:'+c.type); return s;
+}
+/* normalized tyre curve: 0 at 0, peak 1.0 at aP, decaying toward slideK when fully sliding */
+function tireCurve(a,aP,slideK){
+ var x=Math.abs(a)/aP, f;
+ if(x<=1)f=2*x-x*x; else f=slideK+(1-slideK)*Math.exp(-(x-1)*1.4);
+ return (a<0?-f:f);
+}
+var DRIVE_FRAME=0;
+function driveStep(c,inp,dt0){
+ DRIVE_FRAME++;
+ var spec=c.__spec||(c.__spec=handlingFor(c));
+ if(c.pvx===undefined||c.__pvFrame!==DRIVE_FRAME-1){
+  /* (re)acquire the velocity state from the scalar model other systems maintain
+     (spawn, AI hand-off, save restore): travel direction = heading - slip */
+  var ta=c.ang-(c.slip||0), ss=c.speed||0;
+  c.pvx=Math.sin(ta)*ss; c.pvz=Math.cos(ta)*ss;
+  c.yawR=0; c.spin=0; c.aF=0; c.aR=0; c.aLongSm=0; c.tsPull=0;
+ }
+ c.__pvFrame=DRIVE_FRAME;
+ var info={latAcc:0,aLong:0};
+ var dt=Math.min(Math.max(dt0,0),0.06); if(dt<=0)return info;
+ var n=Math.max(1,Math.min(10,Math.ceil(dt/0.008))), h=dt/n, i;
+ var G=9.81, L=Math.max(2.2,c.cfg.l*0.62), aA=L*0.45, bB=L*0.55; /* wheelbase; CG 55% front */
+ var muS=inp.surfMu||1, muLat=spec.muLat*muS, muLong=spec.muLong*muS;
+ inp.steer=drvClamp(inp.steer||0,-1,1);
+ for(i=0;i<n;i++){
+  var sa=Math.sin(c.ang), ca=Math.cos(c.ang);
+  var u=c.pvx*sa+c.pvz*ca, w=c.pvx*ca-c.pvz*sa, r=c.yawR, au=Math.abs(u);
+  /* steering: per-car lock, speed-sensitive fade, return-to-centre quicker than turn-in */
+  var dMax=spec.d0/(1+Math.pow(au/spec.vRef,1.65)); if(inp.brake>0&&au>3)dMax*=1.12; /* braking loads the front = sharper turn-in */
+  var dTgt=inp.steer*dMax;
+  c.steer+=(dTgt-c.steer)*Math.min(1,h*spec.steerRate*(inp.steer!==0?1:1.7));
+  var d=c.steer;
+  /* longitudinal load transfer from the smoothed accel (liftK amplifies the forward
+     shift on lift/brake for cars whose character is lift-off adjustability) */
+  var trK=c.aLongSm<0?spec.liftK:1;
+  var tr=drvClamp(c.aLongSm/G,-1,1)*spec.wt*0.38*trK;
+  var Fzf=0.55-tr, Fzr=0.45+tr;
+  /* --- longitudinal: engine (traction-capped), service brake (lock-capped), handbrake --- */
+  var aEng=0, spinT=0, lockF=0, lockR=0;
+  if(inp.engine&&inp.throttle>0){
+   if(u<-0.3)aEng=7*inp.throttle; /* W while rolling backwards brakes the reverse first (old behaviour) */
+   else{
+    var fade=Math.pow(drvClamp(1-Math.max(u,0)/spec.topMS,0,1),0.75);
+    var ak=spec.a0*fade*inp.throttle*(inp.dmgK||1);
+    if(spec.vtec){ var ph=(Math.max(u,0)%6.2)/6.2; ak*=(u<2.5?0.52:(0.52+0.53*drvSstep(ph,0.55,0.85))); } /* EK9: dead below the cam, violent above it, per gear */
+    if(spec.eBoost)ak+=spec.eBoost*1.05*Math.exp(-Math.max(u,0)/6.5)*inp.throttle; /* hybrid electric punch off the line, tapers with speed */
+    var Fzd=spec.drive==='FWD'?Fzf:(spec.drive==='RWD'?Fzr:0.97);
+    var limA=G*Fzd*(0.45+spec.launch*0.75)*muS;
+    if(ak>limA){ spinT=drvClamp((ak-limA)/Math.max(limA,0.5),0,1.6); aEng=limA*(1-0.16*Math.min(spinT,1.2)); } /* excess demand becomes wheelspin, and a spinning tyre pulls less */
+    else aEng=ak;
+   }
+  }
+  else if(inp.engine&&inp.throttle<=0&&u>1&&!inp.hand)aEng=-0.85; /* engine braking — feeds lift-off weight transfer */
+  c.spin+=(spinT-c.spin)*Math.min(1,h*(spinT>c.spin?7:3.5));
+  var aBrk=0;
+  if(inp.brake>0){
+   if(u>0.5){
+    var bd=inp.engine?inp.brake*spec.brakeDecel:0; /* parity: the service brake was engine-gated in the old model too */
+    var capB=muLong*G*0.99;
+    if(bd>capB){ lockF=lockR=drvClamp((bd-capB)/capB,0,1); aBrk=-capB*(1-0.10*Math.min(lockF,1)); } /* locked wheels stop worse and can't corner (below) */
+    else aBrk=-bd;
+   }else if(inp.engine){
+    if(u>-Math.min(9,spec.topMS*0.38))aEng=-inp.brake*Math.min(5.0,spec.a0*0.75); /* reverse drive */
+   }
+  }
+  var aHb=0;
+  if(inp.hand){ aEng=0; lockR=1; if(au>0.5)aHb=-Math.sign(u)*Math.min(au,(2.0+2.5*Math.min(1,Math.abs(c.aR)*1.6))); } /* locked rears scrub speed, harder the further they're dragged sideways */
+  /* --- lateral: per-axle slip angles through the tyre curve, with relaxation --- */
+  var den=u; if(den<0.8&&den>=0)den=0.8; if(den>-0.8&&den<0)den=-0.8;
+  var aFt=Math.atan((w+aA*r)/den)-d, aRt=Math.atan((w-bB*r)/den);
+  if(au<0.5){ c.aF*=Math.max(0,1-h*6); c.aR*=Math.max(0,1-h*6); }
+  else{ var rel=Math.min(1,h*(2.2+au/0.55)); c.aF+=(aFt-c.aF)*rel; c.aR+=(aRt-c.aR)*rel; }
+  var latLoss=1-0.16*Math.pow(drvClamp(Math.abs(r*u)/G,0,1.1)*spec.wt,2); /* load sensitivity: leaned-on axles give back total grip */
+  var muF=muLat*(1-0.55*lockF)*latLoss, muR=muLat*(1-0.55*lockR)*latLoss*(inp.hand?0.10:1); /* handbrake: rear lateral force is gone — that IS the drift */
+  if(c.spin>0.05){ var sk=1-0.35*Math.min(c.spin,1); if(spec.drive==='FWD')muF*=sk; else if(spec.drive==='RWD')muR*=sk; else { muF*=sk; muR*=sk; } } /* combined slip: a spinning driven axle can't corner either */
+  var ayF=-G*Fzf*muF*tireCurve(c.aF,spec.aP,spec.slideK);
+  var ayR=-G*Fzr*muR*tireCurve(c.aR,spec.aP,spec.slideK);
+  /* yaw: axle moments about the CG (Iz ~ m*a*b) + FWD torque steer under power */
+  var yawAcc=(aA*ayF-bB*ayR)/(aA*bB);
+  if(spec.ts&&inp.throttle>0&&u>0.5&&inp.engine){ var tsp=spec.ts*inp.throttle*drvClamp(aEng/6,0,1); c.tsPull+=(tsp-c.tsPull)*Math.min(1,h*5); yawAcc+=c.tsPull*0.30; }
+  else c.tsPull*=Math.max(0,1-h*5);
+  r+=yawAcc*h;
+  var kb=drvClamp((au-1.5)/2.5,0,1);
+  var rKin=au>0.3?(u/L)*Math.tan(d):0;
+  r+=(rKin-r)*(1-kb)*Math.min(1,h*7); /* kinematic bicycle takes over at crawl (parking, reversing, launches) */
+  r*=Math.exp(-h*(0.25+spec.muLat*0.35));
+  r=drvClamp(r,-2.6,2.6); c.yawR=r;
+  /* velocities in the rotating frame; drag keeps the old long IV coast character */
+  var dragA=(0.22+0.006*au+0.0011*u*u)*(au>0.001?Math.sign(u):0);
+  var aLong=aEng+aBrk+aHb-dragA;
+  var uN=u+(aLong+r*w)*h, wN=w+(ayF+ayR-r*u)*h;
+  wN*=Math.exp(-h*(1-kb)*7); /* no lateral slide at crawl */
+  if(!inp.throttle&&!inp.brake&&au<0.25&&Math.abs(aLong)<0.45)uN*=Math.max(0,1-h*10); /* static friction settles the car */
+  c.ang+=r*h;
+  var sa2=Math.sin(c.ang), ca2=Math.cos(c.ang);
+  c.pvx=uN*sa2+wN*ca2; c.pvz=uN*ca2-wN*sa2;
+  c.aLongSm+=(aLong-c.aLongSm)*Math.min(1,h*9); /* squat/dive builds fast — the launch traction limit must see the transfer before the tyres let go */
+  info.latAcc=Math.abs(r*u); info.aLong=aLong;
+ }
+ var spd=Math.hypot(c.pvx,c.pvz);
+ var u2=c.pvx*Math.sin(c.ang)+c.pvz*Math.cos(c.ang);
+ c.speed=u2; /* signed forward speed: speedometer, audio, VEHCOL and AI hand-offs read this */
+ if(spd>0.4){ var tA=Math.atan2(c.pvx,c.pvz), ds=c.ang-tA; while(ds>Math.PI)ds-=Math.PI*2; while(ds<-Math.PI)ds+=Math.PI*2; c.slip=ds; } /* drift angle, same sign convention as the old moveAng = ang - slip */
+ else c.slip=(c.slip||0)*Math.max(0,1-dt*4);
+ info.latAcc=Math.abs(c.yawR*u2);
+ return info;
+}
+/*__DRIVE_MODEL_END__*/
 /* VEHICLES FIX (OWNER-SPOTTED #6 "cars all one dark navy/black"): a real US-lot colour list — white, silver, pearl, light
    grey, champagne, two reds, two blues, forest green, black, dark grey, burnt orange — in US sales proportions (white/silver/
    grey/black ~75%, chroma ~25%). Every entry gets clearcoat paint via convertCarPaint/fleetPaint. */
@@ -8770,29 +8939,21 @@ function frame(){
         if(c.coughT>0)c.coughT-=dt;
         if(smoking&&cabinHaze>0.65&&c.coughT<=0&&wrnd()<dt*0.3){c.coughT=1.1; if(!(window.AudioDept&&AudioDept.event('cough'))){beep(130,0.11,'sawtooth',0.14); setTimeout(function(){beep(110,0.13,'sawtooth',0.12);},150);} toast('😮‍💨 Coughing fit — coasting, no throttle…');}
         if(c.coughT>0)throttle=0; // cough-while-driving coast
-        /* ===== GAMEPLAY DEPT — GTA IV-WEIGHT DRIVING MODEL (2026-12-08) =====
-           Longitudinal: torque fades toward 0.62*top, traction-limited launch (visible wheel spin + tyre smoke),
-           coast drag 0.35+0.02v+0.004v^2 (long IV coasts), brakes 9 m/s^2 (30-0 mph in ~9 m, telemetry re-modelled).
-           Lateral: speed-sensitive steering lock with a quicker return-to-centre, kinematic yaw capped by a grip
-           budget (gentle understeer at speed, 0.72 on wet), handbrake slip angle that swings the rear and is caught
-           by counter-steer (clamped: no spin-outs), weight transfer (roll loads the outside tyres, braking sharpens
-           turn-in). Suspension: soft under-damped springs — 7-9 deg roll at the grip limit, nose dive / squat with a
-           visible settle. Curb bumps on asphalt <-> kerb/grass crossings, collision shake + crunch, speed FOV via P.fovKick. */
-        var av=Math.abs(c.speed), topV=c.cfg.top*0.62, dmgK=(1-c.damage/160), wheelSpin=0;
-        var dragA=0.35+0.02*av+0.004*av*av;
-        if(c.engine&&c.fuel>0){
-          if(throttle){
-            if(c.speed<-0.3)c.speed=Math.min(0,c.speed+7*throttle*dt); /* W while rolling backwards brakes the reverse first */
-            else{var tq=c.cfg.accel*0.42*throttle*Math.max(0,1-av/topV)*dmgK, launch=Math.min(1,0.55+av/6); c.speed+=tq*launch*dt; if(av<7)wheelSpin=throttle*(1-av/7)*10*(c.cfg.grip<2.4?1.3:1);}
-          }
-          if(brake){ if(c.speed>0.6)c.speed-=9.0*brake*dt; else c.speed=Math.max(-9,c.speed-5*brake*dt); } // IV braking distances: 30-0 in ~9 m
-          c.fuel=Math.max(0,c.fuel-av*dt*0.012);
-        }
-        var slipAbs=Math.abs(c.slip||0);
-        c.speed-=Math.sign(c.speed)*Math.min(av,dragA*dt); /* rolling + aero drag */
-        if(handbrake&&av>0.5)c.speed-=c.speed*dt*(0.45+0.9*slipAbs); /* locked rears scrub speed — IV loses roughly half the speed over a one-second slide, not three quarters */
-        if(Math.abs(c.speed)<0.04&&!throttle&&!brake)c.speed=0;
-        av=Math.abs(c.speed);
+        /* ===== DRIVING REALISM PASS (2026-12-15) — driveStep() bicycle model =====
+           The 2026-12-08 kinematic yaw/slip blend is replaced by the per-car physics in
+           driveStep() (HANDLING sheets at CAR_DEFS): slip-angle tyre curves, traction-capped
+           launches with real wheelspin, brake lock, load transfer, emergent drifting.
+           What stays from the old model: the GTA IV weight brief (long coasts, soft
+           under-damped body springs), curb bumps on asphalt <-> kerb/grass crossings,
+           collision shake + crunch, speed FOV via P.fovKick. CARCOL below owns collision. */
+        var effSteer=steerIn+Math.sin(t*1.6)*(drinkMeter/100)*0.55; if(smoking)effSteer*=0.85; // INTOXICATED DRIVING — high: calmer but delayed response · drunk: weaving + delayed, overcorrecting inputs · -15% steering while lit (Council #10)
+        var surfNow=surfaceAt(c.x,c.z);
+        var surfMu=surfNow==='asphalt'?1:(surfNow==='sidewalk'?0.93:(surfNow==='pool deck'?0.85:0.55));
+        if(W.wet>0.8)surfMu*=0.74; else if(W.wet>0.4)surfMu*=0.88; /* wet roads bleed grip (was a flat 0.72 step) */
+        var dInfo=driveStep(c,{throttle:throttle,brake:brake,steer:Math.max(-1,Math.min(1,effSteer)),hand:!!handbrake,engine:!!(c.engine&&c.fuel>0),surfMu:surfMu,dmgK:(1-c.damage/160)},dt);
+        var av=Math.abs(c.speed), wheelSpin=(c.spin||0)*9;
+        if(c.engine&&c.fuel>0)c.fuel=Math.max(0,c.fuel-av*dt*0.012);
+        var latAcc=dInfo.latAcc; /* what the body feels — feeds the roll spring below */
         /* GPSFIX D-10: nose-in stall hint — engine on, throttle held, car going nowhere for >1.5s reads as
            "caged" to a first-time player; reverse is the designed exit. Detection is by POSITION (see history). */
         if(c.engine&&throttle){
@@ -8801,31 +8962,19 @@ function frame(){
           else{c.__blkT=(c.__blkT||0)+dt; if(c.__blkT>1.5&&!c.__blkShown&&Math.hypot(c.x-c.__blkX,c.z-c.__blkZ)<1.5){c.__blkShown=true; toast('Hold S to reverse out');}}
         }
         else{c.__blkT=0; c.__blkShown=false; c.__blkX=undefined;}
-        var grip=c.cfg.grip*(W.wet>0.8?0.72:1);
-        // INTOXICATED DRIVING — high: calmer but delayed response · drunk: weaving + delayed, overcorrecting inputs
-        var effSteer=steerIn+Math.sin(t*1.6)*(drinkMeter/100)*0.55; if(smoking)effSteer*=0.85; // -15% steering while lit (Council #10)
-        var steerResp=Math.max(1.6, 5.5 - smokeMeter/100*2.2 - drinkMeter/100*1.6);
-        var steerAuth=0.62*(1+drinkMeter/100*0.7)/(1+av*0.085)*((brake&&av>3)?1.15:1); /* speed-sensitive lock; braking loads the front = sharper turn-in */
-        var steerTgt=Math.max(-0.7,Math.min(0.7,effSteer*steerAuth));
-        c.steer+=(steerTgt-c.steer)*Math.min(1,dt*(steerIn?steerResp:steerResp*1.5)); /* return-to-centre is quicker than turn-in */
-        /* yaw: kinematic steer x speed, capped by the grip budget (understeer); the handbrake lifts the cap and feeds the slip angle */
-        var yawKin=c.steer*c.speed*0.088*grip*(1+2.2/(1+av));
-        var gripLimit=9.5*(grip/2.6)*(1-0.2*Math.min(1,Math.abs(c.roll||0)/0.16));
-        var latKin=Math.abs(yawKin)*av, yawRate=yawKin;
-        if(handbrake&&av>4){ yawRate=yawKin*1.35; var sgn=c.steer>0.05?1:(c.steer<-0.05?-1:0); c.slip=Math.max(-0.7,Math.min(0.7,(c.slip||0)+sgn*dt*2.2*Math.min(1,av/10))); yawRate+=(c.slip||0)*0.9; }
-        else{ if(latKin>gripLimit)yawRate=yawKin*(gripLimit/latKin); var ctr=((c.slip||0)*(c.steer||0)<0)?5:0; c.slip=(c.slip||0)*Math.max(0,1-dt*(2.6+ctr)); if(Math.abs(c.slip)<0.01)c.slip=0; }
-        if(Math.abs(yawRate)>2.4)yawRate=2.4*Math.sign(yawRate);
-        if(av>0.2){ c.ang+=yawRate*dt; if(c.damage>55)c.ang+=dt*0.14*Math.sign(c.speed); if(c.flatTire!==undefined&&c.flatTire!==null)c.ang+=dt*0.1*Math.sign(c.speed)*(c.flatTire%2?1:-1); /* flat tire pulls harder */ }
-        var latAcc=Math.abs(yawRate)*av; /* what the body feels */
+        /* steering, yaw, slip and speed all live in driveStep() now; the damage / flat-tyre
+           heading pulls that used to ride the old yaw integration are applied after the
+           CARCOL step below, where they always landed. */
         /* bumps: authored speed humps + curb crossings (asphalt <-> kerb/grass) */
         if(c.bumpCd>0)c.bumpCd-=dt;
         if(!c.bumpCd||c.bumpCd<=0){var BUMPS=[[-52,-22],[-52,32],[0,-90],[-3,38],[24,50],[-28,50]]; for(var bi=0;bi<BUMPS.length;bi++){if(Math.hypot(c.x-BUMPS[bi][0],c.z-BUMPS[bi][1])<1.7&&av>3.5){c.bumpT=0.34; c.bumpCd=0.6; shake=Math.min(0.4,shake+0.14); c.pitchVel=(c.pitchVel||0)-0.9; if(!(window.AudioDept&&AudioDept.event('bump',{gain:0.8})))beep(60,0.12,'sine',0.14); break;}}}
         var surfNow=surfaceAt(c.x,c.z); if(c.__surf===undefined)c.__surf=surfNow;
         if(surfNow!==c.__surf){ if(av>2&&((surfNow==='asphalt')!==(c.__surf==='asphalt'))&&(!c.bumpCd||c.bumpCd<=0)){var kb=Math.min(1,av/8); c.bumpT=0.26; c.bumpCd=0.5; shake=Math.min(0.3,shake+0.07*kb); padRumble(0.12*kb,0.4*kb,90); c.pitchVel=(c.pitchVel||0)-0.6*kb; c.rollVel=(c.rollVel||0)+(wrnd()-0.5)*0.5*kb; if(!(window.AudioDept&&AudioDept.event('bump',{gain:0.3+0.4*kb})))beep(52,0.09,'sine',0.11);} c.__surf=surfNow; }
         if(c.bumpT>0)c.bumpT-=dt;
-        /* the car travels along the body heading minus the slip angle */
+        /* the car travels along its true velocity vector (heading + drift angle, from driveStep);
+           moveAng stays as the velocity heading for CARCOL's response math below */
         var moveAng=c.ang-(c.slip||0);
-        var nx=c.x+Math.sin(moveAng)*c.speed*dt, nz=c.z+Math.cos(moveAng)*c.speed*dt;
+        var nx=c.x+c.pvx*dt, nz=c.z+c.pvz*dt;
         nx=Math.max(-118,Math.min(118,nx)); nz=Math.max(-132,Math.min(122,nz));
         /* CARCOL (VP-056): the car moves as its true oriented box, substepped so a fast car
            stops AT the surface (nose/tail covered), and only the into-surface velocity dies
@@ -8842,24 +8991,31 @@ function frame(){
           if(impact>3){shake=Math.min(0.65,0.12+impact*0.035); c.pitchVel=(c.pitchVel||0)+Math.min(3.2,impact*0.28)*Math.sign(c.speed||1); c.rollVel=(c.rollVel||0)+(wrnd()-0.5)*Math.min(2.4,impact*0.2); carCrunch(Math.min(1,impact/16));}
           if(impact>7)damageCar(c,impact*0.55);
           if(impact>13)c.ang+=(wrnd()-0.5)*0.3; // kerb/building hit at speed unsettles the car
-          var fvx=Math.sin(moveAng)*c.speed, fvz=Math.cos(moveAng)*c.speed, vn=fvx*hit.nx+fvz*hit.nz;
-          if(vn<0){ fvx-=hit.nx*vn*1.28; fvz-=hit.nz*vn*1.28;
-            c.speed=fvx*Math.sin(moveAng)+fvz*Math.cos(moveAng);
-            if(Math.hypot(fvx,fvz)>1.5){ var nsl2=c.ang-Math.atan2(fvx,fvz); while(nsl2>Math.PI)nsl2-=2*Math.PI; while(nsl2<-Math.PI)nsl2+=2*Math.PI; c.slip=Math.max(-0.7,Math.min(0.7,nsl2)); } else c.slip=0;
+          var vn=c.pvx*hit.nx+c.pvz*hit.nz; /* DRIVING REALISM: the same reflect-with-28%-restitution response, applied to the physics velocity (tangential scrape survives) */
+          if(vn<0){ c.pvx-=hit.nx*vn*1.28; c.pvz-=hit.nz*vn*1.28; c.yawR=0; c.aF=0; c.aR=0; c.spin=0;
+            var spdH2=Math.hypot(c.pvx,c.pvz); c.speed=c.pvx*Math.sin(c.ang)+c.pvz*Math.cos(c.ang);
+            if(spdH2>0.4){ var dsH2=c.ang-Math.atan2(c.pvx,c.pvz); while(dsH2>Math.PI)dsH2-=Math.PI*2; while(dsH2<-Math.PI)dsH2+=Math.PI*2; c.slip=dsH2; } else c.slip=0;
           }
         }
         // car-car: OBB vs OBB (VP-098) — replaces the 3.4 m centre-distance bump rule
-        CARCOL.carCar(c,dt);
-        // soft suspension: roll follows lateral load (7-9 deg at the grip limit), pitch follows throttle / brake — under-damped springs that settle visibly
-        var rollTarget=-Math.sign(yawRate||c.steer||1)*Math.min(0.165,latAcc*0.0145)*(c.speed<0?-1:1);
-        var pitchTarget=((c.engine&&throttle&&c.speed>=0)?-0.028*throttle*Math.max(0.35,1-av/topV):0)+((brake&&c.speed>0.6)?0.055*Math.min(1,av/6)*brake:0)+Math.sin(t*9)*0.003*Math.min(1,av/10);
-        c.rollVel=(c.rollVel||0)+((rollTarget-(c.roll||0))*22-(c.rollVel||0)*4.6)*dt; c.roll=(c.roll||0)+(c.rollVel||0)*dt;
-        c.pitchVel=(c.pitchVel||0)+((pitchTarget-(c.pitch||0))*26-(c.pitchVel||0)*5.2)*dt; c.pitch=(c.pitch||0)+(c.pitchVel||0)*dt;
+        if(CARCOL.carCar(c,dt)){ var ma3=c.ang-(c.slip||0); c.pvx=Math.sin(ma3)*c.speed; c.pvz=Math.cos(ma3)*c.speed; } /* fold CARCOL's impulse back into the physics velocity, or driveStep would resurrect the pre-contact motion next frame */
+        if(av>0.2){ if(c.damage>55)c.ang+=dt*0.14*Math.sign(c.speed); if(c.flatTire!==undefined&&c.flatTire!==null)c.ang+=dt*0.1*Math.sign(c.speed)*(c.flatTire%2?1:-1); /* flat tire pulls harder */ }
+        // soft suspension, now driven by the physics: roll follows the signed lateral accel
+        // scaled by the car's sheet bodyRoll, pitch follows the smoothed longitudinal accel
+        // scaled by weightTransfer; spring stiffness/damping come from suspensionSoftness
+        // (soft cars wallow and settle slowly, firm cars snap flat) — under-damped, visible settle
+        var specC=c.__spec||handlingFor(c);
+        var rollTarget=-(c.yawR*c.speed)*0.0105*(0.45+specC.roll*1.15); if(rollTarget>0.20)rollTarget=0.20; if(rollTarget<-0.20)rollTarget=-0.20;
+        var pitchTarget=-(c.aLongSm||0)*0.0052*(0.45+specC.wt*0.9)*(0.55+specC.soft*0.75); if(pitchTarget>0.09)pitchTarget=0.09; if(pitchTarget<-0.09)pitchTarget=-0.09;
+        pitchTarget+=Math.sin(t*9)*0.003*Math.min(1,av/10);
+        c.rollVel=(c.rollVel||0)+((rollTarget-(c.roll||0))*(30-specC.soft*13)-(c.rollVel||0)*(5.4-specC.soft*1.9))*dt; c.roll=(c.roll||0)+(c.rollVel||0)*dt;
+        c.pitchVel=(c.pitchVel||0)+((pitchTarget-(c.pitch||0))*(32-specC.soft*12)-(c.pitchVel||0)*(5.6-specC.soft*1.9))*dt; c.pitch=(c.pitch||0)+(c.pitchVel||0)*dt;
         if(c.roll>0.3)c.roll=0.3; if(c.roll<-0.3)c.roll=-0.3; if(c.pitch>0.2)c.pitch=0.2; if(c.pitch<-0.2)c.pitch=-0.2;
         var gfit=carGroundFit(c); /* VEHICLES FIX V12/V27: the driven car rides the rendered surface (4-wheel fit: mean height + terrain pitch/roll under the suspension springs), not raw demHeight */
         c.g.position.set(c.x,gfit.y+0.01+Math.abs(Math.sin(t*13))*0.022*Math.min(1,av/7)+((c.bumpT>0)?Math.sin((0.34-Math.min(0.34,c.bumpT))/0.34*Math.PI)*0.1:0),c.z); c.g.rotation.y=c.ang; c.g.rotation.z=c.roll+gfit.roll; c.g.rotation.x=c.pitch+gfit.pitch;
-        c.wheels.forEach(function(w,i){w.rotation.x+=(c.speed+(i<2?wheelSpin:0))*dt*2.6; if(i>=2)w.rotation.y=c.steer*0.9;});
-        if(wheelSpin>4){skidT-=dt; if(skidT<=0){skidT=0.07; var sd=(wrnd()<0.5?-0.7:0.7); puff(c.x-Math.sin(c.ang)*1.5+Math.cos(c.ang)*sd,c.g.position.y+0.2,c.z-Math.cos(c.ang)*1.5-Math.sin(c.ang)*sd,false);}}
+        var drvW=specC.drive==='FWD'?[2,3]:(specC.drive==='RWD'?[0,1]:[0,1,2,3]); /* wheelspin shows on the driven axle */
+        c.wheels.forEach(function(w,i){w.rotation.x+=(c.speed+(drvW.indexOf(i)>=0?wheelSpin:0))*dt*2.6; if(i>=2)w.rotation.y=c.steer*0.95;});
+        if(wheelSpin>3.5){skidT-=dt; if(skidT<=0){skidT=0.07; var sd=(wrnd()<0.5?-0.7:0.7), axo=specC.drive==='FWD'?1.5:-1.5; puff(c.x+Math.sin(c.ang)*axo+Math.cos(c.ang)*sd,c.g.position.y+0.2,c.z+Math.cos(c.ang)*axo-Math.sin(c.ang)*sd,false);}}
         /* speed-sensitive FOV: 62 -> ~70 at top speed, eased; the frame's camera.fov line applies P.fovKick */
         P.fovKick=(P.fovKick||0)+((8*Math.pow(Math.min(1,av/24),1.2))-(P.fovKick||0))*Math.min(1,dt*2.2);
         c.sw.rotation.z=-c.steer*1.6;
@@ -8868,7 +9024,7 @@ function frame(){
         blinkT+=dt; var blink=(blinkT%0.85)<0.45;
         c.tlL.material.color.setHex(brake?0xff2222:(c.lights?0xaa2222:0x551111)); c.tlR.material.color.setHex(brake?0xff2222:(c.lights?0xaa2222:0x551111));
         if((c.indL||c.haz)&&blink)c.tlL.material.color.setHex(0xffaa00); if((c.indR||c.haz)&&blink)c.tlR.material.color.setHex(0xffaa00);
-        if(handbrake&&Math.abs(c.speed)>6){skidT-=dt; if(skidT<=0){skidT=0.05; puff(c.x-Math.sin(c.ang)*1.6,c.g.position.y+0.22,c.z-Math.cos(c.ang)*1.6,false);}}
+        if((Math.abs(c.slip||0)>0.17&&Math.abs(c.speed)>5)||(handbrake&&Math.abs(c.speed)>6)){skidT-=dt; if(skidT<=0){skidT=0.05; puff(c.x-Math.sin(c.ang)*1.6,c.g.position.y+0.22,c.z-Math.cos(c.ang)*1.6,false);}} /* tyre smoke scales with the drift state, not just the handbrake (the skid audio layer reads c.slip the same way) */
         $('mph').textContent=Math.round(Math.abs(c.speed)*2.237); updateCarSys();
         P.x=c.x;P.z=c.z;
         /* seated Josiah rides in the driver seat — hands on the wheel, use-hand cycles to the mouth */
@@ -18584,15 +18740,28 @@ function carCrunch(k){
     og.gain.setValueAtTime(0.08+0.32*k,t0); og.gain.exponentialRampToValueAtTime(0.001,t0+0.36); o.connect(og); og.connect(CO); o.start(t0); o.stop(t0+0.4);
   }catch(e){}
 }
-/* ---------- telemetry re-modelled on the new driving physics (validateGate2 prints it; bounds 1<t<6 s, 4<d<12 m) ---------- */
+/* ---------- telemetry re-modelled on the DRIVING REALISM physics (validateGate2 prints it; bounds 1<t<6 s, 4<d<12 m) ----------
+   Runs the actual driveStep() bicycle model on a stand-in car of the named archetype,
+   so the printed numbers are the game's real numbers, not a parallel approximation. */
 telemetry=function(defName){
-  var cfg=CAR_DEFS[defName||'sedan']; var dt=0.016, topV=cfg.top*0.62, v=0, t=0;
-  function drag(x){return 0.35+0.02*x+0.004*x*x;}
-  while(v<13.41&&t<30){ v+=cfg.accel*0.42*Math.max(0,1-v/topV)*Math.min(1,0.55+v/6)*dt; v-=drag(v)*dt; t+=dt; }
-  var d=0; v=13.41; while(v>0.05){ v-=9.0*dt; v-=drag(v)*dt; if(v<0)v=0; d+=v*dt; }
-  var vt=0; for(var i=0;i<4000;i++){ vt+=cfg.accel*0.42*Math.max(0,1-vt/topV)*Math.min(1,0.55+vt/6)*dt; vt-=drag(vt)*dt; }
-  var gripLimit=9.5*(cfg.grip/2.6), roll=Math.min(0.165,gripLimit*0.0145);
-  return {car:defName||'sedan',t0_30mph:+t.toFixed(2),brake30_0_m:+d.toFixed(1),bodyRollDeg:+(roll*57.3).toFixed(1),topMph:+(vt*2.237).toFixed(0),coastDecel30mph:+drag(13.41).toFixed(2),model:'IV-weight 2026-12-08'};
+  var type=defName||'sedan', cfg=CAR_DEFS[type]||CAR_DEFS.sedan, dt=0.016;
+  function mkCar(){ return {cfg:cfg,type:type,name:'telemetry',ang:0,speed:0,slip:0,steer:0,x:0,z:0}; }
+  function run(c,inp,sec){ var steps=Math.round(sec/dt); for(var i=0;i<steps;i++)driveStep(c,inp,dt); }
+  var INP={throttle:1,brake:0,steer:0,hand:false,engine:true,surfMu:1,dmgK:1};
+  var c=mkCar(), t=0;
+  while(c.speed<13.41&&t<30){ driveStep(c,INP,dt); t+=dt; }
+  var t30=t;
+  c=mkCar(); c.speed=13.41;
+  var d=0; while(c.speed>0.05&&d<500){ driveStep(c,{throttle:0,brake:1,steer:0,hand:false,engine:true,surfMu:1,dmgK:1},dt); d+=Math.max(0,c.speed)*dt; }
+  var brakeD=d;
+  c=mkCar(); run(c,INP,60); var topMS=c.speed;
+  c=mkCar(); c.speed=13.41;
+  run(c,{throttle:0,brake:0,steer:0,hand:false,engine:true,surfMu:1,dmgK:1},0.5); var coastD=(13.41-c.speed)/0.5;
+  c=mkCar(); c.speed=12;
+  var li={latAcc:0};
+  for(var i=0;i<250;i++){ var th=Math.max(0,Math.min(1,0.55+(12-c.speed)*0.2)); li=driveStep(c,{throttle:th,brake:0,steer:0.7,hand:false,engine:true,surfMu:1,dmgK:1},dt); }
+  var sp2=c.__spec||handlingFor(c), rollDeg=Math.min(0.20,li.latAcc*0.0105*(0.45+sp2.roll*1.15))*57.3;
+  return {car:type,t0_30mph:+t30.toFixed(2),brake30_0_m:+brakeD.toFixed(1),bodyRollDeg:+rollDeg.toFixed(1),topMph:+(topMS*2.237).toFixed(0),coastDecel30mph:+coastD.toFixed(2),model:'bicycle realism 2026-12-15'};
 };
 /* ---------- (5) HUD: IV cash counter (green, counts, red on a loss) + IV help-box toasts ---------- */
 var GP_CASH={shown:SAVE.cash,from:SAVE.cash,to:SAVE.cash,t:1,dur:0.9};
