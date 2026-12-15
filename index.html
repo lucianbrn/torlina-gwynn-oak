@@ -20272,7 +20272,14 @@ console.info('GTJ LOOP: save v2 ('+GTJ_KEY+'), car fund ('+LOOP.CAR+' '+cash$(LO
   var V=new THREE.Vector3(),V2=new THREE.Vector3(),CP=new THREE.Vector3(),M4=new THREE.Matrix4(),PM=new THREE.Matrix4(),FR=new THREE.Frustum(),SPH=new THREE.Sphere(),COL=new THREE.Color(),ZERO=new THREE.Matrix4().makeScale(0,0,0);
   var PERF_ROOT=new THREE.Group(); PERF_ROOT.name='PERF root'; scene.add(PERF_ROOT);
   function perfErr(e){ if(S.errors.length<8)S.errors.push(String(e&&e.stack||e).slice(0,300)); }
-  function defaultHook(fn,proto,name){ return !fn||fn===proto[name]; }
+  /* PERF01B: callers pass the prototype OBJECT (THREE.Object3D.prototype / THREE.Material.prototype), and
+     the texNC texture-shrink system wraps THREE.Mesh.prototype.onBeforeRender for EVERY mesh — so every
+     mesh's effective hook differed from the Object3D default and the instancer + merger rejected ~5k meshes
+     as 'hooks'; both systems never engaged. A hook identical to the prototype default OR to the (single,
+     verified) Mesh.prototype texNC wrapper counts as default: the wrapper only shrinks textures pre-upload
+     and is render-neutral for batching. */
+  var MESH_HOOK={onBeforeRender:THREE.Mesh.prototype.onBeforeRender,onAfterRender:THREE.Mesh.prototype.onAfterRender};
+  function defaultHook(fn,proto,name){ return !fn||fn===proto[name]||fn===MESH_HOOK[name]; }
   function hasCustomShader(m){ return !!(m&&(m.isShaderMaterial||m.isRawShaderMaterial||!defaultHook(m.onBeforeCompile,THREE.Material.prototype,'onBeforeCompile')||!defaultHook(m.customProgramCacheKey,THREE.Material.prototype,'customProgramCacheKey'))); }
 
   /* ---------- dynamic roots: never register anything living under the player, a car, an NPC, the cat, peds, the car-LOD fleet ---------- */
