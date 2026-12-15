@@ -1,0 +1,932 @@
+{
+ "Denise": [
+  {
+   "text": "Badge off, day over. Don't ask me about the office till tomorrow.",
+   "file": "assets/audio/voice/denise/000.ogg"
+  },
+  {
+   "text": "Five o'clock on this court and everybody's somebody's business.",
+   "file": "assets/audio/voice/denise/001.ogg"
+  },
+  {
+   "text": "I made too much rice again. It'll find a home — it always does.",
+   "file": "assets/audio/voice/denise/002.ogg"
+  },
+  {
+   "text": "Bus, Beltway, or my own two feet — I got here. That's what matters.",
+   "file": "assets/audio/voice/denise/003.ogg"
+  },
+  {
+   "text": "You're the one moved in by 46? I'm Denise. You need something figured out, you come find me first.",
+   "file": "assets/audio/voice/denise/004.ogg"
+  },
+  {
+   "text": "There's my neighbour. You settling in, or just passing through my steps?",
+   "file": "assets/audio/voice/denise/005.ogg"
+  },
+  {
+   "text": "Hey, baby. You eat? Don't lie to me, either.",
+   "file": "assets/audio/voice/denise/006.ogg"
+  },
+  {
+   "text": "Rain coming sideways off the Beltway — get under something. This ain't a shower you ordered.",
+   "file": "assets/audio/voice/denise/007.ogg"
+  },
+  {
+   "text": "Golden hour's the only raise this job ever gave me. Look at that light.",
+   "file": "assets/audio/voice/denise/008.ogg"
+  },
+  {
+   "text": "Hey! Hey. You drive that loop like you pay rent on the whole thing. Slow down.",
+   "file": "assets/audio/voice/denise/009.ogg"
+  },
+  {
+   "text": "Running like that on my court, you'd better be headed somewhere important.",
+   "file": "assets/audio/voice/denise/010.ogg"
+  },
+  {
+   "text": "Sit. First steps on this court start with listening, and I charge nothing for the lesson but attention.",
+   "file": "assets/audio/voice/denise/011.ogg"
+  },
+  {
+   "text": "Forty-six is Josiah's, the steps are everybody's, and the circle in the middle — that's the heart. You got that, you got Torlina.",
+   "file": "assets/audio/voice/denise/012.ogg"
+  },
+  {
+   "text": "Ten dollars, and my respect's a package deal. Don't spend either one stupid.",
+   "file": "assets/audio/voice/denise/013.ogg"
+  },
+  {
+   "text": "I need to get across the court, and my car's got opinions today. You drive, I direct, we both pray.",
+   "file": "assets/audio/voice/denise/014.ogg"
+  },
+  {
+   "text": "Rules: slow on the loop, slower by the pool — and if Ms. Pearl's watching, wave. She logs everything.",
+   "file": "assets/audio/voice/denise/015.ogg"
+  },
+  {
+   "text": "See? Smooth. The court judges a man by his braking. I don't care what anybody says.",
+   "file": "assets/audio/voice/denise/016.ogg"
+  },
+  {
+   "text": "Clean ride, no notes. There's fifteen in it for the care you took — careful pays on this court.",
+   "file": "assets/audio/voice/denise/017.ogg"
+  }
+ ],
+ "Marquis": [
+  {
+   "text": "This spot right here? Best seat in Gwynn Oak. Don't tell Unc I said it.",
+   "file": "assets/audio/voice/marquis/000.ogg"
+  },
+  {
+   "text": "I quit every morning. By noon I'm a liar with a lighter.",
+   "file": "assets/audio/voice/marquis/001.ogg"
+  },
+  {
+   "text": "Court's quiet. Quiet's underrated — till it leaves.",
+   "file": "assets/audio/voice/marquis/002.ogg"
+  },
+  {
+   "text": "Me and Tee been holding this wall down since before it needed holding.",
+   "file": "assets/audio/voice/marquis/003.ogg"
+  },
+  {
+   "text": "You need something, or you just visiting? Either way, you found the right wall.",
+   "file": "assets/audio/voice/marquis/004.ogg"
+  },
+  {
+   "text": "There he is. Wall's still here. I'm still on it.",
+   "file": "assets/audio/voice/marquis/005.ogg"
+  },
+  {
+   "text": "You rey for the day, or you just passing through my office?",
+   "file": "assets/audio/voice/marquis/006.ogg"
+  },
+  {
+   "text": "Rain wants my seat. Rain can wait its turn, like everybody else.",
+   "file": "assets/audio/voice/marquis/007.ogg"
+  },
+  {
+   "text": "Night shift for the whole court. I just work the quiet part.",
+   "file": "assets/audio/voice/marquis/008.ogg"
+  },
+  {
+   "text": "Whoa — almost wore your bumper as a necklace. We good. We good.",
+   "file": "assets/audio/voice/marquis/009.ogg"
+  },
+  {
+   "text": "New wheels? Park it like you mean it. Ms. Pearl's already got the plate memorised.",
+   "file": "assets/audio/voice/marquis/010.ogg"
+  },
+  {
+   "text": "Smoke Break. That's the whole mission: light up, slow down, let the court come to you for once.",
+   "file": "assets/audio/voice/marquis/011.ogg"
+  },
+  {
+   "text": "Twenty seconds of quiet buys you more friends here than a hundred favours. Watch.",
+   "file": "assets/audio/voice/marquis/012.ogg"
+  },
+  {
+   "text": "See how nobody's rushing? That's the whole religion. Breathe in — the court breathes with you.",
+   "file": "assets/audio/voice/marquis/013.ogg"
+  },
+  {
+   "text": "Twenty well spent. You chill like a local now. Don't let it go to your head.",
+   "file": "assets/audio/voice/marquis/014.ogg"
+  }
+ ],
+ "Tee": [
+  {
+   "text": "Marquis talks slow 'cause his thoughts take the long way. Mine sprint.",
+   "file": "assets/audio/voice/tee/000.ogg"
+  },
+  {
+   "text": "This court got its own weather, I swear. Check the wall, not the sky.",
+   "file": "assets/audio/voice/tee/001.ogg"
+  },
+  {
+   "text": "I'm about to be somewhere. Eventually. Don't rush greatness.",
+   "file": "assets/audio/voice/tee/002.ogg"
+  },
+  {
+   "text": "Wall's load-bearing. Me and Marquis are structural at this point.",
+   "file": "assets/audio/voice/tee/003.ogg"
+  },
+  {
+   "text": "Yo. You're new-new. I'm Tee — the handsome one. Marquis is the tall one.",
+   "file": "assets/audio/voice/tee/004.ogg"
+  },
+  {
+   "text": "Back again. Steps are free. Company's better.",
+   "file": "assets/audio/voice/tee/005.ogg"
+  },
+  {
+   "text": "You becoming a regular. I approve. Mostly.",
+   "file": "assets/audio/voice/tee/006.ogg"
+  },
+  {
+   "text": "Rain hit and everybody turned brand new. Not me. I'm waterproof.",
+   "file": "assets/audio/voice/tee/007.ogg"
+  },
+  {
+   "text": "Fog so thick I can't see the church. Court's holding its breath.",
+   "file": "assets/audio/voice/tee/008.ogg"
+  },
+  {
+   "text": "Man's running like the ice cream truck's leaving. Where's the fire?",
+   "file": "assets/audio/voice/tee/009.ogg"
+  },
+  {
+   "text": "You almost turned me into a hood ornament. I'm too pretty for that life.",
+   "file": "assets/audio/voice/tee/010.ogg"
+  }
+ ],
+ "Mr. Freeman": [
+  {
+   "text": "I remember when they dug that pool. Summer of — well, before your mama's mama.",
+   "file": "assets/audio/voice/mr-freeman/000.ogg"
+  },
+  {
+   "text": "Fifty years on this court. The trees were sticks when I came.",
+   "file": "assets/audio/voice/mr-freeman/001.ogg"
+  },
+  {
+   "text": "Gwynn Oak Park had rides when I was a boy. Heard the music from my porch.",
+   "file": "assets/audio/voice/mr-freeman/002.ogg"
+  },
+  {
+   "text": "Rent was a handshake once. Now it's a portal and a password. Progress.",
+   "file": "assets/audio/voice/mr-freeman/003.ogg"
+  },
+  {
+   "text": "Morning. Freeman. I lean here, I watch the court wake up. You're welcome to the view.",
+   "file": "assets/audio/voice/mr-freeman/004.ogg"
+  },
+  {
+   "text": "There's the young man. Loop still treating you kind?",
+   "file": "assets/audio/voice/mr-freeman/005.ogg"
+  },
+  {
+   "text": "Up early or up late? At my age, both answers get respect.",
+   "file": "assets/audio/voice/mr-freeman/006.ogg"
+  },
+  {
+   "text": "Sun barely up. Best hour — the court's still honest before everybody wakes.",
+   "file": "assets/audio/voice/mr-freeman/007.ogg"
+  },
+  {
+   "text": "Rain turns the loop into a mirror. Pretty, slick, and stupid. Walk careful.",
+   "file": "assets/audio/voice/mr-freeman/008.ogg"
+  },
+  {
+   "text": "Drive that loop slow, son. These corners have stories, and I wrote half of them.",
+   "file": "assets/audio/voice/mr-freeman/009.ogg"
+  },
+  {
+   "text": "In a hurry to grow old? It comes free, trust me. Slow down.",
+   "file": "assets/audio/voice/mr-freeman/010.ogg"
+  }
+ ],
+ "Ms. Pearl": [
+  {
+   "text": "I just notice",
+   "file": "assets/audio/voice/ms-pearl/000.ogg"
+  },
+  {
+   "text": "I saw a van earlier. Not one of ours. Just saying, is all.",
+   "file": "assets/audio/voice/ms-pearl/001.ogg"
+  },
+  {
+   "text": "Somebody's music was up till two. I won't say who. I will say which building.",
+   "file": "assets/audio/voice/ms-pearl/002.ogg"
+  },
+  {
+   "text": "I keep a list. Not written. Better than written.",
+   "file": "assets/audio/voice/ms-pearl/003.ogg"
+  },
+  {
+   "text": "Church lot was full Sunday. Full. I counted, from my steps.",
+   "file": "assets/audio/voice/ms-pearl/004.ogg"
+  },
+  {
+   "text": "Well. New face at my steps. I'm Ms. Pearl — I notice things. It's a gift and a burden.",
+   "file": "assets/audio/voice/ms-pearl/005.ogg"
+  },
+  {
+   "text": "There's my neighbour. You keeping that car clean? I see everything from here.",
+   "file": "assets/audio/voice/ms-pearl/006.ogg"
+  },
+  {
+   "text": "Sit a minute, baby. Standing all day is for the young and the guilty.",
+   "file": "assets/audio/voice/ms-pearl/007.ogg"
+  },
+  {
+   "text": "Rain got everybody acting brand new — running like the sky's falling personal.",
+   "file": "assets/audio/voice/ms-pearl/008.ogg"
+  },
+  {
+   "text": "Golden hour. Best light this place gets, and I get it free every day.",
+   "file": "assets/audio/voice/ms-pearl/009.ogg"
+  },
+  {
+   "text": "Lord. You nearly took my heart with you. Drive like somebody's grandmother is watching — one is.",
+   "file": "assets/audio/voice/ms-pearl/010.ogg"
+  },
+  {
+   "text": "That car of yours — I know every car on this court. Every one. Yours is learning its place.",
+   "file": "assets/audio/voice/ms-pearl/011.ogg"
+  },
+  {
+   "text": "Since you're standing here with strong legs — I got a little something needs doing. Pays fair. Gossip's free.",
+   "file": "assets/audio/voice/ms-pearl/012.ogg"
+  },
+  {
+   "text": "You want work? The court always has work for a man it can place. That's you, now.",
+   "file": "assets/audio/voice/ms-pearl/013.ogg"
+  }
+ ],
+ "Andre": [
+  {
+   "text": "I'm on my way in. Or out. Even I don't know anymore.",
+   "file": "assets/audio/voice/andre/000.ogg"
+  },
+  {
+   "text": "You ever seen this place at 4 AM? Different planet. I got the passport.",
+   "file": "assets/audio/voice/andre/001.ogg"
+  },
+  {
+   "text": "Coffee is a food group. I will not be debating this.",
+   "file": "assets/audio/voice/andre/002.ogg"
+  },
+  {
+   "text": "Night shift pays the rent and eats the day. Fair trade, most months.",
+   "file": "assets/audio/voice/andre/003.ogg"
+  },
+  {
+   "text": "Andre. If you're seeing me, one of us is off schedule — and it ain't me.",
+   "file": "assets/audio/voice/andre/004.ogg"
+  },
+  {
+   "text": "There's a face that knows the early hours. Respect.",
+   "file": "assets/audio/voice/andre/005.ogg"
+  },
+  {
+   "text": "Morning. Three sentences max — I'm between shifts.",
+   "file": "assets/audio/voice/andre/006.ogg"
+  },
+  {
+   "text": "Sun's coming up on Security Boulevard. My cue to disappear.",
+   "file": "assets/audio/voice/andre/007.ogg"
+  },
+  {
+   "text": "Rain at shift change. The universe has a sense of humour, and it's mean.",
+   "file": "assets/audio/voice/andre/008.ogg"
+  },
+  {
+   "text": "Running at this hour? Either ambition or trouble. I don't ask which.",
+   "file": "assets/audio/voice/andre/009.ogg"
+  },
+  {
+   "text": "Nearly took me out before my shift did. Eyes up, friend.",
+   "file": "assets/audio/voice/andre/010.ogg"
+  }
+ ],
+ "Keisha": [
+  {
+   "text": "Nap time is the only appointment this court keeps quiet for.",
+   "file": "assets/audio/voice/keisha/000.ogg"
+  },
+  {
+   "text": "Daycare waitlist longer than the Beltway at five. Pray for me.",
+   "file": "assets/audio/voice/keisha/001.ogg"
+  },
+  {
+   "text": "He's into everything. The pool gate, my purse, my last nerve.",
+   "file": "assets/audio/voice/keisha/002.ogg"
+  },
+  {
+   "text": "School lottery, pool hours, and rent — that's my whole politics.",
+   "file": "assets/audio/voice/keisha/003.ogg"
+  },
+  {
+   "text": "Hey. I'm Keisha — mind the stroller. He's the real landlord around here.",
+   "file": "assets/audio/voice/keisha/004.ogg"
+  },
+  {
+   "text": "Hey, neighbour. You seen the pool hours today? Asking for my sanity.",
+   "file": "assets/audio/voice/keisha/005.ogg"
+  },
+  {
+   "text": "Back again. You must like us. The baby's still deciding.",
+   "file": "assets/audio/voice/keisha/006.ogg"
+  },
+  {
+   "text": "Rain day means inside day, and inside day means I earn my sleep tonight.",
+   "file": "assets/audio/voice/keisha/007.ogg"
+  },
+  {
+   "text": "Clear like this, we're at the pool till somebody cries. Usually me.",
+   "file": "assets/audio/voice/keisha/008.ogg"
+  },
+  {
+   "text": "Watch it — kids cross this loop like they own it. Some of us are raising the owners.",
+   "file": "assets/audio/voice/keisha/009.ogg"
+  },
+  {
+   "text": "Running past a playground. Bold. Slow it down, speedy.",
+   "file": "assets/audio/voice/keisha/010.ogg"
+  }
+ ],
+ "Rob": [
+  {
+   "text": "Grill's on Saturday. Everybody's invited, nobody's told. That's how it works.",
+   "file": "assets/audio/voice/rob/000.ogg"
+  },
+  {
+   "text": "I quit smoking every morning. Marquis is a bad influence and a good friend.",
+   "file": "assets/audio/voice/rob/001.ogg"
+  },
+  {
+   "text": "Work's work. The van starts, the day starts. Van don't — we pray.",
+   "file": "assets/audio/voice/rob/002.ogg"
+  },
+  {
+   "text": "My daughter says I fix everything but my own schedule. She's not wrong.",
+   "file": "assets/audio/voice/rob/003.ogg"
+  },
+  {
+   "text": "Rob. I lean here, I watch the lot. You need a jump, a hand, or just the news — I'm around.",
+   "file": "assets/audio/voice/rob/004.ogg"
+  },
+  {
+   "text": "Ey, neighbour. Court treating you alright?",
+   "file": "assets/audio/voice/rob/005.ogg"
+  },
+  {
+   "text": "There's the man. You eat Saturday? Grill. Don't be proud.",
+   "file": "assets/audio/voice/rob/006.ogg"
+  },
+  {
+   "text": "Rain on a work shirt smells like overtime. Let's hope not.",
+   "file": "assets/audio/voice/rob/007.ogg"
+  },
+  {
+   "text": "Evening shift's the grill shift. Best hours of the week.",
+   "file": "assets/audio/voice/rob/008.ogg"
+  },
+  {
+   "text": "¡Ey! Cuidado — nearly made me part of the paint job, amigo.",
+   "file": "assets/audio/voice/rob/009.ogg"
+  },
+  {
+   "text": "Cars wander this court. Fine — long as they come home with the tank where you found it.",
+   "file": "assets/audio/voice/rob/010.ogg"
+  },
+  {
+   "text": "You look like a man between errands. I got one with your name on it — pays, and it's honest.",
+   "file": "assets/audio/voice/rob/011.ogg"
+  },
+  {
+   "text": "Little job, court-sized. You do right by me, I do right by you. Simple math.",
+   "file": "assets/audio/voice/rob/012.ogg"
+  }
+ ],
+ "Dee": [
+  {
+   "text": "Pool hours are my hours. The rest of the day is just waiting with clothes on.",
+   "file": "assets/audio/voice/dee/000.ogg"
+  },
+  {
+   "text": "This court's got a pool and people still complain. Couldn't be me.",
+   "file": "assets/audio/voice/dee/001.ogg"
+  },
+  {
+   "text": "Sun's out, I'm out. That's the whole system.",
+   "file": "assets/audio/voice/dee/002.ogg"
+  },
+  {
+   "text": "Somebody's uncle is grilling again. The whole court eats when that man cooks.",
+   "file": "assets/audio/voice/dee/003.ogg"
+  },
+  {
+   "text": "Hey. Dee. If you're looking for the pool, you found its mayor.",
+   "file": "assets/audio/voice/dee/004.ogg"
+  },
+  {
+   "text": "There's my neighbour. You swimming, or just visiting the water?",
+   "file": "assets/audio/voice/dee/005.ogg"
+  },
+  {
+   "text": "Back at my office — the chair by the pool. Tough commute.",
+   "file": "assets/audio/voice/dee/006.ogg"
+  },
+  {
+   "text": "Rain closed my office. I'm taking it personal.",
+   "file": "assets/audio/voice/dee/007.ogg"
+  },
+  {
+   "text": "Sky like this makes the rent feel almost fair.",
+   "file": "assets/audio/voice/dee/008.ogg"
+  },
+  {
+   "text": "Running by the pool? No running by the pool. I'm deputised. Probably.",
+   "file": "assets/audio/voice/dee/009.ogg"
+  },
+  {
+   "text": "You drive like the loop owes you money. It doesn't. I checked.",
+   "file": "assets/audio/voice/dee/010.ogg"
+  }
+ ],
+ "Ms. Carter": [
+  {
+   "text": "I keep concern",
+   "file": "assets/audio/voice/ms-carter/000.ogg"
+  },
+  {
+   "text": "I don't gossip. I keep concern. There's a difference, and I'll explain it slow.",
+   "file": "assets/audio/voice/ms-carter/001.ogg"
+  },
+  {
+   "text": "These buildings went up and I watched every brick argue its way in.",
+   "file": "assets/audio/voice/ms-carter/002.ogg"
+  },
+  {
+   "text": "Sunday's coming. I can tell by how the lot starts behaving.",
+   "file": "assets/audio/voice/ms-carter/003.ogg"
+  },
+  {
+   "text": "Young people think quiet is empty. Quiet is full — you just have to season.",
+   "file": "assets/audio/voice/ms-carter/004.ogg"
+  },
+  {
+   "text": "Ms. Carter, dear. I knew your face was coming before you did — Jasmine talks.",
+   "file": "assets/audio/voice/ms-carter/005.ogg"
+  },
+  {
+   "text": "There's the young man. Stand up straight. The court is watching, and so am I.",
+   "file": "assets/audio/voice/ms-carter/006.ogg"
+  },
+  {
+   "text": "You look well. Trouble hasn't found you yet today. Keep it that way.",
+   "file": "assets/audio/voice/ms-carter/007.ogg"
+  },
+  {
+   "text": "Rain is just the sky doing its chores. Get under the eave and let it work.",
+   "file": "assets/audio/voice/ms-carter/008.ogg"
+  },
+  {
+   "text": "Evening light forgives this whole court. Even the parking.",
+   "file": "assets/audio/voice/ms-carter/009.ogg"
+  },
+  {
+   "text": "Drive like that past my steps again and we'll have a conversation. With chairs.",
+   "file": "assets/audio/voice/ms-carter/010.ogg"
+  },
+  {
+   "text": "Running in this heat of life. The court will still be here, baby. It outlasted me being young.",
+   "file": "assets/audio/voice/ms-carter/011.ogg"
+  }
+ ],
+ "Jasmine": [
+  {
+   "text": "I heard it from Ms. Carter, so it's basically sworn testimony.",
+   "file": "assets/audio/voice/jasmine/000.ogg"
+  },
+  {
+   "text": "You hear about the people in 31? …Never you mind. Yet.",
+   "file": "assets/audio/voice/jasmine/001.ogg"
+  },
+  {
+   "text": "I'm not nosy, I'm local news. There's a whole format difference.",
+   "file": "assets/audio/voice/jasmine/002.ogg"
+  },
+  {
+   "text": "That boy Marquis been smiling at his phone. I have theories. Several.",
+   "file": "assets/audio/voice/jasmine/003.ogg"
+  },
+  {
+   "text": "Jasmine. I already know your car, your building — and your business is loading.",
+   "file": "assets/audio/voice/jasmine/004.ogg"
+  },
+  {
+   "text": "There's the headline. What are we doing today, neighbour?",
+   "file": "assets/audio/voice/jasmine/005.ogg"
+  },
+  {
+   "text": "You and that boy Marquis been talking? He's sweet. Mostly.",
+   "file": "assets/audio/voice/jasmine/006.ogg"
+  },
+  {
+   "text": "Rain makes everybody run to their doors like the tea's still hot. It is.",
+   "file": "assets/audio/voice/jasmine/007.ogg"
+  },
+  {
+   "text": "Evening's when the court tells the truth. I just take notes.",
+   "file": "assets/audio/voice/jasmine/008.ogg"
+  },
+  {
+   "text": "You almost made me tomorrow's headline. 'Local man, local car, local shame.'",
+   "file": "assets/audio/voice/jasmine/009.ogg"
+  },
+  {
+   "text": "Running like you've got news. Spill or slow down — those are the options.",
+   "file": "assets/audio/voice/jasmine/010.ogg"
+  }
+ ],
+ "Chris": [
+  {
+   "text": "I walk the north end so the quiet behaves itself.",
+   "file": "assets/audio/voice/chris/000.ogg"
+  },
+  {
+   "text": "Sleep is for people whose rent is paid by somebody else.",
+   "file": "assets/audio/voice/chris/001.ogg"
+  },
+  {
+   "text": "Four AM here is a different planet. I do the tours.",
+   "file": "assets/audio/voice/chris/002.ogg"
+  },
+  {
+   "text": "My body thinks it's noon somewhere. It's wrong, but committed.",
+   "file": "assets/audio/voice/chris/003.ogg"
+  },
+  {
+   "text": "Chris. North end. If we're talking, the court's asleep — or you're not.",
+   "file": "assets/audio/voice/chris/004.ogg"
+  },
+  {
+   "text": "There's the other night owl. Court's ours till the birds unionise.",
+   "file": "assets/audio/voice/chris/005.ogg"
+  },
+  {
+   "text": "Evening. Or morning. I stopped voting on it.",
+   "file": "assets/audio/voice/chris/006.ogg"
+  },
+  {
+   "text": "Rain at this hour turns the loop into a mirror. Pretty, slick, stupid.",
+   "file": "assets/audio/voice/chris/007.ogg"
+  },
+  {
+   "text": "Fog like this, the whole court holds its breath. Even the dumpsters.",
+   "file": "assets/audio/voice/chris/008.ogg"
+  },
+  {
+   "text": "Nearly collected me on the north road. The quiet needs me, friend.",
+   "file": "assets/audio/voice/chris/009.ogg"
+  },
+  {
+   "text": "Running at night gets you noticed. Noticed is a whole lifestyle here.",
+   "file": "assets/audio/voice/chris/010.ogg"
+  }
+ ],
+ "Lil Tone": [
+  {
+   "text": "I'm not allowed past the circle after dark. Rules are rules. Allegedly.",
+   "file": "assets/audio/voice/lil-tone/000.ogg"
+  },
+  {
+   "text": "Everybody out here got a plan. Mine's loading. Check back.",
+   "file": "assets/audio/voice/lil-tone/001.ogg"
+  },
+  {
+   "text": "That fit is clean, though. Respectfully.",
+   "file": "assets/audio/voice/lil-tone/002.ogg"
+  },
+  {
+   "text": "Summer job applications got me feeling like a CEO. A broke one.",
+   "file": "assets/audio/voice/lil-tone/003.ogg"
+  },
+  {
+   "text": "Yo, I'm Tone. Lil Tone. The 'Lil' is temporary. The rest is forever.",
+   "file": "assets/audio/voice/lil-tone/004.ogg"
+  },
+  {
+   "text": "There's the man. You seen Marquis? He owes me a rematch at everything.",
+   "file": "assets/audio/voice/lil-tone/005.ogg"
+  },
+  {
+   "text": "You driving today? Drop me by the — nah, I'll walk. Probably.",
+   "file": "assets/audio/voice/lil-tone/006.ogg"
+  },
+  {
+   "text": "Rain cancelled the court. The whole outside is postponed till further notice.",
+   "file": "assets/audio/voice/lil-tone/007.ogg"
+  },
+  {
+   "text": "Golden hour got the whole court looking like an album cover.",
+   "file": "assets/audio/voice/lil-tone/008.ogg"
+  },
+  {
+   "text": "You almost made me a cautionary tale. Ms. Pearl would've loved the story.",
+   "file": "assets/audio/voice/lil-tone/009.ogg"
+  },
+  {
+   "text": "Running like you stole something. You didn't, right? …Right?",
+   "file": "assets/audio/voice/lil-tone/010.ogg"
+  }
+ ],
+ "Grace": [
+  {
+   "text": "God is good and the steps are dry. That's a full report.",
+   "file": "assets/audio/voice/grace/000.ogg"
+  },
+  {
+   "text": "I don't leave anybody hungry. It's not generosity — it's policy.",
+   "file": "assets/audio/voice/grace/001.ogg"
+  },
+  {
+   "text": "Choir's practising Wednesday. The court gets a free concert and acts ungrateful.",
+   "file": "assets/audio/voice/grace/002.ogg"
+  },
+  {
+   "text": "Blessed and highly favoured, and still the rent's due. Both things.",
+   "file": "assets/audio/voice/grace/003.ogg"
+  },
+  {
+   "text": "Grace, baby. You look like you could use a plate and a prayer. I supply both.",
+   "file": "assets/audio/voice/grace/004.ogg"
+  },
+  {
+   "text": "There's my neighbour. You eat today? Don't you lie to Grace.",
+   "file": "assets/audio/voice/grace/005.ogg"
+  },
+  {
+   "text": "Sit a minute. Standing all day is for the young.",
+   "file": "assets/audio/voice/grace/006.ogg"
+  },
+  {
+   "text": "Rain's just heaven watering the court. Get under cover and let it finish.",
+   "file": "assets/audio/voice/grace/007.ogg"
+  },
+  {
+   "text": "Clear Sunday like this, the lot empties for church and fills back up for dinner. Watch.",
+   "file": "assets/audio/voice/grace/008.ogg"
+  },
+  {
+   "text": "Lord have mercy. You drive like the devil's renting you the car. Slow down, baby.",
+   "file": "assets/audio/voice/grace/009.ogg"
+  },
+  {
+   "text": "Running on an empty stomach, I can tell. Food first, errands second.",
+   "file": "assets/audio/voice/grace/010.ogg"
+  }
+ ],
+ "Unc": [
+  {
+   "text": "Night air clears the head. Day air just heats it.",
+   "file": "assets/audio/voice/unc/000.ogg"
+  },
+  {
+   "text": "Every night, same show. I got the best seat in Gwynn Oak.",
+   "file": "assets/audio/voice/unc/001.ogg"
+  },
+  {
+   "text": "You look like a question looking for an answer.",
+   "file": "assets/audio/voice/unc/002.ogg"
+  },
+  {
+   "text": "The court's got a memory. I'm just where it sits down.",
+   "file": "assets/audio/voice/unc/003.ogg"
+  },
+  {
+   "text": "So you're the one Josiah's always talking about. Sit. Steps don't charge rent.",
+   "file": "assets/audio/voice/unc/004.ogg"
+  },
+  {
+   "text": "Young blood. Court treating you like family, or like news?",
+   "file": "assets/audio/voice/unc/005.ogg"
+  },
+  {
+   "text": "Evening ain't over till I go in. Pull up a step.",
+   "file": "assets/audio/voice/unc/006.ogg"
+  },
+  {
+   "text": "Rain can't have my steps. I negotiated years ago.",
+   "file": "assets/audio/voice/unc/007.ogg"
+  },
+  {
+   "text": "Three AM, the whole county's asleep and Torlina's telling secrets. Listen.",
+   "file": "assets/audio/voice/unc/008.ogg"
+  },
+  {
+   "text": "You almost took the court's librarian. Drive like the night's watching. It is.",
+   "file": "assets/audio/voice/unc/009.ogg"
+  },
+  {
+   "text": "That car you rolled up in — borrowed finesse. Court respects it, long as it goes home.",
+   "file": "assets/audio/voice/unc/010.ogg"
+  },
+  {
+   "text": "Quiet errand, quiet hours. There's a package resting where it shouldn't, and you're the legs tonight.",
+   "file": "assets/audio/voice/unc/011.ogg"
+  },
+  {
+   "text": "No noise, no story. Bring it to my steps and the court forgets it ever moved.",
+   "file": "assets/audio/voice/unc/012.ogg"
+  },
+  {
+   "text": "Forty-five for the quiet. And my word: Unc remembers who moves right after dark.",
+   "file": "assets/audio/voice/unc/013.ogg"
+  }
+ ],
+ "Larry": [
+  {
+   "text": "A car talks. Most people just don't listen till it's screaming.",
+   "file": "assets/audio/voice/larry/000.ogg"
+  },
+  {
+   "text": "Half these cars out here run on hope and my jumper cables.",
+   "file": "assets/audio/voice/larry/001.ogg"
+  },
+  {
+   "text": "Battery dies at the worst time. It's in the contract.",
+   "file": "assets/audio/voice/larry/002.ogg"
+  },
+  {
+   "text": "Your tires tell me how you drive. Yours are… honest.",
+   "file": "assets/audio/voice/larry/003.ogg"
+  },
+  {
+   "text": "Larry. One door uphill, grease on my hands since before you were a rumour. Car trouble finds me — so do neighbours.",
+   "file": "assets/audio/voice/larry/004.ogg"
+  },
+  {
+   "text": "There's the man. She still idling sweet? I listen for her, you know.",
+   "file": "assets/audio/voice/larry/005.ogg"
+  },
+  {
+   "text": "Neighbour. If it cranks, thank me quietly. If it don't — come loud.",
+   "file": "assets/audio/voice/larry/006.ogg"
+  },
+  {
+   "text": "Rain's good for business. Wet belts squeal, batteries give up. I stay ready.",
+   "file": "assets/audio/voice/larry/007.ogg"
+  },
+  {
+   "text": "I'm up before the court's cars are. Somebody has to hear them wake.",
+   "file": "assets/audio/voice/larry/008.ogg"
+  },
+  {
+   "text": "You nearly bought my toolbox a new owner. Slow on my hill, kid.",
+   "file": "assets/audio/voice/larry/009.ogg"
+  },
+  {
+   "text": "You hear a noise, you come to me BEFORE it gets expensive. That's the whole sermon.",
+   "file": "assets/audio/voice/larry/010.ogg"
+  },
+  {
+   "text": "My toolbox is sitting in the pool house like it pays rent there. Fetch it back, kid — my hands feel naked.",
+   "file": "assets/audio/voice/larry/011.ogg"
+  },
+  {
+   "text": "There's my tools. Thirty for the legs, and the court's cars thank you in advance.",
+   "file": "assets/audio/voice/larry/012.ogg"
+  },
+  {
+   "text": "I'll ride with you. Drive the street slow and smooth, so I can hear what your car's confessing.",
+   "file": "assets/audio/voice/larry/013.ogg"
+  },
+  {
+   "text": "Heard it. Bearing, front left — don't let it lie to you twice. Thirty-five, and bring her by Thursday.",
+   "file": "assets/audio/voice/larry/014.ogg"
+  },
+  {
+   "text": "Heard the click from my door. Nobody strands on Larry's court — hold still, I got cables.",
+   "file": "assets/audio/voice/larry/015.ogg"
+  },
+  {
+   "text": "There. She lives. You owe the court a slow lap, and me a story about how it died.",
+   "file": "assets/audio/voice/larry/016.ogg"
+  }
+ ],
+ "Josiah": [
+  {
+   "text": "Smoke Cartel. Say it like a business, because it is one.",
+   "file": "assets/audio/voice/josiah/000.ogg"
+  },
+  {
+   "text": "That Camaro's family now. She parks at 46, she eats at 46.",
+   "file": "assets/audio/voice/josiah/001.ogg"
+  },
+  {
+   "text": "Unc taught me the court. Larry keeps it running. I just make it pay.",
+   "file": "assets/audio/voice/josiah/002.ogg"
+  },
+  {
+   "text": "This whole court is a storefront, if you know how to look at it.",
+   "file": "assets/audio/voice/josiah/003.ogg"
+  },
+  {
+   "text": "Forty-six ain't just an address. It's the headquarters and the home.",
+   "file": "assets/audio/voice/josiah/004.ogg"
+  },
+  {
+   "text": "Everybody here got a role. Mine's making sure the roles pay.",
+   "file": "assets/audio/voice/josiah/005.ogg"
+  },
+  {
+   "text": "Look at us. You at 46, Camaro downstairs, Cartel on the board. We really doing this.",
+   "file": "assets/audio/voice/josiah/006.ogg"
+  },
+  {
+   "text": "Lu. Tell me we're making money or making memories — I don't do empty days.",
+   "file": "assets/audio/voice/josiah/007.ogg"
+  },
+  {
+   "text": "There's my partner. Court's been quiet without you. Too quiet. I checked.",
+   "file": "assets/audio/voice/josiah/008.ogg"
+  },
+  {
+   "text": "Rain on the court, money still moves. We just move it drier.",
+   "file": "assets/audio/voice/josiah/009.ogg"
+  },
+  {
+   "text": "Night's when 46 thinks. Sit with me a minute — planning sounds better after dark.",
+   "file": "assets/audio/voice/josiah/010.ogg"
+  },
+  {
+   "text": "Whoa — that's my whole business plan you almost ran over. Eyes up, partner.",
+   "file": "assets/audio/voice/josiah/011.ogg"
+  },
+  {
+   "text": "So that's the one you picked. Good eye. She lives at 46 now — treat her like it.",
+   "file": "assets/audio/voice/josiah/012.ogg"
+  },
+  {
+   "text": "Running on my court? Either money's on fire, or Unc's telling stories again.",
+   "file": "assets/audio/voice/josiah/013.ogg"
+  },
+  {
+   "text": "Lucian. In the flesh — and she's still shining. You really drove her all the way down like that?",
+   "file": "assets/audio/voice/josiah/014.ogg"
+  },
+  {
+   "text": "Welcome to Torlina Court, partner. Forty-six — that's us. My room's upstairs, down the hall; the dresser's got room for your fits too.",
+   "file": "assets/audio/voice/josiah/015.ogg"
+  },
+  {
+   "text": "See the steps over there? That's Unc — nights only, and he knows where everything on this court is hiding.",
+   "file": "assets/audio/voice/josiah/016.ogg"
+  },
+  {
+   "text": "And one door uphill, that's Larry: battery, brakes, bad decisions — Larry. The circle in the middle? Dumpster circle. Heart of the whole operation.",
+   "file": "assets/audio/voice/josiah/017.ogg"
+  },
+  {
+   "text": "Cartel Run. Product's legit, route's short, smile's mandatory. Drive like the business is watching — it is.",
+   "file": "assets/audio/voice/josiah/018.ogg"
+  },
+  {
+   "text": "Supply run — three spots, two minutes, no detours into other people's business. Clock's honest, so be honest faster.",
+   "file": "assets/audio/voice/josiah/019.ogg"
+  },
+  {
+   "text": "Cartel business sometimes is just sitting right. Porch, product, patience. Stay close and let the court shop.",
+   "file": "assets/audio/voice/josiah/020.ogg"
+  },
+  {
+   "text": "Clean work. Cartel remembers clean. Come back when you're hungry — there's always another run.",
+   "file": "assets/audio/voice/josiah/021.ogg"
+  }
+ ]
+}
