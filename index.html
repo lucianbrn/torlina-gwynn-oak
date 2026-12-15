@@ -38,7 +38,7 @@
 <link rel="icon" href="data:,"/>
 <link rel="stylesheet" href="assets/load/fonts/fonts.css"/><!-- LOAD: Archivo / Archivo Narrow / Yellowtail self-hosted (OFL) — no third-party, render-blocking font CSS on the boot path -->
 <script>/* LOAD: Pricedown (the GTA logo face) stays on cdnfonts but OFF the critical path: injected as a non-render-blocking stylesheet (media=print until loaded), so a slow or unreachable CDN can no longer stall first paint. Skipped under automation (navigator.webdriver): the headless QA sandbox has no route to the CDN and a refused connection would log a network error that fails the zero-console-error gate; real browsers load it as before. */(function(){try{if(navigator.webdriver||/HeadlessChrome/i.test(navigator.userAgent))return;var l=document.createElement("link");l.rel="stylesheet";l.href="https://fonts.cdnfonts.com/css/pricedown";l.media="print";l.onload=function(){this.media="all";};document.head.appendChild(l);}catch(e){}})();</script>
-<title>Grand Theft Jefe</title>
+<title>Grand Theft DMV</title>
 <script src="assets/render/three.bundle.js"></script>
 <script src="assets/DRACOLoader.js"></script>
 <script src="assets/three.ktx2-meshopt.js"></script>
@@ -108,7 +108,7 @@ button{min-height:40px;cursor:pointer}
 /* BOOT PASS — intro video stage: Lucian's portrait video, contain, never cropped */
 #introVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
 /* BOOT PASS — menu: cover art + wordmark + GTA-manner text buttons */
-/* ===== GRAND THEFT JEFE STARTUP (12-09 rebuild, qa/GTAV-BOOT-SPEC.md + OWNER OVERRIDES 1-13) =====
+/* ===== GRAND THEFT DMV STARTUP (12-09 rebuild, qa/GTAV-BOOT-SPEC.md + OWNER OVERRIDES 1-13) =====
    Stage: 1280x720 authoring stage letterboxed by --gvs. Small screens (phones) switch to a COMPACT stage that fills the
    viewport at about 460 stage px on its short side (--stW/--stH), so text stays readable and tap targets stay large.
    Screens: #bootAccount (black + account chip bottom-left) -> #bootSplash -> #bootSting (sirens + Bruckstar logo) ->
@@ -717,7 +717,7 @@ body.tsz-l #dlgText{font-size:19px} body.tsz-l #subLine{font-size:18px} body.tsz
 /* CAR SELECT — removed by the Missions Pass: the lot is the menu now (OPENING-PACK Part 3). */
 #fadeBlack{position:fixed;inset:0;background:#000;z-index:80;opacity:0;pointer-events:none;transition:opacity .45s}
 /* =====================================================================================================================
-   GRAND THEFT JEFE — HUD + MENU DESIGN SYSTEM  ·  "San Andreas: Definitive Edition" look  ·  v1 (12-09)
+   GRAND THEFT DMV — HUD + MENU DESIGN SYSTEM  ·  "San Andreas: Definitive Edition" look  ·  v1 (12-09)
    ---------------------------------------------------------------------------------------------------------------------
    IN-GAME COPY (UI dept 12-10): pasted as ONE block at the END of the game's main <style>; adapted to the real markup
    (radar canvas geometry, #gjMeter, runtime <style> of the LOOP block). Source: qa/ui/ui-system.css + qa/ui/mockup.
@@ -1194,7 +1194,7 @@ body.tsz-l #objLine{font-size:calc(var(--u)*10)}  body.tsz-l #subLine{font-size:
   grid-template-columns:calc(var(--u)*150) minmax(0,1fr);grid-template-rows:auto auto auto 1fr auto;column-gap:calc(var(--u)*14);
   padding:calc(var(--u)*20) calc(var(--u)*var(--gj-safe-x)) calc(var(--u)*16) calc(var(--u)*30)!important}
 #pausePanel.on{display:grid!important;animation:gj-menu-in .24s var(--gj-ease) both}
-#pausePanel::before{content:'GRAND THEFT JEFE';grid-column:1;grid-row:1;align-self:start;font:700 calc(var(--u)*19)/.86 var(--f-price);color:#fff;
+#pausePanel::before{content:'GRAND THEFT DMV';grid-column:1;grid-row:1;align-self:start;font:700 calc(var(--u)*19)/.86 var(--f-price);color:#fff;
   -webkit-text-stroke:calc(var(--u)*2) #000;paint-order:stroke fill;letter-spacing:.005em;width:min-content;text-shadow:calc(var(--u)*1.2) calc(var(--u)*1.2) 0 var(--de-menu-green)}
 #pauseClock{grid-column:1;grid-row:2;margin-top:calc(var(--u)*7);font-size:calc(var(--u)*var(--t-price-s));line-height:1;color:var(--sa-grey-light);font-variant-numeric:tabular-nums}
 #pauseFoot{display:contents!important}
@@ -1465,7 +1465,7 @@ kbd.gj-tch,.gj-tch{display:inline-flex;align-items:center;justify-content:center
 #pausePanel .gj-pad--sh{font-size:max(10px,.66em)}
 #pausePanel .gj-pad--sys{font-size:max(10px,.6em)}
 #pausePanel .gj-pad[data-s="ps"]{font-size:max(10px,.9em)}
-/* ============================================ end GRAND THEFT JEFE UI SYSTEM ======================================== */
+/* ============================================ end GRAND THEFT DMV UI SYSTEM ======================================== */
 
 </style>
 <style id="noTypeTalk">/* OWNER 12-13: no typing to NPCs - the GTA-style choices replace the text box (a later UI sheet forced it visible) */ #dlgTypeRow,#dlgTypeHint{display:none!important}</style>
@@ -1475,7 +1475,7 @@ kbd.gj-tch,.gj-tch{display:inline-flex;align-items:center;justify-content:center
 <div id="modelFailure" role="alert" aria-live="assertive"></div>
 <div id="vignette"></div><div id="cabinSmoke"></div>
 
-<!-- BOOT — GRAND THEFT JEFE startup (12-09 rebuild): black + account chip -> splash -> Bruckstar sirens sting -> legal 1 -> legal 2
+<!-- BOOT — GRAND THEFT DMV startup (12-09 rebuild): black + account chip -> splash -> Bruckstar sirens sting -> legal 1 -> legal 2
      -> (first boot) setup -> (damaged save) alert -> San Andreas-style main menu -> Entering Story Mode friend cards -> gameplay -->
 <div id="boot">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><path id="gvStarP" d="M12 1.5 14.9 8.6 22.5 9.2 16.7 14.1 18.5 21.6 12 17.6 5.5 21.6 7.3 14.1 1.5 9.2 9.1 8.6Z"/></defs></svg>
@@ -1499,14 +1499,14 @@ kbd.gj-tch,.gj-tch{display:inline-flex;align-items:center;justify-content:center
   </div>
   <div class="bootStage" id="bootLegal1"><div class="gvStage">
     <div class="lgBlock" id="lg1Text">
-      <p>GRAND THEFT JEFE &copy; 2026 Bruckstar Games. All rights reserved. Bruckstar Games, the B&#9733; mark and GRAND THEFT JEFE are names used in this fan-made, non-commercial game only and do not refer to any real company.</p>
+      <p>GRAND THEFT DMV &copy; 2026 Bruckstar Games. All rights reserved. Bruckstar Games, the B&#9733; mark and GRAND THEFT DMV are names used in this fan-made, non-commercial game only and do not refer to any real company.</p>
       <p>This game uses Three.js (MIT License) and the Archivo, Archivo Narrow and Yellowtail typefaces (SIL Open Font License 1.1). All other trademarks are the property of their respective owners.</p>
     </div>
-    <div class="lgBuild">Build 12.09. Jefe 1.0.</div>
+    <div class="lgBuild">Build 12.09. DMV 1.0.</div>
   </div></div>
   <div class="bootStage" id="bootLegal2"><div class="gvStage">
     <div class="lgBlock" id="lg2Text">
-      <p>The court is real. The errands are not. GRAND THEFT JEFE is a work of fiction made for one neighbourhood. Any resemblance between the missions and actual events on Torlina Court is coincidental. The makers of this game do not endorse, condone or encourage any conduct depicted in it.</p>
+      <p>The court is real. The errands are not. GRAND THEFT DMV is a work of fiction made for one neighbourhood. Any resemblance between the missions and actual events on Torlina Court is coincidental. The makers of this game do not endorse, condone or encourage any conduct depicted in it.</p>
       <p>A very small percentage of people may experience seizures when exposed to flashing lights, including the lightning in this game. If you or anyone in your family has an epileptic condition, consult a doctor before playing.</p>
     </div>
     <div id="lgLegend">
@@ -1525,7 +1525,7 @@ kbd.gj-tch,.gj-tch{display:inline-flex;align-items:center;justify-content:center
   </div></div>
   <div class="bootStage" id="bootAlert"><div class="gvStage">
     <div id="alBox"><div id="alTitle">alert!</div>
-      <div id="alStrap"><div id="alBody"><p>The story saved in this browser is damaged or from an older version of GRAND THEFT JEFE and cannot be loaded.</p><p>Continuing will start a new story.</p></div></div></div>
+      <div id="alStrap"><div id="alBody"><p>The story saved in this browser is damaged or from an older version of GRAND THEFT DMV and cannot be loaded.</p><p>Continuing will start a new story.</p></div></div></div>
     <div class="gvPill" id="alPill"><button class="gvPI" id="btnTerms"><span class="gvKey">Enter</span>Continue</button></div>
   </div></div>
   <div class="bootStage" id="saMenu"><div class="gvStage">
@@ -1667,7 +1667,7 @@ var errBox=document.getElementById('err'); /* LIVEFIX2 12-09: never fail silentl
    box (what failed + device/browser + graphics chip) the owner can screenshot, instead of a frozen black screen. */
 window.__showDiag=function(title,detail){ try{ var gpu=''; try{ var g=renderer.getContext(), d=g.getExtension('WEBGL_debug_renderer_info'); gpu=d?String(g.getParameter(d.UNMASKED_RENDERER_WEBGL)):''; }catch(_){}
   errBox.style.display='block'; errBox.style.fontSize='13px'; errBox.style.lineHeight='1.4';
-  errBox.textContent='GRAND THEFT JEFE - '+title+'\n'+String(detail||'').slice(0,400)+'\n\nDevice: '+navigator.userAgent.slice(0,160)+'\nGraphics: '+(gpu||'unknown')+'\nMemory: '+(navigator.deviceMemory||'?')+' GB · Screen '+screen.width+'x'+screen.height+' @'+(window.devicePixelRatio||1)+'\nPlease screenshot this and send it.'; }catch(_){} };
+  errBox.textContent='GRAND THEFT DMV - '+title+'\n'+String(detail||'').slice(0,400)+'\n\nDevice: '+navigator.userAgent.slice(0,160)+'\nGraphics: '+(gpu||'unknown')+'\nMemory: '+(navigator.deviceMemory||'?')+' GB · Screen '+screen.width+'x'+screen.height+' @'+(window.devicePixelRatio||1)+'\nPlease screenshot this and send it.'; }catch(_){} };
 window.addEventListener('error',function(e){ if(e&&e.message)window.__showDiag('Error',e.message+' @ '+(e.filename||'').split('/').pop()+':'+(e.lineno||'')); });
 window.addEventListener('unhandledrejection',function(e){ var r=e&&e.reason; window.__showDiag('Error (async)',(r&&r.message)||String(r)); });
 window.onerror=function(m,s,l){console.error('TORLINA PAGE ERROR: '+m+' (line '+l+')');};
@@ -5696,7 +5696,7 @@ function fmtClock(mins){var hh=Math.floor(mins/60)%24, mn=Math.floor(mins%60); r
 function bootEnterWorld(){gvStartStory();} /* legacy entry: the Story Mode start (save continue / new game) now lives in gvStartStory */
 function showMenu(){bootEnterWorld();} /* legacy callers — the menu stage no longer exists */
 function showCaptionThen(fn){bootShow(null); $('captionText').textContent='GWYNN OAK, MARYLAND.'; var cc=$('captionCard'); cc.classList.add('on'); setTimeout(function(){cc.classList.remove('on'); fn();},2200);}
-/* ===== GRAND THEFT JEFE STARTUP (12-09 rebuild) — qa/GTAV-BOOT-SPEC.md with OWNER OVERRIDES 1-13 + ORCHESTRATOR RECONCILIATION =====
+/* ===== GRAND THEFT DMV STARTUP (12-09 rebuild) — qa/GTAV-BOOT-SPEC.md with OWNER OVERRIDES 1-13 + ORCHESTRATOR RECONCILIATION =====
    0 black + account chip bottom-left (#bootAccount; the chip IS #startGate: picking the account is the one browser audio gesture,
      gateOpen/passGate are driven from the pick)   1 splash 0.3 s fade + 1.5 s, black 0.5 s (#bootSplash)
    2 police-sirens sting 15 s, the fifth star flies into the owner's Bruckstar logo + BRUCKSTAR GAMES (#bootSting, not skippable)
@@ -5709,7 +5709,7 @@ function showCaptionThen(fn){bootShow(null); $('captionText').textContent='GWYNN
      pan/zoom, theme.mp3 — runs for the WHOLE load: the asset/LIVEFIX warm-up gate AND the first gameplay frames drawn behind it
    9 1 s QUARTIC_OUT to black, 0.3 s hold, 1.5 s fade-in on Josiah at the door of 46; HUD + control at the start of the fade.
    introVideoOn means "the boot UI owns input" (the game's key handlers return while it is true); it clears at the fade-in. */
-var GTJ_TITLE='GRAND THEFT JEFE', STUDIO_NAME='BRUCKSTAR GAMES'; /* one-line renames (owner overrides 2, 6, 7, 11) */
+var GTJ_TITLE='GRAND THEFT DMV', STUDIO_NAME='BRUCKSTAR GAMES'; /* one-line renames (owner overrides 2, 6, 7, 11) */
 var GV={phase:'account',phaseAt:0,acc:0,menuOn:false,sa:'top',saSel:0,saLock:0,saItems:[],suSel:0,suFrom:null,handoff:false,entered:false,fsP:null,cardsP:null,cards:null,
   lsT0:0,lsN:0,loadStep:null,warmMs:null,l2At:0,stW:1280,stH:720,s:1,compact:false,lightIv:null};
 var GV_EASE={cubicIO:'cubic-bezier(.65,0,.35,1)',quartOut:'cubic-bezier(.25,1,.5,1)',sineOut:'cubic-bezier(.61,1,.88,1)',quadOut:'cubic-bezier(.5,1,.89,1)'};
@@ -6012,7 +6012,7 @@ function gvSkyDone(){GV.sky=false; GV.skyDone=true; gvPhase('fadeIn'); introVide
    playthrough only — BOOT_STORE.introSeen persists the fact. */
 var csThen=null, introJustPlayed=false;
 function playColdOpen(cb){BOOT_STORE.introSeen=true; introJustPlayed=true; persistBootStore(); csThen=cb; csActive=true; csT=0; $('cutscene').style.display='block';}
-var CREDIT_LINES=['GRAND THEFT JEFE','A fan-made tribute to one court — Torlina Court, Gwynn Oak, Maryland','2015 Chevrolet Camaro model by OUTPISTON — CC BY-NC-SA · 1994 Lexus LS400 via the Sketchfab pool · Cat option B by Polyfork — CC BY 4.0','The court, its residents and 46\'s rooms are drawn from life — and from Lucian\'s own sketches of the house'];
+var CREDIT_LINES=['GRAND THEFT DMV','A fan-made tribute to one court — Torlina Court, Gwynn Oak, Maryland','2015 Chevrolet Camaro model by OUTPISTON — CC BY-NC-SA · 1994 Lexus LS400 via the Sketchfab pool · Cat option B by Polyfork — CC BY 4.0','The court, its residents and 46\'s rooms are drawn from life — and from Lucian\'s own sketches of the house'];
 var CREDIT_PANELS=['assets/panel-night-court.webp','assets/panel-josiah-night.webp','assets/panel-pool-night.webp','assets/panel-parking-night.webp'];
 function showCredits(cb){var roll=$('creditsRoll'), img=$('creditsImg'), txt=$('creditsText'); roll.classList.add('on'); var i=0;
   function step(){if(i<CREDIT_PANELS.length){img.src=CREDIT_PANELS[i]; txt.textContent=CREDIT_LINES[i]; txt.classList.remove('fade'); void txt.offsetWidth; txt.classList.add('fade'); i++; roll._t=setTimeout(step,2400);} else {roll.classList.remove('on'); roll.onclick=null; cb();}}
@@ -11645,7 +11645,7 @@ var AudioDept=(function(){
   function wambURL(){ if(WAMB_URL_P)return WAMB_URL_P;
     WAMB_URL_P=fetch(WORLD_AMB.file).then(function(r){ if(!r.ok)throw new Error('http '+r.status); return r.blob(); })
       .then(function(b){ WAMB_URL=URL.createObjectURL(b); T.worldAmb.blobKB=Math.round(b.size/1024); return WAMB_URL; });
-    WAMB_URL_P.catch(function(e){ WAMB_STREAM=false; console.warn('GRAND THEFT JEFE AUDIO: world ambience stream fetch failed, using the decoded bed: '+(e&&e.message||e)); });
+    WAMB_URL_P.catch(function(e){ WAMB_STREAM=false; console.warn('GRAND THEFT DMV AUDIO: world ambience stream fetch failed, using the decoded bed: '+(e&&e.message||e)); });
     return WAMB_URL_P; }
   function wambElVoice(out){ /* same media-element shape as wambVoice; delegates to a wambVoice fallback (bv) once anything fails */
     var el=null, bv=null, v={_want:false};
@@ -18330,7 +18330,7 @@ TIMER.meters=function(m){ var k=Math.round(m); if(k===TIMER.last)return; TIMER.l
 persistSave=function(reason){
   try{
     LOOP.defaults(SAVE);
-    var snap={v:2,game:'GRAND THEFT JEFE',reason:reason||'manual',when:Date.now(),save:JSON.parse(JSON.stringify(SAVE)),clockMin:clockMin,dayIdx:dayIdx,health:health,px:P.x,pz:P.z,outfit:outfitIdx};
+    var snap={v:2,game:'GRAND THEFT DMV',reason:reason||'manual',when:Date.now(),save:JSON.parse(JSON.stringify(SAVE)),clockMin:clockMin,dayIdx:dayIdx,health:health,px:P.x,pz:P.z,outfit:outfitIdx};
     localStorage.setItem(GTJ_KEY,JSON.stringify(snap)); SAVE_SNAP=snap;
     if(reason!=='manual')LOOP.icon();
     console.info('GTJ SAVE: '+(reason||'manual')+' — '+DAYS[dayIdx]+' '+fmtClock(clockMin)+', $'+SAVE.cash);
@@ -18342,7 +18342,7 @@ readStoredSave=function(){
   if(s&&s.save&&typeof s.save==='object'){ LOOP.defaults(s.save); return s; }
   var o=null; try{ o=JSON.parse(localStorage.getItem(V1_KEY)||'null'); }catch(e){ o=null; }
   if(o&&o.save&&typeof o.save==='object'){
-    o.v=2; o.game='GRAND THEFT JEFE'; o.migrated=V1_KEY; LOOP.defaults(o.save);
+    o.v=2; o.game='GRAND THEFT DMV'; o.migrated=V1_KEY; LOOP.defaults(o.save);
     try{ localStorage.setItem(GTJ_KEY,JSON.stringify(o)); try{ localStorage.removeItem(V1_KEY); }catch(e){} console.info('GTJ SAVE: migrated '+V1_KEY+' → '+GTJ_KEY+' ($'+o.save.cash+')'); }
     catch(e){ console.warn('GTJ SAVE: migration write failed — the v1 save stays where it is'); }
     return o;
@@ -18592,7 +18592,7 @@ BOARD.draw=function(res){ var cv=BOARD.cv||(BOARD.cv=document.createElement('can
   /* every friend's best (council "first playable" #1), Jo in gold; FIX M4: × k = the course Jo just drove */
   var tb=BOARD.table(res.key), y=224; g.textAlign='left'; g.font='bold 15px Arial, sans-serif';
   for(var i=0;i<tb.length&&i<10;i++){ var r=tb[i]; g.fillStyle=r.me?'#f0c850':'#fff'; g.fillText((i+1)+'.  '+r.n+(i===0?'  ★':''),36,y); g.textAlign='right'; g.fillText(fmtT(r.t*kk),476,y); g.textAlign='left'; y+=23; }
-  g.fillStyle='rgba(255,255,255,0.75)'; g.font='bold 13px Arial, sans-serif'; g.fillText('GRAND THEFT JEFE · Hamlet West',28,488);
+  g.fillStyle='rgba(255,255,255,0.75)'; g.font='bold 13px Arial, sans-serif'; g.fillText('GRAND THEFT DMV · Hamlet West',28,488);
   try{ return cv.toDataURL('image/jpeg',0.82); }catch(e){ return ''; } };
 BOARD.canPost=function(){ return typeof PHB!=='undefined'&&PHB&&typeof PHB.postImage==='function'; };
 BOARD.card=function(res){ var el=document.getElementById('gtjCard'); if(!el)return; BOARD.res=res; BOARD.cardData=BOARD.draw(res);
@@ -19515,7 +19515,7 @@ function perfShrink46(){ try{ if(SHELL46&&SHELL46.g){ var n=perfShrinkScene(SHEL
   var can=!!(de.requestFullscreen||de.webkitRequestFullscreen); var isFs=function(){return !!(document.fullscreenElement||document.webkitFullscreenElement);};
   var d=document.createElement('div'); d.id='fsRow'; d.innerHTML='<h4 style="margin:12px 0 4px">Full screen</h4><div class="chipRow"><button id="fsBtn"></button></div><p id="fsNote" style="color:#8a8a8a;font-size:11.5px;line-height:1.5;margin:6px 0 0"></p>'; td.insertBefore(d,td.firstChild);
   var b=d.querySelector('#fsBtn'), note=d.querySelector('#fsNote');
-  function upd(){ if(!can){ b.textContent='How to play full screen'; note.textContent='On iPhone: tap the Share button, then Add to Home Screen, and open Grand Theft Jefe from your home screen. It plays full screen with no browser bars.'; return; } b.textContent=isFs()?'Full screen: ON':'Full screen: OFF'; b.classList.toggle('active',isFs()); note.textContent='Fills the whole screen with no browser bars. Press Esc (PC) or swipe (phone) to leave.'; }
+  function upd(){ if(!can){ b.textContent='How to play full screen'; note.textContent='On iPhone: tap the Share button, then Add to Home Screen, and open Grand Theft DMV from your home screen. It plays full screen with no browser bars.'; return; } b.textContent=isFs()?'Full screen: ON':'Full screen: OFF'; b.classList.toggle('active',isFs()); note.textContent='Fills the whole screen with no browser bars. Press Esc (PC) or swipe (phone) to leave.'; }
   b.onclick=function(){ if(!can){ note.style.color='#e8e8e8'; return; } try{ if(isFs()){ (document.exitFullscreen||document.webkitExitFullscreen).call(document); } else { var r=(de.requestFullscreen||de.webkitRequestFullscreen).call(de,{navigationUI:'hide'}); if(r&&r.then)r.then(function(){ try{ if(screen.orientation&&screen.orientation.lock&&/Mobi|Android/i.test(navigator.userAgent))screen.orientation.lock('landscape').catch(function(){}); }catch(e){} }).catch(function(){}); } }catch(e){} setTimeout(upd,300); };
   document.addEventListener('fullscreenchange',upd); document.addEventListener('webkitfullscreenchange',upd); upd();
 }catch(e){ console.warn('fs row',e); } })();
@@ -19555,7 +19555,7 @@ function perfShrink46(){ try{ if(SHELL46&&SHELL46.g){ var n=perfShrinkScene(SHEL
    minimapWrap/minimap/gpsDist/speedo/mph/gearLine/carSys/prompt/toast/misCard/subLine/dlg/pausePanel...). Installed last, so
    these wrappers see the final text of every earlier layer: toast, objSet, subLine, locPopup(+Big), misCardShow, promptOverride,
    syncMoney, enterCar, completeMission, failMission, drawMap (radar repainted for the tilted DE plane), drawPauseMap (DE palette,
-   legend + hint bar). Design system: qa/ui/ui-system.css (CSS block "GRAND THEFT JEFE — HUD + MENU DESIGN SYSTEM" above).
+   legend + hint bar). Design system: qa/ui/ui-system.css (CSS block "GRAND THEFT DMV — HUD + MENU DESIGN SYSTEM" above).
    Button chips: keyboard keycaps, or the GTA VI pad button while a pad is connected (PAD.active / padStyle() / PAD_GLYPH are
    the gamepad block's, read only; the GTA VI layout itself is unchanged). No console marks: glyphs are text, icons our own SVG.
    Telemetry: window.__GJUI. */
