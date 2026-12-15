@@ -20285,6 +20285,12 @@ console.info('GTJ LOOP: save v2 ('+GTJ_KEY+'), car fund ('+LOOP.CAR+' '+cash$(LO
   /* ---------- dynamic roots: never register anything living under the player, a car, an NPC, the cat, peds, the car-LOD fleet ---------- */
   function addDyn(o){ if(o&&o.isObject3D&&o!==scene&&o!==world&&!o.isScene)DYN.add(o); }
   function isWindified(m){ try{ return typeof m.customProgramCacheKey==='function'&&/^wind/.test(String(m.customProgramCacheKey())); }catch(e){ return false; } }
+  /* PERF01B: shaders whose ONLY inputs are world position (the CSM cascade wrap '|csm', the world-detail
+     inject '|wd:', the ground cloud/ripple inject 'groundfx') are safe to MERGE: merged geometry is baked
+     to world space and the merged mesh keeps the SAME material object, so every world-position term is
+     bit-identical. They are NOT safe to instance (modelMatrix would collapse to the cell origin), so the
+     instancer keeps rejecting them. Before this, the CSM wrap alone made the merger reject ~4.2k meshes. */
+  function isWorldFx(m){ try{ if(!m||typeof m.customProgramCacheKey!=='function')return false; var k=String(m.customProgramCacheKey()); return k==='|csm'||k.indexOf('|wd:')>=0||/^groundfx[cr]?(\|csm)?$/.test(k); }catch(e){ return false; } }
   function reject(tbl,why){ tbl[why]=(tbl[why]||0)+1; return; }
   function addDynFields(x){ if(!x||typeof x!=='object')return; Object.keys(x).forEach(function(k){ var v=x[k]; if(v&&v.isObject3D)addDyn(v); }); }
   function collectDyn(){
@@ -20476,7 +20482,7 @@ console.info('GTJ LOOP: save v2 ('+GTJ_KEY+'), car fund ('+LOOP.CAR+' '+cash$(LO
       if(!gameVisible(o)||!o.frustumCulled||!o.geometry||!o.material||Array.isArray(o.material))return;
       if(o.morphTargetInfluences)return reject(R,'morph');
       if(!defaultHook(o.onBeforeRender,THREE.Object3D.prototype,'onBeforeRender')||!defaultHook(o.onAfterRender,THREE.Object3D.prototype,'onAfterRender'))return reject(R,'hooks');
-      var m=o.material; if(hasCustomShader(m)&&!isWindified(m))return reject(R,'shader');
+      var m=o.material; if(hasCustomShader(m)&&!isWindified(m)&&!isWorldFx(m))return reject(R,'shader');
       if(underDynamic(o))return reject(R,'dynamic'); if(!ancestorsVisible(o))return reject(R,'hiddenParent');
       var g=o.geometry; if(!g.boundingSphere)g.computeBoundingSphere(); if(!g.boundingSphere||!isFinite(g.boundingSphere.radius))return reject(R,'noSphere');
       V2.setFromMatrixScale(o.matrixWorld); var r=g.boundingSphere.radius*Math.max(Math.abs(V2.x),Math.abs(V2.y),Math.abs(V2.z)); if(r>CFG.mergeMaxR)return reject(R,'big');
