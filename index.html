@@ -9192,6 +9192,7 @@ function dlgShowN(n,lines,names,after){
   dlgType();
 }
 function dlgType(){
+  if(dlg.decision&&!dlg.decision.done&&dlg.li===dlg.decision.at){dlgTimedDecision(dlg.decision.opts); return;}
   var line=dlg.lines[dlg.li]; dlg.shown=0; $('dlgNext').style.display='none';
   if(dlg.names&&dlg.names[dlg.li])$('dlgName').textContent=dlg.names[dlg.li]; else if(dlg.npc)$('dlgName').textContent=dlg.npc.name.toUpperCase();
   clearInterval(dlg.timer);
@@ -9204,6 +9205,7 @@ function dlgType(){
 }
 function dlgAdvance(){
   if(!dlg.open)return;
+  if(dlg.decision&&!dlg.decision.done&&dlg.li===dlg.decision.at)return; /* timed decision: no advancing past it */
   var line=dlg.lines[dlg.li];
   if(dlg.shown<line.length){clearInterval(dlg.timer); dlg.shown=line.length; $('dlgText').textContent=line; $('dlgNext').style.display=dlg.li<dlg.lines.length-1?'block':'none'; if(dlg.li>=dlg.lines.length-1)dlgFinish(); return;}
   dlg.li++;
@@ -9235,7 +9237,7 @@ function dlgChoices(btns){
   var box=$('dlgChoices'); box.innerHTML=''; box.style.display='flex'; $('dlgNext').style.display='none';
   btns.forEach(function(b){var btn=document.createElement('button'); btn.textContent=b.label; btn.onclick=function(){box.style.display='none'; b.fn();}; box.appendChild(btn);});
 }
-function dlgClose(){$('dlg').classList.remove('on'); $('dlgTypeRow').classList.remove('on'); dlg.open=false; dlg.free=false; clearInterval(dlg.timer); if(dlg.npc){dlg.npc.talkCount++; var mm=npcMem(dlg.npc); mm.talks=dlg.npc.talkCount;} talkNpc=null; dlg.after=null;}
+function dlgClose(){dlg.decision=null; $('dlg').classList.remove('on'); $('dlgTypeRow').classList.remove('on'); dlg.open=false; dlg.free=false; clearInterval(dlg.timer); if(dlg.npc){dlg.npc.talkCount++; var mm=npcMem(dlg.npc); mm.talks=dlg.npc.talkCount;} talkNpc=null; dlg.after=null;}
 $('dlg').addEventListener('click',function(){dlgAdvance();});
 $('dlgInput').addEventListener('click',function(e){e.stopPropagation();});
 /* ===== NPC PROBABILITY PROFILES + PERSISTENT MEMORY + TYPED DIALOGUE =====
@@ -9999,6 +10001,40 @@ function bumLight(n){
   setTimeout(function(){if(!smoking){blunt.visible=false; emberTip.visible=false; ember.intensity=0;}},6000);
   subLine(n.name+' sparks you up. Smoke at '+Math.round(smokeMeter)+'%.',2600);
 }
+
+/* OWNER 12-14: GTA VI-style talks — the NPC LECTURES for about a minute
+   (greet + their story-arc beat + a full monologue), occasionally the player
+   gets ONE timed decision mid-lecture, and a mission only appears AFTER the
+   lecture ends. */
+var LECTURE_SEgue=['So listen. I been thinking, and you the one I trust with this.','Aight, real talk now. I got something and it has your name on it.','Hold on, before you go — I need somebody I trust. That is you.'];
+var LECTURE_REACT={money:'Knew you was smart. Smart people eat.',trouble:'Trouble? Nah. Opportunity wearing a disguise.',listen:'See, YOU listen. Nobody listens no more.',phone:'Wow. The phone. While I am talking. Aight. I see how it is.',silence:'...You even listening? Aight. Forget it, I will just say it plain.'};
+function composeLecture(n,offer){
+  var lines=composeExchange(n), seed=n.seed+n.talkCount*31;
+  try{ var cd=(typeof CL_DEFS!=='undefined')?CL_DEFS[n.name]:null;
+    if(cd&&cd.arc&&cd.arc.stages){ var st=0; try{st=Math.min(cd.arc.stages.length-1,(window.__CL&&window.__CL.stageOf)?window.__CL.stageOf(n.name):(npcMem(n).talks||0));}catch(e){} lines.splice(1,0,cd.arc.stages[st]); }
+  }catch(e){}
+  lines.push(dlgPick(DLG_TRAIT[n.trait]||DLG_TRAIT.young,seed+131));
+  lines.push(dlgPick(DLG_CTX.clear,seed+137));
+  if(typeof NPC_VOICE!=='undefined'&&NPC_VOICE[n.name])lines.push(NPC_VOICE[n.name]);
+  lines.push(dlgPick(DLG_TRAIT[n.trait]||DLG_TRAIT.young,seed+149));
+  if(offer)lines.push(dlgPick(LECTURE_SEgue,seed+151));
+  return lines;
+}
+function dlgTimedDecision(opts){
+  var box=$('dlgChoices'); box.innerHTML=''; box.style.display='flex'; $('dlgNext').style.display='none';
+  var bar=document.createElement('div'); bar.style.cssText='flex-basis:100%;height:5px;background:rgba(255,255,255,.18);border-radius:3px;overflow:hidden;margin-bottom:6px';
+  var fill=document.createElement('div'); fill.style.cssText='height:100%;width:100%;background:#f2c98a'; bar.appendChild(fill); box.appendChild(bar);
+  var done=false, t0=performance.now(), TOTAL=6000;
+  var iv=setInterval(function(){ var left=1-(performance.now()-t0)/TOTAL; fill.style.width=Math.max(0,left*100)+'%'; if(left<=0)finish(-1); },100);
+  function finish(k){ if(done)return; done=true; clearInterval(iv); box.style.display='none'; box.innerHTML=''; if(!dlg.open)return;
+    var n=dlg.npc, key=k<0?'silence':opts[k].key;
+    if(n){ var m=npcMem(n); if(key==='money'||key==='listen')m.affinity=Math.min(1,(m.affinity||0)+0.06); if(key==='phone')m.affinity=Math.max(-1,(m.affinity||0)-0.08); }
+    dlg.lines.splice(dlg.li,0,LECTURE_REACT[key]||LECTURE_REACT.silence);
+    dlg.decision.done=true; dlgType();
+  }
+  opts.forEach(function(o,k){ var b=document.createElement('button'); b.textContent=o.label; b.onclick=function(ev){ if(ev)ev.stopPropagation(); finish(k); }; box.appendChild(b); });
+  dlg.decision.finish=finish;
+}
 function talkTo(n){
   dlg.free=true;
   if(n.larry&&breakdown&&breakdown.stage==='dead'){larryJumpDlg(); return;}
@@ -10012,9 +10048,11 @@ function talkTo(n){
     });
     return;
   }
-  var lines=composeExchange(n);
-  if(n.smoker&&smoking)lines.splice(1,0,dlgPick(DLG_TRAIT.smoker,n.seed+n.talkCount*7+3));
   var offer=(giverHasOffer(n)&&!breakdown)?offerFor(n):null;
+  var lines=composeLecture(n,offer);
+  if(n.smoker&&smoking)lines.splice(1,0,dlgPick(DLG_TRAIT.smoker,n.seed+n.talkCount*7+3));
+  dlg.free=!offer; /* mission buttons must survive dlgFinish when an offer exists */
+  dlg.decision={at:Math.min(4,lines.length-2),done:false,opts:offer?[{label:'Sounds like money',key:'money'},{label:'Sounds like trouble',key:'trouble'}]:[{label:'Let him cook',key:'listen'},{label:'Check your phone',key:'phone'}]};
   dlgShow(n,lines,function(){
     var btns=[];
     if(offer)btns.push({label:'Accept job: '+offer.title,fn:function(){dlgClose(); startMission(offer);}});
@@ -14896,8 +14934,8 @@ var CL_DEFS={
    stage:{2:{wk:'07:15 out door|07:35 bus_out|14:30 bus_in sadwalk|15:00 go marq_verge|18:30 errand busstop|19:30 go marq_verge|23:00 in'}},
    sat:'01:40 in|11:00 out door|11:30 go marq_verge|15:00 go tone_deck dance|19:00 go marq_verge|21:50 ride Tee', sun:'01:40 in|11:00 out door|11:30 go marq_verge|15:00 go tone_deck dance|19:00 go marq_verge|23:30 in',
    add:{FRI:'21:50 ride Tee'},
-   barks:{greet:['Ayyy, Jefe! What\'s the move?'],close:['You need somebody? I\'m somebody.','Where Ant at? Tell him and his brothers I said what\'s up.'],runPast:['Where you RUNNING to, bro?'],honk:['Beep beep, okay, I SEE you!'],late:['Night shift on the court, we outside.'],inCar:['Let me ride! ...Next time. Next time.'],nearMiss:['BRO. I got one pair of these!'],followUp:['Told Tee you\'d come back. He owes me a dollar.'],smoke:['Let me get one of those. ...I\'ll pay you back. Emotionally.'],weather:['It\'s brick out here, bro.']},
-   arc:{name:'Marquis Gets a Job',gate:'auto',stages:['I\'m flipping two pairs today. Two. That\'s a business, Jefe.','Car wash got me an interview tomorrow. How you talk to a manager? Like, eye contact the WHOLE time?','I\'m working mornings now. Up before the sun like a grown man. Don\'t tell nobody I like it.','Soap hands, bro. My hands smell like cherry wax. ...But they tip.','First check, Jefe! I bought Tee food. I bought MYSELF food. Everybody eating!']}},
+   barks:{greet:['Ayyy, Josiah! What\'s the move?'],close:['You need somebody? I\'m somebody.','Where Ant at? Tell him and his brothers I said what\'s up.'],runPast:['Where you RUNNING to, bro?'],honk:['Beep beep, okay, I SEE you!'],late:['Night shift on the court, we outside.'],inCar:['Let me ride! ...Next time. Next time.'],nearMiss:['BRO. I got one pair of these!'],followUp:['Told Tee you\'d come back. He owes me a dollar.'],smoke:['Let me get one of those. ...I\'ll pay you back. Emotionally.'],weather:['It\'s brick out here, bro.']},
+   arc:{name:'Marquis Gets a Job',gate:'auto',stages:['I\'m flipping two pairs today. Two. That\'s a business, Josiah.','Car wash got me an interview tomorrow. How you talk to a manager? Like, eye contact the WHOLE time?','I\'m working mornings now. Up before the sun like a grown man. Don\'t tell nobody I like it.','Soap hands, bro. My hands smell like cherry wax. ...But they tip.','First check, Josiah! I bought Tee food. I bought MYSELF food. Everybody eating!']}},
  'Tee':{unit:'27',aff:0.1,car:{adopt:[-7.8,30.4]},
    wk:'01:40 in|10:30 out door smoke|11:00 go tee_verge|13:45 go car kneel|14:20 drive_out MV_E warm|23:30 drive_in|23:40 in',
    sat:'01:30 drive_in|01:40 in|12:00 out door|12:30 go car kneel|13:10 go car crouch|14:00 go tee_verge|22:00 drive_out MV_E', sun:'01:30 drive_in|01:40 in|12:00 out door|12:30 go car kneel|14:00 go tee_verge|21:00 in',
@@ -14963,8 +15001,8 @@ var CL_DEFS={
  'Lil Tone':{unit:'32',aff:0.3,
    wk:'06:40 out door textwalk|06:47 bus_out school|14:45 bus_in jog|15:10 lean tone_gable music|17:00 go tone_deck music|20:30 in',
    sat:'12:00 out door|12:30 go tone_deck music|18:00 go marq_verge|22:30 in', sun:'12:00 out door|12:30 go tone_deck music|18:00 go marq_verge|21:30 in',
-   barks:{greet:['Jefe! Hold on, hold on, listen to THIS.'],close:['Rate it. Be honest. ...Don\'t be TOO honest.'],runPast:['Yo, wait up!'],honk:['That horn is off-key, bro.'],late:['Keisha\'s gonna kill me.'],inCar:['Play my song! ...You don\'t have my song.'],nearMiss:['AYO! I\'m too young to die!'],followUp:['You came back for the second verse!'],weather:['Cold makes the bass hit different. That\'s real.']},
-   arc:{name:'Tone\'s Tape',gate:'auto',stages:['Made a beat on the bus. On the BUS. Imagine what I do with a real laptop.','Ten seconds! Just listen for ten seconds! ...Okay fifteen.','Ms. Pearl said my speaker is "a public nuisance". That\'s a review. I\'m putting it on the cover.','Marquis says he\'s my manager now. He takes twenty percent of nothing so far.','It DROPPED, Jefe. Four hundred plays. Deck, four o\'clock, we celebrating.']}},
+   barks:{greet:['Josiah! Hold on, hold on, listen to THIS.'],close:['Rate it. Be honest. ...Don\'t be TOO honest.'],runPast:['Yo, wait up!'],honk:['That horn is off-key, bro.'],late:['Keisha\'s gonna kill me.'],inCar:['Play my song! ...You don\'t have my song.'],nearMiss:['AYO! I\'m too young to die!'],followUp:['You came back for the second verse!'],weather:['Cold makes the bass hit different. That\'s real.']},
+   arc:{name:'Tone\'s Tape',gate:'auto',stages:['Made a beat on the bus. On the BUS. Imagine what I do with a real laptop.','Ten seconds! Just listen for ten seconds! ...Okay fifteen.','Ms. Pearl said my speaker is "a public nuisance". That\'s a review. I\'m putting it on the cover.','Marquis says he\'s my manager now. He takes twenty percent of nothing so far.','It DROPPED, Josiah. Four hundred plays. Deck, four o\'clock, we celebrating.']}},
  'Grace':{unit:'26',aff:0.2,car:{adopt:[-59.8,47.0],want:'explorer',r2:12,spawn:{type:'suv',color:0x254d3a,name:"Grace's Explorer",prefer:[-60,47],fleet:'explorer'}},
    wk:'07:45 out door drink|08:00 sit bench:2|12:00 in|14:00 sit bench:2|17:00 in|19:00 go unc_side|20:30 in',
    day:{TUE:'07:30 out door drink|08:00 sit bench:2|11:15 go door|11:30 drive_out MV_W|18:30 drive_in bags=2|19:00 go unc_side|21:00 in',THU:'07:30 out door drink|08:00 sit bench:2|11:15 go door|11:30 drive_out MV_W|18:30 drive_in bags=2|19:00 go unc_side|21:00 in'},
