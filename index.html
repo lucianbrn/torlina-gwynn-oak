@@ -5548,7 +5548,7 @@ function deriveSpec(H){
  return {
   topMS:H.top*0.215,                       /* sheet mph -> game m/s (drag equilibrium lands ~90% of this) */
   a0:2.3+H.accel*5.6,                      /* peak engine accel, m/s^2 before the top-speed fade */
-  muLat:0.50+H.grip*0.66, muLong:0.50+H.grip*0.58,   /* tyre friction, g at the curve peak */
+  muLat:0.50+H.grip*0.66, muLong:0.56+H.grip*0.58,   /* tyre friction, g at the curve peak (FIX02: muLong base 0.50->0.56 — the realism pass braked 10-12 m from 30 mph vs the old model's 9 m) */
   aP:0.080+(1-H.grip)*0.060, slideK:0.88-H.grip*0.18, /* slip angle at peak grip (rad) / fraction kept fully sliding */
   brakeDecel:5.0+H.brake*5.8, launch:H.launch,
   d0:0.46+(0.5-H.steerLock)*0.18, vRef:12+H.stab*10, steerRate:2.0+H.steerSpd*5.2,
@@ -5632,14 +5632,15 @@ function driveStep(c,inp,dt0){
     if(bd>capB){ lockF=lockR=drvClamp((bd-capB)/capB,0,1); aBrk=-capB*(1-0.10*Math.min(lockF,1)); } /* locked wheels stop worse and can't corner (below) */
     else aBrk=-bd;
    }else if(inp.engine){
-    if(u>-Math.min(9,spec.topMS*0.38))aEng=-inp.brake*Math.min(5.0,spec.a0*0.75); /* reverse drive */
+    if(u>-Math.min(9,spec.topMS*0.38))aEng=-inp.brake*Math.min(5.0,Math.max(4.2,spec.a0*0.75)); /* reverse drive (FIX02: 4.2 floor — low-sheet cars reversed at 3.2 m/s^2 vs the old flat 5) */
    }
   }
   var aHb=0;
   if(inp.hand){ aEng=0; lockR=1; if(au>0.5)aHb=-Math.sign(u)*Math.min(au,(2.0+2.5*Math.min(1,Math.abs(c.aR)*1.6))); } /* locked rears scrub speed, harder the further they're dragged sideways */
   /* --- lateral: per-axle slip angles through the tyre curve, with relaxation --- */
-  var den=u; if(den<0.8&&den>=0)den=0.8; if(den>-0.8&&den<0)den=-0.8;
-  var aFt=Math.atan((w+aA*r)/den)-d, aRt=Math.atan((w-bB*r)/den);
+  var sgnU=u<0?-1:1; /* FIX02 (owner playtest: reversing broken): slip angles are measured against the DIRECTION OF TRAVEL. With the signed u below, reversing flipped both axles' force sign — the rear went laterally unstable (a 0.5 m/s side-slip grew to 5+ m/s in 1 s) and the front steered the car the wrong way, fighting the kinematic blend at crawl and winning above 4 m/s */
+  var den=Math.abs(u); if(den<0.8)den=0.8;
+  var aFt=Math.atan((w+aA*r)/den)-d*sgnU, aRt=Math.atan((w-bB*r)/den);
   if(au<0.5){ c.aF*=Math.max(0,1-h*6); c.aR*=Math.max(0,1-h*6); }
   else{ var rel=Math.min(1,h*(2.2+au/0.55)); c.aF+=(aFt-c.aF)*rel; c.aR+=(aRt-c.aR)*rel; }
   var latLoss=1-0.16*Math.pow(drvClamp(Math.abs(r*u)/G,0,1.1)*spec.wt,2); /* load sensitivity: leaned-on axles give back total grip */
@@ -5654,8 +5655,9 @@ function driveStep(c,inp,dt0){
   r+=yawAcc*h;
   var kb=drvClamp((au-1.5)/2.5,0,1);
   var rKin=au>0.3?(u/L)*Math.tan(d):0;
-  r+=(rKin-r)*(1-kb)*Math.min(1,h*7); /* kinematic bicycle takes over at crawl (parking, reversing, launches) */
-  r*=Math.exp(-h*(0.25+spec.muLat*0.35));
+  var kBl=(1-kb); if(!inp.hand&&Math.abs(c.slip||0)<0.18&&kBl<0.30)kBl=0.30; /* FIX02 YAW ASSIST: while the car is not drifting, the kinematic bicycle keeps a floor of authority at speed — the pure tyre model saturates the front axle and answered ~40% less yaw than the pre-pass model (0.52 vs 0.80 rad/s at 11 m/s). The gate closes in a real drift (slip > 0.18) and on the handbrake, so drift character is untouched */
+  r+=(rKin-r)*kBl*Math.min(1,h*7); /* kinematic bicycle takes over at crawl (parking, reversing, launches) */
+  r*=Math.exp(-h*(0.12+spec.muLat*0.17)); /* FIX02: yaw damping halved — the old rate ate steering response at speed */
   r=drvClamp(r,-2.6,2.6); c.yawR=r;
   /* velocities in the rotating frame; drag keeps the old long IV coast character */
   var dragA=(0.22+0.006*au+0.0011*u*u)*(au>0.001?Math.sign(u):0);
@@ -5672,7 +5674,7 @@ function driveStep(c,inp,dt0){
  var spd=Math.hypot(c.pvx,c.pvz);
  var u2=c.pvx*Math.sin(c.ang)+c.pvz*Math.cos(c.ang);
  c.speed=u2; /* signed forward speed: speedometer, audio, VEHCOL and AI hand-offs read this */
- if(spd>0.4){ var tA=Math.atan2(c.pvx,c.pvz), ds=c.ang-tA; while(ds>Math.PI)ds-=Math.PI*2; while(ds<-Math.PI)ds+=Math.PI*2; c.slip=ds; } /* drift angle, same sign convention as the old moveAng = ang - slip */
+ if(spd>0.4){ var tA=Math.atan2(c.pvx,c.pvz), ds=c.ang-tA; while(ds>Math.PI)ds-=Math.PI*2; while(ds<-Math.PI)ds+=Math.PI*2; if(u2<0&&Math.abs(ds)>Math.PI/2)ds+=(ds>0?-Math.PI:Math.PI); c.slip=ds; } /* drift angle, same sign convention as the old moveAng = ang - slip. FIX02: slip is drift relative to the direction of TRAVEL — reversing straight read ds=+/-PI before, which lit the skid smoke nonstop in reverse and flipped the velocity sign on the reacquire / car-car folds that rebuild pv from ang-slip */
  else c.slip=(c.slip||0)*Math.max(0,1-dt*4);
  info.latAcc=Math.abs(c.yawR*u2);
  return info;
@@ -9194,7 +9196,7 @@ function frame(){
           var vn=c.pvx*hit.nx+c.pvz*hit.nz; /* DRIVING REALISM: the same reflect-with-28%-restitution response, applied to the physics velocity (tangential scrape survives) */
           if(vn<0){ c.pvx-=hit.nx*vn*1.28; c.pvz-=hit.nz*vn*1.28; c.yawR=0; c.aF=0; c.aR=0; c.spin=0;
             var spdH2=Math.hypot(c.pvx,c.pvz); c.speed=c.pvx*Math.sin(c.ang)+c.pvz*Math.cos(c.ang);
-            if(spdH2>0.4){ var dsH2=c.ang-Math.atan2(c.pvx,c.pvz); while(dsH2>Math.PI)dsH2-=Math.PI*2; while(dsH2<-Math.PI)dsH2+=Math.PI*2; c.slip=dsH2; } else c.slip=0;
+            if(spdH2>0.4){ var dsH2=c.ang-Math.atan2(c.pvx,c.pvz); while(dsH2>Math.PI)dsH2-=Math.PI*2; while(dsH2<-Math.PI)dsH2+=Math.PI*2; if(c.speed<0&&Math.abs(dsH2)>Math.PI/2)dsH2+=(dsH2>0?-Math.PI:Math.PI); c.slip=dsH2; } else c.slip=0; /* FIX02: same travel-relative slip fold as driveStep */
           }
         }
         // car-car: OBB vs OBB (VP-098) — replaces the 3.4 m centre-distance bump rule
