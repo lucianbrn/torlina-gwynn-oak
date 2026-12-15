@@ -6916,7 +6916,7 @@ var PHB=(function(){
   var BUSY_TEXT={Abdul:"Can't talk, I'm at my cousin's. Hit me later.",Ant:"In class. What's good?",Brandon:"At work. Ant with you? Call you after.",Bryce:"Working a double. Text me.",Caesar:"Busy rn. What you need?",Jonie:"In the studio, call you after.",Kam:"Phone on 2%. Later.",Lucian:"On the road. Pull up later.",Mom:"Call you back baby, at work.",
     Chayse:"Tied up rn. Hit me after.",Kendall:"Can't talk rn. Text me.",Matthew:"In a lecture. What's up?",Philippe:"Driving. Call you back.",Vu:"Family thing. Later.",Zeph:"I'm in my room. Knock. Or don't."};
   var MISSED_TEXT={Lucian:"Pick up next time. I'm pulling up at the entry road, north end — come through."};
-  function PD(){ if(!SAVE.phone||typeof SAVE.phone!=='object')SAVE.phone={msgs:[],unread:{},calls:{},snapUnlocked:{},seq:0}; var p=SAVE.phone; p.msgs=p.msgs||[]; p.unread=p.unread||{}; p.calls=p.calls||{}; p.snapUnlocked=p.snapUnlocked||{}; p.seq=p.seq|0; if(!Array.isArray(SAVE.snapLikes))SAVE.snapLikes=[]; return p; }
+  function PD(){ if(!SAVE.phone||typeof SAVE.phone!=='object')SAVE.phone={msgs:[],unread:{},calls:{},snapUnlocked:{},seq:0}; var p=SAVE.phone; p.msgs=p.msgs||[]; p.unread=p.unread||{}; p.calls=p.calls||{}; p.snapUnlocked=p.snapUnlocked||{}; p.seq=p.seq|0; if(!Array.isArray(SAVE.snapLikes))SAVE.snapLikes=[];  if(!p.jvSeed){ p.jvSeed=1; try{ var jvDay=(typeof dayIdx!=='undefined'?dayIdx:0), jvClock=(typeof clockMin!=='undefined'?(clockMin|0):720); p.msgs.push({id:++p.seq,from:'Lucian',text:'\ud83c\udfa4 Voice message',voice:'assets/audio/voice/josiah/vm-roast.ogg',voiceDur:'0:27',when:Date.now()-7200000,day:jvDay,clock:jvClock,me:true}); p.msgs.push({id:++p.seq,from:'Lucian',text:'\ud83c\udfa4 Voice message',voice:'assets/audio/voice/josiah/vm-voicemail.ogg',voiceDur:'0:35',when:Date.now()-7140000,day:jvDay,clock:jvClock,me:true}); }catch(e){} } /* VOICE WIRING: Josiah's real clips live in Lucian's thread */ return p; }
   function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
   function body(){ return $('phBody'); }
   function chrome(title,soft){ var t=document.querySelector('#phApp .phTitle'); if(t)t.textContent=title; var s=document.querySelector('#phApp .phSoft span'); if(s)s.textContent=soft; }
@@ -6954,13 +6954,14 @@ var PHB=(function(){
   var M={view:'list',sel:0,contact:null};
   function rMessages(b){
     if(M.view==='thread'&&M.contact){ var n=M.contact; chrome(n,'↑↓ Scroll'); var p=PD(), h='<div class="phThread">', pend=null;
-      p.msgs.forEach(function(m){ if(m.from!==n)return; h+='<div class="phBub'+(m.me?' me':'')+'">'+esc(m.text)+'<small>'+stamp(m)+'</small></div>'; pend=(m.offer&&!m.me&&OFFERS[m.offer])?m:null; });
+      p.msgs.forEach(function(m){ if(m.from!==n)return; if(m.voice){ h+='<div class="phBub'+(m.me?' me':'')+'" style="display:flex;align-items:center;gap:.5em"><button data-voice="'+esc(m.voice)+'" style="background:#eef1f3;color:#14202e;border:0;border-radius:50%;width:2.1em;height:2.1em;font-size:.85em;cursor:pointer;flex:none">&#9654;</button><span>&#127908; Voice message</span><span style="opacity:.75">'+esc(m.voiceDur||'')+'</span><small>'+stamp(m)+'</small></div>'; } else { h+='<div class="phBub'+(m.me?' me':'')+'">'+esc(m.text)+'<small>'+stamp(m)+'</small></div>'; } pend=(m.offer&&!m.me&&OFFERS[m.offer])?m:null; });
       if(h==='<div class="phThread">')h+='<div class="phMsg" style="padding-top:2.4em">No messages with '+esc(n)+' yet.</div>'; /* FIX 12-10: an empty thread (Message from a Snapmatic profile) is not a blank screen */
       h+='</div>'+(pend?'<div class="phOffer phQR"><button class="phQB yes" data-yn="1">YES</button><button class="phQB" data-yn="0">NO</button><div class="phQH">Tap · or ⏎ YES / ⌫ NO</div></div>'
         :'<div class="phOffer phQR">'+QR.map(function(q,i){return '<button class="phQB'+(i===(M.qs|0)?' on':'')+'" data-qr="'+i+'">'+esc(q)+'</button>';}).join('')+'<div class="phQH">Tap to send · or ←→ then ⏎</div></div>');
       b.innerHTML=h; M.pending=pend; b.scrollTop=b.scrollHeight; /* OWNER 12-13 "texting shouldn't be difficult": tappable YES/NO + one-tap quick replies (touch, mouse, keys, pad) */
       b.querySelectorAll('[data-yn]').forEach(function(x){ x.onclick=function(ev){ ev.stopPropagation(); reply(x.getAttribute('data-yn')==='1'); }; });
       b.querySelectorAll('[data-qr]').forEach(function(x){ x.onclick=function(ev){ ev.stopPropagation(); quick(+x.getAttribute('data-qr')); }; });
+      b.querySelectorAll('[data-voice]').forEach(function(x){ x.onclick=function(ev){ ev.stopPropagation(); if(window.__VOICE)__VOICE.clip(x.getAttribute('data-voice'),x); }; }); /* VOICE WIRING */
       return; }
     chrome('Messages','⏎ Open'); var th=threads(); if(!th.length){ b.innerHTML='<div class="phMsg" style="padding-top:2.4em">No messages yet.</div>'; return; }
     if(M.sel>=th.length)M.sel=th.length-1; var hh=''; th.forEach(function(t,i){ hh+='<div class="phRow'+(i===M.sel?' sel':'')+'" data-i="'+i+'">'+av(t.name)+'<div class="tx"><b>'+esc(t.name)+'</b><small>'+esc((t.last.me?'You: ':'')+t.last.text)+'</small></div><div class="val">'+stamp(t.last).split(' ')[1]+'</div></div>'; });
@@ -9364,6 +9365,51 @@ function composeExchange(n){
   n.lastKey=key;
   return lines;
 }
+/* ===== VOICE WIRING (2026-12-15): the generated NPC voice lines (assets/audio/voice/, manifest.json = bible line -> ogg)
+   play in sync with the dialogue box and with barks. Lookup is speaker + normalized text; unmatched/dynamic lines keep
+   the pitched voiceBlip fallback untouched. Advancing or closing the box stops the current line. Josiah's two REAL
+   clips ride along as playable voice messages in the phone (Messages > Lucian) via VOICE.clip(). */
+var VOICE=(function(){
+  var map=null, spk={}, loading=false, dlgAudio=null, barkAudio=null, clipAudio=null, clipBtn=null, warmed={}, pendAt=0, pend=false;
+  function norm(s){ return String(s==null?'':s).toLowerCase().replace(/[\u2019\u2018]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/\s+/g,' ').replace(/^[ "]+/,'').replace(/[ "]+$/,'').replace(/[.!?\u2026]+$/,'').trim(); }
+  function snorm(s){ return norm(s).replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim(); }
+  function vol(){ try{ var e=$('vol'); var v=e?+e.value:70; return Math.max(0,Math.min(1,(isNaN(v)?70:v)/100)); }catch(e){ return 0.7; } }
+  function load(){ if(map||loading)return; loading=true;
+    try{ fetch('assets/audio/voice/manifest.json').then(function(r){ return r.ok?r.json():null; }).then(function(j){ loading=false; if(!j)return; map={}; Object.keys(j).forEach(function(name){ var arr=j[name]||[]; spk[snorm(name)]=name; arr.forEach(function(en){ if(en&&en.text&&en.file){ var k=snorm(name)+'|'+norm(en.text); if(!map[k])map[k]=en.file; } }); }); },function(){ loading=false; }); }catch(e){ loading=false; } }
+  function lookup(speaker,text){ if(!map)return null; var sn=snorm(speaker); if(!sn||!spk[sn])return null; var t=norm(text); var f=map[sn+'|'+t]; if(f)return f;
+    var pre=sn+'|', keys=Object.keys(map); for(var i=0;i<keys.length;i++){ if(keys[i].indexOf(pre)!==0)continue; var mt=keys[i].slice(pre.length); if(mt.length>=12&&(t.indexOf(mt)===0||mt.indexOf(t)===0))return map[keys[i]]; }
+    return null; }
+  function halt(a){ if(!a)return; try{ a.pause(); a.removeAttribute('src'); a.load(); }catch(e){} }
+  function resetClipBtn(){ if(clipBtn){ try{ clipBtn.textContent='\u25b6'; }catch(e){} clipBtn=null; } }
+  var V={
+    ready:function(){ return !!map; },
+    active:function(){ if(dlgAudio&&dlgAudio.src&&!dlgAudio.paused&&!dlgAudio.ended)return true; return pend&&(performance.now()-pendAt<3000); },
+    lineStart:function(speaker,text){ load(); halt(barkAudio); barkAudio=null; halt(clipAudio); resetClipBtn();
+      var f=lookup(speaker,text); pend=false; if(!f){ halt(dlgAudio); return false; }
+      if(!dlgAudio){ dlgAudio=new Audio(); dlgAudio.preload='auto'; }
+      halt(dlgAudio); dlgAudio.onerror=function(){ pend=false; };
+      dlgAudio.volume=vol(); dlgAudio.src=f; pend=true; pendAt=performance.now();
+      var p=dlgAudio.play(); if(p&&p.catch)p.catch(function(){ pend=false; });
+      return true; },
+    stop:function(){ pend=false; halt(dlgAudio); },
+    bark:function(speaker,text){ load(); if(V.active())return false; var f=lookup(speaker,text); if(!f)return false;
+      if(!barkAudio){ barkAudio=new Audio(); barkAudio.preload='auto'; }
+      halt(barkAudio); barkAudio.volume=vol(); barkAudio.src=f; var p=barkAudio.play(); if(p&&p.catch)p.catch(function(){}); return true; },
+    preloadDlg:function(d){ if(!d||!d.lines)return; load(); if(!map)return;
+      for(var i=0;i<d.lines.length;i++){ var sp=(d.names&&d.names[i])||(d.npc?d.npc.name:''); var f=lookup(sp,d.lines[i]); if(f&&!warmed[f]){ warmed[f]=1; try{ var a=new Audio(); a.preload='auto'; a.src=f; }catch(e){} } } },
+    clip:function(src,btn){ if(clipAudio&&clipBtn===btn&&!clipAudio.paused){ clipAudio.pause(); btn.textContent='\u25b6'; return; }
+      halt(clipAudio); pend=false; halt(dlgAudio); resetClipBtn(); clipBtn=btn;
+      if(!clipAudio)clipAudio=new Audio();
+      clipAudio.src=src; clipAudio.volume=vol(); btn.textContent='\u275a\u275a';
+      clipAudio.onended=function(){ btn.textContent='\u25b6'; };
+      var p=clipAudio.play(); if(p&&p.catch)p.catch(function(){ btn.textContent='\u25b6'; }); }
+  };
+  try{ ['vol','vol2'].forEach(function(id){ var e=$(id); if(e)e.addEventListener('input',function(){ var v=vol(); if(dlgAudio)dlgAudio.volume=v; if(barkAudio)barkAudio.volume=v; if(clipAudio)clipAudio.volume=v; }); }); }catch(e){}
+  load();
+  return V;
+})();
+window.__VOICE=VOICE;
+
 /* Pokémon box driver: typewriter, blips pitched per NPC, E/click completes then advances */
 var dlg={open:false,npc:null,lines:[],li:0,shown:0,timer:null,after:null,free:false,names:null};
 /* OWNER 12-13: "u talk to npc then they walk away the text box wont disappear" - the talk box closes itself once Jo and the person are more than 6 m apart (either one walked off) */
@@ -9371,17 +9417,19 @@ setInterval(function(){ try{ if(!dlg.open||!dlg.npc)return; var n=dlg.npc; if(n.
 function dlgShow(n,lines,after){dlgShowN(n,lines,null,after);}
 function dlgShowN(n,lines,names,after){
   dlg.open=true; dlg.npc=n; dlg.lines=lines; dlg.names=names; dlg.li=0; dlg.after=after||null; talkNpc=n;
+  if(window.__VOICE)__VOICE.preloadDlg(dlg); /* VOICE WIRING: warm the cache for this conversation's voiced lines */
   $('dlgName').textContent=(names&&names[0])||n.name.toUpperCase(); $('dlg').classList.add('on'); $('dlgChoices').style.display='none'; $('dlgTypeRow').classList.remove('on');
   dlgType();
 }
 function dlgType(){
   if(dlg.decision&&!dlg.decision.done&&dlg.li===dlg.decision.at){dlgTimedDecision(dlg.decision.opts); return;}
   var line=dlg.lines[dlg.li]; dlg.shown=0; $('dlgNext').style.display='none';
+  if(window.__VOICE)__VOICE.lineStart((dlg.names&&dlg.names[dlg.li])||(dlg.npc?dlg.npc.name:''),line); /* VOICE WIRING: play this line's generated voice; blips below stay as the unmatched fallback */
   if(dlg.names&&dlg.names[dlg.li])$('dlgName').textContent=dlg.names[dlg.li]; else if(dlg.npc)$('dlgName').textContent=dlg.npc.name.toUpperCase();
   clearInterval(dlg.timer);
   dlg.timer=setInterval(function(){
     dlg.shown++; var n=dlg.npc;
-    if(dlg.shown%3===0&&AC&&!(window.AudioDept&&AudioDept.event('voiceBlip',{npc:n})))beep(520+(n?n.voice*45:200)+Math.sin(dlg.shown)*30,0.03,'square',0.025);
+    if(dlg.shown%3===0&&AC&&!(window.__VOICE&&__VOICE.active())&&!(window.AudioDept&&AudioDept.event('voiceBlip',{npc:n})))beep(520+(n?n.voice*45:200)+Math.sin(dlg.shown)*30,0.03,'square',0.025);
     $('dlgText').textContent=line.slice(0,dlg.shown);
     if(dlg.shown>=line.length){clearInterval(dlg.timer); $('dlgNext').style.display=dlg.li<dlg.lines.length-1?'block':'none'; if(dlg.li>=dlg.lines.length-1)dlgFinish();}
   },18);
@@ -9420,7 +9468,7 @@ function dlgChoices(btns){
   var box=$('dlgChoices'); box.innerHTML=''; box.style.display='flex'; $('dlgNext').style.display='none';
   btns.forEach(function(b){var btn=document.createElement('button'); btn.textContent=b.label; btn.onclick=function(){box.style.display='none'; b.fn();}; box.appendChild(btn);});
 }
-function dlgClose(){dlg.decision=null; $('dlg').classList.remove('on'); $('dlgTypeRow').classList.remove('on'); dlg.open=false; dlg.free=false; clearInterval(dlg.timer); if(dlg.npc){dlg.npc.talkCount++; var mm=npcMem(dlg.npc); mm.talks=dlg.npc.talkCount;} talkNpc=null; dlg.after=null;}
+function dlgClose(){dlg.decision=null; if(window.__VOICE)__VOICE.stop(); /* VOICE WIRING */ $('dlg').classList.remove('on'); $('dlgTypeRow').classList.remove('on'); dlg.open=false; dlg.free=false; clearInterval(dlg.timer); if(dlg.npc){dlg.npc.talkCount++; var mm=npcMem(dlg.npc); mm.talks=dlg.npc.talkCount;} talkNpc=null; dlg.after=null;}
 $('dlg').addEventListener('click',function(){dlgAdvance();});
 $('dlgInput').addEventListener('click',function(e){e.stopPropagation();});
 /* ===== NPC PROBABILITY PROFILES + PERSISTENT MEMORY + TYPED DIALOGUE =====
@@ -15594,7 +15642,7 @@ CAST_LIFE=(function(){
       B.mine=true; subLine(n.name+': "'+line+'"',opt.ms||2800); B.mine=false;
       var el=$('subLine'); if(el){ clearTimeout(B.t); B.mine=true; B.t=setTimeout(function(){B.mine=false;},opt.ms||2800); }
       var now=performance.now()/1000; B.busyUntil=now+(opt.slot||5); n.L.barkAt=now; n.L.lastBark[kind]=now; B.last=line; B.lastNpc=n.name; C.stats.barks++;
-      var v=n.voice||4; for(var i=0;i<3;i++)(function(k){ setTimeout(function(){ WL.sfx('blip',n.curX,n.curZ,{voice:v,range:22}); },k*110); })(i);
+      var voiced=(window.__VOICE&&__VOICE.bark(n.name,line)); if(!voiced){ var v=n.voice||4; for(var i=0;i<3;i++)(function(k){ setTimeout(function(){ WL.sfx('blip',n.curX,n.curZ,{voice:v,range:22}); },k*110); })(i); } /* VOICE WIRING: generated voice when this bark line has audio, pitched blips otherwise */
       W.lastBarks=(W.lastBarks||[]); W.lastBarks.push({t:+clockMin.toFixed(1),n:n.name,k:kind,line:line}); if(W.lastBarks.length>40)W.lastBarks.shift();
       return true;
     }catch(e){ WL.werr('bark',e); return false; }
