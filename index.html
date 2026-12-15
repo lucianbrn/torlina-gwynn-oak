@@ -21726,6 +21726,464 @@ window.__COMBAT={state:function(){ var st=cbSt(); return {inHand:st.inHand,visib
   padWheelOpen:COMBAT.padWheelOpen, padWheelClose:COMBAT.padWheelClose };
 /* ===================== end JOB 02 ===================== */
 
+/* ================================================================
+   JOB 09 P1 — POLICE / WANTED: witness reports · SuspectProfile
+   descriptors · 6 stars · search-area circle · County pursuit ·
+   BUSTED / 911 (Muse build 2026-12-15, branch job09-wanted.
+   Specs: research/GTA6-CRIMINAL-PROFILE.md (owner ruling 2026-12-15
+   ~02:24 ET "fully gta 6": SIX stars, NO cop blips ever — the old
+   brief's 5-star cap and wanted-only blips are SUPERSEDED),
+   codex/09-police-wanted.md, registry 03 §N WPP-341→351.
+   Pure logic lives between the WN_CORE markers for headless tests;
+   the game layer below wires DOM, polls and the frame hooks.
+   ZERO edits to shipped code: detection is poll/subscription based,
+   the minimap circle rides the existing window.__GTJ_RADAR hook
+   (chained), and resetSave is wrapped (the tryEnterCar precedent).
+
+   END-OF-SEARCH RULE (exact, code-enforced in wnSearchShouldEnd):
+   an active search ends ONLY by events, never by descriptor decay —
+   (a) every descriptor line cleared by its counter-action AND no
+       visual contact for 5 s  -> 'cleared';
+   (b) the player has been outside the hot area + 120 m for 10 s AND
+       unseen for 10 s          -> 'left-area';
+   (c) officers lose visual contact for 120 s -> 'abandoned'
+       (the SEARCH is abandoned; the PROFILE stays on file and can
+        re-trigger recognition inside the hot area);
+   (d) arrest (BUSTED) or death (WASTED) -> incident closed.
+   Descriptor LINES never time-decay. They clear only by action:
+   outfit -> full FIT change · face -> hat change in FIT (P1 face
+   action, per owner ruling) · weapon -> the identifiable gun stowed
+   in a trunk (holstering only DEGRADES it) · vehicle -> unseen swap
+   to a different car · partner -> data only in P1 (story is solo) ·
+   CCTV -> data only in P1 (no camera zones exist in the world yet:
+   the KING TUSK shop / gas station are not built — named residual).
+   ================================================================ */
+/*__WN_CORE_START__*/
+var WN_CRIME_STARS={reckless:1,collision:1,hitandrun:2,theft_vehicle:2,assault:2,gunfire:2,carjacking:3,assault_down:3,shooting_hit:3,copcar:3,murder:4};
+var WN_LINE_W={face:0.30,vehicle:0.25,outfit:0.20,weapon:0.15,partner:0.05,cctv:0.05};
+var WN_FINES=[0,150,300,500,750,1050,1400]; /* PROPOSED BUSTED fine by stars 0..6 (owner sign-off pending) */
+function wnNewProfile(){ return {faceKnown:false,faceHat:null,outfitDesc:null,vehicleDesc:null,weaponDesc:null,partnerKnown:false,cctvKnown:false,lastSeen:null,hotArea:null,createdAt:0}; }
+function wnProfileHasLines(p){ return !!(p&&(p.faceKnown||p.outfitDesc||p.vehicleDesc||p.weaponDesc||p.partnerKnown||p.cctvKnown)); }
+function wnCompleteness(p){ if(!p)return 0; var s=0;
+  if(p.faceKnown)s+=WN_LINE_W.face; if(p.vehicleDesc)s+=WN_LINE_W.vehicle; if(p.outfitDesc)s+=WN_LINE_W.outfit;
+  if(p.weaponDesc&&!p.weaponDesc.degraded)s+=WN_LINE_W.weapon; if(p.partnerKnown)s+=WN_LINE_W.partner; if(p.cctvKnown)s+=WN_LINE_W.cctv;
+  return Math.round(s*100)/100; }
+/* Star escalation (PROPOSED mapping, V8 owner sign-off pending): the worst
+   witnessed crime sets the base; +1 if three or more distinct crime types
+   land in one incident; +1 for a second kill in one incident; cap 6.
+   The 6th star therefore needs multiple murders or a murder plus a
+   multi-crime incident — matching the V8 proposal. */
+function wnStarsForCrimes(types,kills){ var mx=0,seen={},i,t;
+  for(i=0;i<types.length;i++){ t=types[i]; if(WN_CRIME_STARS[t]&&WN_CRIME_STARS[t]>mx)mx=WN_CRIME_STARS[t]; seen[t]=1; }
+  var s=mx+(Object.keys(seen).length>=3?1:0)+((kills||0)>=2?1:0);
+  return Math.max(0,Math.min(6,s)); }
+function wnFineForStars(s){ return WN_FINES[Math.max(0,Math.min(6,s|0))]||0; }
+/* Witness call: 4–8 real seconds — farther witnesses take longer to get
+   dispatch to understand them; a heard-only report (shots, no visual)
+   takes +1 s of "I think it came from over there". */
+function wnCallDuration(dist,heardOnly){ var d=4+dist/12+(heardOnly?1:0); return Math.max(4,Math.min(8,Math.round(d*10)/10)); }
+/* Witness call state machine. env per step: {intimidated, witnessDown}.
+   Aiming a drawn weapon at the caller hangs the call up (they run);
+   a downed/dead witness never finishes; otherwise the call completes
+   after dur real seconds and the report lands. */
+function wnCallStep(call,dt,env){ if(!call||call.done)return call;
+  if(env&&env.witnessDown){ call.done='cancelled-down'; return call; }
+  if(env&&env.intimidated){ call.done='cancelled-intimidated'; return call; }
+  call.t+=dt; if(call.t>=call.dur)call.done='reported'; return call; }
+function wnFitSig(f){ return f?[f.top,f.bottom,f.shoes,f.hat,f.acc].join('-'):''; }
+/* Per-line clearing, evaluated against the player's CURRENT presentation:
+   cur = {fitSig, fitHat, weaponVisibleDef, weaponCarriedDef, weaponTrunkDef,
+          carKey, unseenSwap}. Returns the list of lines changed ('weapon~'
+          = degraded, not cleared). Lines not listed are never touched. */
+function wnCheckClears(p,cur){ var cleared=[]; if(!p||!cur)return cleared;
+  if(p.outfitDesc&&cur.fitSig&&wnFitSig(p.outfitDesc.fit)!==cur.fitSig){ p.outfitDesc=null; cleared.push('outfit'); }
+  if(p.faceKnown&&cur.fitHat!=null&&p.faceHat!=null&&cur.fitHat!==p.faceHat){ p.faceKnown=false; cleared.push('face'); }
+  if(p.weaponDesc){ var def=p.weaponDesc.def;
+    if(cur.weaponTrunkDef&&cur.weaponTrunkDef[def]){ p.weaponDesc=null; cleared.push('weapon'); }
+    else if(!cur.weaponCarriedDef||!cur.weaponCarriedDef[def]){ if(!cur.weaponTrunkDef||!cur.weaponTrunkDef[def]){ p.weaponDesc=null; cleared.push('weapon'); } }
+    else if(!p.weaponDesc.degraded&&cur.weaponVisibleDef!==def){ p.weaponDesc.degraded=true; cleared.push('weapon~'); }
+    else if(p.weaponDesc.degraded&&cur.weaponVisibleDef===def){ p.weaponDesc.degraded=false; cleared.push('weapon^'); } }
+  if(p.vehicleDesc&&cur.carKey&&p.vehicleDesc.key!==cur.carKey&&cur.unseenSwap){ p.vehicleDesc=null; cleared.push('vehicle'); }
+  return cleared; }
+/* Recognition: how much of the on-file description the player matches
+   RIGHT NOW (weighted like completeness). face matches while the line
+   stands (it only falls via the hat counter-action). */
+function wnMatchScore(p,cur){ if(!p||!cur)return 0; var s=0;
+  if(p.faceKnown)s+=WN_LINE_W.face;
+  if(p.vehicleDesc&&cur.carKey&&p.vehicleDesc.key===cur.carKey)s+=WN_LINE_W.vehicle;
+  if(p.outfitDesc&&cur.fitSig&&wnFitSig(p.outfitDesc.fit)===cur.fitSig)s+=WN_LINE_W.outfit;
+  if(p.weaponDesc&&!p.weaponDesc.degraded&&cur.weaponVisibleDef===p.weaponDesc.def)s+=WN_LINE_W.weapon;
+  return Math.round(s*100)/100; }
+/* The end-of-search predicate (see the header for the full rule). */
+function wnSearchShouldEnd(s){ if(!s)return null;
+  if(s.allCleared&&s.losT>=5)return 'cleared';
+  if(s.leftAreaT>=10&&s.losT>=10)return 'left-area';
+  if(s.losT>=120)return 'abandoned';
+  return null; }
+/*__WN_CORE_END__*/
+
+/* ================= JOB 09 — game layer ================= */
+var WN={stars:0,knowledge:'clean',profile:null,incident:null,pursuers:[],calls:[],flees:[],
+  losT:0,leftAreaT:0,hot:null,lkp:null,bustT:0,deathSeen:false,adopted:false,reactCd:0,
+  lastShotRef:null,lastShotAt:-99,lastShotPos:null,hpSnap:null,dmgSnap:null,lastCar:null,lastCarAt:-99,
+  reckT:0,reckCd:0,detectT:0,clearT:0,hudT:0,spawnWait:0,emsT:0,svcDwell:0,now:0};
+function wnHyp(x1,z1,x2,z2){ return Math.hypot(x1-x2,z1-z2); }
+function wnPX(){ return curCar?curCar.x:P.x; } function wnPZ(){ return curCar?curCar.z:P.z; }
+function wnPSpeed(){ return curCar?Math.abs(curCar.speed||0):Math.hypot(P.vx||0,P.vz||0); }
+function wnNight(){ try{ return nightFactor(clockMin)>0.4; }catch(e){ return false; } }
+function wnPersist(){ try{ SAVE.wanted=WN.profile?{v:1,profile:WN.profile}:null; persistSave('wanted'); }catch(e){} }
+function wnFitNow(){ var f=window.__FIT; return f?{top:f.top,bottom:f.bottom,shoes:f.shoes,hat:f.hat,acc:f.acc}:null; }
+function wnCarKey(c){ return c?(c.__cuid||c.name||'?'):null; }
+function wnCarDesc(c){ if(!c)return null; return {key:wnCarKey(c),name:c.name||'car',color:(c.__fleetColor!=null?c.__fleetColor:(c.color!=null?c.color:0))}; }
+function wnVisibleDef(){ try{ var st=cbSt(), v=cbVisibleCarry(st); return v.level==='inHand'?v.def:(v.level==='slung'?wnSlungDef(st):null); }catch(e){ return null; } }
+function wnSlungDef(st){ var u=st.loadout.longarm.find(function(x){ return st.instances[x]&&st.instances[x].state==='back'; }); return u?st.instances[u].def:null; }
+function wnPresentation(){ var st=null; try{ st=cbSt(); }catch(e){}
+  var carried={},trunked={},visDef=null;
+  if(st){ Object.keys(st.instances).forEach(function(u){ var i=st.instances[u]; if(i.kind!=='weapon')return;
+      if(i.state==='trunk')trunked[i.def]=1; });
+    cbCarriedUids(st).forEach(function(u){ var i=st.instances[u]; if(i&&i.kind==='weapon')carried[i.def]=1; });
+    visDef=wnVisibleDef(); }
+  return {fitSig:wnFitSig(wnFitNow()),fitHat:window.__FIT?window.__FIT.hat:null,
+    weaponVisibleDef:visDef,weaponCarriedDef:carried,weaponTrunkDef:trunked,
+    carKey:curCar?wnCarKey(curCar):null,unseenSwap:!wnAnyVisual()}; }
+function wnAnyVisual(){ for(var i=0;i<WN.pursuers.length;i++){ if(WN.pursuers[i]._visual)return true; } return false; }
+
+/* ---------- crime events + witnesses ---------- */
+/* A crime is a local event. It creates NOTHING by itself: only a witness
+   who perceives it and completes a phone call turns it into a report.
+   Perception is fixed at crime time (what this witness could see/hear);
+   the descriptor VALUES are snapshotted at report time from live state
+   (owner spec). heardOnly witnesses file a hollow report (no lines). */
+function wnCrime(type,x,z,opts){ opts=opts||{}; if(inside)return;
+  var ev={type:type,x:x,z:z,noise:opts.noise||0,weaponDef:opts.weaponDef||null,
+    weaponVisible:!!opts.weaponVisible,vehicleCar:opts.vehicleCar||null,at:WN.now};
+  if(!WN.incident)WN.incident={crimes:[],kills:0,t0:WN.now};
+  WN.incident.crimes.push(type); if(opts.kill)WN.incident.kills++;
+  var visR=wnNight()?20:30, callers=0;
+  npcs.forEach(function(n){ if(callers>=2)return;
+    if(n.__dead||n.__down||n.passenger||n.away||!n.g.visible||n.__wnCall)return;
+    var d=wnHyp(n.curX,n.curZ,x,z);
+    var heard=ev.noise>0&&d<=ev.noise*6;
+    var seen=d<=visR;
+    if(!seen&&!heard)return;
+    var perc={seen:seen,heardOnly:!seen,sawFace:seen&&d<=18,sawOutfit:seen,
+      sawWeapon:seen&&ev.weaponVisible,sawVehicle:seen&&!!ev.vehicleCar,dist:d};
+    n.__wnCall={t:0,dur:wnCallDuration(d,perc.heardOnly),done:null,ev:ev,perc:perc,npc:n};
+    WN.calls.push(n.__wnCall); callers++;
+    n.startleT=Math.max(n.startleT||0,0.5);
+    if(seen)subLine(n.name+': "I\'m calling the police!"',2200);
+    else subLine('Someone nearby is calling the police…',2200);
+  });
+}
+function wnWitnessAimCheck(n){ /* intimidation: a DRAWN weapon aimed at the caller */
+  try{ if(!(COMBAT.aiming||COMBAT.padAim))return false; var st=cbSt(); if(cbVisibleCarry(st).level!=='inHand')return false;
+    var d=wnHyp(n.curX,n.curZ,P.x,P.z); if(d>32||d<0.01)return false;
+    var fa=player.rotation.y, fx=Math.sin(fa), fz=Math.cos(fa);
+    return ((n.curX-P.x)*fx+(n.curZ-P.z)*fz)/d>0.45;
+  }catch(e){ return false; } }
+function wnWitnessFlee(n){ n.__wnCall=null;
+  if(n.beh!=='sit'&&!n.lifeManaged){ if(!n.__wnHome)n.__wnHome={x:n.homeX,z:n.homeZ,sp:n.speed};
+    var dx=n.curX-P.x, dz=n.curZ-P.z, d=Math.max(1,Math.hypot(dx,dz));
+    var fx=n.curX+dx/d*20, fz=n.curZ+dz/d*20, r=resolve(fx,fz,0.45);
+    n.homeX=r.x; n.homeZ=r.z; n.speed=3.1; WN.flees.push({n:n,until:WN.now+6}); }
+  n.startleT=Math.max(n.startleT||0,1.6);
+  subLine(n.name+': "Okay! Okay! I didn\'t see anything!"',2400); }
+function wnFileReport(call){ var ev=call.ev, perc=call.perc;
+  if(!WN.profile)WN.profile=wnNewProfile();
+  var p=WN.profile, fit=wnFitNow(), st=null; try{ st=cbSt(); }catch(e){}
+  if(perc.sawFace){ p.faceKnown=true; p.faceHat=fit?fit.hat:null; }
+  if(perc.sawOutfit&&fit)p.outfitDesc={fit:{top:fit.top,bottom:fit.bottom,shoes:fit.shoes,hat:fit.hat,acc:fit.acc}};
+  if(perc.sawWeapon&&ev.weaponDef)p.weaponDesc={def:ev.weaponDef,cls:ev.weaponDef,degraded:false};
+  if(perc.sawVehicle){ var vc=ev.vehicleCar||curCar||(WN.now-WN.lastCarAt<8?WN.lastCar:null); if(vc)p.vehicleDesc=wnCarDesc(vc); }
+  p.lastSeen={x:ev.x,z:ev.z}; p.hotArea={x:ev.x,z:ev.z,r:70}; p.createdAt=p.createdAt||Date.now();
+  WN.hot=p.hotArea; WN.lkp={x:ev.x,z:ev.z};
+  if(!WN.incident)WN.incident={crimes:[ev.type],kills:0,t0:WN.now};
+  WN.stars=Math.max(WN.stars,wnStarsForCrimes(WN.incident.crimes,WN.incident.kills));
+  WN.knowledge=wnCompleteness(p)>0?'identified':'reported';
+  WN.losT=0; WN.leftAreaT=0;
+  wnPersist(); wnSpawnResponse(); wnHudSync(true);
+  toast(WN.knowledge==='identified'?'Reported — County Police have a description.':'Reported — County Police are rolling, no description yet.');
+}
+/* ---------- pursuers (Baltimore County PD Explorers, pool cars) ---------- */
+function wnSpawnPoint(lkp){ /* off-screen, on the drive grid, away from the player */
+  var cands=[[61,-100],[-37,-100],[89,-126],[89,84],[57,0],[-2,3.5]];
+  var best=null,bd=-1;
+  for(var i=0;i<cands.length;i++){ var cx=cands[i][0],cz=cands[i][1];
+    var dp=wnHyp(cx,cz,wnPX(),wnPZ()); if(dp<62)continue;
+    var s=null; try{ s=LIFE_NAV.snap('drive',cx,cz,6); }catch(e){}
+    if(!s)continue; var dl=wnHyp(s.x,s.z,lkp.x,lkp.z); if(dl>bd){ bd=dl; best=s; } }
+  if(!best){ try{ best=LIFE_NAV.snap('drive',lkp.x+70,lkp.z+70,8); }catch(e){} }
+  return best; }
+function wnSpawnCop(mode){ if(typeof BGLIFE==='undefined'||!BGLIFE.vehicle)return null;
+  var want=mode==='service'?1:Math.min(3,Math.max(1,WN.stars));
+  var have=WN.pursuers.filter(function(q){ return q.mode!=='service'; }).length;
+  if(mode!=='service'&&have>=want)return null;
+  var rec=null; try{ rec=BGLIFE.vehicle('police'); }catch(e){}
+  if(!rec||!rec.c)return null;
+  var sp=wnSpawnPoint(WN.lkp||{x:wnPX(),z:wnPZ()}); if(!sp){ try{ BGLIFE.freeVehicle(rec); }catch(e){} return null; }
+  var c=rec.c; c.x=sp.x; c.z=sp.z; c.ang=Math.atan2((WN.lkp?WN.lkp.x:wnPX())-sp.x,(WN.lkp?WN.lkp.z:wnPZ())-sp.z);
+  c.speed=0; c.g.visible=true; if(c.__L)c.__L.state='parked';
+  if(rec.bar)rec.bar.userData.on=true;
+  try{ c.g.position.set(c.x,groundH(c.x,c.z),c.z); c.g.rotation.y=c.ang; }catch(e){}
+  var q={rec:rec,c:c,mode:mode,wp:null,wpT:0,speed:0,searchPts:[],searchI:0,dwell:0,ramCd:0,_visual:false,svcT:0};
+  WN.pursuers.push(q); return q; }
+function wnSpawnResponse(){ if(WN.stars<1)return; var want=Math.min(3,Math.max(1,WN.stars));
+  var have=WN.pursuers.filter(function(q){ return q.mode!=='service'; }).length;
+  for(var i=have;i<want;i++){ if(!wnSpawnCop('chase'))break; } }
+function wnFreeCop(q){ try{ if(q.rec)BGLIFE.freeVehicle(q.rec); }catch(e){}
+  var i=WN.pursuers.indexOf(q); if(i>=0)WN.pursuers.splice(i,1); }
+function wnDriveCop(q,dt){ var c=q.c, px=wnPX(), pz=wnPZ();
+  var dP=wnHyp(c.x,c.z,px,pz);
+  q._visual=!inside&&dP<(wnNight()?40:58);
+  var tx,tz,maxV;
+  if(q.mode==='service'){ tx=px; tz=pz; maxV=11;
+    if(dP<9){ q.speed=Math.max(0,q.speed-8*dt); q.svcT+=dt; if(q.svcT>75)q.mode='leave'; wnPoseCop(q,dt); return; } q.svcT=0; }
+  else if(q._visual){ tx=px; tz=pz; maxV=13.5; WN.lkp={x:px,z:pz}; WN.losT=0; }
+  else if(q.mode==='chase'||q.mode==='respond'){ q.mode='search'; q.searchPts=[]; q.searchI=0; tx=WN.lkp?WN.lkp.x:px; tz=WN.lkp?WN.lkp.z:pz; maxV=9; }
+  else if(q.mode==='search'){ maxV=8;
+    if(!q.searchPts.length&&WN.hot){ for(var si=0;si<3;si++){ var a=Math.random()*6.283, rr=WN.hot.r*(0.3+Math.random()*0.55);
+        q.searchPts.push({x:WN.hot.x+Math.cos(a)*rr,z:WN.hot.z+Math.sin(a)*rr}); } q.searchI=0; }
+    var sp2=q.searchPts[q.searchI]||WN.lkp||{x:px,z:pz}; tx=sp2.x; tz=sp2.z;
+    if(wnHyp(c.x,c.z,tx,tz)<7){ q.dwell+=dt; if(q.dwell>2.5){ q.dwell=0; q.searchI=(q.searchI+1)%Math.max(1,q.searchPts.length); } }
+    else q.dwell=0; }
+  else { /* leave: head away, despawn off-screen */
+    tx=c.x+(c.x-px)*2+40; tz=c.z+(c.z-pz)*2; maxV=11;
+    if(dP>78){ wnFreeCop(q); return; } }
+  /* waypoint = road snap toward the target, refreshed ~1/s */
+  q.wpT-=dt;
+  if(!q.wp||q.wpT<=0||wnHyp(c.x,c.z,q.wp.x,q.wp.z)<5){ q.wpT=1;
+    var s=null; try{ s=LIFE_NAV.snap('drive',tx,tz,6); }catch(e){}
+    q.wp=s?{x:s.x,z:s.z}:{x:tx,z:tz};
+    if(q._visual&&dP<26)q.wp={x:tx,z:tz}; }
+  var dx=q.wp.x-c.x, dz=q.wp.z-c.z, dd=Math.max(0.001,Math.hypot(dx,dz));
+  var wantAng=Math.atan2(dx,dz), da=wantAng-c.ang;
+  while(da>Math.PI)da-=2*Math.PI; while(da<-Math.PI)da+=2*Math.PI;
+  var turn=2.3*dt; c.ang+=Math.max(-turn,Math.min(turn,da));
+  var targV=maxV*(Math.abs(da)>1.1?0.35:1)*(dd<10?0.55:1);
+  if(q.mode!=='service'&&q._visual&&dP<4.2)targV=0; /* arrive at the suspect: hold for the bust */
+  q.speed+=Math.max(-9*dt,Math.min(6.5*dt,targV-q.speed));
+  var nx=c.x+Math.sin(c.ang)*q.speed*dt, nz=c.z+Math.cos(c.ang)*q.speed*dt;
+  var rr2=resolve(nx,nz,1.15); c.x=rr2.x; c.z=rr2.z; c.speed=q.speed;
+  /* pursuer separation */
+  WN.pursuers.forEach(function(o){ if(o===q)return; var sd=wnHyp(c.x,c.z,o.c.x,o.c.z);
+    if(sd>0.01&&sd<4.5){ c.x+=(c.x-o.c.x)/sd*(4.5-sd)*0.5; c.z+=(c.z-o.c.z)/sd*(4.5-sd)*0.5; } });
+  /* ram at 3+ stars: contact with the player's car bleeds its speed */
+  if(q.mode==='chase'&&WN.stars>=3&&curCar&&q.ramCd<=0&&wnHyp(c.x,c.z,curCar.x,curCar.z)<3.4&&Math.abs(curCar.speed)>2){
+    curCar.speed*=0.88; shake=Math.max(shake||0,0.3); q.ramCd=1.6;
+    /* the officer IS the witness: ramming a unit escalates directly, no call needed */
+    if(!WN.incident)WN.incident={crimes:[],kills:0,t0:WN.now};
+    WN.incident.crimes.push('copcar');
+    WN.stars=Math.max(WN.stars,wnStarsForCrimes(WN.incident.crimes,WN.incident.kills)); }
+  q.ramCd=Math.max(0,q.ramCd-dt);
+  wnPoseCop(q,dt); }
+function wnPoseCop(q,dt){ var c=q.c; try{ c.g.position.set(c.x,groundH(c.x,c.z)+0.01,c.z); c.g.rotation.y=c.ang; }catch(e){} }
+
+/* ---------- incident lifecycle ---------- */
+function wnEndIncident(reason){ WN.stars=0; WN.bustT=0;
+  WN.knowledge=wnProfileHasLines(WN.profile)?'onfile':'clean';
+  WN.incident=null; WN.losT=0; WN.leftAreaT=0; WN.reactCd=WN.now+10;
+  for(var i=WN.pursuers.length-1;i>=0;i--){ if(WN.pursuers[i].mode!=='service')WN.pursuers[i].mode='leave'; }
+  wnPersist(); wnHudSync(true);
+  if(reason==='cleared')toast('You lost them — but your description is still on file.');
+  else if(reason==='left-area'||reason==='abandoned')toast('You lost them.'); }
+function wnDoBust(){ var fine=wnFineForStars(WN.stars);
+  var paid=Math.min(fine,SAVE.cash); SAVE.cash-=paid; try{ syncMoney(); }catch(e){}
+  if(curCar){ try{ exitCar(true); }catch(e){} }
+  wnEndIncident('busted');
+  try{ fadeTeleport(54,2,2.8); }catch(e){ P.x=54; P.z=2; }
+  toast('BUSTED — $'+paid+' fine. Released at the county precinct lot. Your description stays on file.');
+  subLine('County Police: "We\'ll be seeing you, Jo."',3200); }
+function wnCurrentPresentationFull(){ var cur=wnPresentation(); return cur; }
+function wnMatchNow(){ return wnMatchScore(WN.profile,wnCurrentPresentationFull()); }
+/* ---------- HUD (own cluster; the legacy #stars stub stays untouched) ---------- */
+var wnHudEl=null, wnBustEl=null, wnHudLast='';
+function wnHudInit(){ if(wnHudEl)return;
+  wnHudEl=document.createElement('div'); wnHudEl.id='wnHud';
+  wnHudEl.style.cssText='position:fixed;top:calc(64px + env(safe-area-inset-top));right:14px;z-index:60;text-align:right;pointer-events:none;font-family:inherit;';
+  document.body.appendChild(wnHudEl);
+  wnBustEl=document.createElement('div'); wnBustEl.id='wnBust';
+  wnBustEl.style.cssText='position:fixed;left:50%;top:22%;transform:translateX(-50%);width:240px;z-index:61;display:none;pointer-events:none;text-align:center;';
+  wnBustEl.innerHTML='<div style="color:#ff5147;font-weight:800;letter-spacing:.25em;text-shadow:2px 2px 0 #000;font-size:15px">BUSTED</div><div style="height:8px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.5);margin-top:5px"><div id="wnBustFill" style="height:100%;width:0%;background:#ff5147"></div></div>';
+  document.body.appendChild(wnBustEl); }
+function wnHudSync(force){ wnHudInit(); var p=WN.profile;
+  var show=WN.stars>0||wnProfileHasLines(p); if(!show){ if(wnHudLast!==''){ wnHudEl.innerHTML=''; wnHudLast=''; } return; }
+  var blink=(Math.floor(WN.now*2.2)%2===0);
+  var sh='';
+  for(var i=0;i<6;i++){ var cls='color:rgba(255,255,255,.18);';
+    if(i<WN.stars){ if(WN.knowledge==='reported')cls='color:transparent;-webkit-text-stroke:1.5px #fff;';
+      else if(WN.knowledge==='searching')cls=blink?'color:#fff;text-shadow:2px 2px 0 #000;':'color:rgba(255,255,255,.25);';
+      else cls='color:#fff;text-shadow:2px 2px 0 #000;'; }
+    sh+='<span style="font-size:26px;line-height:1;'+cls+'">★</span>'; }
+  function chip(on,label,dim){ return '<span style="display:inline-block;margin-left:4px;padding:1px 5px;border-radius:3px;font-size:9px;font-weight:700;letter-spacing:.08em;'+(on?('background:rgba(200,30,30,.85);color:#fff;'+(dim?'opacity:.45;':'')):'background:rgba(0,0,0,.35);color:rgba(255,255,255,.35);')+'">'+label+'</span>'; }
+  var ih='';
+  if(wnProfileHasLines(p)){ ih='<div style="margin-top:3px">'
+    +chip(p.faceKnown,'FACE')+chip(!!p.outfitDesc,'FIT')+chip(!!p.weaponDesc,'GUN',p.weaponDesc&&p.weaponDesc.degraded)
+    +chip(!!p.vehicleDesc,'CAR')+chip(p.partnerKnown,'DUO')+chip(p.cctvKnown,'CAM')+'</div>'; }
+  var html='<div>'+sh+'</div>'+ih;
+  if(force||html!==wnHudLast){ wnHudEl.innerHTML=html; wnHudLast=html; } }
+/* ---------- minimap search-area circle (chained radar hook; NO cop blips) ---------- */
+(function(){ var prev=window.__GTJ_RADAR;
+  window.__GTJ_RADAR=function(mm,fx,fz,ph,R,k){ if(prev){ try{ prev(mm,fx,fz,ph,R,k); }catch(e){} }
+    try{ if(!mm.canvas||mm.canvas.id!=='minimap')return;
+      if(!WN.hot||!(WN.stars>0||WN.knowledge==='onfile'))return;
+      var cx=R+(WN.hot.x-fx)*k, cy=R+(WN.hot.z-fz)*k;
+      mm.save(); mm.beginPath(); mm.arc(cx,cy,WN.hot.r*k,0,7);
+      mm.fillStyle=WN.knowledge==='onfile'?'rgba(80,140,255,0.10)':(WN.knowledge==='reported'?'rgba(80,140,255,0.16)':'rgba(255,60,50,0.16)');
+      mm.fill(); mm.lineWidth=2.5;
+      mm.strokeStyle=WN.knowledge==='onfile'?'rgba(80,140,255,0.45)':(WN.knowledge==='reported'?'rgba(80,140,255,0.9)':'rgba(255,60,50,0.9)');
+      mm.stroke(); mm.restore();
+    }catch(e){} };
+})();
+/* ---------- 911 / EMS phone app ---------- */
+(function(){ var sel=0;
+  function rows(){ return [
+    {label:'Police — request patrol',sub:'County unit rolls to you (no heat)',act:function(){ wnCallPolice(); }},
+    {label:'EMS — paramedics',sub:'$75 · full patch-up',act:function(){ wnCallEMS(); }},
+    {label:'Fire — report a fire',sub:'County fire dispatch',act:function(){ toast('Dispatch: no fire incidents on record in Gwynn Oak.'); subLine('911: "No fire calls open for this area, sir."',2600); }}]; }
+  function render(b){ var r=rows(), h='<div class="phMsg" style="padding-top:.4em">EMERGENCY SERVICES</div>';
+    r.forEach(function(it,i){ h+='<div class="phRow'+(i===sel?' sel':'')+'" data-i="'+i+'"><div class="tx"><b>'+it.label+'</b><small>'+it.sub+'</small></div></div>'; });
+    b.innerHTML=h;
+    b.querySelectorAll('.phRow').forEach(function(el){ el.onclick=function(){ var i=+el.getAttribute('data-i'); if(sel===i)r[i].act(); else { sel=i; render(b); } }; }); }
+  function onKey(e){ var b=document.getElementById('phBody'); if(!b)return false; var r=rows();
+    if(e.code==='ArrowDown'){ if(sel<r.length-1){ sel++; render(b); } return true; }
+    if(e.code==='ArrowUp'){ if(sel>0){ sel--; render(b); } return true; }
+    if(e.code==='Enter'||e.code==='ArrowRight'){ r[sel].act(); return true; } return false; }
+  try{ if(window.__PHONE&&window.__PHONE.registerApp)window.__PHONE.registerApp('911',{title:'Emergency Services',soft:'⏎ Select',render:render,onKey:onKey}); }catch(e){}
+})();
+function wnCallPolice(){ if(WN.stars>0){ toast('Dispatch: units are already responding — to YOU.'); return; }
+  WN.lkp={x:wnPX(),z:wnPZ()}; var q=wnSpawnCop('service');
+  toast(q?'County Police dispatched to your location.':'Dispatch: no unit available right now.');
+  subLine('911: "County unit is rolling to you, sir."',2600); }
+function wnCallEMS(){ if(health>=100){ toast('You feel fine — EMS stands down.'); return; }
+  if(SAVE.cash<75){ toast('EMS bills $75 — you don\'t have it.'); return; }
+  SAVE.cash-=75; try{ syncMoney(); }catch(e){}
+  WN.emsT=14; toast('EMS is rolling — $75 billed. Hold still.');
+  subLine('911: "Paramedics dispatched. Stay where you are."',2600); }
+
+/* ---------- detection (poll-based; zero shipped-code edits) ---------- */
+function wnDetect(){ /* gunfire: COMBAT.lastShot is replaced per shot */
+  if(typeof COMBAT!=='undefined'&&COMBAT.lastShot&&COMBAT.lastShot!==WN.lastShotRef){
+    WN.lastShotRef=COMBAT.lastShot; WN.lastShotAt=WN.now; WN.lastShotPos={x:COMBAT.lastShot.x,z:COMBAT.lastShot.z};
+    var vc=COMBAT.lastShot.visibleCarry||{level:'none'};
+    wnCrime('gunfire',COMBAT.lastShot.x,COMBAT.lastShot.z,{noise:COMBAT.lastShot.noise||5,
+      weaponDef:vc.level!=='none'?COMBAT.lastShot.def:null,weaponVisible:vc.level!=='none',
+      vehicleCar:curCar||null}); }
+  /* NPC harm: hp snapshot diff (gun / melee / blast all land here) */
+  if(!WN.hpSnap){ WN.hpSnap={}; npcs.forEach(function(n){ WN.hpSnap[n.idx]=n.__hp==null?100:n.__hp; }); }
+  npcs.forEach(function(n){ var before=WN.hpSnap[n.idx], nowHp=n.__hp==null?100:n.__hp;
+    if(nowHp<before){ var recentShot=(WN.now-WN.lastShotAt)<2&&WN.lastShotPos&&wnHyp(n.curX,n.curZ,WN.lastShotPos.x,WN.lastShotPos.z)<45;
+      if(n.__dead)wnCrime('murder',n.curX,n.curZ,{noise:1,kill:true,weaponDef:recentShot&&WN.lastShotRef?WN.lastShotRef.def:null,weaponVisible:recentShot});
+      else if(n.__down)wnCrime(recentShot?'shooting_hit':'assault_down',n.curX,n.curZ,{noise:1,weaponVisible:recentShot});
+      else wnCrime(recentShot?'shooting_hit':'assault',n.curX,n.curZ,{noise:1,weaponVisible:recentShot}); }
+    WN.hpSnap[n.idx]=nowHp; });
+  /* vehicle damage: the player's moving car is the suspect instrument */
+  if(!WN.dmgSnap){ WN.dmgSnap={}; cars.forEach(function(c){ if(c.__cuid)WN.dmgSnap[c.__cuid]=c.damage||0; }); }
+  if(curCar&&Math.abs(curCar.speed||0)>2){ cars.forEach(function(c){ if(c===curCar||c.proxy||!c.__cuid)return;
+      var before=WN.dmgSnap[c.__cuid]||0, nowD=c.damage||0;
+      if(nowD>before&&wnHyp(curCar.x,curCar.z,c.x,c.z)<9){
+        var occupied=!!(c.__L&&c.__L.ai);
+        wnCrime(occupied||Math.abs(curCar.speed)>9?'hitandrun':'collision',c.x,c.z,{noise:2,vehicleCar:curCar}); }
+      WN.dmgSnap[c.__cuid]=nowD; }); }
+  /* vehicle theft / carjacking: entering a resident's car, or one with a passenger */
+  var cc=curCar;
+  if(cc!==WN.lastCar){ if(cc){ var isTheft=false,isJack=false;
+      if(cc!==personalCar&&String(cc.name).indexOf('Lineup')!==0&&SAVE.borrowedCar!==cc.__cuid){
+        if(cc.__L&&cc.__L.owner)isTheft=true;
+        npcs.forEach(function(n){ if(n.passenger&&n.__car===cc)isJack=true; });
+        if(cc.__pool)isTheft=false; }
+      if(isJack)wnCrime('carjacking',cc.x,cc.z,{noise:2,vehicleCar:cc});
+      else if(isTheft)wnCrime('theft_vehicle',cc.x,cc.z,{noise:2,vehicleCar:cc}); }
+    if(cc)WN.lastCarAt=WN.now; WN.lastCar=cc; }
+  /* reckless driving: >24 m/s sustained near people */
+  if(curCar&&Math.abs(curCar.speed||0)>24){ WN.reckT+=0.15;
+    if(WN.reckT>2&&WN.reckCd<=0){ var nearW=false;
+      npcs.forEach(function(n){ if(!n.__dead&&n.g.visible&&wnHyp(n.curX,n.curZ,curCar.x,curCar.z)<30)nearW=true; });
+      if(nearW){ wnCrime('reckless',curCar.x,curCar.z,{noise:2,vehicleCar:curCar}); WN.reckCd=25; WN.reckT=0; } } }
+  else WN.reckT=Math.max(0,WN.reckT-0.3);
+  WN.reckCd=Math.max(0,WN.reckCd-0.15); }
+/* ---------- descriptor clearing (poll of the real counter-actions) ---------- */
+function wnClearTick(){ if(!wnProfileHasLines(WN.profile))return;
+  if(WN.profile.faceKnown&&WN.profile.faceHat==null){ var f0=wnFitNow(); if(f0)WN.profile.faceHat=f0.hat; } /* baseline for profiles filed before faceHat was recorded */
+  var cleared=wnCheckClears(WN.profile,wnPresentation());
+  if(cleared.length){ wnPersist(); wnHudSync(true);
+    cleared.forEach(function(l){ if(l==='outfit')toast('New fit — the outfit description is burned.');
+      else if(l==='face')toast('New hat — the face description is burned.');
+      else if(l==='weapon')toast('Gun stowed away — the weapon description is burned.');
+      else if(l==='vehicle')toast('New wheels, unseen — the vehicle description is burned.'); }); } }
+/* ---------- main tick ---------- */
+var wnLastT=performance.now();
+function wnTick(){ requestAnimationFrame(wnTick); var nowMs=performance.now();
+  var dt=Math.min(0.05,(nowMs-wnLastT)/1000); wnLastT=nowMs;
+  if(!started||paused)return; WN.now+=dt;
+  if(!WN.adopted){ WN.adopted=true;
+    if(SAVE.wanted&&SAVE.wanted.profile){ WN.profile=SAVE.wanted.profile; WN.hot=WN.profile.hotArea||null;
+      WN.knowledge=wnProfileHasLines(WN.profile)?'onfile':'clean'; } }
+  /* witness calls */
+  for(var ci=WN.calls.length-1;ci>=0;ci--){ var call=WN.calls[ci], n=call.npc;
+    if(!n.__wnCall||n.__wnCall!==call){ WN.calls.splice(ci,1); continue; }
+    n.startleT=Math.max(n.startleT||0,0.3);
+    var env={intimidated:wnWitnessAimCheck(n),witnessDown:!!(n.__dead||n.__down)};
+    wnCallStep(call,dt,env);
+    if(call.done){ n.__wnCall=null; WN.calls.splice(ci,1);
+      if(call.done==='reported')wnFileReport(call);
+      else if(call.done==='cancelled-intimidated')wnWitnessFlee(n); } }
+  /* flee restore */
+  for(var fi=WN.flees.length-1;fi>=0;fi--){ var fl=WN.flees[fi];
+    if(WN.now>fl.until){ if(fl.n.__wnHome){ fl.n.homeX=fl.n.__wnHome.x; fl.n.homeZ=fl.n.__wnHome.z; fl.n.speed=fl.n.__wnHome.sp; fl.n.__wnHome=null; } WN.flees.splice(fi,1); } }
+  WN.detectT-=dt; if(WN.detectT<=0){ WN.detectT=0.15; try{ wnDetect(); }catch(e){} }
+  WN.clearT-=dt; if(WN.clearT<=0){ WN.clearT=0.25; try{ wnClearTick(); }catch(e){} }
+  /* pursuers + search state */
+  var anyVisual=false;
+  for(var pi=WN.pursuers.length-1;pi>=0;pi--){ var q=WN.pursuers[pi]; try{ wnDriveCop(q,dt); }catch(e){}
+    if(q._visual&&q.mode!=='service')anyVisual=true; }
+  if(WN.stars>0){ if(anyVisual){ WN.losT=0; if(WN.knowledge==='searching'||WN.knowledge==='reported'){
+        if(wnCompleteness(WN.profile)>0)WN.knowledge='identified';
+        if(WN.knowledge==='reported'){ /* an officer looking at you upgrades a hollow report */
+          var fit2=wnFitNow(); if(fit2&&WN.profile){ WN.profile.outfitDesc={fit:{top:fit2.top,bottom:fit2.bottom,shoes:fit2.shoes,hat:fit2.hat,acc:fit2.acc}};
+            var vd=wnVisibleDef(); if(vd)WN.profile.weaponDesc={def:vd,cls:vd,degraded:false};
+            if(curCar)WN.profile.vehicleDesc=wnCarDesc(curCar); WN.knowledge='identified'; wnPersist(); } } } }
+    else { WN.losT+=dt; if(WN.losT>6&&WN.knowledge==='identified')WN.knowledge='searching'; }
+    if(WN.hot&&wnHyp(wnPX(),wnPZ(),WN.hot.x,WN.hot.z)>WN.hot.r+120)WN.leftAreaT+=dt; else WN.leftAreaT=0;
+    var end=wnSearchShouldEnd({allCleared:!wnProfileHasLines(WN.profile),losT:WN.losT,leftAreaT:WN.leftAreaT});
+    if(end)wnEndIncident(end);
+    /* BUSTED: an officer holds you ~3 s, stopped and close */
+    var bustCond=false;
+    if(WN.pursuers.length){ var spd=wnPSpeed();
+      for(var bi=0;bi<WN.pursuers.length;bi++){ var bq=WN.pursuers[bi]; if(bq.mode==='service')continue;
+        var bd=wnHyp(bq.c.x,bq.c.z,wnPX(),wnPZ());
+        if((!curCar&&bd<5&&spd<1)||(curCar&&bd<6.5&&spd<0.6)){ bustCond=true; break; } } }
+    if(bustCond)WN.bustT+=dt; else WN.bustT=Math.max(0,WN.bustT-dt*2);
+    if(wnBustEl){ if(WN.bustT>0.1){ wnBustEl.style.display='block';
+        var bf=document.getElementById('wnBustFill'); if(bf)bf.style.width=Math.min(100,WN.bustT/3*100)+'%'; }
+      else wnBustEl.style.display='none'; }
+    if(WN.bustT>=3){ wnDoBust(); } }
+  /* death while wanted: the hospital flow owns the respawn; we just close the incident */
+  if(health<=0&&!WN.deathSeen){ WN.deathSeen=true; if(WN.stars>0)wnEndIncident('wasted'); }
+  if(health>40)WN.deathSeen=false;
+  /* recognition re-trigger inside the hot area (profile on file, no active search) */
+  if(WN.knowledge==='onfile'&&WN.profile&&WN.hot&&WN.now>WN.reactCd&&!inside){
+    if(wnHyp(wnPX(),wnPZ(),WN.hot.x,WN.hot.z)<WN.hot.r&&wnMatchNow()>=0.45){
+      WN.incident={crimes:['gunfire'],kills:0,t0:WN.now}; WN.stars=2; WN.knowledge='identified';
+      WN.lkp={x:wnPX(),z:wnPZ()}; WN.losT=0; wnSpawnResponse(); wnHudSync(true);
+      toast('Recognized — County Police are back on you.'); } }
+  /* EMS arrival */
+  if(WN.emsT>0){ WN.emsT-=dt; if(WN.emsT<=0&&health>0){ health=100; toast('Paramedics patched you up.'); } }
+  WN.hudT-=dt; if(WN.hudT<=0){ WN.hudT=0.15; wnHudSync(false); } }
+requestAnimationFrame(wnTick);
+/* New Game must not inherit a police file (wrapper, the tryEnterCar precedent) */
+if(typeof resetSave==='function'){ var _wnResetSave=resetSave;
+  resetSave=function(){ _wnResetSave(); SAVE.wanted=null; WN.profile=null; WN.stars=0; WN.knowledge='clean'; WN.hot=null; WN.incident=null; wnHudSync(true); }; }
+window.__WANTED={ state:function(){ return {stars:WN.stars,knowledge:WN.knowledge,
+    profile:WN.profile?JSON.parse(JSON.stringify(WN.profile)):null,
+    completeness:wnCompleteness(WN.profile),match:WN.profile?wnMatchNow():0,
+    searchArea:WN.hot?{x:WN.hot.x,z:WN.hot.z,r:WN.hot.r}:null,
+    pursuers:WN.pursuers.map(function(q){ return {mode:q.mode,x:Math.round(q.c.x),z:Math.round(q.c.z),visual:!!q._visual}; }),
+    callsActive:WN.calls.length,bustT:+WN.bustT.toFixed(2),losT:+WN.losT.toFixed(1)}; },
+  crime:function(type,x,z){ wnCrime(type,x==null?wnPX():x,z==null?wnPZ():z,{noise:6,weaponVisible:true,weaponDef:'glock19',vehicleCar:curCar||null}); },
+  clear:function(){ WN.profile=null; WN.stars=0; WN.knowledge='clean'; WN.hot=null; WN.incident=null;
+    for(var i=WN.pursuers.length-1;i>=0;i--)wnFreeCop(WN.pursuers[i]); wnPersist(); wnHudSync(true); } };
+/* ===================== end JOB 09 ===================== */
+
 applyEnv(); frame();
 },30);
 </script>
