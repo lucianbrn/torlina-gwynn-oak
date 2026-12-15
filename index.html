@@ -2502,16 +2502,23 @@ var DEM_GRID=[
  for(j=0;j<R;j++){F.push([]);for(i=0;i<C;i++)F[j].push(Math.hypot(-110+i*5-6,-150+j*5-10)<30);}
  /* OWNER 12-13 geography pass: 6 passes of a 3x3 blur (about a 10 m soften) turn the raw survey bumps into rolling ground; 46's frozen ring is untouched */
  for(var bp=0;bp<6;bp++){ var N=G.map(function(r){return r.slice();}); for(j=1;j<R-1;j++)for(i=1;i<C-1;i++){ if(F[j][i])continue; var sm=0; for(var dj=-1;dj<=1;dj++)for(var di=-1;di<=1;di++)sm+=G[j+dj][i+di]; N[j][i]=sm/9; } for(j=0;j<R;j++)for(i=0;i<C;i++)G[j][i]=N[j][i]; }
- /* OWNER 12-13 "the parking lot should have same elevation level as circle in front of josiahs house" (both lots): the west lot (was ~3 m above)
-    and the long east lot (was 7-13 m below, sloping) are set to the bulb's height and frozen; the limiter below then grades the ground around them */
- var H=(function(x,z){var fx=(x+110)/5,fz=(z+150)/5,x0=Math.floor(fx),z0=Math.floor(fz),tx=fx-x0,tz=fz-z0;return (G[z0][x0]*(1-tx)+G[z0][x0+1]*tx)*(1-tz)+(G[z0+1][x0]*(1-tx)+G[z0+1][x0+1]*tx)*tz;})(-3,17);
- var LOTS=[[-101,-39,9,74],[41,76,-86,71]];
- for(j=0;j<R;j++)for(i=0;i<C;i++){var lx=-110+i*5,lz=-150+j*5; for(var li=0;li<LOTS.length;li++){var L=LOTS[li]; if(lx>=L[0]&&lx<=L[1]&&lz>=L[2]&&lz<=L[3]){G[j][i]=H;F[j][i]=true;}}}
- /* the four buildings that front the east lot (BLDG_PADS 1,3,5,6) sit at lot grade too, so the lot is not dragged down by their pads */
- var PADX=[[38.22,-61.25,-0.3652,28.82,9.54],[38.8,-37.74,-0.3171,48.6,9.49],[65.33,33.95,-2.7676,37.49,9.95]]; /* pad 5 (next to 46's slope) keeps its own grade */
+ /* GEOGRAPHY FIX 2026-12-15 (owner ELEVATION LAW, supersedes the 12-13 "same elevation as the circle"
+    freeze): each lot is FLAT at its OWN surveyed elevation — the west lot at its natural grade, the long
+    east lot at its natural grade (WAY below the circle, down the hill past the staircase), the pool deck
+    at its natural grade. The old single-H freeze dragged the west lot ~2 m down and raised the east lot
+    ~11 m, inflating the whole eastern half of the map. Levels below are the blurred survey grid's own
+    averages over each rect, so the limiter grades honest slopes between them. */
+ var HAT=function(x,z){var fx=(x+110)/5,fz=(z+150)/5,x0=Math.floor(fx),z0=Math.floor(fz),tx=fx-x0,tz=fz-z0;return (G[z0][x0]*(1-tx)+G[z0][x0+1]*tx)*(1-tz)+(G[z0+1][x0]*(1-tx)+G[z0+1][x0+1]*tx)*tz;};
+ var HAVG=function(x0,x1,z0,z1){var sm=0,nn=0; for(var gx=x0;gx<=x1;gx+=2.5)for(var gz=z0;gz<=z1;gz+=2.5){sm+=HAT(gx,gz);nn++;} return sm/nn;};
+ var HW=HAVG(-101,-39,9,74), HE=HAVG(41,76,-86,71), HP=HAVG(-11.3,11.8,-55.5,-24.5);
+ var LOTS=[[-101,-39,9,74,HW],[41,76,-86,71,HE],[-11.3,11.8,-55.5,-24.5,HP]];
+ for(j=0;j<R;j++)for(i=0;i<C;i++){var lx=-110+i*5,lz=-150+j*5; for(var li=0;li<LOTS.length;li++){var L=LOTS[li]; if(lx>=L[0]&&lx<=L[1]&&lz>=L[2]&&lz<=L[3]){G[j][i]=L[4];F[j][i]=true;}}}
+ /* the buildings that front the east lot (BLDG_PADS 1,3,6) sit at the east lot's grade; 19-21 (pad 5)
+    stands back from the lot on the hillside and keeps its own surveyed grade */
+ var PADX=[[38.22,-61.25,-0.3652,28.82,9.54,HE],[38.8,-37.74,-0.3171,48.6,9.49,HE],[65.33,33.95,-2.7676,37.49,9.95,HE],[33.6,-12.25,-0.5001,36.29,9.51,HAT(33.6,-12.25)]];
  for(j=0;j<R;j++)for(i=0;i<C;i++){ if(F[j][i])continue; var qx=-110+i*5,qz=-150+j*5; for(var pi=0;pi<PADX.length;pi++){var Q=PADX[pi],rc=Math.cos(Q[2]),rs=Math.sin(Q[2]),dx=qx-Q[0],dz=qz-Q[1];
-   if(Math.abs(dx*rc-dz*rs)<=Q[3]/2+4.5&&Math.abs(dx*rs+dz*rc)<=Q[4]/2+4.5){G[j][i]=H;F[j][i]=true;break;}}}
- window.__LOT_LEVEL=+H.toFixed(2);
+   if(Math.abs(dx*rc-dz*rs)<=Q[3]/2+4.5&&Math.abs(dx*rs+dz*rc)<=Q[4]/2+4.5){G[j][i]=Q[5];F[j][i]=true;break;}}}
+ window.__LOT_LEVEL=+HE.toFixed(2); window.__LOT_LEVEL_W=+HW.toFixed(2);
  for(k=0;k<2000;k++){var ch=0;
   for(j=0;j<R;j++)for(i=0;i<C;i++){
    for(var n=0;n<2;n++){var j2=j+(n?1:0),i2=i+(n?0:1); if(j2>=R||i2>=C)continue;
@@ -2621,6 +2628,26 @@ var FLATS=BLDG_PADS.map(function(p){return {cx:p[0],cz:p[1],rot:p[2],hl:p[3]/2+2
     var x=F.cx+lx*rc+lz*rs, z=F.cz-lx*rs+lz*rc; dh=Math.max(dh,Math.abs(demBase(x,z)-t)); }
   var dx=9.5-F.cx, dz=6.1-F.cz, d46=Math.max(Math.abs(dx*rc-dz*rs)-F.hl,Math.abs(dx*rs+dz*rc)-F.hw);
   F.m0=F.m; F.m=Math.max(F.m,Math.min(16,dh*4.5,d46-12)); }); })();
+/* GEOGRAPHY FIX 2026-12-15 (owner DOOR-GROUND LAW: ground at door level in front of every house, no
+   exposed foundations): level aprons at each building's seat height across its full front for the doors
+   the terrain left floating or buried — 13-15 (treads floated 1.29 m), 25-27 (1.20 m), 46 (home tread
+   1.06 m, east door 1.94 m), 34-36 (treads buried 0.64 m), 40-42, 52-54, and 19-21 (its east doors face
+   the sunken east lot). Data copied from __WORLD_DATA (defined later; BLDG_PADS is hardcoded for the
+   same reason — the ground mesh builds before __WORLD_DATA exists). Seats are read from demHeight
+   BEFORE the apron is pushed, so no building moves. */
+(function(){ var SPEC=[
+  [-58.86,-3.63,3.0996,28.2,9.17,0],[33.6,-12.25,-0.5001,36.29,9.51,15],[-23.55,38.97,2.0631,35.34,10.18,0],
+  [23.58,8.7,-0.5834,35.13,9.78,-1],[-50.09,66.75,0.5006,35.14,10.29,0],[40.44,110.08,1.862,14.77,7.24,0],
+  [27.71,112.94,2.1796,8.38,6.81,0]];
+ for(var ai=0;ai<SPEC.length;ai++){ var A=SPEC[ai], bx=A[0], bz=A[1], rot=A[2], bl=A[3], bw=A[4];
+  var seat=demHeight(bx,bz);
+  if(A[5]===-1){ var c10=Math.cos(rot), s10=Math.sin(rot);
+   var dxp=bx+(-13.17)*c10+(bw/2)*s10, dzp=bz-(-13.17)*s10+(bw/2)*c10;
+   seat=Math.max(seat, corridorProfileY(corridorST(dxp,dzp).s)); } /* 46 seats on the corridor bench */
+  var hl=A[5]>0?A[5]:Math.max(6,bl*0.5);
+  var c=Math.cos(rot), s=Math.sin(rot), lzc=bw/2+2.0;
+  FLATS.push({cx:bx+lzc*s, cz:bz+lzc*c, rot:rot, hl:hl, hw:3.0, m:2.5, mode:'level', t:seat, apron:true});
+ } })();
 function flatTarget(F){
   if(F.t!==undefined)return F.t;
   if(F.mode==='level'){F.t=demBase(F.cx,F.cz); return F.t;}
@@ -2687,10 +2714,10 @@ function meshHeight(x,z){
 }
 window.meshHeight=meshHeight;
 var SURF_PLANES=[
- [-70,41.5,50,53,0.02,2,1.8],[57,-8,26,144,0.02,2,1.8],[-57,6,26,20,0.035,2,1.8],[32,-122,46,22,0.02,2],
- [110,0,19,320,0.02,2],[12,-100,104,7.5,0.03,2],[86,110,11,80,0.035,2],[5,144,170,11,0.03,2],
- [94.5,-79,47,10,0.02,2],[104.5,-102.5,10,37,0.03,2],[89,-24,6.4,216,0.02,2],[-0.05,-40.7,12.6,19.5,0.035,2]
-]; /* STRUCTURE FIX: 7th element = footprint clip margin (lots are built with cells inside inFootprint(x,z,m) removed: S02/S03/S04/S39/S40/S41);
+ [-70,41.5,50,53,0.02,1,1.8],[62.5,-8,15,144,0.02,1,1.8],[57,-52,26,56,0.02,1,1.8],[57,32,26,64,0.02,1,1.8],[-57,6,26,20,0.035,1,1.8],[32,-122,46,22,0.02,1],
+ [110,0,19,320,0.02,1],[12,-100,104,7.5,0.03,1],[86,110,11,80,0.035,1],[5,144,170,11,0.03,1],
+ [94.5,-79,47,10,0.02,1],[104.5,-102.5,10,37,0.03,1],[89,-24,6.4,216,0.02,1],[-0.05,-40.7,12.6,19.5,0.035,2]
+]; /* GEOGRAPHY FIX 2026-12-15: cell size 1 m to match the densified roadPlane meshes (pool deck keeps 2 — it is built by walk()); the east lot is split into three rects so 19-21's terrace (z -24..0, x<55) seats on the terrain instead of the lot plane */ /* STRUCTURE FIX: 7th element = footprint clip margin (lots are built with cells inside inFootprint(x,z,m) removed: S02/S03/S04/S39/S40/S41);
    S05 south road moved to z=144 (was 116, through 40-42 and 52-54) + connector lengthened; S15 NE street starts at the east-bay curb (x>=71);
    S36/S38 N-S street east of the frontage walk and ending at the E-W street; Lafontaine Dr x=84 -> 89 (22-24's end wall stood in the roadway). */
 var LAFONTAINE_X=89;
@@ -2722,6 +2749,20 @@ window.__SRTM={grid:SRTM,raw:SRTM_RAW,centreM:110,source:'SRTM 90m (USGS/NASA) v
 var groundGeo=new THREE.PlaneGeometry(360,360,128,128); groundGeo.rotateX(-Math.PI/2); uvGround(groundGeo,360,360,grassMat.userData.uvTile); /* LAYOUT PASS: 128x128 segments (2.8-unit vertices) resolve the swale + SW-lot bank */
 (function(){var pa=groundGeo.attributes.position; for(var vi=0;vi<pa.count;vi++){pa.setY(vi,demHeight(pa.getX(vi),pa.getZ(vi)));} groundGeo.computeVertexNormals();})();
 var ground=new THREE.Mesh(groundGeo,grassMat); ground.receiveShadow=true; world.add(ground); ground.userData.noStaticBatch=true;
+/* GEOGRAPHY FIX 2026-12-15 — GROUND CARVE: the grass-textured ground mesh is ONE 2.8125 m-facet plane
+   while every road re-triangulates the same terrain on its own grid; on slopes the road chords cut
+   BELOW the ground facets and grass poked through every road (owner playtest: "grass on the road
+   everywhere"). The road meshes are also densified (roadPlane 1 m cells, ribbon 420 sections + centre
+   vertex, strips 0.5 m + centre vertex, bulb 16 rings), and this pass dips each ground vertex 0.14 m
+   where a drawn road/walk surface covers it (rendAsphaltAt / concStripAt are the game's own oracles),
+   so the ground can never crest a road. VISUAL ONLY: meshHeight/demHeight are untouched, so every
+   seating/physics consumer is unchanged. Called after the road build (needs RIBBON_PTS + __CONC_STRIPS). */
+function carveGroundUnderRoads(){
+  var pa=groundGeo.attributes.position;
+  for(var vi=0;vi<pa.count;vi++){ var gx=pa.getX(vi), gz=pa.getZ(vi);
+    if(rendAsphaltAt(gx,gz,2.2)||concStripAt(gx,gz,1.5)) pa.setY(vi, pa.getY(vi)-0.14); }
+  pa.needsUpdate=true; groundGeo.computeVertexNormals();
+}
 /* === GROUND PASS 2026-12-05 — the satellite drape is DELETED (Lucian's
    order: remove all satellite images from the map; build the ground from
    scratch, satellite as reference only). The visible ground is built
@@ -2734,7 +2775,7 @@ window.__GROUND={drapeRemoved:true,built:'geometry+PBR',puddles:0,wet:0.35,surfa
    Torlina Ct enters from the north at Eberhart Ave / Parallel Rd, bends down the west
    edge, and terminates in one cul-de-sac bulb at 46. Lafontaine Dr stays separate to
    the east. Court paths remain sidewalks and are never included in ROAD_DATA. */
-function roadPlane(w,d,x,z,mat,clip,yOff){var mm=mat||roadMat; var yo=(yOff!==undefined&&yOff!==null)?yOff:0.02; /* STRUCTURE FIX S38: per-plane lift so overlapping planes stack instead of z-fighting */ var sx=Math.max(1,Math.round(w/2)),sz=Math.max(1,Math.round(d/2)); var g=new THREE.PlaneGeometry(w,d,sx,sz); g.rotateX(-Math.PI/2); var pa=g.attributes.position; for(var vi=0;vi<pa.count;vi++){pa.setY(vi,meshHeight(x+pa.getX(vi),z+pa.getZ(vi))+yo);} pa.needsUpdate=true;
+function roadPlane(w,d,x,z,mat,clip,yOff){var mm=mat||roadMat; var yo=(yOff!==undefined&&yOff!==null)?yOff:0.02; /* STRUCTURE FIX S38: per-plane lift so overlapping planes stack instead of z-fighting */ var sx=Math.max(1,Math.round(w/1)),sz=Math.max(1,Math.round(d/1)); /* GEOGRAPHY FIX 2026-12-15: 1 m cells (was 2 m) — the plane's facets track the ground mesh ~4x tighter, a root cause of grass poking through roads */ var g=new THREE.PlaneGeometry(w,d,sx,sz); g.rotateX(-Math.PI/2); var pa=g.attributes.position; for(var vi=0;vi<pa.count;vi++){pa.setY(vi,meshHeight(x+pa.getX(vi),z+pa.getZ(vi))+yo);} pa.needsUpdate=true;
   if(clip){ /* STRUCTURE FIX (S02-S05/S39-S41): optional clip(x,z) — every 2 m cell with a vertex inside it is removed (lot planes no longer run under the slab buildings) */ var ix=g.index.array, keep=[]; for(var ti=0;ti<ix.length;ti+=3){var bad=false; for(var kk=0;kk<3;kk++){var v2=ix[ti+kk]; if(clip(x+pa.getX(v2),z+pa.getZ(v2))){bad=true;break;}} if(!bad)keep.push(ix[ti],ix[ti+1],ix[ti+2]);} g.setIndex(keep);}
   g.computeVertexNormals(); uvGround(g,w,d,mm.userData.uvTile); var m=new THREE.Mesh(g,mm); m.position.set(x,0,z); m.receiveShadow=true; world.add(m); return m;} /* LAYOUT PASS: segmented + DEM-conformed (was a flat plane at y=0.02 — buried/floating once the real terrain landed) — HILLFIX EXPANSION: segments /4 -> /2 so the plane's facets track the ground mesh (poke-through/float roughly quartered) */
 /* Satellite pixel-to-world registration. The 1024×1117 local raster is north-up and
@@ -2767,18 +2808,18 @@ var ROUTE_PTS=ROAD_DATA.torlina.slice(1); // legacy mission variable; these are 
 var BULB=ROAD_DATA.bulb; var RIBBON_PTS=null; var BAY_EAST=-57.8, BAY_INSET=3.3, BAY_ZMAX=-12; /* CARS-NIGHT FIX CN-01: declared HERE, before the stall registry — at the old line (after the registry) they were still undefined when stallBad() ran, so bayAsphaltAt() answered TRUE for every point outside a footprint and the stall surface check passed stalls (stripes, wheel stops, parked trucks) on the grass verge */ /* STRUCTURE FIX: the drawn ribbon's spline points (set below) — curbs and the rendered-asphalt oracle follow the DRAWN edge, not the polyline */
 var POOL_HOUSE={x:1.0,z:-27.8}; // LAYOUT PASS: traced pool house 11.7x4.7 @ rotY 3.1094, INSIDE the fence (was pool.z+13.5 — outside the fence line entirely)
 var POOL_FENCE={x0:-11.3,x1:11.8,z0:-55.5,z1:-24.5};
-(function(){var cps=ROAD_DATA.torlina.map(function(p){return new THREE.Vector3(p[0],0,p[1]);}); var curve=new THREE.CatmullRomCurve3(cps,false,'catmullrom',0.35); var pts=curve.getPoints(140).map(function(v){return [v.x,v.z];}).filter(function(p){return p[1]>-99.0&&Math.hypot(p[0]-BULB.x,p[1]-BULB.z)>15.9;}); RIBBON_PTS=pts; /* z>-99: the ribbon's perpendicular end cap (+-2.1 m in z at this 45-degree approach) lies wholly inside Mount Vernon (z -103.75..-96.25), which is drawn 1 cm higher */ var N=pts.length-1; /* STRUCTURE FIX S10/S11/S38: the ribbon now starts at Mount Vernon's south edge (was a 6.4 m dead-end stub beyond it + 11.5 m coplanar over the junction) and ends at the bulb disc rim (was 24 m drawn across the disc) */
+(function(){var cps=ROAD_DATA.torlina.map(function(p){return new THREE.Vector3(p[0],0,p[1]);}); var curve=new THREE.CatmullRomCurve3(cps,false,'catmullrom',0.35); var pts=curve.getPoints(420).map(function(v){return [v.x,v.z];}) /* GEOGRAPHY FIX 2026-12-15: 420 sections (was 140) so the ribbon tracks terrain curvature instead of chord-cutting below the ground facets */.filter(function(p){return p[1]>-99.0&&Math.hypot(p[0]-BULB.x,p[1]-BULB.z)>15.9;}); RIBBON_PTS=pts; /* z>-99: the ribbon's perpendicular end cap (+-2.1 m in z at this 45-degree approach) lies wholly inside Mount Vernon (z -103.75..-96.25), which is drawn 1 cm higher */ var N=pts.length-1; /* STRUCTURE FIX S10/S11/S38: the ribbon now starts at Mount Vernon's south edge (was a 6.4 m dead-end stub beyond it + 11.5 m coplanar over the junction) and ends at the bulb disc rim (was 24 m drawn across the disc) */
  var posA=[],uvA=[],idxA=[],W2=3.0,distAcc=0; // LAYOUT PASS: leg width 6.0 (measured 5.3-7.8) — was 11.5, ~2x too wide
  for(var j=0;j<=N;j++){var q=pts[j], qn=pts[Math.min(j+1,N)]; var tx=qn[0]-q[0], tz=qn[1]-q[1]; var tl=Math.hypot(tx,tz)||1; tx/=tl; tz/=tl; var nx=-tz, nz=tx;
-  posA.push(q[0]+nx*W2,0.02,q[1]+nz*W2, q[0]-nx*W2,0.02,q[1]-nz*W2); uvA.push(distAcc/4.5,0, distAcc/4.5,2.56); distAcc+=tl;}
- for(var k=0;k<N;k++){var a2=k*2; idxA.push(a2,a2+1,a2+2, a2+1,a2+3,a2+2);}
+  posA.push(q[0]+nx*W2,0.02,q[1]+nz*W2, q[0],0.02,q[1], q[0]-nx*W2,0.02,q[1]-nz*W2); uvA.push(distAcc/4.5,0, distAcc/4.5,1.28, distAcc/4.5,2.56); distAcc+=tl;} /* GEOGRAPHY FIX 2026-12-15: centre vertex per section — the ribbon now follows the terrain's cross-slope instead of bridging it flat (the shoulder poke-through at the west loop) */
+ for(var k=0;k<N;k++){var a2=k*3; idxA.push(a2,a2+1,a2+3, a2+1,a2+4,a2+3, a2+1,a2+2,a2+4, a2+2,a2+5,a2+4);}
  var rg=new THREE.BufferGeometry(); rg.setAttribute('position',new THREE.Float32BufferAttribute(posA,3)); rg.setAttribute('uv',new THREE.Float32BufferAttribute(uvA,2)); rg.setIndex(idxA); (function(){var rp=rg.attributes.position; for(var rpi=0;rpi<rp.count;rpi++)rp.setY(rpi,0.02+meshHeight(rp.getX(rpi),rp.getZ(rpi))); rp.needsUpdate=true;})(); /* LAYOUT PASS: ribbon rides the DEM */ rg.computeVertexNormals();
  var ribbon=new THREE.Mesh(rg,roadMat); ribbon.receiveShadow=true; world.add(ribbon);})();
 roadPlane(6.4,216,ROAD_DATA.lafontaine[0][0],-24); // separate east-side Lafontaine Dr — measured width 6.2-6.6 (was 10)
 /* The six marked spaces by 46 are one real row beside the Torlina turnaround,
    shared by the world, circular radar, and pause map. */
 /* LAYOUT PASS: the parking46 strip is DELETED — satellite shows lawn + sidewalk there; 46's front parking is the bulb arc (stall system below). */
-var bulb=(function(){var R=16.5,SECT=64,RINGS=8,bpos=[],buv=[],bidx=[]; // LAYOUT PASS: disc R 16.5 at the re-centred bulb (measured O 33u)
+var bulb=(function(){var R=16.5,SECT=64,RINGS=16,bpos=[],buv=[],bidx=[]; // LAYOUT PASS: disc R 16.5 at the re-centred bulb (measured O 33u) — GEOGRAPHY FIX 2026-12-15: 16 rings (was 8) for tighter terrain conform
   bpos.push(BULB.x,meshHeight(BULB.x,BULB.z)+0.03,BULB.z); buv.push(0.5,0.5); /* STRUCTURE FIX S38: disc 1 cm above the ribbon's end cap (was 1 mm: flicker) */
   for(var ri=1;ri<=RINGS;ri++){var rr=R*ri/RINGS; for(var si=0;si<SECT;si++){var an=si/SECT*Math.PI*2, vx=BULB.x+Math.cos(an)*rr, vz=BULB.z+Math.sin(an)*rr; bpos.push(vx,meshHeight(vx,vz)+0.03,vz); buv.push(0.5+Math.cos(an)*rr/4,0.5+Math.sin(an)*rr/4);}}
   for(var sj=0;sj<SECT;sj++)bidx.push(0,1+(sj+1)%SECT,1+sj);
@@ -3833,13 +3874,13 @@ window.__NORTH_ROAD=[[-38,-100],[62,-100]];
     var ux=dx/L, uz=dz/L, px=-uz, pz=ux, hw=w/2;
     if(mat===concMat&&w>=1.0)window.__CONC_STRIPS.push([p0[0],p0[1],p1[0],p1[1],hw]); /* VEG FIX: walks are 'sidewalk' to surfaceAt */
     if(mat===concMat)(window.__WALK_STRIPS_ALL=window.__WALK_STRIPS_ALL||[]).push([p0[0],p0[1],p1[0],p1[1],hw]); /* FINAL BUILDINGS FIX D7: EVERY concrete walk (the <1 m path network too) — grass blades keep off them */
-    var n=Math.max(1,Math.round(L/1.5)), pos=[],uvA=[],idx=[];
+    var n=Math.max(1,Math.round(L/0.5)), pos=[],uvA=[],idx=[]; /* GEOGRAPHY FIX 2026-12-15: 0.5 m sections (was 1.5 m) + a centre vertex per section, so strips follow terrain cross-slopes instead of chord-cutting under the ground */
     var tile=(mat.userData&&mat.userData.uvTile)?mat.userData.uvTile.w:3;
     for(var i=0;i<=n;i++){var t=i/n, cx=p0[0]+dx*t, cz=p0[1]+dz*t;
       var ax=cx+px*hw, az=cz+pz*hw, bx=cx-px*hw, bz=cz-pz*hw;
-      pos.push(ax,meshHeight(ax,az)+yOff,az, bx,meshHeight(bx,bz)+yOff,bz);
-      uvA.push(0,t*L/tile, 1,t*L/tile);
-      if(i<n){var b0=i*2; idx.push(b0,b0+2,b0+1, b0+1,b0+2,b0+3);}
+      pos.push(ax,meshHeight(ax,az)+yOff,az, cx,meshHeight(cx,cz)+yOff,cz, bx,meshHeight(bx,bz)+yOff,bz);
+      uvA.push(0,t*L/tile, 0.5,t*L/tile, 1,t*L/tile);
+      if(i<n){var b0=i*3; idx.push(b0,b0+3,b0+1, b0+1,b0+3,b0+4, b0+1,b0+4,b0+2, b0+2,b0+4,b0+5);}
     }
     var g=new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
@@ -3865,8 +3906,14 @@ window.__NORTH_ROAD=[[-38,-100],[62,-100]];
 
   /* ---- WEST LOT + EAST BAY + WEST-LEG BAY aprons — STRUCTURE FIX S02/S03/S04/S39/S41: every lot cell touching a slab footprint (+1.8 m) is removed ---- */
   function lotClip(x,z){return inFootprint(x,z,1.8);}
+  /* GEOGRAPHY FIX 2026-12-15: the east lot plane also clips 19-21's terrace — that building stands at
+     its own surveyed grade ~6 m above the sunken east lot, and its pad + bank (rotated rect below)
+     cross the lot's NW corner; the plane must not run under the bank (grass wedge through the lot). */
+  function eastLotClip(x,z){ if(inFootprint(x,z,1.8))return true;
+    var dx=x-33.6, dz=z+12.25, c=Math.cos(-0.5001), s=Math.sin(-0.5001);
+    return Math.abs(dx*c-dz*s)<24.1 && Math.abs(dx*s+dz*c)<10.75; }
   roadPlane(50,53,-70,41.5,lotMat,lotClip);
-  roadPlane(26,144,57,-8,lotMat,lotClip);
+  roadPlane(26,144,57,-8,lotMat,eastLotClip);
   roadPlane(26,20,-57,6,lotMat,lotClip,0.035); /* the apron overlaps the ribbon and the west lot's z=15 edge: 1.5 cm above both (S13/S38) */
   (function(){
     var pos=[],uvA=[],idx=[],tile=lotMat.userData.uvTile?lotMat.userData.uvTile.w:3;
@@ -4125,6 +4172,10 @@ window.__NORTH_ROAD=[[-38,-100],[62,-100]];
   })();
   window.__LAYOUT={northRoad:1,corral2:1,paths:PATH_SEGS.length}; window.__PATH_SEGS=PATH_SEGS; if(window.__buildKitBenches)window.__buildKitBenches(); /* PLACEMENT F31: benches anchor to these paths */
 })();
+/* GEOGRAPHY FIX 2026-12-15: the ground carve runs HERE — after the road/walk build above has
+   registered every surface (RIBBON_PTS set, __CONC_STRIPS complete, lot planes built), so no
+   grass facet can crest a road. (The patch defined carveGroundUnderRoads() but never called it.) */
+carveGroundUnderRoads();
 
 /* === SET-DRESSING PASS 2026-12-06 — prop density (0-poly kill order, last
    category): rear-patio life inside the photo-match slat enclosures, pool-deck
