@@ -476,5 +476,36 @@
     "t": "He booked three shoots on that call"
    }
   ]
+ },
+ {
+  "id": "vu-03",
+  "poster": "Vu",
+  "file": "assets/ui/snapmatic/vu/03.webp",
+  "w": 852,
+  "h": 1846,
+  "caption": "stay down.",
+  "tags": [],
+  "likes": 342,
+  "unlockAt": "after:THE LINEUP",
+  "account": "vu",
+  "kinds": [
+   "work",
+   "video"
+  ],
+  "location": "The shop",
+  "comments": [
+   {
+    "by": "josiah",
+    "t": "He really playing with fire"
+   },
+   {
+    "by": "abdul",
+    "t": "😭😭😭"
+   },
+   {
+    "by": "kam",
+    "t": "One day this goes wrong"
+   }
+  ]
  }
 ]
