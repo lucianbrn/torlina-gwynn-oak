@@ -5487,7 +5487,7 @@ var HANDLING={
  'lexus-lbx':{top:106,accel:0.38,grip:0.55,steerSpd:0.62,steerLock:0.60,roll:0.35,soft:0.42,brake:0.62,launch:0.58,stab:0.62,wt:0.40,drive:'FWD',eBoost:0.6,ts:0.3},
  'lexus-nx350h':{top:124,accel:0.52,grip:0.55,steerSpd:0.55,steerLock:0.45,roll:0.65,soft:0.72,brake:0.55,launch:0.85,stab:0.68,wt:0.65,drive:'AWD',eBoost:0.55,ts:0.15},
  'civic-typer':{top:140,accel:0.68,grip:0.78,steerSpd:0.90,steerLock:0.55,roll:0.18,soft:0.25,brake:0.72,launch:0.55,stab:0.55,wt:0.45,drive:'FWD',vtec:1,ts:0.05,liftK:2.6},
- 'explorer':{top:108,accel:0.55,grip:0.48,steerSpd:0.48,steerLock:0.40,roll:0.58,soft:0.68,brake:0.58,launch:0.45,stab:0.60,wt:0.70,drive:'FWD',ts:1.0},
+ 'explorer':{top:108,accel:0.55,grip:0.52,steerSpd:0.58,steerLock:0.40,roll:0.58,soft:0.68,brake:0.58,launch:0.45,stab:0.60,wt:0.64,drive:'FWD',ts:0.40}, /* EXPLORER TUNE 2026-12-15 (owner playtest: "way harder to drive"): ts 1.0->0.40 (was fleet max, 3.3x next car), steerSpd .48->.58, grip .48->.52, wt .70->.64 — still the soft big FWD SUV, no longer fighting the driver */
  'ram-trx':{top:118,accel:0.95,grip:0.38,steerSpd:0.45,steerLock:0.40,roll:0.70,soft:0.85,brake:0.45,launch:0.95,stab:0.60,wt:0.85,drive:'AWD'},
  'express-van':{top:100,accel:0.36,grip:0.28,steerSpd:0.20,steerLock:0.30,roll:0.90,soft:0.30,brake:0.40,launch:0.30,stab:0.25,wt:0.65,drive:'RWD'},
  'camaro-lucians':{top:155,accel:0.68,grip:0.82,steerSpd:0.62,steerLock:0.60,roll:0.35,soft:0.42,brake:0.80,launch:0.45,stab:0.75,wt:0.50,drive:'RWD'}
@@ -5608,7 +5608,7 @@ function driveStep(c,inp,dt0){
   var ayR=-G*Fzr*muR*tireCurve(c.aR,spec.aP,spec.slideK);
   /* yaw: axle moments about the CG (Iz ~ m*a*b) + FWD torque steer under power */
   var yawAcc=(aA*ayF-bB*ayR)/(aA*bB);
-  if(spec.ts&&inp.throttle>0&&u>0.5&&inp.engine){ var tsp=spec.ts*inp.throttle*drvClamp(aEng/6,0,1); c.tsPull+=(tsp-c.tsPull)*Math.min(1,h*5); yawAcc+=c.tsPull*0.30; }
+  if(spec.ts&&inp.throttle>0&&u>0.5&&inp.engine){ var tsp=spec.ts*inp.throttle*drvClamp(aEng/6,0,1)*drvClamp(1-u/(spec.topMS*1.4),0.35,1); c.tsPull+=(tsp-c.tsPull)*Math.min(1,h*5); yawAcc+=c.tsPull*0.30; } /* EXPLORER TUNE: torque-steer pull fades with speed (full off the line, ~0.64x at 12 m/s, 0.35 floor at top speed) */
   else c.tsPull*=Math.max(0,1-h*5);
   r+=yawAcc*h;
   var kb=drvClamp((au-1.5)/2.5,0,1);
