@@ -1676,7 +1676,7 @@ function $(id){return document.getElementById(id)}
 /* ============ STATE ============ */
 var started=false, paused=false;
 var keys={}, camYaw=0.44, camPitch=0.32, camMode=0; // camera behind spawn, looking NNW at the 46 door (downhill end of the slab) across the cul-de-sac
-var SAVE={carId:null,cash:247,missionsDone:[],talks:{},supplyUnlocked:false,smokeSupply:2,chainStep:0,poolIdx:0,larryDone:false,larryMissions:0,driveTime:0,breakdownArmed:false,uncMet:false,found:{},borrowedCar:null,profile:'JOSIAH',playSec:0,pullupDone:false,pullupStarted:false,lineupDone:false,npcMem:{},typeHintSeen:false};
+var SAVE={carId:null,cash:247,missionsDone:[],talks:{},supplyUnlocked:false,smokeSupply:2,chainStep:0,poolIdx:0,larryDone:false,larryMissions:0,driveTime:0,breakdownArmed:false,uncMet:false,found:{},borrowedCar:null,profile:'JOSIAH',playSec:0,pullupDone:false,pullupStarted:false,lineupDone:false,npcMem:{},typeHintSeen:false,combat:null};
 /* Boot/wizard settings (session-only, like everything in this build) */
 var SETTINGS={done:false,minimap:'dynamic',textSize:'medium',subtitles:true,bright:1.0};
 /* BOOT PASS: first-boot state persists across page loads (wizard done, intro seen, wizard choices) */
@@ -6102,7 +6102,7 @@ var bootTimers=[];
 function bootLater(fn,ms){bootTimers.push(setTimeout(fn,ms));}
 function bootClearTimers(){bootTimers.forEach(clearTimeout); bootTimers=[];}
 function bootShow(id){document.querySelectorAll('.bootStage').forEach(function(s){s.classList.toggle('on',s.id===id);}); $('boot').style.display=id?'block':'none';}
-function resetSave(){SAVE.cash=247; SAVE.missionsDone=[]; SAVE.talks={}; SAVE.supplyUnlocked=false; SAVE.smokeSupply=2; SAVE.chainStep=0; SAVE.poolIdx=0; SAVE.larryDone=false; SAVE.larryMissions=0; SAVE.driveTime=0; SAVE.breakdownArmed=false; SAVE.uncMet=false; SAVE.found={}; SAVE.borrowedCar=null; SAVE.playSec=0; SAVE.pullupDone=false; SAVE.pullupStarted=false; SAVE.lineupDone=false; SAVE.carId=null; SAVE.npcMem={}; SAVE.typeHintSeen=false; health=100; armour=40; clockMin=395; dayIdx=2; timeIdx=0; wxIdx=1; if(window.__STASH_BEAM)window.__STASH_BEAM.visible=false; syncMoney(); refreshCloset(); if(window.__fitReset)window.__fitReset();}
+function resetSave(){SAVE.cash=247; SAVE.missionsDone=[]; SAVE.talks={}; SAVE.supplyUnlocked=false; SAVE.smokeSupply=2; SAVE.chainStep=0; SAVE.poolIdx=0; SAVE.larryDone=false; SAVE.larryMissions=0; SAVE.driveTime=0; SAVE.breakdownArmed=false; SAVE.uncMet=false; SAVE.found={}; SAVE.borrowedCar=null; SAVE.playSec=0; SAVE.pullupDone=false; SAVE.pullupStarted=false; SAVE.lineupDone=false; SAVE.carId=null; SAVE.npcMem={}; SAVE.typeHintSeen=false; SAVE.combat=null; health=100; armour=40; clockMin=395; dayIdx=2; timeIdx=0; wxIdx=1; if(window.__STASH_BEAM)window.__STASH_BEAM.visible=false; syncMoney(); refreshCloset(); if(window.__fitReset)window.__fitReset();}
 /* ---------- persistence: game save (localStorage gwynn-oak-save-v1) ---------- */
 var SAVE_KEY='gwynn-oak-save-v1';
 function readStoredSave(){try{var s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null'); return (s&&s.save)?s:null;}catch(e){return null;}}
@@ -8199,7 +8199,7 @@ var PAD_ACT={
   talkAimOff:function(){ padHint(null); },
   holster:function(){ if(smoking||drinking)toggleSmoke(); },
   flick:function(){ if(smoking||drinking)toggleSmoke(); },
-  wheelOpen:function(){ padWheel(true); }, wheelClose:function(){ padWheel(false,true); },
+  wheelOpen:function(){ if(typeof COMBAT!=='undefined'&&COMBAT.padWheelOpen())return; padWheel(true); }, wheelClose:function(){ if(typeof COMBAT!=='undefined'&&COMBAT.padWheelClose())return; padWheel(false,true); },
   lookBackOn:function(){ if(PAD.lookBack)return; PAD.lookBack=true; GP.lbFoot=!curCar; if(GP.lbFoot)camYaw+=Math.PI; },
   lookBackOff:function(){ if(!PAD.lookBack)return; PAD.lookBack=false; if(GP.lbFoot&&!curCar)camYaw-=Math.PI; GP.lbFoot=false; },
   phone:function(){ var ph=window.__PHONE; if(ph&&!document.querySelector('.panel.on')){ if(GP.strip)padStrip(false); ph.open(); } },
@@ -9055,7 +9055,7 @@ function frame(){
   PERF_RAF.div=Math.max(1,Math.min(3,Math.round(16.67/Math.max(4,PERF_RAF.ema||16.67))));
   var renderDue=(PERF_RAF.n%PERF_RAF.div)===0,renderIntervalMs=lastRenderAt?wallNow-lastRenderAt:TARGET_FRAME_MS;
   try{
-    var dt=Math.min(clockT.getDelta(),0.05); var t=clockT.elapsedTime;
+    var dt=Math.min(clockT.getDelta(),0.05)*(window.__combatTS?window.__combatTS():1); var t=clockT.elapsedTime;
     pollGamepad(dt);
     if(started&&!paused&&!loadActive){
       if(t-lastCarLodAt>0.35){lastCarLodAt=t;refreshCarLODs();}
@@ -9264,7 +9264,7 @@ function frame(){
         if(Math.abs(joy.x)>0.15||Math.abs(joy.y)>0.15){var jf=-joy.y, jr=joy.x; mx=jf*-sin+jr*cos; mz=jf*-cos+jr*-sin;} /* OWNER 12-10: touch stick was mirrored left/right on foot; now same mapping as W/A/S/D and the gamepad stick */
         if(PAD.active&&PAD.mag>0.05){var pf=-PAD.moveY, pr2=PAD.moveX; mx=pf*-sin+pr2*cos; mz=pf*-cos+pr2*-sin;} // gamepad stick, camera-relative
         if(RAG.on){mx=0;mz=0;} /* RAGDOLL: no input while he's down — the slide below is the only motion */
-        if(window.__WARD&&__WARD.active){mx=0;mz=0;} /* WARDROBE (Job 05): he stands and models the fit — no walking away mid-change */
+        if((window.__WARD&&__WARD.active)||window.__CBLOCK){mx=0;mz=0;} /* WARDROBE (Job 05): he stands and models the fit — no walking away mid-change */
         var ml=Math.hypot(mx,mz); var moving=ml>0.1;
         /* MOVEMENT VI PASS: MOVE.step integrates velocity (accel / momentum turn / caps / sprint
            ramp) — the old exponential blend toward a directly-set target speed is gone. Pad pace
@@ -9725,6 +9725,7 @@ function npcTick(dt,t){
   var raining=WEATHERS[wxIdx].rain;
   npcs.forEach(function(n){
     var vis=npcVisible(n); n.g.visible=vis; if(!vis)return;
+    if(n.__dead||n.__down){ if(n.marker)n.marker.visible=false; n.g.rotation.set(-1.5,n.g.rotation.y,0); n.g.position.y=groundH(n.g.position.x,n.g.position.z)+0.12; return; } /* JOB 02: downed/dead bodies lie still */
     if(n.marker)n.marker.visible=vis&&giverHasOffer(n)&&!mission;
     if(n.passenger&&curCar){var ca=Math.cos(curCar.ang),sa=Math.sin(curCar.ang), psx=0.44, psz=0.05; try{ if(typeof CABIN!=='undefined'&&CABIN){ var pst=CABIN.passengerSeat(curCar); psx=pst.x; psz=pst.z; } }catch(e){} /* CABIN: the ride-along takes the passenger side (it used to sit behind the wheel) */ n.g.position.set(curCar.x+psx*ca+psz*sa,curCar.g.position.y+0.29,curCar.z-psx*sa+psz*ca); n.g.rotation.y=curCar.ang; poseSit(n,t,0.3); return;}
     if(breakdown&&n.larry&&(breakdown.stage==='coming'||breakdown.stage==='jump'||breakdown.stage==='key')){return;} // Larry's event poses are driven by breakTick
@@ -21257,6 +21258,473 @@ var VEHCOL=(function(){
   return {walk:walk,tick:tick,V:V};
 })();
 /* ===================== end VEHCOL ===================== */
+
+
+/* ================================================================
+   JOB 02 — COMBAT: weapon wheel · trunk storage · drive-bys · melee
+   (Muse build 2026-12-15, branch job02-combat. Specs: codex/02-core-systems.md,
+    research/GTA6-WEAPON-MECHANICS.md (CONFIRMED rules), research/BALTIMORE-WEAPON-ROSTER.md,
+    task-registry/01-weapons-combat.md. Pure state logic lives between the CB_CORE
+    markers so it can be extracted and unit-tested headlessly; the game layer below
+    it wires DOM, input, meshes, audio and the frame hooks.)
+   ================================================================ */
+/*__CB_CORE_START__*/
+var CB_CAPS={sidearm:2,longarm:2,melee:1,explosive:1,equipment:1};
+var CB_TRUNK_CAP=14; /* our design number — Rockstar never published a per-car trunk cap */
+/* Weapon definitions — Baltimore roster (research/BALTIMORE-WEAPON-ROSTER.md §2).
+   dmg = per-hit damage (NPC health 100). rng = effective range in metres (falloff past it).
+   rof = seconds between shots. noise = 1..10 witness/hearing stat (Job 09 consumes it).
+   spread = base cone in radians at aim. prov = provenance tag (heat/price flavour). */
+var CB_DEFS=[
+ {id:'fists',   name:'Fists',                 cls:'melee',    cal:'-',     dmg:12, rng:2,   rof:0.42, mag:0,  noise:1, spread:0,     auto:false, reload:0,   prov:'LEGAL'},
+ {id:'bat',     name:'Baseball Bat',          cls:'melee',    cal:'-',     dmg:34, rng:2.2, rof:0.62, mag:0,  noise:2, spread:0,     auto:false, reload:0,   prov:'LEGAL'},
+ {id:'knife',   name:'Knife',                 cls:'melee',    cal:'-',     dmg:26, rng:2,   rof:0.34, mag:0,  noise:1, spread:0,     auto:false, reload:0,   prov:'LEGAL'},
+ {id:'tireiron',name:'Tire Iron',             cls:'melee',    cal:'-',     dmg:30, rng:2.1, rof:0.55, mag:0,  noise:2, spread:0,     auto:false, reload:0,   prov:'LEGAL'},
+ {id:'pf940c',  name:'Polymer80 PF940C',      cls:'sidearm',  cal:'9mm',   dmg:34, rng:34,  rof:0.16, mag:15, noise:6, spread:0.016, auto:false, reload:1.7, prov:'GHOST'},
+ {id:'glock19', name:'Glock 19',              cls:'sidearm',  cal:'9mm',   dmg:34, rng:34,  rof:0.16, mag:10, noise:6, spread:0.015, auto:false, reload:1.6, prov:'LEGAL'},
+ {id:'glock17', name:'Glock 17',              cls:'sidearm',  cal:'9mm',   dmg:34, rng:40,  rof:0.16, mag:10, noise:6, spread:0.014, auto:false, reload:1.6, prov:'LEGAL'},
+ {id:'g2c',     name:'Taurus G2C',            cls:'sidearm',  cal:'9mm',   dmg:33, rng:32,  rof:0.17, mag:10, noise:6, spread:0.018, auto:false, reload:1.7, prov:'LEGAL'},
+ {id:'shield',  name:'S&W M&P9 Shield Plus',  cls:'sidearm',  cal:'9mm',   dmg:33, rng:28,  rof:0.16, mag:10, noise:6, spread:0.017, auto:false, reload:1.6, prov:'LEGAL'},
+ {id:'p365',    name:'SIG Sauer P365',        cls:'sidearm',  cal:'9mm',   dmg:33, rng:28,  rof:0.16, mag:10, noise:6, spread:0.017, auto:false, reload:1.6, prov:'LEGAL'},
+ {id:'glock26', name:'Glock 26',              cls:'sidearm',  cal:'9mm',   dmg:33, rng:28,  rof:0.16, mag:10, noise:6, spread:0.018, auto:false, reload:1.6, prov:'LEGAL'},
+ {id:'glock43x',name:'Glock 43X',             cls:'sidearm',  cal:'9mm',   dmg:33, rng:28,  rof:0.16, mag:10, noise:6, spread:0.017, auto:false, reload:1.6, prov:'LEGAL'},
+ {id:'hellcat', name:'Springfield Hellcat',   cls:'sidearm',  cal:'9mm',   dmg:32, rng:28,  rof:0.16, mag:11, noise:6, spread:0.018, auto:false, reload:1.6, prov:'LEGAL'},
+ {id:'mp9',     name:'S&W M&P9 M2.0',         cls:'sidearm',  cal:'9mm',   dmg:34, rng:40,  rof:0.16, mag:10, noise:6, spread:0.014, auto:false, reload:1.6, prov:'LEGAL'},
+ {id:'glock22', name:'Glock 22',              cls:'sidearm',  cal:'.40',   dmg:40, rng:34,  rof:0.17, mag:10, noise:7, spread:0.016, auto:false, reload:1.7, prov:'LEGAL'},
+ {id:'glock21', name:'Glock 21',              cls:'sidearm',  cal:'.45',   dmg:46, rng:34,  rof:0.19, mag:10, noise:7, spread:0.017, auto:false, reload:1.8, prov:'STREET'},
+ {id:'gx4',     name:'Taurus GX4',            cls:'sidearm',  cal:'9mm',   dmg:30, rng:28,  rof:0.16, mag:11, noise:6, spread:0.019, auto:false, reload:1.6, prov:'LEGAL'},
+ {id:'lcp',     name:'Ruger LCP',             cls:'sidearm',  cal:'.380',  dmg:24, rng:20,  rof:0.15, mag:6,  noise:5, spread:0.022, auto:false, reload:1.5, prov:'LEGAL'},
+ {id:'cpx2',    name:'SCCY CPX-2',            cls:'sidearm',  cal:'9mm',   dmg:30, rng:28,  rof:0.18, mag:10, noise:6, spread:0.021, auto:false, reload:1.7, prov:'STREET'},
+ {id:'c9',      name:'Hi-Point C9',           cls:'sidearm',  cal:'9mm',   dmg:30, rng:28,  rof:0.19, mag:8,  noise:6, spread:0.021, auto:false, reload:1.8, prov:'STREET'},
+ {id:'sw38',    name:'S&W .38 Special',       cls:'sidearm',  cal:'.38',   dmg:36, rng:28,  rof:0.30, mag:6,  noise:7, spread:0.015, auto:false, reload:2.4, prov:'LEGAL'},
+ {id:'taurus856',name:'Taurus 856 .357',      cls:'sidearm',  cal:'.357',  dmg:42, rng:28,  rof:0.32, mag:6,  noise:7, spread:0.015, auto:false, reload:2.4, prov:'LEGAL'},
+ {id:'fns40',   name:'FN FNS-40',             cls:'sidearm',  cal:'.40',   dmg:40, rng:34,  rof:0.17, mag:10, noise:7, spread:0.015, auto:false, reload:1.7, prov:'LEGAL'},
+ {id:'printed9',name:'3D-Printed Pistol',     cls:'sidearm',  cal:'9mm',   dmg:30, rng:26,  rof:0.18, mag:15, noise:6, spread:0.023, auto:false, reload:1.8, prov:'GHOST'},
+ {id:'python',  name:'Colt Python',           cls:'sidearm',  cal:'.357',  dmg:54, rng:42,  rof:0.38, mag:6,  noise:8, spread:0.012, auto:false, reload:2.6, prov:'LEGAL'},
+ {id:'switchg', name:'Glock 19 + Switch',     cls:'sidearm',  cal:'9mm',   dmg:34, rng:26,  rof:0.055,mag:30, noise:8, spread:0.034, auto:true,  reload:1.9, prov:'SWITCH'},
+ {id:'moss500', name:'Mossberg 500',          cls:'longarm',  cal:'12ga',  dmg:11, rng:22,  rof:0.85, mag:5,  noise:9, spread:0.055, auto:false, reload:2.8, prov:'LEGAL', pellets:8},
+ {id:'rem870',  name:'Remington 870',         cls:'longarm',  cal:'12ga',  dmg:11, rng:22,  rof:0.85, mag:4,  noise:9, spread:0.055, auto:false, reload:2.8, prov:'LEGAL', pellets:8},
+ {id:'sxp',     name:'Winchester SXP',        cls:'longarm',  cal:'12ga',  dmg:11, rng:22,  rof:0.80, mag:5,  noise:9, spread:0.055, auto:false, reload:2.8, prov:'LEGAL', pellets:8},
+ {id:'ruger1022',name:'Ruger 10/22',          cls:'longarm',  cal:'.22',   dmg:18, rng:55,  rof:0.14, mag:10, noise:4, spread:0.010, auto:false, reload:2.0, prov:'LEGAL'},
+ {id:'hbar',    name:'HBAR AR-15',            cls:'longarm',  cal:'5.56',  dmg:44, rng:85,  rof:0.105,mag:10, noise:8, spread:0.011, auto:true,  reload:2.2, prov:'LEGAL'},
+ {id:'ar15std', name:'AR-15 (standard)',      cls:'longarm',  cal:'5.56',  dmg:44, rng:85,  rof:0.105,mag:30, noise:8, spread:0.011, auto:true,  reload:2.2, prov:'STREET'},
+ {id:'ghostar', name:'P80 AR Ghost Build',    cls:'longarm',  cal:'5.56',  dmg:44, rng:78,  rof:0.105,mag:30, noise:8, spread:0.013, auto:true,  reload:2.2, prov:'GHOST'},
+ {id:'draco',   name:'Draco AK Pistol',       cls:'longarm',  cal:'7.62',  dmg:50, rng:48,  rof:0.10, mag:30, noise:9, spread:0.020, auto:true,  reload:2.4, prov:'STREET'},
+ {id:'sawnoff', name:'Sawn-Off Double-Barrel',cls:'longarm',  cal:'12ga',  dmg:13, rng:12,  rof:0.30, mag:2,  noise:10,spread:0.085, auto:false, reload:2.6, prov:'STREET', pellets:9},
+ {id:'frag',    name:'Frag Grenade',          cls:'explosive',cal:'-',     dmg:90, rng:30,  rof:0.8,  mag:0,  noise:10,spread:0,     auto:false, reload:0,   prov:'STREET'},
+ {id:'flashlight',name:'Tactical Flashlight',cls:'equipment',cal:'-',     dmg:0,  rng:0,   rof:0,    mag:0,  noise:0, spread:0,     auto:false, reload:0,   prov:'LEGAL'}
+];
+var CB_DEF_BY_ID={}; CB_DEFS.forEach(function(d){CB_DEF_BY_ID[d.id]=d;});
+var CB_ITEM_DEFS={ headphones:{id:'headphones',name:"Josiah's Headphones",desc:'Kam had them in his trunk. Liked Songs unlock.'} };
+function cbBaseState(def){ return def.cls==='sidearm'?'concealed':(def.cls==='longarm'?'back':'carried'); }
+function cbNewState(personalUid,kamUid){
+  var st={v:1,seq:0,instances:{},loadout:{sidearm:[],longarm:[],melee:null,explosive:null,equipment:null},
+    inHand:null,lastDrawn:null,items:[],trunks:{},ammo:{'9mm':60,'12ga':16,'5.56':40,'.40':20,'.45':12,'.38':12,'.357':12,'.380':12,'.22':40,'7.62':30},
+    kamUid:kamUid||null,seeded:false};
+  /* Test seeds (flagged in the Job 02 report): one legal Glock 19 + a Mossberg 500 in the
+     personal car's trunk so wheel/trunk/sling are testable on day one; the headphones —
+     the Borrowed Sound mission item — sit in Kam's car trunk as data. */
+  var g=cbMakeInst(st,'glock19',{owned:true}); g.mag=10; g.chamber=1; cbTrunkPut(st,personalUid,g.uid);
+  var m=cbMakeInst(st,'moss500',{owned:true}); m.mag=5; m.chamber=1; cbTrunkPut(st,personalUid,m.uid);
+  var h=cbMakeItem(st,'headphones'); cbTrunkPut(st,kamUid,h.uid);
+  var f=cbMakeInst(st,'fists',{owned:true}); st.loadout.melee=f.uid; f.state='carried';
+  st.seeded=true; return st;
+}
+function cbMakeInst(st,defId,opts){ opts=opts||{}; var def=CB_DEF_BY_ID[defId]; if(!def)return null;
+  var uid='w'+(++st.seq); var inst={uid:uid,kind:'weapon',def:defId,cls:def.cls,cal:def.cal,
+    owned:!!opts.owned,prov:opts.prov||def.prov,mag:0,chamber:0,state:'world',carUid:null};
+  st.instances[uid]=inst; return inst; }
+function cbMakeItem(st,itemId){ var uid='w'+(++st.seq); var inst={uid:uid,kind:'item',item:itemId,cls:'item',cal:'-',owned:true,prov:'LEGAL',mag:0,chamber:0,state:'world',carUid:null}; st.instances[uid]=inst; return inst; }
+function cbEnsure(st){
+  if(!st||typeof st!=='object'||!st.instances||!st.loadout||!st.trunks)return null;
+  ['sidearm','longarm'].forEach(function(k){ if(!Array.isArray(st.loadout[k]))st.loadout[k]=[]; });
+  ['melee','explosive','equipment'].forEach(function(k){ if(!(k in st.loadout))st.loadout[k]=null; });
+  if(!Array.isArray(st.items))st.items=[]; if(!st.ammo||typeof st.ammo!=='object')st.ammo={};
+  Object.keys(st.instances).forEach(function(u){ var i=st.instances[u]; if(i.state==='inHand'&&st.inHand!==u)i.state=cbBaseState(CB_DEF_BY_ID[i.def]||{cls:i.cls}); });
+  return st;
+}
+function cbCarriedUids(st){ var o=st.loadout.sidearm.concat(st.loadout.longarm); ['melee','explosive','equipment'].forEach(function(k){ if(st.loadout[k])o.push(st.loadout[k]); }); return o; }
+function cbClassCount(st,cls){ if(cls==='sidearm'||cls==='longarm')return st.loadout[cls].length; return st.loadout[cls]?1:0; }
+function cbCanCarry(st,def){ return cbClassCount(st,def.cls)<CB_CAPS[def.cls]; }
+function cbAddCarried(st,uid){ var inst=st.instances[uid]; if(!inst)return false; var def=CB_DEF_BY_ID[inst.def]; if(inst.kind!=='weapon'||!def)return false;
+  if(!cbCanCarry(st,def))return false;
+  if(def.cls==='sidearm'||def.cls==='longarm')st.loadout[def.cls].push(uid); else st.loadout[def.cls]=uid;
+  inst.state=cbBaseState(def); inst.carUid=null; return true; }
+function cbRemoveCarried(st,uid){ var inst=st.instances[uid]; if(!inst)return false;
+  if(st.inHand===uid)cbHolster(st);
+  ['sidearm','longarm'].forEach(function(k){ var i=st.loadout[k].indexOf(uid); if(i>=0)st.loadout[k].splice(i,1); });
+  ['melee','explosive','equipment'].forEach(function(k){ if(st.loadout[k]===uid)st.loadout[k]=null; });
+  var ii=st.items.indexOf(uid); if(ii>=0)st.items.splice(ii,1); return true; }
+function cbHolster(st){ var inst=st.instances[st.inHand]; if(inst){ var def=CB_DEF_BY_ID[inst.def]; inst.state=def?cbBaseState(def):'carried'; st.lastDrawn=inst.uid; } st.inHand=null; }
+function cbEquip(st,uid){ var inst=st.instances[uid]; if(!inst||inst.kind!=='weapon')return false;
+  if(cbCarriedUids(st).indexOf(uid)<0)return false; /* wheel shows carried only — stored guns cannot equip */
+  if(st.inHand===uid)return true;
+  cbHolster(st); inst.state='inHand'; st.inHand=uid; st.lastDrawn=uid; return true; }
+function cbVehicleEntry(st){ /* VI: in-hand auto-holsters on entry (Automatic); a longarm only
+  goes to the back if the back is free — with two longarms the second stays in hand. */
+  var inst=st.instances[st.inHand]; if(!inst)return;
+  var def=CB_DEF_BY_ID[inst.def]; if(!def)return;
+  if(def.cls==='longarm'){ var backBusy=st.loadout.longarm.some(function(u){ return u!==inst.uid&&st.instances[u]&&st.instances[u].state==='back'; });
+    if(backBusy)return; /* stays in hand in the car */ }
+  cbHolster(st); }
+function cbTrunkPut(st,carUid,uid){ if(!carUid)return false; if(!st.trunks[carUid])st.trunks[carUid]=[];
+  if(st.trunks[carUid].length>=CB_TRUNK_CAP)return false; if(st.trunks[carUid].indexOf(uid)>=0)return false;
+  st.trunks[carUid].push(uid); var inst=st.instances[uid]; if(inst){inst.state='trunk'; inst.carUid=carUid;} return true; }
+function cbTrunkTake(st,carUid,uid){ var t=st.trunks[carUid]; if(!t)return false; var i=t.indexOf(uid); if(i<0)return false; t.splice(i,1); return true; }
+function cbToTrunk(st,carUid,uid){ var inst=st.instances[uid]; if(!inst)return false;
+  if(inst.kind==='item'){ var ii=st.items.indexOf(uid); if(ii>=0)st.items.splice(ii,1); return cbTrunkPut(st,carUid,uid); }
+  if(cbCarriedUids(st).indexOf(uid)<0)return false; cbRemoveCarried(st,uid); return cbTrunkPut(st,carUid,uid); }
+function cbFromTrunk(st,carUid,uid){ var inst=st.instances[uid]; if(!inst)return false;
+  if(inst.kind==='item'){ if(!cbTrunkTake(st,carUid,uid))return false; st.items.push(uid); inst.state='carried'; inst.carUid=null; return true; }
+  var def=CB_DEF_BY_ID[inst.def]; if(!def||!cbCanCarry(st,def))return false;
+  if(!cbTrunkTake(st,carUid,uid))return false; return cbAddCarried(st,uid); }
+function cbFireConsume(inst){ /* chamber-then-mag accounting (WC-050): returns 'fire' or 'dry' */
+  if(inst.chamber>0){ inst.chamber=0; if(inst.mag>0){inst.mag--; inst.chamber=1;} return 'fire'; } return 'dry'; }
+function cbReloadMath(st,inst){ /* returns rounds taken from the pool; keeps the chambered round on a tactical reload */
+  var def=CB_DEF_BY_ID[inst.def]; if(!def||def.mag<=0)return 0;
+  var pool=st.ammo[def.cal]||0; if(pool<=0)return 0;
+  var need=def.mag-inst.mag; if(need<=0)return 0;
+  var take=Math.min(need,pool); inst.mag+=take; st.ammo[def.cal]-=take;
+  if(inst.chamber===0&&inst.mag>0){inst.mag--; inst.chamber=1;} return take; }
+function cbDrySwapTarget(st){ /* VI: a dry gun auto-swaps to a loaded sidearm first */
+  var order=st.loadout.sidearm.concat(st.loadout.longarm);
+  for(var i=0;i<order.length;i++){ var u=order[i]; if(u===st.inHand)continue; var inst=st.instances[u]; if(inst&&inst.chamber>0)return u; } return null; }
+function cbVisibleCarry(st){ var inst=st.instances[st.inHand];
+  if(inst)return {level:'inHand',cls:inst.cls,def:inst.def};
+  var back=st.loadout.longarm.some(function(u){ return st.instances[u]&&st.instances[u].state==='back'; });
+  if(back)return {level:'slung',cls:'longarm',def:null};
+  return {level:'none',cls:null,def:null}; }
+/*__CB_CORE_END__*/
+
+/* ================= JOB 02 — game layer ================= */
+var COMBAT={wheel:{open:false,mode:null,slots:[],sel:-1,openedAt:0},trunk:{open:false,car:null},
+  aiming:false,padAim:false,firing:false,nextShot:0,reloadUntil:0,reloadUid:null,meleeCd:0,flashI:0,cbGlassT:0,
+  mouseX:innerWidth/2,mouseY:innerHeight/2,deathSeen:false,hudT:0,meshesBuilt:false,backSlot:null,handSlot:null,
+  lastShot:null,glassToastT:0};
+window.__combatTS=function(){ return (COMBAT.wheel.open&&started)?0.25:1; };
+function cbSt(){ var st=cbEnsure(SAVE.combat); if(!st){ SAVE.combat=cbNewState(COMBAT.personalUid,COMBAT.kamUid); st=SAVE.combat; } return st; }
+function cbCarUid(c){ return c?c.__cuid:null; }
+function cbPersist(){ try{ persistSave('combat'); }catch(e){} }
+function cbInst(uid){ return cbSt().instances[uid]||null; }
+function cbDef(uid){ var i=cbInst(uid); return i?CB_DEF_BY_ID[i.def]:null; }
+/* --- car identity: deterministic uids by build order; Kam's car = a parked car in the
+       lower (east) lot, chosen by surveyed elevation, tagged once and kept in the save --- */
+(function(){ cars.forEach(function(c,i){ c.__cuid='c'+i; });
+  COMBAT.personalUid=cbCarUid(personalCar);
+  var cand=null,candGy=1e9;
+  cars.forEach(function(c){ if(c.proxy||c===homeCar||c.larryTruck)return; if(String(c.name).indexOf('Lineup')===0)return;
+    var gy=groundH(c.x,c.z); if(gy<-2&&gy<candGy){candGy=gy; cand=c;} });
+  COMBAT.kamUid=cbCarUid(cand);
+  var st=cbSt(); if(!st.kamUid&&COMBAT.kamUid){ st.kamUid=COMBAT.kamUid;
+    if(!st.trunks[COMBAT.kamUid]||!st.trunks[COMBAT.kamUid].length){ var h=cbMakeItem(st,'headphones'); cbTrunkPut(st,COMBAT.kamUid,h.uid); } }
+})();
+/* ================= DOM ================= */
+function cbEl(id,css,html){ var d=document.createElement('div'); d.id=id; d.style.cssText=css; if(html!=null)d.innerHTML=html; document.body.appendChild(d); return d; }
+var cbWheelEl=cbEl('cbWheel','position:fixed;left:50%;top:50%;width:360px;height:360px;margin:-180px 0 0 -180px;border-radius:50%;background:radial-gradient(circle,rgba(10,10,14,.25) 0 26%,rgba(10,10,14,.78) 62%,rgba(10,10,14,.88));border:2px solid rgba(240,200,80,.35);display:none;z-index:130;pointer-events:none;font-family:inherit;');
+var cbHudEl=cbEl('cbHud','position:fixed;right:18px;bottom:86px;min-width:170px;padding:7px 10px;background:rgba(8,8,12,.72);border:1px solid rgba(240,200,80,.4);border-radius:6px;color:#f2ead2;font-size:13px;line-height:1.45;display:none;z-index:60;pointer-events:none;');
+var cbXEl=cbEl('cbX','position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:0 0 4px #000;display:none;z-index:59;pointer-events:none;');
+var cbHitEl=cbEl('cbHit','position:fixed;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;display:none;z-index:61;pointer-events:none;color:#fff;font-size:24px;text-align:center;line-height:26px;text-shadow:0 0 4px #000;','✕');
+var cbTrunkEl=cbEl('cbTrunk','position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(680px,94vw);max-height:86vh;overflow:auto;background:rgba(10,10,16,.94);border:2px solid rgba(240,200,80,.55);border-radius:10px;color:#f2ead2;padding:14px 16px;display:none;z-index:140;font-size:14px;');
+var cbTouchBtn=null;
+if('ontouchstart' in window){ cbTouchBtn=cbEl('cbTouchWheel','position:fixed;left:14px;bottom:120px;width:58px;height:58px;border-radius:50%;background:rgba(10,10,16,.7);border:2px solid rgba(240,200,80,.6);color:#F0C850;font-size:24px;text-align:center;line-height:54px;z-index:65;','🔫');
+  cbTouchBtn.addEventListener('touchstart',function(e){ e.preventDefault(); cbWheelOpen('touch'); },{passive:false});
+  cbTouchBtn.addEventListener('touchend',function(e){ e.preventDefault(); if(COMBAT.wheel.open&&COMBAT.wheel.mode==='touch')cbWheelClose(true); },{passive:false}); }
+/* ================= weapon wheel ================= */
+function cbWheelSlots(){ var st=cbSt(); var order={sidearm:0,longarm:1,melee:2,explosive:3,equipment:4};
+  return cbCarriedUids(st).map(function(u){ return {uid:u,def:CB_DEF_BY_ID[st.instances[u].def],inst:st.instances[u]}; })
+    .sort(function(a,b){ return (order[a.def.cls]-order[b.def.cls])||a.def.name.localeCompare(b.def.name); }); }
+function cbWheelOpen(mode){ if(COMBAT.wheel.open||COMBAT.trunk.open||!started||paused)return false;
+  var slots=cbWheelSlots(); if(!slots.length)return false;
+  COMBAT.wheel.open=true; COMBAT.wheel.mode=mode; COMBAT.wheel.slots=slots; COMBAT.wheel.openedAt=performance.now();
+  var st=cbSt(); COMBAT.wheel.sel=slots.findIndex(function(s){return s.uid===st.inHand;}); if(COMBAT.wheel.sel<0)COMBAT.wheel.sel=0;
+  cbWheelRender(); cbWheelEl.style.display='block'; return true; }
+function cbWheelRender(){ var w=COMBAT.wheel; if(!w.open)return; var st=cbSt(); var h='';
+  w.slots.forEach(function(s,i){ var a=(-90+i*(360/Math.max(1,w.slots.length)))*Math.PI/180, r=128;
+    var x=180+Math.cos(a)*r-52, y=180+Math.sin(a)*r-19, on=i===w.sel, cur=s.uid===st.inHand;
+    var ammo=s.def.mag>0?(' '+(s.inst.mag+s.inst.chamber)+'/'+(st.ammo[s.def.cal]||0)):(s.def.cls==='explosive'?' ×'+s.inst.mag:'');
+    h+='<div style="position:absolute;left:'+x+'px;top:'+y+'px;width:104px;padding:5px 4px;text-align:center;border-radius:6px;'+(on?'background:#F0C850;color:#111;font-weight:700':'background:rgba(255,255,255,.10);color:#eee')+'"><div style="font-size:12px;line-height:1.15">'+s.def.name+'</div><div style="font-size:10px;opacity:.75">'+s.def.cls.toUpperCase()+ammo+(cur?' · IN HAND':'')+'</div></div>'; });
+  h+='<div style="position:absolute;left:0;right:0;top:168px;text-align:center;color:#F0C850;font-size:12px;letter-spacing:.18em">WEAPONS</div>';
+  cbWheelEl.innerHTML=h; }
+function cbWheelClose(apply){ var w=COMBAT.wheel; if(!w.open)return; w.open=false; cbWheelEl.style.display='none';
+  if(apply&&w.sel>=0&&w.slots[w.sel]){ var st=cbSt(), uid=w.slots[w.sel].uid;
+    if(uid===st.inHand)cbHolster(st); else cbEquip(st,uid); cbSyncMeshes(); cbPersist(); cbHudSync(); } }
+function cbWheelAngleSel(cx,cy){ var w=COMBAT.wheel; if(!w.open||!w.slots.length)return;
+  var dx=cx-innerWidth/2, dy=cy-innerHeight/2; if(Math.hypot(dx,dy)<34)return;
+  var ang=Math.atan2(dy,dx)*180/Math.PI+90; if(ang<0)ang+=360; var step=360/w.slots.length;
+  var idx=Math.round(ang/step)%w.slots.length; if(idx!==w.sel){ w.sel=idx; cbWheelRender(); } }
+/* pad hooks — called from PAD_ACT (LB hold/release). Only takes over when a real weapon
+   (beyond fists) is carried or drawn; otherwise the stock item wheel keeps LB. */
+COMBAT.padWheelOpen=function(){ var st=cbSt(); var armed=cbCarriedUids(st).some(function(u){ var i=st.instances[u]; return i&&i.def!=='fists'; });
+  if(!armed)return false; return cbWheelOpen('pad'); };
+COMBAT.padWheelClose=function(){ if(COMBAT.wheel.open&&COMBAT.wheel.mode==='pad'){ cbWheelClose(true); return true; } return false; };
+/* ================= trunk UI ================= */
+function cbRearCar(){ if(curCar)return null; var best=null,bd=2.7;
+  cars.forEach(function(c){ if(c.proxy)return; var L=(c.cfg&&c.cfg.l)||(c.__dims?Math.abs(c.__dims.zf-c.__dims.zr):4.6);
+    var rx=c.x-Math.sin(c.ang)*L*0.46, rz=c.z-Math.cos(c.ang)*L*0.46, d=Math.hypot(P.x-rx,P.z-rz); if(d<bd){bd=d;best=c;} });
+  return best; }
+function cbTrunkOpenUI(car){ if(!car||COMBAT.trunk.open)return; COMBAT.trunk.open=true; COMBAT.trunk.car=car; window.__CBLOCK=true;
+  car.trunkOpen=true; if(car.hood)car.hood.rotation.x=-0.55;
+  if(window.AudioDept&&AudioDept.event)AudioDept.event('trunk',{pos:car}); cbTrunkRender(); cbTrunkEl.style.display='block'; }
+function cbTrunkCloseUI(){ if(!COMBAT.trunk.open)return; var car=COMBAT.trunk.car; COMBAT.trunk.open=false; COMBAT.trunk.car=null; window.__CBLOCK=false;
+  if(car){ car.trunkOpen=false; if(car.hood)car.hood.rotation.x=0; } cbTrunkEl.style.display='none'; cbPersist(); }
+function cbRow(uid,where,carUid){ var st=cbSt(), i=st.instances[uid]; if(!i)return '';
+  var nm=i.kind==='item'?(CB_ITEM_DEFS[i.item]?CB_ITEM_DEFS[i.item].name:i.item):(CB_DEF_BY_ID[i.def]?CB_DEF_BY_ID[i.def].name:i.def);
+  var tag=i.kind==='item'?'ITEM':(i.state==='inHand'?'IN HAND':i.state==='back'?'ON BACK':i.state==='concealed'?'CONCEALED':'CARRIED');
+  var ammo=(i.kind==='weapon'&&CB_DEF_BY_ID[i.def]&&CB_DEF_BY_ID[i.def].mag>0)?' · '+(i.mag+i.chamber)+' rds':'';
+  var btn=where==='trunk'?'<button data-cb="take" data-uid="'+uid+'" style="float:right">TAKE</button>':'<button data-cb="stow" data-uid="'+uid+'" style="float:right">STOW</button>';
+  return '<div style="padding:5px 2px;border-bottom:1px solid rgba(255,255,255,.08)">'+btn+'<b>'+nm+'</b> <span style="opacity:.65;font-size:12px">'+tag+ammo+(i.owned?'':' · not yours')+'</span></div>'; }
+function cbTrunkRender(){ var st=cbSt(), car=COMBAT.trunk.car; if(!car)return; var uid=cbCarUid(car);
+  var mine=car===personalCar;
+  var h='<div style="font-size:17px;margin-bottom:2px">🧰 Trunk — <b>'+car.name+'</b></div>';
+  h+='<div style="opacity:.75;font-size:12px;margin-bottom:10px">'+(mine?'Your car — what rides here is safe here.':'Not your car — guns left here are lost if you die or get busted.')+'</div>';
+  h+='<div style="display:flex;gap:18px"><div style="flex:1"><div style="color:#F0C850;margin-bottom:4px">ON YOU</div>';
+  var carried=cbCarriedUids(st); h+=carried.length?carried.map(function(u){return cbRow(u,'you',uid);}).join(''):'<div style="opacity:.6">Nothing carried.</div>';
+  h+=st.items.map(function(u){return cbRow(u,'you',uid);}).join('');
+  h+='<button data-cb="stowlong" style="margin-top:8px">Stow Longarms (both)</button></div>';
+  h+='<div style="flex:1"><div style="color:#F0C850;margin-bottom:4px">IN THE TRUNK</div>';
+  var t=st.trunks[uid]||[]; h+=t.length?t.map(function(u){return cbRow(u,'trunk',uid);}).join(''):'<div style="opacity:.6">Empty.</div>';
+  h+='</div></div><div style="margin-top:10px;text-align:right"><button data-cb="close">Close (E)</button></div>';
+  cbTrunkEl.innerHTML=h; }
+cbTrunkEl.addEventListener('click',function(e){ var b=e.target.closest?e.target.closest('[data-cb]'):null; if(!b)return;
+  var st=cbSt(), car=COMBAT.trunk.car, uid=cbCarUid(car), act=b.getAttribute('data-cb'), u=b.getAttribute('data-uid');
+  if(act==='close'){ cbTrunkCloseUI(); return; }
+  if(act==='stow'){ if(cbToTrunk(st,uid,u))cbAfterTransfer(u); else toast('Trunk is full.'); }
+  if(act==='take'){ var inst=st.instances[u];
+    if(inst&&inst.kind==='item'){ if(cbFromTrunk(st,uid,u))cbAfterTransfer(u); }
+    else if(cbFromTrunk(st,uid,u))cbAfterTransfer(u); else toast('No room to carry that — your slots for its class are full.'); }
+  if(act==='stowlong'){ var moved=0; st.loadout.longarm.slice().forEach(function(u2){ if(cbToTrunk(st,uid,u2))moved++; });
+    if(moved)cbAfterTransfer(null); else toast('No longarms to stow / trunk full.'); }
+  cbTrunkRender(); cbSyncMeshes(); cbHudSync(); });
+function cbAfterTransfer(u){ var st=cbSt(); var inst=u?st.instances[u]:null;
+  if(inst&&inst.kind==='item'&&inst.item==='headphones'&&inst.state==='carried'&&!headphonesUnlocked){
+    headphonesUnlocked=true; headphones=true; if(typeof MUS!=='undefined'&&MUS)MUS.changed();
+    toast('🎧 Headphones — Liked Songs unlocked.'); }
+  cbPersist(); }
+/* prompt: trunk beats the door prompt when you stand at a car's rear */
+var _cbPrompt=promptOverride; promptOverride=function(pr){ var r=_cbPrompt.apply(this,arguments);
+  try{ if(!curCar&&!dlg.open&&!inside&&started&&!COMBAT.trunk.open){ var c=cbRearCar();
+    if(c){ pr.style.display='block'; pr.innerHTML='<b>E</b> — Open trunk · <b>'+c.name+'</b>'; } } }catch(e){} return r; };
+/* ================= input ================= */
+addEventListener('keydown',function(e){
+  if(!started||paused)return;
+  if(document.activeElement&&document.activeElement.id==='dlgInput')return;
+  if(COMBAT.wheel.open&&(e.code==='Tab'||/^Digit[1-8]$/.test(e.code))){ e.preventDefault(); e.stopPropagation();
+    if(/^Digit/.test(e.code)){ var n=+e.code.slice(5)-1; if(COMBAT.wheel.slots[n]){ COMBAT.wheel.sel=n; cbWheelRender(); } } return; }
+  if(e.code==='Tab'){ if(dlg.open||COMBAT.trunk.open)return; e.preventDefault(); e.stopPropagation(); cbWheelOpen('kbd'); return; }
+  if(COMBAT.trunk.open&&(e.code==='KeyE'||e.code==='Escape')){ e.preventDefault(); e.stopPropagation(); cbTrunkCloseUI(); return; }
+  if(e.code==='KeyE'&&!curCar&&!dlg.open){ var c=cbRearCar(); if(c){ e.preventDefault(); e.stopPropagation(); cbTrunkOpenUI(c); } return; }
+  if(e.code==='KeyX'&&!dlg.open&&cbSt().inHand){ e.preventDefault(); e.stopPropagation(); cbMelee(); return; }
+  if(e.code==='KeyR'&&!curCar&&!dlg.open&&cbSt().inHand){ e.preventDefault(); e.stopPropagation(); cbStartReload(); return; }
+  if(e.code==='KeyG'&&!curCar&&!dlg.open){ var d=cbDef(cbSt().inHand); if(d&&d.cls==='explosive'){ e.preventDefault(); e.stopPropagation(); cbThrowFrag(); } }
+},true);
+addEventListener('keyup',function(e){ if(e.code==='Tab'&&COMBAT.wheel.open&&COMBAT.wheel.mode==='kbd'){ e.preventDefault(); cbWheelClose(true); } },true);
+addEventListener('mousemove',function(e){ COMBAT.mouseX=e.clientX; COMBAT.mouseY=e.clientY;
+  if(COMBAT.wheel.open&&COMBAT.wheel.mode==='kbd')cbWheelAngleSel(e.clientX,e.clientY); });
+addEventListener('contextmenu',function(e){ if(cbSt().inHand)e.preventDefault(); });
+addEventListener('mousedown',function(e){ if(!started||paused||COMBAT.trunk.open||COMBAT.wheel.open)return;
+  if(e.target&&e.target.closest&&e.target.closest('button,.panel,#cbTrunk,#cbWheel,.gj-chips'))return;
+  var st=cbSt(); if(!st.inHand)return;
+  if(e.button===2){ COMBAT.aiming=true; if(curCar&&!curCar.windowDown){ curCar.windowDown=true; if(window.AudioDept&&AudioDept.event)AudioDept.event('window'); updateCarSys(); toast('🪟 Window down — drive-by ready'); } }
+  if(e.button===0){ COMBAT.firing=true; cbTryFire(); } });
+addEventListener('mouseup',function(e){ if(e.button===0)COMBAT.firing=false; if(e.button===2)COMBAT.aiming=false; });
+/* pad talk: LT is aim while a weapon is drawn — don't start a conversation */
+if(typeof PAD_ACT!=='undefined'&&PAD_ACT.talkTarget){ var _cbTalk=PAD_ACT.talkTarget;
+  PAD_ACT.talkTarget=function(){ if(cbSt().inHand)return; return _cbTalk.apply(this,arguments); }; }
+/* ================= car entry/exit hooks ================= */
+var _cbEnter=enterCar; enterCar=function(c){ if(COMBAT.trunk.open)cbTrunkCloseUI(); COMBAT.reloadUntil=0; COMBAT.reloadUid=null;
+  var r=_cbEnter.apply(this,arguments); var st=cbSt(); cbVehicleEntry(st); cbSyncMeshes(); cbHudSync(); cbPersist(); return r; };
+var _cbExit=exitCar; exitCar=function(s){ var r=_cbExit.apply(this,arguments); cbSyncMeshes(); cbHudSync(); return r; };
+/* remember which car each passenger rides in (occupant hit tests need it) */
+if(typeof setPassenger==='function'){ var _cbSP=setPassenger; setPassenger=function(n,on){ var r=_cbSP.apply(this,arguments); n.__car=on?curCar:null; return r; }; }
+/* ================= gun meshes (PS2-budget procedural) ================= */
+function cbGunGeo(def){ var g=new THREE.Group(); var metal=new THREE.MeshStandardMaterial({color:0x1d1f24,roughness:0.6,metalness:0.55});
+  var dark=new THREE.MeshStandardMaterial({color:0x0c0c0e,roughness:0.9});
+  function box(w,h,l,x,y,z,m){ var b=new THREE.Mesh(new THREE.BoxGeometry(w,h,l),m||metal); b.position.set(x,y,z); g.add(b); return b; }
+  if(def.cls==='sidearm'){ box(0.05,0.11,0.27,0,0,0); box(0.045,0.05,0.10,0,0.045,-0.10); box(0.048,0.14,0.07,0,-0.10,0.07); }
+  else if(def.cls==='longarm'){ var L=def.id==='sawnoff'?0.62:0.92; box(0.06,0.10,L,0,0,0); box(0.05,0.05,L*0.7,0,0.05,-L*0.1); box(0.055,0.16,0.08,0,-0.11,L*0.22); box(0.05,0.09,0.16,0,-0.02,-L*0.42,dark); if(def.cal==='12ga')box(0.045,0.045,L*0.8,0,-0.045,-L*0.05); }
+  else if(def.id==='bat'){ var b=box(0.05,0.05,0.8,0,0,0,new THREE.MeshStandardMaterial({color:0x9a6a38,roughness:0.9})); }
+  else if(def.id==='knife'){ box(0.02,0.03,0.16,0,0,-0.10); box(0.03,0.04,0.10,0,0,0.03,dark); }
+  else if(def.id==='tireiron'){ box(0.035,0.035,0.5,0,0,0); box(0.035,0.035,0.14,0,0,-0.22); }
+  else if(def.cls==='explosive'){ var s=new THREE.Mesh(new THREE.SphereGeometry(0.07,10,8),new THREE.MeshStandardMaterial({color:0x2e4020,roughness:0.7})); g.add(s); }
+  else if(def.cls==='equipment'){ box(0.05,0.07,0.16,0,0,0,dark); }
+  return g; }
+function cbBuildMeshes(){ var H=window.__HERO; if(!H||!H.ready||!H.bones)return false;
+  var spine=H.bones['DEF-spine.002']||H.bones['DEF-spine.003'], hand=H.bones['DEF-hand.R']||H.bones['DEF-forearm.R'];
+  if(!spine||!hand)return false;
+  try{ if(H.root)H.root.updateMatrixWorld(true); }catch(e){}
+  function slot(bone,px,py,pz,rz){ var grp=new THREE.Group(); var ws=new THREE.Vector3(); bone.getWorldScale(ws);
+    var s=1/Math.max(0.001,Math.abs(ws.x)); grp.scale.setScalar(s); grp.position.set(px,py,pz); if(rz)grp.rotation.z=rz; bone.add(grp); return grp; }
+  COMBAT.backSlot=slot(spine,0.03,0.06,-0.17,0.55); COMBAT.handSlot=slot(hand,0,0,0.04,0);
+  COMBAT.meshesBuilt=true; cbSyncMeshes(); return true; }
+function cbSetSlot(slotGrp,def){ if(!slotGrp)return; while(slotGrp.children.length)slotGrp.remove(slotGrp.children[0]);
+  if(def)slotGrp.add(cbGunGeo(def)); }
+function cbSyncMeshes(){ if(!COMBAT.meshesBuilt)return; var st=cbSt();
+  var backUid=st.loadout.longarm.find(function(u){ return st.instances[u]&&st.instances[u].state==='back'; });
+  cbSetSlot(COMBAT.backSlot,backUid?CB_DEF_BY_ID[st.instances[backUid].def]:null);
+  var hand=st.instances[st.inHand]; cbSetSlot(COMBAT.handSlot,hand?CB_DEF_BY_ID[hand.def]:null);
+  var fp=(typeof camMode!=='undefined'&&camMode===3);
+  if(COMBAT.backSlot)COMBAT.backSlot.visible=!fp; if(COMBAT.handSlot)COMBAT.handSlot.visible=true; }
+/* flashlight (equipment) */
+var cbTorch=null, cbTorchTgt=null;
+function cbTorchSync(){ var st=cbSt(); var on=st.instances[st.inHand]&&st.instances[st.inHand].def==='flashlight';
+  if(on&&!cbTorch){ cbTorch=new THREE.SpotLight(0xfff2cf,0,26,0.5,0.45,1.2); cbTorchTgt=new THREE.Object3D();
+    cbTorchTgt.position.set(0,1.25,7); player.add(cbTorchTgt); cbTorch.target=cbTorchTgt; cbTorch.position.set(0.25,1.45,0.2); player.add(cbTorch); }
+  if(cbTorch)cbTorch.intensity=on?2.4:0; }
+/* ================= audio (synth, rides the master bus) ================= */
+var cbNoiseBuf=null;
+function cbNoise(){ if(cbNoiseBuf)return cbNoiseBuf; var len=Math.floor(AC.sampleRate*0.35), buf=AC.createBuffer(1,len,AC.sampleRate), d=buf.getChannelData(0);
+  for(var i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len); cbNoiseBuf=buf; return buf; }
+function cbShotSound(def){ if(!AC)return; try{ var t0=AC.currentTime;
+  var src=AC.createBufferSource(); src.buffer=cbNoise();
+  var f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=def.cal==='12ga'?1400:(def.cls==='longarm'?2300:3600);
+  var g=AC.createGain(); g.gain.setValueAtTime(def.cal==='12ga'?0.85:0.6,t0); g.gain.exponentialRampToValueAtTime(0.001,t0+(def.cal==='12ga'?0.32:0.2));
+  src.connect(f); f.connect(g); g.connect(master); src.start(t0); src.stop(t0+0.36);
+  var o=AC.createOscillator(), og=AC.createGain(); o.type='triangle'; o.frequency.setValueAtTime(120,t0); o.frequency.exponentialRampToValueAtTime(38,t0+0.14);
+  og.gain.setValueAtTime(0.4,t0); og.gain.exponentialRampToValueAtTime(0.001,t0+0.16); o.connect(og); og.connect(master); o.start(t0); o.stop(t0+0.18);
+}catch(e){} }
+function cbDrySound(){ beep(2100,0.03,'square',0.05); }
+function cbBoomSound(){ if(!AC)return; try{ var t0=AC.currentTime; var src=AC.createBufferSource(); src.buffer=cbNoise();
+  var f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=700; var g=AC.createGain();
+  g.gain.setValueAtTime(1.0,t0); g.gain.exponentialRampToValueAtTime(0.001,t0+0.7); src.connect(f); f.connect(g); g.connect(master); src.start(t0); src.stop(t0+0.75); }catch(e){} }
+/* ================= shooting ================= */
+var cbV1=new THREE.Vector3(), cbV2=new THREE.Vector3(), cbV3=new THREE.Vector3();
+function cbHitmark(col){ cbHitEl.style.color=col; cbHitEl.style.display='block'; setTimeout(function(){ cbHitEl.style.display='none'; },130); }
+function cbRayNpc(o,d,maxD){ var best=null,bd=maxD;
+  npcs.forEach(function(n){ if(n.__dead||!n.g.visible)return; var p=n.g.position;
+    cbV1.set(p.x,p.y+0.85,p.z); cbV2.copy(cbV1).sub(o); var t=cbV2.dot(d); if(t<0.3||t>bd)return;
+    cbV3.copy(o).addScaledVector(d,t); var dx=cbV3.x-p.x, dz=cbV3.z-p.z, rr=Math.sqrt(dx*dx+dz*dz);
+    var top=p.y+(n.beh==='sit'?1.2:1.74), bot=p.y+0.1; if(cbV3.y<bot||cbV3.y>top)return;
+    if(rr<0.44){ var zone=cbV3.y>p.y+1.42?'head':(cbV3.y>p.y+0.75?'torso':'legs'); best={n:n,t:t,zone:zone,y:cbV3.y}; bd=t; } });
+  return best; }
+function cbRayCar(o,d,maxD,skip){ var best=null,bd=maxD;
+  cars.forEach(function(c){ if(c.proxy||c===skip)return; var L=(c.__dims?Math.abs(c.__dims.zf-c.__dims.zr):(c.cfg&&c.cfg.l)||4.6), W=(c.__dims?Math.abs(c.__dims.rx-c.__dims.lx):(c.cfg&&c.cfg.w)||1.9), H=(c.__dims&&c.__dims.h)||1.55;
+    var ca=Math.cos(-c.ang), sa=Math.sin(-c.ang);
+    var ox=o.x-c.x, oz=o.z-c.z; var lx=ox*ca-oz*sa, lz=ox*sa+oz*ca, ly=o.y-(c.g?c.g.position.y:0);
+    var dx=d.x*ca-d.z*sa, dz=d.x*sa+d.z*ca, dy=d.y;
+    var tmin=0.3,tmax=bd, ok=true;
+    function slab(p,dd,lo,hi){ if(Math.abs(dd)<1e-6)return p>=lo&&p<=hi; var t1=(lo-p)/dd,t2=(hi-p)/dd; if(t1>t2){var q=t1;t1=t2;t2=q;} if(t1>tmin)tmin=t1; if(t2<tmax)tmax=t2; return tmax>=tmin; }
+    ok=slab(lx,dx,-W/2,W/2)&&slab(lz,dz,-L/2,L/2)&&slab(ly,dy,0,H);
+    if(ok&&tmin<bd){ bd=tmin; best={car:c,t:tmin}; } });
+  return best; }
+function cbRayWall(o,d,limit){ var step=0.6, t=1.2;
+  while(t<limit){ var x=o.x+d.x*t, y=o.y+d.y*t, z=o.z+d.z*t; if(y<0)return t;
+    var r=resolve(x,z,0.15); if(Math.abs(r.x-x)>0.06||Math.abs(r.z-z)>0.06)return t; t+=step; } return Infinity; }
+function cbDamageNpc(n,dmg,zone,srcPos){ if(n.__dead)return 'none';
+  if(n.__hp==null)n.__hp=100; n.__hp-=dmg; n.startleT=Math.max(n.startleT||0,1.4);
+  if(n.__hp<=0){ n.__dead=true; n.__down=false; if(n.passenger){ try{ setPassenger(n,false); }catch(e){} n.__dead=true; } cbHitmark('#ff3b30'); return 'kill'; }
+  if(n.__hp<=30&&zone!=='head'&&!n.__down){ n.__down=true; cbHitmark('#ffd60a'); return 'down'; }
+  cbHitmark('#ffffff'); return 'hit'; }
+function cbMuzzlePos(){ if(curCar)return new THREE.Vector3(curCar.x+Math.sin(curCar.ang)*0.4, (curCar.g?curCar.g.position.y:0)+1.15, curCar.z+Math.cos(curCar.ang)*0.4);
+  return new THREE.Vector3(P.x+Math.sin(P.angle)*0.45, P.y+1.38, P.z+Math.cos(P.angle)*0.45); }
+var cbFlashLight=null;
+function cbFlash(pos){ if(!cbFlashLight){ cbFlashLight=new THREE.PointLight(0xffc873,0,10,1.6); scene.add(cbFlashLight); }
+  cbFlashLight.position.copy(pos); cbFlashLight.intensity=2.8; COMBAT.flashI=2.8;
+  try{ puff(pos.x,pos.y,pos.z,false); }catch(e){} }
+function cbTryFire(){ var st=cbSt(); var uid=st.inHand; if(!uid||COMBAT.trunk.open||COMBAT.wheel.open)return;
+  var inst=st.instances[uid], def=CB_DEF_BY_ID[inst.def]; if(!def)return;
+  if(def.cls==='melee'||def.cls==='equipment'||def.cls==='explosive')return;
+  var now=performance.now()/1000; if(now<COMBAT.nextShot||now<COMBAT.reloadUntil)return;
+  if(curCar&&def.cls==='longarm'&&Math.abs(curCar.speed)>1){ if(now>(COMBAT.glassToastT||0)){ COMBAT.glassToastT=now+3; toast('Two hands on the wheel — a longarm only fires from a stop.'); } return; }
+  if(cbFireConsume(inst)==='dry'){ cbDrySound(); COMBAT.nextShot=now+0.28;
+    var swap=cbDrySwapTarget(st); if(swap){ cbEquip(st,swap); cbSyncMeshes(); toast('Dry — swapped to the '+(CB_DEF_BY_ID[st.instances[swap].def]||{}).name+'.'); }
+    else if((st.ammo[def.cal]||0)>0){ cbStartReload(); } else toast('Dry — no '+def.cal+' left.');
+    cbHudSync(); cbPersist(); return; }
+  COMBAT.nextShot=now+def.rof;
+  var aimingNow=COMBAT.aiming||COMBAT.padAim;
+  if(!curCar&&aimingNow)P.angle=camYaw+Math.PI;
+  camera.getWorldDirection(cbV1); var dir=cbV1.clone();
+  var spread=def.spread*(aimingNow?0.55:1.6)*(curCar?1.25:1);
+  var origin=camera.position.clone();
+  var mp=cbMuzzlePos(); cbFlash(mp); cbShotSound(def);
+  COMBAT.lastShot={def:def.id,noise:def.noise,x:P.x,z:P.z,at:Date.now(),visibleCarry:cbVisibleCarry(st)};
+  npcs.forEach(function(n){ if(!n.__dead&&n.g.visible&&Math.hypot(n.curX-P.x,n.curZ-P.z)<def.noise*6)n.startleT=Math.max(n.startleT||0,0.9); });
+  var pellets=def.pellets||1;
+  for(var pi=0;pi<pellets;pi++){ var d=dir.clone();
+    d.x+=(Math.random()-0.5)*2*spread; d.y+=(Math.random()-0.5)*2*spread; d.z+=(Math.random()-0.5)*2*spread; d.normalize();
+    var maxD=def.rng*2.2;
+    var hn=cbRayNpc(origin,d,maxD), hc=cbRayCar(origin,d,maxD,curCar||null);
+    var lim=Math.min(hn?hn.t:maxD, hc?hc.t:maxD, maxD);
+    var tw=cbRayWall(origin,d,lim); if(tw<lim){ lim=tw; hn=null; hc=null; }
+    var occPass=!!(hn&&hn.n.passenger&&hc&&hn.n.__car&&hc.car===hn.n.__car); /* occupant: the passenger's own car never fully shields them — glass decides */
+    if(hn&&(!hc||hn.t<=hc.t||occPass)){ var fall=hn.t<=def.rng?1:Math.max(0.25,1-(hn.t-def.rng)/(def.rng*1.6)*0.75);
+      var mult=hn.zone==='head'?2.2:(hn.zone==='legs'?0.55:1);
+      var dmg=def.dmg*mult*fall;
+      /* occupant rule (window state matters): the ray reached a passenger only by crossing
+         their car's body first — window down (or already broken) = clean hit; closed glass =
+         the first hit shatters it and bleeds through at 40%. */
+      var pc=hn.n.passenger?hn.n.__car:null;
+      if(pc&&hc&&hc.car===pc&&hn.t>hc.t&&!pc.windowDown&&!pc.__glassBroken){ pc.__glassBroken=true; dmg*=0.4;
+        if(performance.now()>(COMBAT.cbGlassT||0)){ COMBAT.cbGlassT=performance.now()+4000; subLine('The window shatters.',1800); } }
+      cbDamageNpc(hn.n,dmg,hn.zone,origin); }
+    else if(hc){ damageCar(hc.car,Math.max(2,def.dmg*0.3)); } }
+  cbHudSync(); cbPersist(); }
+function cbStartReload(){ var st=cbSt(); var inst=st.instances[st.inHand]; if(!inst)return; var def=CB_DEF_BY_ID[inst.def];
+  if(!def||def.mag<=0||COMBAT.reloadUntil>performance.now()/1000)return;
+  if(inst.mag>=def.mag){ toast('Magazine already full.'); return; }
+  if((st.ammo[def.cal]||0)<=0){ toast('No '+def.cal+' in reserve.'); return; }
+  COMBAT.reloadUid=inst.uid; COMBAT.reloadUntil=performance.now()/1000+def.reload; beep(320,0.06,'square',0.06); }
+function cbMelee(){ var now=performance.now()/1000; if(now<COMBAT.meleeCd)return; var st=cbSt();
+  var inst=st.instances[st.inHand]; if(!inst)return; var def=CB_DEF_BY_ID[inst.def];
+  COMBAT.meleeCd=now+(def.cls==='melee'?def.rof:0.5); beep(180,0.07,'sawtooth',0.05);
+  var n=npcFacing(2.3); if(n&&!n.__dead){ var dmg=def.cls==='melee'?def.dmg:16;
+    if(cbDamageNpc(n,dmg,'torso',null)==='hit')subLine(n.name+' takes the hit.',1600); cbPersist(); } }
+var cbFrags=[];
+function cbThrowFrag(){ var st=cbSt(); var inst=st.instances[st.inHand]; if(!inst||inst.mag<=0){ toast('No grenades.'); return; }
+  inst.mag--; camera.getWorldDirection(cbV1);
+  var m=new THREE.Mesh(new THREE.SphereGeometry(0.07,10,8),new THREE.MeshStandardMaterial({color:0x2e4020,roughness:0.7}));
+  var o=camera.position.clone(); m.position.copy(o); scene.add(m);
+  cbFrags.push({m:m,vx:cbV1.x*13,vy:cbV1.y*13+3.5,vz:cbV1.z*13,t:1.4});
+  if(inst.mag<=0){ cbRemoveCarried(st,inst.uid); delete st.instances[inst.uid]; toast('That was the last one.'); }
+  cbHudSync(); cbPersist(); }
+function cbExplode(x,y,z){ cbBoomSound(); cbFlash(new THREE.Vector3(x,y+0.4,z));
+  for(var i=0;i<6;i++){ try{ puff(x+(Math.random()-0.5)*2,y+0.5,z+(Math.random()-0.5)*2,true); }catch(e){} }
+  npcs.forEach(function(n){ if(n.__dead)return; var d=Math.hypot(n.g.position.x-x,n.g.position.z-z); if(d<5.5)cbDamageNpc(n,90*(1-d/6),'torso',null); });
+  cars.forEach(function(c){ if(c.proxy)return; var d=Math.hypot(c.x-x,c.z-z); if(d<4.5)damageCar(c,30*(1-d/5)); }); }
+/* ================= HUD ================= */
+function cbHudSync(){ var st=cbSt(); var inst=st.instances[st.inHand];
+  if(!inst){ cbHudEl.style.display='none'; cbXEl.style.display='none'; return; }
+  var def=CB_DEF_BY_ID[inst.def]; if(!def){ cbHudEl.style.display='none'; return; }
+  var ammo=def.mag>0?('<b>'+(inst.mag+inst.chamber)+'</b> / '+(st.ammo[def.cal]||0)+' '+def.cal):(def.cls==='explosive'?'×'+inst.mag:'');
+  cbHudEl.innerHTML='<div style="color:#F0C850;font-weight:700">'+def.name+'</div><div>'+ammo+(COMBAT.reloadUntil>performance.now()/1000?' · RELOADING':'')+'</div><div style="font-size:11px;opacity:.65">'+(cbVisibleCarry(st).level==='inHand'?(def.cls==='longarm'?'IN HAND — people notice':'drawn'):cbVisibleCarry(st).level)+'</div>';
+  cbHudEl.style.display='block'; cbXEl.style.display=(COMBAT.aiming||COMBAT.padAim||curCar)?'block':'none'; }
+/* ================= main tick ================= */
+var cbLastT=performance.now();
+function cbTick(){ requestAnimationFrame(cbTick); var now=performance.now(), dt=Math.min(0.05,(now-cbLastT)/1000); cbLastT=now;
+  if(!started)return;
+  if(!COMBAT.meshesBuilt)cbBuildMeshes(); else if(COMBAT.meshesBuilt&&(cbTick._ms||0)<now-400){ cbTick._ms=now; cbSyncMeshes(); }
+  cbTorchSync();
+  var st=cbSt();
+  /* pad aim/fire: LT aims, RT fires while a weapon is drawn (talk is wrapped off) */
+  if(typeof GP!=='undefined'&&GP.bs&&GP.bs.length){ var lt=GP.bs[6]&&GP.bs[6].down, rt=GP.bs[7]&&GP.bs[7].down;
+    COMBAT.padAim=!!lt;
+    if(st.inHand){ if(lt&&curCar&&!curCar.windowDown){ curCar.windowDown=true; updateCarSys(); }
+      if(rt&&!COMBAT._rtDown)cbTryFire(); COMBAT._rtHeld=!!rt; COMBAT._rtDown=!!rt; } else { COMBAT._rtHeld=false; COMBAT._rtDown=!!rt; } }
+  if((COMBAT.firing||COMBAT._rtHeld)&&st.inHand){ var d0=cbDef(st.inHand); if(d0&&d0.auto)cbTryFire(); }
+  if(COMBAT.wheel.open&&COMBAT.wheel.mode==='pad'&&typeof GP!=='undefined'&&GP.rawGp&&GP.rawGp.axes){
+    var ax=GP.rawGp.axes[2]||0, ay=GP.rawGp.axes[3]||0; if(Math.hypot(ax,ay)>0.45)cbWheelAngleSel(innerWidth/2+ax*100,innerHeight/2+ay*100); }
+  if(COMBAT.reloadUntil&&now/1000>=COMBAT.reloadUntil){ var ri=st.instances[COMBAT.reloadUid];
+    if(ri){ var took=cbReloadMath(st,ri); if(took>0)beep(520,0.06,'square',0.06); } COMBAT.reloadUntil=0; COMBAT.reloadUid=null; cbHudSync(); cbPersist(); }
+  if(cbFlashLight&&cbFlashLight.intensity>0)cbFlashLight.intensity*=Math.pow(0.001,dt*3);
+  for(var fi=cbFrags.length-1;fi>=0;fi--){ var f=cbFrags[fi]; f.t-=dt; f.vy-=12*dt;
+    f.m.position.x+=f.vx*dt; f.m.position.y+=f.vy*dt; f.m.position.z+=f.vz*dt;
+    var gy=groundH(f.m.position.x,f.m.position.z); if(f.m.position.y<gy+0.08){ f.m.position.y=gy+0.08; f.vy*=-0.35; f.vx*=0.7; f.vz*=0.7; }
+    if(f.t<=0){ cbExplode(f.m.position.x,f.m.position.y,f.m.position.z); scene.remove(f.m); cbFrags.splice(fi,1); } }
+  /* volatile trunks: found guns in a car that isn't yours are lost on death (VI §5) */
+  if(health<=0&&!COMBAT.deathSeen){ COMBAT.deathSeen=true; var pUid=personalCar?personalCar.__cuid:null;
+    Object.keys(st.trunks).forEach(function(cu){ if(cu===pUid)return;
+      st.trunks[cu]=st.trunks[cu].filter(function(u){ var i=st.instances[u]; if(i&&i.kind==='weapon'&&!i.owned){ delete st.instances[u]; return false; } return true; }); });
+    cbPersist(); }
+  if(health>40)COMBAT.deathSeen=false;
+  if(now-COMBAT.hudT>150){ COMBAT.hudT=now; if(st.inHand)cbHudSync(); }
+}
+requestAnimationFrame(cbTick);
+cbHudSync();
+window.__COMBAT={state:function(){ var st=cbSt(); return {inHand:st.inHand,visibleCarry:cbVisibleCarry(st),loadout:JSON.parse(JSON.stringify(st.loadout)),
+    trunks:JSON.parse(JSON.stringify(st.trunks)),ammo:Object.assign({},st.ammo),lastShot:COMBAT.lastShot,wheelOpen:COMBAT.wheel.open,trunkOpen:COMBAT.trunk.open}; },
+  defs:CB_DEFS, give:function(defId){ var st=cbSt(); var i=cbMakeInst(st,defId,{owned:true}); if(!i)return false; var d=CB_DEF_BY_ID[defId];
+    i.mag=d.mag; i.chamber=d.mag>0?1:0; if(!cbAddCarried(st,i.uid)){ delete st.instances[i.uid]; return false; } cbSyncMeshes(); cbHudSync(); cbPersist(); return i.uid; },
+  padWheelOpen:COMBAT.padWheelOpen, padWheelClose:COMBAT.padWheelClose };
+/* ===================== end JOB 02 ===================== */
 
 applyEnv(); frame();
 },30);
