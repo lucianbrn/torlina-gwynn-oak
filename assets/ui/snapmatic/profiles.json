@@ -235,28 +235,28 @@
    "stories": [
     {
      "id": "lucian-s1",
-     "src": "assets/ui/snapmatic/stories/lucian-1.webp",
+     "src": "assets/ui/phone/wallpaper.webp",
      "text": "",
      "textPos": "bottom",
      "agoH": 1
     },
     {
      "id": "lucian-s2",
-     "src": "assets/ui/snapmatic/stories/lucian-2.webp",
+     "src": "assets/panel-friends.webp",
      "text": "",
      "textPos": "bottom",
      "agoH": 3
     },
     {
      "id": "lucian-s3",
-     "src": "assets/ui/snapmatic/stories/lucian-3.webp",
+     "src": "assets/panel-night-court.webp",
      "text": "va.",
      "textPos": "center",
      "agoH": 6
     },
     {
      "id": "lucian-s4",
-     "src": "assets/ui/snapmatic/stories/lucian-4.webp",
+     "src": "assets/panel-walk.webp",
      "text": "bench",
      "textPos": "bottom",
      "agoH": 9
@@ -482,14 +482,14 @@
    "stories": [
     {
      "id": "kendall-s1",
-     "src": "assets/ui/snapmatic/stories/kendall-1.webp",
+     "src": "assets/ui/snapmatic/kendall/01.webp",
      "text": "🩷",
      "textPos": "top",
      "agoH": 2
     },
     {
      "id": "kendall-s2",
-     "src": "assets/ui/snapmatic/stories/kendall-2.webp",
+     "src": "assets/ui/snapmatic/kendall/02.webp",
      "text": "family in town 🤍",
      "textPos": "top",
      "agoH": 5,
@@ -497,7 +497,7 @@
     },
     {
      "id": "kendall-s3",
-     "src": "assets/ui/snapmatic/stories/kendall-3.webp",
+     "src": "assets/ui/snapmatic/kendall/03.webp",
      "text": "🌅",
      "textPos": "center",
      "agoH": 20
@@ -635,7 +635,7 @@
    "stories": [
     {
      "id": "josiah-s1",
-     "src": "assets/ui/snapmatic/stories/josiah-1.webp",
+     "src": "assets/panel-josiah-night.webp",
      "text": "",
      "textPos": "bottom",
      "agoH": 30
@@ -967,7 +967,7 @@
    "stories": [
     {
      "id": "chayse-s1",
-     "src": "assets/ui/snapmatic/stories/chayse-1.webp",
+     "src": "assets/ui/snapmatic/chayse/01.webp",
      "text": "f/2 · 1/160",
      "textPos": "bottom",
      "agoH": 4,
@@ -975,7 +975,7 @@
     },
     {
      "id": "chayse-s2",
-     "src": "assets/ui/snapmatic/stories/chayse-2.webp",
+     "src": "assets/ui/snapmatic/chayse/02.webp",
      "text": "set up",
      "textPos": "top",
      "agoH": 8,
@@ -983,7 +983,7 @@
     },
     {
      "id": "chayse-s3",
-     "src": "assets/ui/snapmatic/stories/chayse-3.webp",
+     "src": "assets/ui/snapmatic/chayse/03.webp",
      "text": "location scout",
      "textPos": "bottom",
      "agoH": 26,
@@ -1176,21 +1176,21 @@
    "stories": [
     {
      "id": "jonie-s1",
-     "src": "assets/ui/snapmatic/stories/jonie-1.webp",
+     "src": "assets/ui/snapmatic/jonie/01.webp",
      "text": "link up #weoutsideeee",
      "textPos": "bottom",
      "agoH": 3
     },
     {
      "id": "jonie-s2",
-     "src": "assets/ui/snapmatic/stories/jonie-2.webp",
+     "src": "assets/ui/snapmatic/jonie/02.webp",
      "text": "otw back to TU",
      "textPos": "top",
      "agoH": 12
     },
     {
      "id": "jonie-s3",
-     "src": "assets/ui/snapmatic/stories/jonie-3.webp",
+     "src": "assets/ui/snapmatic/jonie/03.webp",
      "text": "#anotherone",
      "textPos": "bottom",
      "agoH": 28
@@ -1400,7 +1400,7 @@
    "stories": [
     {
      "id": "kam-s1",
-     "src": "assets/ui/snapmatic/stories/kam-1.webp",
+     "src": "assets/ui/snapmatic/kam/01.webp",
      "text": "Aye rate the post",
      "textPos": "top",
      "agoH": 2,
@@ -1408,7 +1408,7 @@
     },
     {
      "id": "kam-s2",
-     "src": "assets/ui/snapmatic/stories/kam-2.webp",
+     "src": "assets/ui/snapmatic/kam/03.webp",
      "text": "spam back. needed a break",
      "textPos": "center",
      "agoH": 22,
@@ -1578,21 +1578,21 @@
    "stories": [
     {
      "id": "philippe-s1",
-     "src": "assets/ui/snapmatic/stories/philippe-1.webp",
+     "src": "assets/ui/snapmatic/avatars/philippe.webp",
      "text": "🙏🏾",
      "textPos": "center",
      "agoH": 5
     },
     {
      "id": "philippe-s2",
-     "src": "assets/ui/snapmatic/stories/philippe-2.webp",
+     "src": "assets/ui/snapmatic/avatars/philippe.webp",
      "text": "🇨🇩 always",
      "textPos": "bottom",
      "agoH": 18
     },
     {
      "id": "philippe-s3",
-     "src": "assets/ui/snapmatic/stories/philippe-3.webp",
+     "src": "assets/ui/snapmatic/avatars/philippe.webp",
      "text": "matchday tmrw ⚽",
      "textPos": "top",
      "agoH": 40
@@ -1771,7 +1771,7 @@
    "stories": [
     {
      "id": "vu-s1",
-     "src": "assets/ui/snapmatic/stories/vu-1.webp",
+     "src": "assets/ui/snapmatic/vu/01.webp",
      "text": "chair open Sat · DM to book",
      "textPos": "bottom",
      "agoH": 3,
@@ -1779,7 +1779,7 @@
     },
     {
      "id": "vu-s2",
-     "src": "assets/ui/snapmatic/stories/vu-2.webp",
+     "src": "assets/ui/snapmatic/vu/02.webp",
      "text": "VSU this weekend, who's coming down?",
      "textPos": "top",
      "agoH": 10,
@@ -1936,7 +1936,7 @@
    "stories": [
     {
      "id": "daouda-s1",
-     "src": "assets/ui/snapmatic/stories/daouda-1.webp",
+     "src": "assets/ui/snapmatic/avatars/daouda.webp",
      "text": "6am miles",
      "textPos": "top",
      "agoH": 4,
@@ -1944,14 +1944,14 @@
     },
     {
      "id": "daouda-s2",
-     "src": "assets/ui/snapmatic/stories/daouda-2.webp",
+     "src": "assets/ui/snapmatic/avatars/daouda.webp",
      "text": "🇸🇳",
      "textPos": "center",
      "agoH": 20
     },
     {
      "id": "daouda-s3",
-     "src": "assets/ui/snapmatic/stories/daouda-3.webp",
+     "src": "assets/ui/snapmatic/avatars/daouda.webp",
      "text": "meet sat 🐢",
      "textPos": "bottom",
      "agoH": 44
@@ -2099,7 +2099,7 @@
    "stories": [
     {
      "id": "matthew-s1",
-     "src": "assets/ui/snapmatic/stories/matthew-1.webp",
+     "src": "assets/ui/snapmatic/avatars/matthew.webp",
      "text": "wip",
      "textPos": "bottom",
      "agoH": 170,

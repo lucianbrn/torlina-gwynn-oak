@@ -7690,7 +7690,7 @@ var PHB=(function(){
   function rStory(b){ var c=stCur(); if(!c){ closeStory(); return; } var g=c.g, it=c.it, s=it.s, ac=it.acc||g.acc, st=S.st; chrome(hnd(ac),'⏎ Next · ⌫ Close'); markSeen(g.pid,s);
     var f=Math.min(1,(Date.now()-st.t0)/SDUR), bars=''; g.items.forEach(function(x,i){ bars+='<i><b'+(i===st.si?' class="cur"':'')+' style="width:'+(i<st.si?100:i===st.si?(f*100).toFixed(1):0)+'%"></b></i>'; });
     var op=s.of?feedById(s.of):null, media='<div class="rp"></div>';
-    if(s.src)media='<img class="bg" src="'+s.src+'" alt="">';
+    if(s.src)media='<img class="bg" src="'+s.src+'" alt="" onerror="this.style.display=\'none\'">'; /* SWEEP 2026-12-15: never show a broken-image glyph in the story viewer if a story asset 404s */
     else if(op){ var oac=op.account||accOf(pidOf(op.poster)); media='<div class="rp"><div class="rpc"><div class="h">'+sav(oac,'xs')+'<b>'+esc(hnd(oac))+'</b></div><img src="'+op.file+'" alt=""'+foc({fo:op.focus})+'></div></div>'; }
     var age=it.age<1?Math.max(1,Math.round(it.age*60))+'m':Math.floor(it.age)+'h';
     b.innerHTML='<div class="snStory"><div class="bars">'+bars+'</div><div class="hd" data-sp="1">'+sav(ac,'xs')+'<b>'+esc(hnd(ac))+'</b><small>'+(g.hl?'Highlight':age)+'</small><em class="x" data-sx="1">✕</em></div>'+media+
