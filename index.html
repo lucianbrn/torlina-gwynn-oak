@@ -3424,8 +3424,9 @@ buildWindowBatches();
      var i=(y*128+x)*4; var lum=215+fine*40-n*30; d[i]=lum; d[i+1]=lum-4; d[i+2]=lum-16; d[i+3]=Math.max(0,Math.min(255,a*255));}
    g.putImageData(img,0,0); var t=qualityTexture(new THREE.CanvasTexture(cv)); t.wrapS=t.wrapT=THREE.RepeatWrapping; if(THREE.SRGBColorSpace!==undefined)t.colorSpace=THREE.SRGBColorSpace; return t;})()}); /* Lucian 2026-12-06: stall paint FADED + unevenly worn (per-segment wear colours below) */
  window.__STALLS=[];
- /* VEHICLES FIX (PLACEMENT V03/V15/V16/V23/V30): every stall is validated before it is registered — a 2.0 x 4.6 m car box
-    at the stall must clear every building footprint (the west-leg and east-bay rows used to run straight through 43-45,
+ /* VEHICLES FIX (PLACEMENT V03/V15/V16/V23/V30): every stall is validated before it is registered — the true
+    2.0 x 4.75 m car box corners at the stall must clear every building footprint and sit on drawn asphalt
+    (LOT FILL PH2: corner-true validation replaced the blanket 3.0 m footprint margin — see stallBad) (the west-leg and east-bay rows used to run straight through 43-45,
     13-15, 4-6, 10-12 and 22-24) and the Torlina ribbon (west-leg stalls #0/#1 put a parked nose in the roadway); the
     west-leg row stops at z=14 (it ran 42 m into the west lot across rows B-D); the north row (22 striped stalls on bare
     grass between Mount Vernon and the E-W road — no asphalt pad exists there) is NOT built; the bulb arc sits at R14.2 so
@@ -3433,8 +3434,13 @@ buildWindowBatches();
  /* rendered parking asphalt (the lot planes / bulb disc / west-leg apron wedge that the aprons block actually builds) */
  function stallSurfaceOK(x,z){ return rendAsphaltAt(x,z,-0.3)||Math.hypot(x-BULB.x,z-BULB.z)<16.3; } /* CN-01 follow-up: with the bay constants now defined, the bulb-arc stalls (R13.9, nose corners at R16.23 — 0.27 m inside the drawn R16.5 disc) no longer rode the old always-true bay test; the disc keeps a 0.2 m margin so the arc row (home car, Larry's truck, Futo) stays registered */ /* STRUCTURE FIX (OWNER-SPOTTED 7/12): one oracle — the stall must lie on asphalt that is actually DRAWN (clipped lots, the west-leg bay wedge, the bulb disc), 0.3 m inside its edge; no stripe is ever painted on lawn */
  window.__stallSurfaceOK=stallSurfaceOK;
- function stallBad(x,z,fx,fz){var px=-fz,pz=fx,hi=-1e9,lo=1e9; for(var ci=0;ci<4;ci++){var sx=(ci&1?1:-1)*1.0,sz=(ci&2?1:-1)*2.3,cx=x+fx*sz+px*sx,cz=z+fz*sz+pz*sx; if(inFootprint(cx,cz,3.0))return true; /* STRUCTURE FIX: lots are clipped 1.8-3.6 m around every slab -> a stall needs 3 m of clearance to be sure of asphalt under all four corners */ if(pathDistance(cx,cz,ROAD_DATA.torlina)<3.6)return true; if(!stallSurfaceOK(cx,cz))return true; var wy=surfY(x+fx*sz*0.6+px*sx*0.9,z+fz*sz*0.6+pz*sx*0.9); if(wy>hi)hi=wy; if(wy<lo)lo=wy;} return (hi-lo)>1.0; /* >1 m fall across one car's wheelbase (35%+ grade, the ungraded east-bay hillside) is not a parking stall */}
- function reg(x,z,fx,fz,rowId){var L=Math.hypot(fx,fz); fx/=L; fz/=L; if(stallBad(x,z,fx,fz))return; window.__STALLS.push({x:x,z:z,fx:fx,fz:fz,ang:Math.atan2(fx,fz),row:rowId||'?'});}
+ function stallBad(x,z,fx,fz,halfL){halfL=halfL||2.375; var px=-fz,pz=fx,hi=-1e9,lo=1e9; for(var ci=0;ci<4;ci++){var sx=(ci&1?1:-1)*1.0,sz=(ci&2?1:-1)*halfL,cx=x+fx*sz+px*sx,cz=z+fz*sz+pz*sx; if(inFootprint(cx,cz,0))return true; /* LOT FILL PH2 (owner 2026-12-15 "more stalls"): the old blanket inFootprint margin of 3.0 m killed whole rows whose corners genuinely clear (westlot-B 15/15, east-W 40/64). The corners tested are now the ACTUAL largest kit car box (SUV 2.0 x 4.75 m true footprint, half 1.0 x 2.375) at margin 0: a corner must sit outside every building footprint AND on drawn asphalt (stallSurfaceOK, unchanged) AND clear of the ribbon (unchanged) — a candidate is recovered only when its true corners genuinely clear, never onto grass or through a building. */ if(pathDistance(cx,cz,ROAD_DATA.torlina)<3.6)return true; if(!stallSurfaceOK(cx,cz))return true; var wy=surfY(x+fx*sz*0.6+px*sx*0.9,z+fz*sz*0.6+pz*sx*0.9); if(wy>hi)hi=wy; if(wy<lo)lo=wy;} return (hi-lo)>1.0; /* >1 m fall across one car's wheelbase (35%+ grade, the ungraded east-bay hillside) is not a parking stall */}
+ /* LOT FILL PH2 length classes: a stall registers at the longest kit-car class whose TRUE box corners
+     genuinely clear — full class 4.75 m (SUV), else compact class 4.6 m (beater). The class rides on the
+     stall as maxL and placement honours it (an SUV is never placed where only a 4.6 m box clears — e.g. the
+     bulb arc, where the SUV's front corners sit 6 mm past the drawn disc edge but a beater's clear). */
+  var STALL_CLASSES=[[2.375,4.75],[2.3,4.6]];
+  function reg(x,z,fx,fz,rowId){var L=Math.hypot(fx,fz); fx/=L; fz/=L; for(var ci=0;ci<STALL_CLASSES.length;ci++){ if(!stallBad(x,z,fx,fz,STALL_CLASSES[ci][0])){ window.__STALLS.push({x:x,z:z,fx:fx,fz:fz,ang:Math.atan2(fx,fz),row:rowId||'?',maxL:STALL_CLASSES[ci][1]}); return; } } }
  function row(x0,z0,x1,z1,n,fx,fz,skip,rowId){for(var i=0;i<n;i++){var t=n===1?0.5:i/(n-1),x=x0+(x1-x0)*t,z=z0+(z1-z0)*t; if(skip&&skip(x,z))continue; reg(x,z,fx,fz,rowId);}}
  (function(){var cx=ROAD_DATA.bulb.x,cz=ROAD_DATA.bulb.z;
    for(var i=0;i<18;i++){var a=-0.5+2.7*(i/17),x=cx+Math.sin(a)*13.9,z=cz+Math.cos(a)*13.9;
@@ -3480,8 +3486,40 @@ function carOverlapAt(x,z,ang,w,l){var f=[Math.sin(ang),Math.cos(ang)],r=[Math.c
   for(var i=0;i<cars.length;i++){var c=cars[i]; if(Math.hypot(c.x-x,c.z-z)>9)continue; var cf=[Math.sin(c.ang),Math.cos(c.ang)],cr=[Math.cos(c.ang),-Math.sin(c.ang)]; var B=corn(c.x,c.z,cf,cr,((c.cfg?c.cfg.w:2.0)+0.5)/2,((c.cfg?c.cfg.l:4.8)+1.0)/2); var sep=false; var axes=[f,r,cf,cr];
     for(var k=0;k<4&&!sep;k++){var ax=axes[k],a0=1e9,a1=-1e9,b0=1e9,b1=-1e9; for(var p=0;p<4;p++){var va=A[p][0]*ax[0]+A[p][1]*ax[1],vb=B[p][0]*ax[0]+B[p][1]*ax[1]; if(va<a0)a0=va; if(va>a1)a1=va; if(vb<b0)b0=vb; if(vb>b1)b1=vb;} if(a1<b0||b1<a0)sep=true;}
     if(!sep)return true;} return false;}
-function freeStall(x,z,maxD,clear,filter){var cl=clear||3.4; return nearestStall(x,z,maxD,function(st){if(filter&&!filter(st))return false; if(typeof stallReservedConflict==='function'&&stallReservedConflict(st))return false; /* CN-05: lineup + visitor stalls stay free */ for(var i=0;i<cars.length;i++){var c=cars[i]; if(Math.hypot(c.x-st.x,c.z-st.z)<cl)return false;} return !carOverlapAt(st.x,st.z,st.ang,2.3,5.2);});}
-window.__nearestStall=nearestStall; window.__freeStall=freeStall; window.__carOverlapAt=carOverlapAt;
+/* LOT FILL PHASE 2 (owner 2026-12-15 "Do both — true boxes + more stalls"): placement-time TRUE-BOX overlap.
+   carOverlapAt above is a gameplay-era test — existing cars inflated +0.5/+1.0 m to cover the largest fleet
+   bodies, candidate a generic 2.3 x 5.2 m box; at the 2.03 m stall pitch that inflation forbids ANY two cars
+   in adjacent stalls (phase 1 ceiling: ~44 parked). When the candidate AND the existing car are both parked/
+   static, the honest test is true body vs true body + a 0.15 m safety margin: a sedan (1.85+0.15 = 2.00 m)
+   fits the 2.03 m pitch side by side, an SUV (2.00+0.15 = 2.15 m) does not — wide types skip adjacent fills
+   (type-aware) instead of every type being blocked. A moving / AI-driven / player-driven car keeps the
+   gameplay-inflated box. Driven-car collision (CARCOL vs parked cars) is UNCHANGED — this test is used only
+   at placement time (occupancy fill + parkCar/freeStall with caller-supplied true dims). */
+var PARK_MARGIN=0.15;
+var PARK_REAL={camaro:[4.78,1.90],civic:[4.18,1.695],explorer:[5.00,2.00],express:[5.69,2.01],ram:[5.92,2.235],nx:[4.66,1.865]}; /* mirror of CARCOL's REAL table (real body L x W, no mirrors) — keep in sync */
+function carTrueDims(c){
+  if(c.__vcD)return {w:Math.abs(c.__vcD.x1-c.__vcD.x0),l:Math.abs(c.__vcD.z1-c.__vcD.z0)}; /* VEHCOL measured body bounds */
+  if(c.__dims)return {w:Math.abs(c.__dims.rx-c.__dims.lx),l:Math.abs(c.__dims.zf-c.__dims.zr)}; /* measured GLB bounds */
+  if(c.__fleetSolid&&PARK_REAL[c.__fleetSolid]){var rl=PARK_REAL[c.__fleetSolid]; return {w:rl[1],l:rl[0]};}
+  var cf=c.cfg||CAR_DEFS[c.type]||CAR_DEFS.sedan; return {w:cf.w,l:cf.l}; /* kit cars: CAR_DEFS are the real model dims the bodies are built from */
+}
+function carParkedNow(c){ /* stationary = not the player's current car and not running a BGLIFE AI sequence (__L.ai is non-null only while a sequence is live — register/park/garage all clear it) */
+  if(typeof curCar!=='undefined'&&curCar&&c===curCar)return false;
+  if(c.__L&&c.__L.ai)return false;
+  return true;
+}
+function parkOverlapAt(x,z,ang,w,l){
+  var f=[Math.sin(ang),Math.cos(ang)],r=[Math.cos(ang),-Math.sin(ang)];
+  function corn(cx,cz,fa,ra,hw,hl){return [[1,1],[1,-1],[-1,-1],[-1,1]].map(function(s){return [cx+fa[0]*hl*s[0]+ra[0]*hw*s[1],cz+fa[1]*hl*s[0]+ra[1]*hw*s[1]];});}
+  var A=corn(x,z,f,r,(w+PARK_MARGIN)/2,(l+PARK_MARGIN)/2);
+  for(var i=0;i<cars.length;i++){var c=cars[i]; if(Math.hypot(c.x-x,c.z-z)>9)continue; var cf=[Math.sin(c.ang),Math.cos(c.ang)],cr=[Math.cos(c.ang),-Math.sin(c.ang)],B;
+    if(carParkedNow(c)){var d=carTrueDims(c); B=corn(c.x,c.z,cf,cr,(d.w+PARK_MARGIN)/2,(d.l+PARK_MARGIN)/2);}
+    else{var cf2=c.cfg||CAR_DEFS[c.type]||CAR_DEFS.sedan; B=corn(c.x,c.z,cf,cr,(cf2.w+0.5)/2,(cf2.l+1.0)/2);}
+    var sep=false; var axes=[f,r,cf,cr];
+    for(var k=0;k<4&&!sep;k++){var ax=axes[k],a0=1e9,a1=-1e9,b0=1e9,b1=-1e9; for(var p=0;p<4;p++){var va=A[p][0]*ax[0]+A[p][1]*ax[1],vb=B[p][0]*ax[0]+B[p][1]*ax[1]; if(va<a0)a0=va; if(va>a1)a1=va; if(vb<b0)b0=vb; if(vb>b1)b1=vb;} if(a1<b0||b1<a0)sep=true;}
+    if(!sep)return true;} return false;}
+function freeStall(x,z,maxD,clear,filter,dims){var cl=clear||3.4; return nearestStall(x,z,maxD,function(st){if(filter&&!filter(st))return false; if(typeof stallReservedConflict==='function'&&stallReservedConflict(st))return false; /* CN-05: lineup + visitor stalls stay free */ if(dims){if(st.maxL&&dims.l>st.maxL)return false; /* PH2 length class: never seat a longer car than the stall's validated true box */ var bx=st.x-st.fx*(dims.back||0),bz=st.z-st.fz*(dims.back||0); return !parkOverlapAt(bx,bz,st.ang,dims.w,dims.l);} /* LOT FILL PH2: caller supplied the candidate's TRUE dims (dims.back = seat-back offset for long bodies) -> the true-box test replaces the 3.4 m centre rule + inflated overlap for this placement */ for(var i=0;i<cars.length;i++){var c=cars[i]; if(Math.hypot(c.x-st.x,c.z-st.z)<cl)return false;} return !carOverlapAt(st.x,st.z,st.ang,2.3,5.2);});}
+window.__nearestStall=nearestStall; window.__freeStall=freeStall; window.__carOverlapAt=carOverlapAt; window.__parkOverlapAt=parkOverlapAt;
 /* ===== ASPHALT MASK (Lucian 2026-12-06 04:54: NO grass/mud scatter on asphalt) =====
    Authoritative asphalt shapes — the same geometry the world is built from:
    road ribbons, the bulb disc, both lots, the Mount Vernon band, the pool deck,
@@ -5742,7 +5780,7 @@ function makeCar(type,name,color,x,z,ang){
 /* VEHICLES FIX (PLACEMENT V01-V09/V19/V20/V22/V29): parkCar() = makeCar in the nearest FREE registered stall within maxD of the
    requested spot, at the stall's own facing — so no parked car can stand on a lawn, in a building, in the drive aisle or
    on a road, and no two can share a stall. Returns null (and logs) when no stall is free nearby. */
-function parkCar(type,name,color,x,z,ang,maxD,clear){var lng=(type==='pickup'||type==='van'); var st=freeStall(x,z,maxD||8,clear||3.4,lng?function(s){return longStallOK(s)&&!carOverlapAt(s.x-s.fx*LONG_BACK,s.z-s.fz*LONG_BACK,s.ang,2.6,6.4);}:null); /* CN-01: a 5.7-5.9 m body only takes a stall whose whole footprint is asphalt */ if(!st&&lng)st=freeStall(x,z,400,clear||3.4,function(s){return s.row!=='bulb-arc'&&longStallOK(s)&&!carOverlapAt(s.x-s.fx*LONG_BACK,s.z-s.fz*LONG_BACK,s.ang,2.6,6.4);}); /* CN-01: no fitting stall nearby -> nearest fitting stall anywhere (never the lawn) */ if(!st){console.warn('TORLINA VEHICLES: no free stall within '+(maxD||8)+' m of ('+x+','+z+') for '+name+' — not spawned'); return null;} var c=makeCar(type,name,color,st.x,st.z,st.ang); c.stall=st; if(lng)seatLongInStall(c,st); /* CN-07: long body seated 0.45 m back, front tyres clear of the wheel stop */ return c;}
+function parkCar(type,name,color,x,z,ang,maxD,clear){var lng=(type==='pickup'||type==='van'); var pd=lng?(type==='pickup'?{w:2.235,l:5.92,back:LONG_BACK}:{w:2.01,l:5.69,back:LONG_BACK}):(CAR_DEFS[type]||CAR_DEFS.sedan); /* LOT FILL PH2: the candidate's TRUE footprint (kit: CAR_DEFS; pickup = Ram 5.92 x 2.235, van = Express 5.69 x 2.01) — freeStall tests it at the seated position (long bodies sit LONG_BACK back) against parked cars' true boxes */ var st=freeStall(x,z,maxD||8,clear||3.4,lng?function(s){return longStallOK(s);}:null,pd); /* CN-01: a 5.7-5.9 m body only takes a stall whose whole footprint is asphalt */ if(!st&&lng)st=freeStall(x,z,400,clear||3.4,function(s){return s.row!=='bulb-arc'&&longStallOK(s);},pd); /* CN-01: no fitting stall nearby -> nearest fitting stall anywhere (never the lawn) */ if(!st){console.warn('TORLINA VEHICLES: no free stall within '+(maxD||8)+' m of ('+x+','+z+') for '+name+' — not spawned'); return null;} var c=makeCar(type,name,color,st.x,st.z,st.ang); c.stall=st; if(lng)seatLongInStall(c,st); /* CN-07: long body seated 0.45 m back, front tyres clear of the wheel stop */ return c;}
 window.__parkCar=parkCar;
 var __homeStall=nearestStall(10.85,12.72,3)||{x:10.85,z:12.72,ang:1.87};
 var homeCar=makeCar('sedan','Sultan',0x2e5f8a,__homeStall.x,__homeStall.z,__homeStall.ang); // LAYOUT PASS: in a bulb-arc stall facing 46 — the default personal car until THE LINEUP is claimed (VEHICLES FIX: snapped to the registered arc stall)
@@ -5768,7 +5806,7 @@ var swStaticA=[-82,49],swStaticB=[-73.3,54],swStaticC=[-70.9,58.5]; // west lot 
  for(var si2=slots.length-1;si2>0;si2--){var sj2=(wrnd()*(si2+1))|0,tmp=slots[si2]; slots[si2]=slots[sj2]; slots[sj2]=tmp;}
  var added=0;
  var preFill=cars.length;
- var LOT_TARGET=96; /* LOT FILL (owner order 2026-12-15): ~1 parked car per apartment door (~96 units across BLDG_PADS) — fill toward this MEASURED TOTAL (pre-fill cars + this pass) instead of the old blind added>=22 cap. The shuffled slot order fills every row in proportion to its eligible stalls. Named cars placed later (registry / Larry's Ram / visitor) sit on stalls this pass is forbidden to touch (VEH_RESERVED / __RESERVED_STALLS / bulb-arc keep-clear), so they still fit on top. */
+ var LOT_TARGET=96; /* LOT FILL (owner order 2026-12-15): ~1 parked car per apartment door (~96 units across BLDG_PADS) — fill toward this MEASURED TOTAL (pre-fill cars + this pass) instead of the old blind added>=22 cap. The shuffled slot order fills every row in proportion to its eligible stalls. Named cars placed later (registry / Larry's Ram / visitor) sit on stalls this pass is forbidden to touch (VEH_RESERVED / __RESERVED_STALLS / bulb-arc keep-clear), so they still fit on top. PHASE 2 (same day, owner: "Do both"): corner-true stall validation in stallBad + true-box placement (parkOverlapAt) — the phase-1 ceiling of ~44 was placement geometry, not this target. */
  /* PLACEMENT P11/P14: never seed a parked car on the hero's door-out / door-back spots, the load-in walk corridor or an NPC home
     (DOORS / NPC_DEFS are declared later in the script, so the guarded spots are listed here: 46 out/back, Larry's door, WALK_SPAWN +
     walk-in legs, Josiah/Larry/Denise-evening homes, Rob's lean wall, the dumpster-corral opening). */
@@ -5779,11 +5817,13 @@ var swStaticA=[-82,49],swStaticB=[-73.3,54],swStaticC=[-70.9,58.5]; // west lot 
  window.__vehAsphaltAt=vehAsphaltAt;
  /* stalls reserved for the named registry cars + the visitor (placed later, after MODEL_REGISTRY exists) — keep them and their neighbours free */
  var VEH_RESERVED=[[63.5,-65.9],[50.5,47.9],[-66,41],[-62.5,-17.6],[50.5,23.5],[63.5,-17.1],[-69.4,52],[-57.8,46],[50.5,51.9],[-62.5,-47.1],[63.5,-45.6],[63.5,-19.2]];
- slots.forEach(function(st){if(cars.length>=LOT_TARGET)return; if(inFootprint(st.x,st.z,1.2))return; if(!vehAsphaltAt(st.x,st.z))return; for(var rv=0;rv<VEH_RESERVED.length;rv++){if(Math.hypot(VEH_RESERVED[rv][0]-st.x,VEH_RESERVED[rv][1]-st.z)<4.5)return;} if(st.row==='bulb-arc'&&Math.hypot(st.x-14.8,st.z-11.4)<20)return; /* keep the arc stalls nearest 45/46 (#7-#17) for Larry's truck + moveHomeCarAside (V26: at 16 m an occupancy car in arc #8 left the 2.5 m Ram no clear stall one boot in three) */ if(String(st.row).indexOf('westlot')===0&&Math.abs(st.x+75)+Math.abs(st.z-38)<16)return; /* THE LINEUP's five stalls + their neighbours */ if(stallReservedConflict(st))return; /* CN-05: reserved lineup/visitor stalls */ if(carOverlapAt(st.x,st.z,st.ang,2.3,5.2))return;
+ slots.forEach(function(st){if(cars.length>=LOT_TARGET)return; if(inFootprint(st.x,st.z,1.2))return; if(!vehAsphaltAt(st.x,st.z))return; for(var rv=0;rv<VEH_RESERVED.length;rv++){if(Math.hypot(VEH_RESERVED[rv][0]-st.x,VEH_RESERVED[rv][1]-st.z)<4.5)return;} if(st.row==='bulb-arc'&&Math.hypot(st.x-14.8,st.z-11.4)<20)return; /* keep the arc stalls nearest 45/46 (#7-#17) for Larry's truck + moveHomeCarAside (V26: at 16 m an occupancy car in arc #8 left the 2.5 m Ram no clear stall one boot in three) */ if(String(st.row).indexOf('westlot')===0&&Math.abs(st.x+75)+Math.abs(st.z-38)<16)return; /* THE LINEUP's five stalls + their neighbours */ if(stallReservedConflict(st))return; /* CN-05: reserved lineup/visitor stalls */
    for(var np=0;np<NO_PARK.length;np++){if(Math.hypot(NO_PARK[np][0]-st.x,NO_PARK[np][1]-st.z)<NO_PARK[np][2])return;}
-   var clear=true; cars.forEach(function(c){if(Math.hypot(c.x-st.x,c.z-st.z)<3.4)clear=false;}); if(!clear)return;
-   var typs=['sedan','suv','coupe','beater'];
-   var tc=makeCar(typs[(wrnd()*4)|0],'Parked',CAR_PALETTE[(wrnd()*CAR_PALETTE.length)|0],st.x,st.z,st.ang); tc.locked=(wrnd()<0.3); tc.alarm=(added===5); added++;});
+   var typs=['sedan','suv','coupe','beater']; var tp=typs[(wrnd()*4)|0]; /* LOT FILL PH2: draw the type FIRST, then test that type's TRUE box (parkOverlapAt) — the old inflated carOverlapAt(2.3 x 5.2) + the 3.4 m centre rule together forbade every adjacent-stall pair at the 2.03 m pitch. Now a drawn sedan/coupe/beater (true width + 0.15 m margin <= 2.00 m) may take a stall beside a parked neighbour, while a drawn SUV (2.15 m with margin) skips a tight adjacent stall instead of forcing it. */
+   var order=[tp].concat(typs.filter(function(t){return t!==tp;}).sort(function(a,b){return CAR_DEFS[a].l-CAR_DEFS[b].l;})); var placed=null;
+   for(var oi=0;oi<order.length;oi++){ var ct=order[oi]; if(st.maxL&&CAR_DEFS[ct].l>st.maxL)continue; /* PH2 length class */ if(parkOverlapAt(st.x,st.z,st.ang,CAR_DEFS[ct].w,CAR_DEFS[ct].l))continue; placed=ct; break; }
+   if(!placed)return;
+   var tc=makeCar(placed,'Parked',CAR_PALETTE[(wrnd()*CAR_PALETTE.length)|0],st.x,st.z,st.ang); tc.stall=st; tc.locked=(wrnd()<0.3); tc.alarm=(added===5); added++;});
  window.__OCCUPANCY={cars:cars.length,added:added,preFill:preFill,target:LOT_TARGET};
 })();
 var curCar=null, shake=0, camAngLag=Math.PI;
