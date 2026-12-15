@@ -2618,7 +2618,11 @@ var FLATS=BLDG_PADS.map(function(p){return {cx:p[0],cz:p[1],rot:p[2],hl:p[3]/2+2
  {x0:-96,x1:-44,z0:14,z1:69,cx:-70,cz:41.5,m:4.0,mode:'level'},
  {x0:-16,x1:8,z0:2,z1:28,cx:-3,cz:17,m:3.5,mode:'plane'}
 ]);
-/* OWNER 12-13 lots level with the bulb: east-lot buildings at lot grade + the east lot itself as a level flat (never over a building pad) */
+/* OWNER 12-13 lots level with the bulb — SUPERSEDED 2026-12-15 by the ELEVATION LAW: __LOT_LEVEL is now
+   HE, the east lot's OWN surveyed grade (way below the circle). This consumer stays correct as-is: pads
+   1/3/6 are exactly the east-lot buildings (4-6, 10-12, 22-24) and the pushed flat is the east lot
+   itself, so both belong at HE. (The west lot + pool flats carry no t — flatTarget reads demBase at
+   their centres, which the grid freeze already sets to HW / HP.) */
 (function(){ var H=window.__LOT_LEVEL; if(H==null)return; [1,3,6].forEach(function(i){ if(FLATS[i])FLATS[i].t=H; });
   FLATS.push({x0:44,x1:70,z0:-80,z1:64,cx:57,cz:-8,m:3,mode:'level',t:H,lot:true}); })();
 /* OWNER 12-13 geography pass: every building pad's grass bank is widened until it is no steeper than about 1:3 (was cliff-edged 40-150% banks),
@@ -2631,14 +2635,15 @@ var FLATS=BLDG_PADS.map(function(p){return {cx:p[0],cz:p[1],rot:p[2],hl:p[3]/2+2
 /* GEOGRAPHY FIX 2026-12-15 (owner DOOR-GROUND LAW: ground at door level in front of every house, no
    exposed foundations): level aprons at each building's seat height across its full front for the doors
    the terrain left floating or buried — 13-15 (treads floated 1.29 m), 25-27 (1.20 m), 46 (home tread
-   1.06 m, east door 1.94 m), 34-36 (treads buried 0.64 m), 40-42, 52-54, and 19-21 (its east doors face
-   the sunken east lot). Data copied from __WORLD_DATA (defined later; BLDG_PADS is hardcoded for the
+   1.06 m, east door 1.94 m), 34-36 (treads buried 0.64 m), 40-42, 52-54, 19-21 (its east doors face
+   the sunken east lot), 7-9 (1.3-1.9 m plinth, 1.77-2.31 m hill drop in front) and 10-12 (front corner
+   exposed 2.45 m). Data copied from __WORLD_DATA (defined later; BLDG_PADS is hardcoded for the
    same reason — the ground mesh builds before __WORLD_DATA exists). Seats are read from demHeight
    BEFORE the apron is pushed, so no building moves. */
 (function(){ var SPEC=[
   [-58.86,-3.63,3.0996,28.2,9.17,0],[33.6,-12.25,-0.5001,36.29,9.51,15],[-23.55,38.97,2.0631,35.34,10.18,0],
   [23.58,8.7,-0.5834,35.13,9.78,-1],[-50.09,66.75,0.5006,35.14,10.29,0],[40.44,110.08,1.862,14.77,7.24,0],
-  [27.71,112.94,2.1796,8.38,6.81,0]];
+  [27.71,112.94,2.1796,8.38,6.81,0],[-33.6,-48.48,3.1226,40.68,10.05,0],[38.8,-37.74,-0.3171,48.6,9.49,0]];
  for(var ai=0;ai<SPEC.length;ai++){ var A=SPEC[ai], bx=A[0], bz=A[1], rot=A[2], bl=A[3], bw=A[4];
   var seat=demHeight(bx,bz);
   if(A[5]===-1){ var c10=Math.cos(rot), s10=Math.sin(rot);
