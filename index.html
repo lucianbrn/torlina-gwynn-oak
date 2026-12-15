@@ -20264,7 +20264,7 @@ console.info('GTJ LOOP: save v2 ('+GTJ_KEY+'), car fund ('+LOOP.CAR+' '+cash$(LO
    7. Density budget: window.__PERF.budget + window.__PERF.register(obj, kind) for the other departments. */
 (function PERF_DEPT(){
   var CFG={smallR:1.2,mediumR:3.5,smallDist:PERF_T.smallDist,mediumDist:PERF_T.mediumDist,hyst:6,shadowSmall:PERF_T.shSmall,shadowMedium:PERF_T.shMed,shadowLarge:PERF_T.shLarge,shadowHyst:6, /* PERF12-09:perfcfg */
-    passInterval:0.25,slices:4,teleport:20,cellInst:40,cellGrass:48,cellMin:150,instCell:80,instMin:3,instMaxR:14,instTransparentR:3,mergeCell:64,mergeMin:3,mergeMaxR:7,decalMaxH:0.3,
+    passInterval:0.25,slices:4,teleport:20,cellInst:40,cellGrass:48,cellMin:150,instCell:80,instMin:3,instMaxR:14,instTransparentR:3,mergeCell:64,mergeMin:2,mergeMaxR:7,decalMaxH:0.3, /* PERF01B: mergeMin 3->2 — 1,685 meshes sat in same-material pairs that merged nothing; a pair merged is a draw saved */
     npcTiers:[35,80,160],cineScale:1.6,rescanSec:8,speedScale:12,lateFallbackSec:30};
   var S={frameMs:0,frames:0,renderMs:0,renders:0,lastCalls:0,lastTris:0,culledDist:0,chunksCulled:0,shadowOff:0,npcTiers:[0,0,0,0],
     passes:0,lastPassMs:0,instObjects:0,instDraws:0,mergedMeshes:0,mergedDraws:0,mergedReverted:0,chunkedFrom:0,chunksMade:0,mirrorDetached:0,instReject:{},mergeReject:{},errors:[]};
@@ -20272,12 +20272,25 @@ console.info('GTJ LOOP: save v2 ('+GTJ_KEY+'), car fund ('+LOOP.CAR+' '+cash$(LO
   var V=new THREE.Vector3(),V2=new THREE.Vector3(),CP=new THREE.Vector3(),M4=new THREE.Matrix4(),PM=new THREE.Matrix4(),FR=new THREE.Frustum(),SPH=new THREE.Sphere(),COL=new THREE.Color(),ZERO=new THREE.Matrix4().makeScale(0,0,0);
   var PERF_ROOT=new THREE.Group(); PERF_ROOT.name='PERF root'; scene.add(PERF_ROOT);
   function perfErr(e){ if(S.errors.length<8)S.errors.push(String(e&&e.stack||e).slice(0,300)); }
-  function defaultHook(fn,proto,name){ return !fn||fn===proto[name]; }
+  /* PERF01B: callers pass the prototype OBJECT (THREE.Object3D.prototype / THREE.Material.prototype), and
+     the texNC texture-shrink system wraps THREE.Mesh.prototype.onBeforeRender for EVERY mesh — so every
+     mesh's effective hook differed from the Object3D default and the instancer + merger rejected ~5k meshes
+     as 'hooks'; both systems never engaged. A hook identical to the prototype default OR to the (single,
+     verified) Mesh.prototype texNC wrapper counts as default: the wrapper only shrinks textures pre-upload
+     and is render-neutral for batching. */
+  var MESH_HOOK={onBeforeRender:THREE.Mesh.prototype.onBeforeRender,onAfterRender:THREE.Mesh.prototype.onAfterRender};
+  function defaultHook(fn,proto,name){ return !fn||fn===proto[name]||fn===MESH_HOOK[name]; }
   function hasCustomShader(m){ return !!(m&&(m.isShaderMaterial||m.isRawShaderMaterial||!defaultHook(m.onBeforeCompile,THREE.Material.prototype,'onBeforeCompile')||!defaultHook(m.customProgramCacheKey,THREE.Material.prototype,'customProgramCacheKey'))); }
 
   /* ---------- dynamic roots: never register anything living under the player, a car, an NPC, the cat, peds, the car-LOD fleet ---------- */
   function addDyn(o){ if(o&&o.isObject3D&&o!==scene&&o!==world&&!o.isScene)DYN.add(o); }
   function isWindified(m){ try{ return typeof m.customProgramCacheKey==='function'&&/^wind/.test(String(m.customProgramCacheKey())); }catch(e){ return false; } }
+  /* PERF01B: shaders whose ONLY inputs are world position (the CSM cascade wrap '|csm', the world-detail
+     inject '|wd:', the ground cloud/ripple inject 'groundfx') are safe to MERGE: merged geometry is baked
+     to world space and the merged mesh keeps the SAME material object, so every world-position term is
+     bit-identical. They are NOT safe to instance (modelMatrix would collapse to the cell origin), so the
+     instancer keeps rejecting them. Before this, the CSM wrap alone made the merger reject ~4.2k meshes. */
+  function isWorldFx(m){ try{ if(!m||typeof m.customProgramCacheKey!=='function')return false; var k=String(m.customProgramCacheKey()); return k==='|csm'||k.indexOf('|wd:')>=0||/^groundfx[cr]?(\|csm)?$/.test(k); }catch(e){ return false; } }
   function reject(tbl,why){ tbl[why]=(tbl[why]||0)+1; return; }
   function addDynFields(x){ if(!x||typeof x!=='object')return; Object.keys(x).forEach(function(k){ var v=x[k]; if(v&&v.isObject3D)addDyn(v); }); }
   function collectDyn(){
@@ -20463,20 +20476,25 @@ console.info('GTJ LOOP: save v2 ('+GTJ_KEY+'), car fund ('+LOOP.CAR+' '+cash$(LO
      Originals stay hidden in the graph; a mirror reverts the whole cell if the game later moves/hides/shows a member. ---------- */
   function mergeStatic(root){
     var utils=THREE.BufferGeometryUtils,merge=utils&&utils.mergeGeometries; if(!merge)return;
-    var groups=Object.create(null),order=[],R=S.mergeReject,BB=new THREE.Box3();
+    var groups=Object.create(null),order=[],R=S.mergeReject,BB=new THREE.Box3(),SZ=new THREE.Vector3(),NM=new THREE.Vector3(),AX=new THREE.Vector3();
     root.traverse(function(o){
       if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||o.isSprite||o.__perfInst||o.__perfMerged||o.userData.perfChunk||o.userData.perfMerged||o.userData.perfNoMerge)return;
       if(!gameVisible(o)||!o.frustumCulled||!o.geometry||!o.material||Array.isArray(o.material))return;
       if(o.morphTargetInfluences)return reject(R,'morph');
       if(!defaultHook(o.onBeforeRender,THREE.Object3D.prototype,'onBeforeRender')||!defaultHook(o.onAfterRender,THREE.Object3D.prototype,'onAfterRender'))return reject(R,'hooks');
-      var m=o.material; if(hasCustomShader(m)&&!isWindified(m))return reject(R,'shader');
+      var m=o.material; if(hasCustomShader(m)&&!isWindified(m)&&!isWorldFx(m))return reject(R,'shader');
       if(underDynamic(o))return reject(R,'dynamic'); if(!ancestorsVisible(o))return reject(R,'hiddenParent');
       var g=o.geometry; if(!g.boundingSphere)g.computeBoundingSphere(); if(!g.boundingSphere||!isFinite(g.boundingSphere.radius))return reject(R,'noSphere');
       V2.setFromMatrixScale(o.matrixWorld); var r=g.boundingSphere.radius*Math.max(Math.abs(V2.x),Math.abs(V2.y),Math.abs(V2.z)); if(r>CFG.mergeMaxR)return reject(R,'big');
-      if(m.transparent&&!(m.alphaTest>0)){ if(!g.boundingBox)g.computeBoundingBox(); BB.copy(g.boundingBox).applyMatrix4(o.matrixWorld); if(BB.max.y-BB.min.y>CFG.decalMaxH)return reject(R,'transparentTall'); }
+      var sheetKey='';
+      if(m.transparent&&!(m.alphaTest>0)){ if(!g.boundingBox)g.computeBoundingBox(); BB.copy(g.boundingBox); BB.getSize(SZ); var md=Math.min(SZ.x,SZ.y,SZ.z);
+        if(md<=0.06){ /* PERF01B: flat transparent SHEET (facade streak decals, vestibule glass): merge only with sheets on the SAME world plane (quantized normal + offset), so the merged mesh sorts at the wall's true depth and coplanar sheets — which never overlap each other — lose nothing. */
+          AX.set(SZ.x===md?1:0,SZ.y===md?1:0,SZ.z===md?1:0); NM.copy(AX).transformDirection(o.matrixWorld); V.setFromMatrixPosition(o.matrixWorld);
+          sheetKey='|sheet'+Math.round(NM.x*20)+','+Math.round(NM.y*20)+','+Math.round(NM.z*20)+','+Math.round(NM.dot(V)*10); }
+        else { BB.applyMatrix4(o.matrixWorld); if(BB.max.y-BB.min.y>CFG.decalMaxH)return reject(R,'transparentTall'); } }
       var sig=Object.keys(g.attributes).sort().map(function(k){var a=g.attributes[k];return k+':'+a.itemSize+':'+(a.normalized?1:0);}).join(',')+(g.index?'|i':'|n');
       V.setFromMatrixPosition(o.matrixWorld);
-      var key=m.uuid+'|'+sig+'|'+(o.castShadow?1:0)+(o.receiveShadow?1:0)+'|'+o.renderOrder+'|'+o.layers.mask+'|'+Math.floor(V.x/CFG.mergeCell)+':'+Math.floor(V.z/CFG.mergeCell);
+      var key=m.uuid+'|'+sig+'|'+(o.castShadow?1:0)+(o.receiveShadow?1:0)+'|'+o.renderOrder+'|'+o.layers.mask+'|'+Math.floor(V.x/CFG.mergeCell)+':'+Math.floor(V.z/CFG.mergeCell)+sheetKey;
       if(!groups[key]){groups[key]=[];order.push(key);} groups[key].push({o:o,r:r});
     });
     order.forEach(function(key){
