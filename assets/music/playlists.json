@@ -100,7 +100,7 @@
     "lexus-lbx": "trap-house-1069",
     "civic": "loophole-1015",
     "ram-pickup": "low-places-1041",
-    "fleet-rideshare-sedan": "sazon-985",
+    "fleet-rideshare-sedan": "sabor-985",
     "hooptie": "dub-oak-961",
     "beater-class": null
   },
@@ -180,11 +180,11 @@
       "cover": "assets/radio/logos/dub-oak-96.1.webp"
     },
     {
-      "id": "sazon-985",
-      "name": "SAZÓN 98.5",
+      "id": "sabor-985",
+      "name": "SABOR 98.5",
       "freq": "98.5",
       "tagline": "The rhythm rides with you.",
-      "art": "assets/radio/logos/sazon-98.5.webp",
+      "art": "assets/radio/logos/sabor-98.5.webp",
       "kind": "station",
       "genre": "Latin",
       "sub": "Latin",
@@ -202,7 +202,7 @@
       "defaultCars": [
         "fleet-rideshare-sedan"
       ],
-      "cover": "assets/radio/logos/sazon-98.5.webp"
+      "cover": "assets/radio/logos/sabor-98.5.webp"
     },
     {
       "id": "paid-in-full-999",
