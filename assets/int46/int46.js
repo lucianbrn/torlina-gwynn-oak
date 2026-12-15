@@ -176,10 +176,16 @@ window.__INT46.build=function(ctx){
   /* OWNER 12-09: the KITCHEN is its own room: north wall toward the dining area + east wall toward the front-door hall, each with an open doorway (no door) */
   /* OWNER 12-09 (kitchen task): the north doorway sits at the WEST END, right against the west wall that Brandi's chair is on (x -5.41..-4.43); both open, no doors.
      JOB 06 KITCHEN DOOR CORRECTION (owner playtest 12-14): the east doorway moved to the SOUTH END of the kitchen's east wall
-     (z 5.44..6.36) — walk in the front door, look LEFT, the kitchen is RIGHT THERE, immediately inside the entry on the left */
+     (z 5.44..6.36) — walk in the front door, look LEFT, the kitchen is RIGHT THERE, immediately inside the entry on the left.
+     FIX02 (owner playtest 12-15: "impossible to enter the kitchen"): the Job 06 spot is geometrically sealed for the 0.45 m-radius
+     walker — most of the hole opens into the SIDE of the kitchen's south counter run (its north face z 5.825 sits 0.465 m from the
+     north jamb collider's end z 5.36, less than the walker's 0.9 m diameter), and the entry console table (west edge x -1.23,
+     z 6.075..6.435) pinches the hall-side approach to 0.715 m. The single-collider push-out just oscillates between counter and jamb.
+     The doorway therefore shifts 0.54 m north to z 4.90..5.82 (centre 5.36) — the southernmost position whose whole opening faces
+     free floor north of the counter run (the pre-Job-06 hole was 4.74..5.72); still immediately inside the front door, on the left. */
   wall('x',2.45,-5.5,-1.26,0,H1,TK,[{a0:-5.41,a1:-4.43,y0:0,y1:2.1}]); doorway('x',2.45,-4.92,0.98,2.1,TK,0);
-  wall('z',-1.38,2.33,6.5,0,H1,TK,[{a0:5.44,a1:6.36,y0:0,y1:2.1}]); doorway('z',-1.38,5.90,0.92,2.1,TK,0);
-  col(-2.805,2.45,3.09,0.28,0); col(-1.38,3.845,0.28,3.03,0); col(-1.38,6.47,0.28,0.06,0); /* JOB 06: kitchen east doorway moved to z 5.44..6.36 — jamb colliders re-trimmed (gap z 5.36..6.44) so the 0.9 m walker still slides through */
+  wall('z',-1.38,2.33,6.5,0,H1,TK,[{a0:4.90,a1:5.82,y0:0,y1:2.1}]); doorway('z',-1.38,5.36,0.92,2.1,TK,0);
+  col(-2.805,2.45,3.09,0.28,0); col(-1.38,3.575,0.28,2.49,0); col(-1.38,6.20,0.28,0.60,0); /* FIX02: jamb colliders re-trimmed to the moved doorway (gap z 4.82..5.90, the same +-0.08 trim convention as FIX 12-09) */
   /* L2 interior */
   wall('z',HX1,0.35,3.6,CEIL1,HTOP,TI,[],{baseY:[L2],faces:[1]});          /* stairwell east wall above the open rail (includes the slab fascia) */
   wall('z',HX1,3.6,HZ1,L2,HTOP,TI,[],{baseY:[L2],faces:[1]});
@@ -645,7 +651,7 @@ window.__INT46.cat46=function(ctx){
   var N=[{id:'slider',x:-1.2,z:-5.25,f:0,k:'Sit',face:PI}, {id:'rug',x:-2.0,z:-2.9,f:0,k:'Groom',face:0.8}, {id:'living',x:1.5,z:-2.6,f:0,k:'Idle',face:-2.2},
     {id:'tvspot',x:-0.3,z:-3.45,f:0,k:'Sit',face:PI/2}, {id:'dining',x:0.6,z:-0.2,f:0}, {id:'hall',x:0.7,z:2.3,f:0}, /* FIX 12-09: tvspot moved onto the new rug's west edge (the beanbag + low table took its old spot), still facing the TV */
     /* kitchen: two open doorways; the front-hall one (x -1.38, z 5.44..6.36 after JOB 06) and the west-end one (z 2.45, x -5.41..-4.43) */
-    {id:'kitE',x:-0.6,z:5.90,f:0}, {id:'kitEin',x:-2.5,z:5.90,f:0}, {id:'dinW',x:-2.6,z:-0.4,f:0}, {id:'kitNW',x:-4.92,z:1.85,f:0}, {id:'kitNWin',x:-4.92,z:3.05,f:0},
+    {id:'kitE',x:-0.6,z:5.36,f:0}, {id:'kitEin',x:-2.5,z:5.36,f:0}, {id:'dinW',x:-2.6,z:-0.4,f:0}, {id:'kitNW',x:-4.92,z:1.85,f:0}, {id:'kitNWin',x:-4.92,z:3.05,f:0}, /* FIX02: kitE/kitEin follow the east doorway to z 5.36 */
     {id:'kitchen',x:-3.4,z:4.2,f:0,k:'Sit',face:-PI/2}, {id:'bowls',x:-3.35,z:3.12,f:0,k:'Eat',face:PI}, {id:'door',x:2.4,z:5.85,f:0}, {id:'foot',x:3.55,z:5.85,f:0},
     {id:'top',x:3.55,z:0.05,f:1}, {id:'land',x:0.6,z:-0.9,f:1,k:'Sit',face:1.9}, {id:'jout',x:-1.1,z:-1.8,f:1}, {id:'jdoor',x:-2.15,z:-1.85,f:1}, /* OWNER 12-09: the square landing (sits facing the stairs) -> Josiah's east-wall door */
     {id:'josiah',x:-3.3,z:-3.4,f:1,k:'Groom',face:2.6}, {id:'josiah2',x:-2.5,z:-4.6,f:1,k:'Sit',face:PI/2}];
@@ -1117,7 +1123,7 @@ window.__INT46.buildKitchen=function(ctx){
   (function(){var x0=-3.3,x1=-2.7; /* dishwasher: stainless panel, control strip, bar handle */ B.box(x1-x0-0.006,HB-KICK-0.006,0.02,K.steel,(x0+x1)/2,KICK+(HB-KICK)/2,SF-0.01); B.box(x1-x0-0.006,0.05,0.004,K.black,(x0+x1)/2,HB-0.03,SF-0.022); B.box(0.34,0.012,0.012,K.nickel,(x0+x1)/2,HB-0.09,SF-0.045); B.box(0.008,0.008,0.03,K.nickel,(x0+x1)/2-0.16,HB-0.09,SF-0.034); B.box(0.008,0.008,0.03,K.nickel,(x0+x1)/2+0.16,HB-0.09,SF-0.034); B.box(0.004,0.006,0.01,K.led,(x0+x1)/2-0.22,HB-0.03,SF-0.025);})();
   drawers('x',SF,-1,-2.7,-2.1,KICK,HB,[0.17,0.2,0.2,0.2]);
   doors('x',SF,-1,-2.1,SX1,KICK,HB,1,{hinge:1});            /* east end of the south run (against the kitchen's east wall) */
-  /* ================= 2. EAST-WALL RUN (OWNER 12-09: the peninsula came out so the front-hall opening walks straight in; JOB 06 moved that opening to z 5.44..6.36, immediately inside the front door): tall pantry in the NE corner
+  /* ================= 2. EAST-WALL RUN (OWNER 12-09: the peninsula came out so the front-hall opening walks straight in; JOB 06 moved that opening to z 5.44..6.36, immediately inside the front door; FIX02 moved it 0.54 m north to z 4.90..5.82 — the Job 06 spot opened into this run's side and was impassable): tall pantry in the NE corner
      (z 2.57..3.17), the fridge (z 3.22..4.02, section 7, facing west), a base cabinet + counter landing (z 4.07..4.62) with a wall cabinet over it; fronts at x -2.1 ================= */
   var EWX=-1.5, NWZ=2.57, EF=EWX-DB, PZ0=4.07, PZ1=4.62, PANZ0=NWZ, PANZ1=NWZ+0.6;
   baseRun('z',PZ0,PZ1,EWX,-1); drawers('z',EF,-1,PZ0,PZ1,HB-0.17,HB,[1]); doors('z',EF,-1,PZ0,PZ1,KICK,HB-0.17,1,{hinge:1});
@@ -1216,7 +1222,7 @@ window.__INT46.buildKitchen=function(ctx){
      same slab footprint (x -5.425..-1.26, z 2.33..6.425, top still 0.013), so the doorway oak threshold strips and the
      cat's bowl heights are unchanged */
   (function(){ B.box(-1.26-WWX,0.008,SWZ-2.33,M.carpet,(WWX-1.26)/2,0.009,(2.33+SWZ)/2);
-    B.box(0.98,0.012,0.05,TUS.mat.wood,-4.92,0.008,2.335); B.box(0.05,0.012,0.92,TUS.mat.wood,-1.265,0.008,5.90); /* oak thresholds at the two doorways (east one moved by JOB 06) */})();
+    B.box(0.98,0.012,0.05,TUS.mat.wood,-4.92,0.008,2.335); B.box(0.05,0.012,0.92,TUS.mat.wood,-1.265,0.008,5.36); /* oak thresholds at the two doorways (east one moved by JOB 06, then 0.54 m north by FIX02) */})();
   /* ================= 12. LIGHTS: under-cabinet strips registered on the '46' plan (OWNER 12-09: the peninsula pendants came out with the peninsula; the ceiling
      fixture is centred on the kitchen room in the shell) ================= */
   function plight(color,i,dist,x,y,z){var P=new THREE.PointLight(color,i,dist,2); P.position.set(x,y,z); P.castShadow=false; P.name='int46:kitchen:light'; g.add(P); INT_LIGHTS.push({light:P,plan:'46'}); P.visible=(ctx.inside()==='46'); L.lights.push(P); pieces++; return P;}
