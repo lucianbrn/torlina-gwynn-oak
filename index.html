@@ -1665,7 +1665,8 @@ setTimeout(function(){
 "use strict";
 var errBox=document.getElementById('err'); /* LIVEFIX2 12-09: never fail silently. Any uncaught error, rejected promise or lost graphics context shows a readable
    box (what failed + device/browser + graphics chip) the owner can screenshot, instead of a frozen black screen. */
-window.__showDiag=function(title,detail){ try{ var gpu=''; try{ var g=renderer.getContext(), d=g.getExtension('WEBGL_debug_renderer_info'); gpu=d?String(g.getParameter(d.UNMASKED_RENDERER_WEBGL)):''; }catch(_){}
+window.__DEV=/[?&]dev=1/.test(location.search); /* DEVCLEAN 12-14 (owner): ALL developer overlays OFF by default — they only exist with ?dev=1, which is Muse's testing mode. The owner's play link is always clean. */
+window.__showDiag=function(title,detail){ if(!window.__DEV)return; try{ var gpu=''; try{ var g=renderer.getContext(), d=g.getExtension('WEBGL_debug_renderer_info'); gpu=d?String(g.getParameter(d.UNMASKED_RENDERER_WEBGL)):''; }catch(_){}
   errBox.style.display='block'; errBox.style.fontSize='13px'; errBox.style.lineHeight='1.4';
   errBox.textContent='GRAND THEFT DMV - '+title+'\n'+String(detail||'').slice(0,400)+'\n\nDevice: '+navigator.userAgent.slice(0,160)+'\nGraphics: '+(gpu||'unknown')+'\nMemory: '+(navigator.deviceMemory||'?')+' GB · Screen '+screen.width+'x'+screen.height+' @'+(window.devicePixelRatio||1)+'\nPlease screenshot this and send it.'; }catch(_){} };
 window.addEventListener('error',function(e){ if(e&&e.message)window.__showDiag('Error',e.message+' @ '+(e.filename||'').split('/').pop()+':'+(e.lineno||'')); });
@@ -8057,7 +8058,7 @@ function drawPauseMap(){
 
 /* ============ MAIN LOOP ============ */
 var clockT=(function(){var last=performance.now(),elapsed=0;return{elapsedTime:0,getDelta:function(){var now=performance.now(),dt=Math.max(0,(now-last)/1000);last=now;elapsed+=dt;this.elapsedTime=elapsed;return dt;}};})(); var puffT=0, skidT=0, blinkT=0, lastFrameAt=0, perfHud=null, perfHudFrames=0, PERF_PAGE_ERRORS=[], PERF_CONSOLE_ERRORS=[];
-if(new URLSearchParams(location.search).has('perfHud')){perfHud=document.createElement('div');perfHud.id='torlinaPerfHud';perfHud.style.cssText='position:fixed;z-index:200;top:10px;left:10px;padding:7px 10px;background:rgba(0,0,0,.82);border:1px solid #92c86e;color:#e8f2df;font:12px/1.45 ui-monospace,Consolas,monospace;white-space:pre;pointer-events:none';document.body.appendChild(perfHud);window.addEventListener('error',function(e){PERF_PAGE_ERRORS.push((e.message||e.type)+' '+(e.filename||'')+':'+(e.lineno||0));},true);window.addEventListener('unhandledrejection',function(e){PERF_PAGE_ERRORS.push('unhandled rejection: '+String(e.reason&&e.reason.message||e.reason));});var originalConsoleError=console.error.bind(console);console.error=function(){PERF_CONSOLE_ERRORS.push(Array.prototype.slice.call(arguments).map(function(v){return String(v&&v.message||v);}).join(' '));originalConsoleError.apply(console,arguments);};}
+if(window.__DEV&&new URLSearchParams(location.search).has('perfHud')){perfHud=document.createElement('div');perfHud.id='torlinaPerfHud';perfHud.style.cssText='position:fixed;z-index:200;top:10px;left:10px;padding:7px 10px;background:rgba(0,0,0,.82);border:1px solid #92c86e;color:#e8f2df;font:12px/1.45 ui-monospace,Consolas,monospace;white-space:pre;pointer-events:none';document.body.appendChild(perfHud);window.addEventListener('error',function(e){PERF_PAGE_ERRORS.push((e.message||e.type)+' '+(e.filename||'')+':'+(e.lineno||0));},true);window.addEventListener('unhandledrejection',function(e){PERF_PAGE_ERRORS.push('unhandled rejection: '+String(e.reason&&e.reason.message||e.reason));});var originalConsoleError=console.error.bind(console);console.error=function(){PERF_CONSOLE_ERRORS.push(Array.prototype.slice.call(arguments).map(function(v){return String(v&&v.message||v);}).join(' '));originalConsoleError.apply(console,arguments);};}
 if(perfHud){var perfGpuHud=document.createElement('div');perfGpuHud.id='torlinaGpuHud';perfGpuHud.style.cssText='position:fixed;z-index:200;top:184px;left:10px;max-width:min(620px,90vw);padding:5px 8px;background:rgba(0,0,0,.84);border:1px solid #73838c;color:#dce5e8;font:11px/1.4 ui-monospace,Consolas,monospace;white-space:pre-wrap;pointer-events:none';perfGpuHud.textContent='GPU '+(SOFTWARE_GL?'software':'hardware')+' · '+window.__GPU_RENDERER;document.body.appendChild(perfGpuHud);}
 var RENDER_SAMPLES={select:[],foot:[],driving:[]},GPU_TIME_SAMPLES={select:[],foot:[],driving:[]},GPU_QUERY_EXT=null,GPU_QUERY_WEBGL2=false,GPU_QUERY_PENDING=[],GPU_QUERY_ACTIVE=false,GPU_QUERY_FRAME=0;
 function renderPercentile(a,p){if(!a.length)return 0;var s=a.slice().sort(function(x,y){return x-y;});return +s[Math.min(s.length-1,Math.floor((s.length-1)*p))].toFixed(2);}
@@ -19576,7 +19577,7 @@ function perfShrink46(){ try{ if(SHELL46&&SHELL46.g){ var n=perfShrinkScene(SHEL
    1% low, frame time, draw calls, triangles, render scale, low-memory mode and the graphics chip, so the owner can report
    exact numbers from his own device. Off by default; costs nothing while hidden. */
 (function(){ try{
-  var on=/[?&]fps=1/.test(location.search), box=null, frames=[], last=performance.now(), shown=0;
+  var on=window.__DEV&&/[?&]fps=1/.test(location.search), box=null, frames=[], last=performance.now(), shown=0;
   function mk(){ box=document.createElement('div'); box.id='fpsBox';
     box.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:100000;background:rgba(0,0,0,.72);color:#9f9;font:600 12px/1.35 ui-monospace,Menlo,Consolas,monospace;padding:6px 10px;border-radius:6px;pointer-events:none;white-space:pre;text-align:left';
     document.body.appendChild(box); }
@@ -19591,7 +19592,7 @@ function perfShrink46(){ try{ if(SHELL46&&SHELL46.g){ var n=perfShrinkScene(SHEL
       'draws '+info.calls+'   tris '+(info.triangles/1000).toFixed(0)+'k   scale '+renderer.getPixelRatio().toFixed(2)+'   '+PERF_TIER/* PERF12-09:fpsbox */+(window.__LOWMEM?'   low-mem':'')+'\n'+
       (inside?('inside '+inside):(curCar?'driving':'on foot'))+'   '+(typeof fmtClock==='function'?fmtClock(clockMin):'')+'\n'+gpu; }
   requestAnimationFrame(tick);
-  window.addEventListener('keydown',function(e){ if(e.code==='F3'||(e.shiftKey&&e.code==='KeyF')){ on=!on; if(!on&&box)box.style.display='none'; frames=[]; e.preventDefault(); } },true);
+  window.addEventListener('keydown',function(e){ if(!window.__DEV)return; if(e.code==='F3'||(e.shiftKey&&e.code==='KeyF')){ on=!on; if(!on&&box)box.style.display='none'; frames=[]; e.preventDefault(); } },true);
 }catch(e){} })();
 /* ===================== GTJ UI — San Andreas Definitive Edition look (UI dept, 12-10) =====================
    LOOK ONLY. Every id and hook the other blocks use stays (topRight/moneyLine/stars/smokeLabel/locLine/objLine/objText/
