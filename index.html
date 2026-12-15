@@ -16416,10 +16416,11 @@ BGLIFE=(function(){
   var POOL=[], KIND={
     parcel:{fleet:'express',color:0x1b2a4a,txt:'PARCEL',bg:'#1b2a4a',fg:'#ffb21e'}, parcel2:{fleet:'express',color:0x4a3018,txt:'PARCEL SERVICE',bg:'#4a3018',fg:'#e8c060'},
     parcel3:{fleet:'express',color:0xf2f2f2,txt:'XPRESS',bg:'#f2f2f2',fg:'#4b2a8a'}, mail:{fleet:'express',color:0xf2f2f2,txt:'U.S. MAIL',bg:'#f2f2f2',fg:'#1f3a8a',stripe:'#c8102e'},
-    police:{fleet:'explorer',color:0x111316,txt:'COUNTY POLICE',bg:'#111316',fg:'#f2f2f2',bar:'pol'}, ems:{fleet:'express',color:0xf4f4f4,txt:'AMBULANCE',bg:'#f4f4f4',fg:'#c8102e',stripe:'#c8102e',bar:'ems'},
+    police:{fleet:'explorer',color:0xf4f5f6,txt:'COUNTY POLICE',bg:'#1c4f9c',fg:'#f2f2f2',stripe:'#d9a92c',bar:'pol',shield:'md',unit:'31610'}, ems:{fleet:'express',color:0xf4f4f4,txt:'AMBULANCE',bg:'#f4f4f4',fg:'#c8102e',stripe:'#c8102e',bar:'ems'},
     move:{fleet:'express',color:0xf2f2f2,txt:'MOVE-IT RENTALS',bg:'#f2f2f2',fg:'#e0601a'}, sedan:{fleet:'nx',color:0x2b2d30}, hatch:{fleet:'civic',color:0x9b1b22}};
   function decal(c,k){
     var d=T.dims(c), cv=document.createElement('canvas'); cv.width=512; cv.height=128; var g=cv.getContext('2d'); g.fillStyle=k.bg; g.fillRect(0,0,512,128); if(k.stripe){g.fillStyle=k.stripe; g.fillRect(0,92,512,18);} g.fillStyle=k.fg; g.font='bold 58px Arial'; g.textAlign='center'; g.fillText(k.txt,256,78);
+    if(k.shield==='md'){ /* BCoPD: MD-flag shield at the front of the band (canvas left = car front) + unit number under it */ g.fillStyle='#0a0a0a'; g.fillRect(20,24,22,38); g.fillRect(42,62,22,38); g.fillStyle='#d9a92c'; g.fillRect(42,24,22,38); g.fillRect(20,62,22,38); g.strokeStyle='#f2f2f2'; g.lineWidth=3; g.strokeRect(19,23,46,78); if(k.unit){ g.fillStyle='#f2f2f2'; g.font='bold 26px Arial'; g.textAlign='left'; g.fillText(k.unit,78,122); } }
     var tex=new THREE.CanvasTexture(cv), mat=new THREE.MeshStandardMaterial({map:tex,roughness:0.6}), grp=new THREE.Group();
     var L=Math.min(3.0,d.l*0.55), H=L*0.25, y=Math.min(d.h*0.62,1.5);
     [-1,1].forEach(function(s){ var m=new THREE.Mesh(new THREE.PlaneGeometry(L,H),mat); m.position.set(s>0?d.rx+0.02:d.lx-0.02,y,(d.zf+d.zr)/2-0.2); m.rotation.y=s*Math.PI/2; grp.add(m); });
