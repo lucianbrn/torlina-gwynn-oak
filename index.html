@@ -8453,6 +8453,86 @@ function pollGamepad(dt){
 window.__GAMEPAD={setVirtual:function(s){GP.virtual=s||null;},state:function(){return {active:PAD.active,ctx:padContext(),mag:+PAD.mag.toFixed(2),run:PAD.run,sprint:PAD.sprint,throttle:+PAD.throttle.toFixed(2),brake:+PAD.brake.toFixed(2),steer:+PAD.steer.toFixed(2),focus:GP.focus,strip:GP.strip,wheel:GP.wheel,virtual:!!GP.virtual,rumbles:GP.rumbles,mapping:(GP.rawGp?(GP.rawGp.mapping||''):null),mapMode:GP.mapMode||'none',rawButtons:(GP.rawGp&&GP.rawGp.buttons)?GP.rawGp.buttons.length:0,rawAxes:(GP.rawGp&&GP.rawGp.axes)?GP.rawGp.axes.length:0,idleSec:GP.lastInput?+(((performance.now()-GP.lastInput)/1000).toFixed(1)):null};},
   layout:PAD_LAYOUT,buttons:PAD_BTN,log:function(){return GP.log.slice();},rumble:padRumble};
 
+/* ================= CONTROLLER DISCONNECTED SCREEN (owner, 12-15) =================
+   If the player is playing on a pad (PAD MODE = real gamepad input seen, GP.lastInput) and
+   the pad goes away: auto-pause + a faint-controller overlay. Reconnect hides it, unpauses
+   (only if WE paused) and toasts. Trusted keyboard/mouse input clears pad mode — and if the
+   overlay is up, that first key/click dismisses it and is swallowed, so it cannot also trip
+   the game's own pause toggle. Never shows before start, never for keyboard/mouse-only
+   players, and never stacks over an open panel: if the pause menu is already up, the state
+   is noted inside the pause panel instead (any other open panel defers it — the watcher
+   retries). Detection = the gamepaddisconnected event (instant) AND a 200 ms watcher
+   (pad gone > 1 s), so a pad the browser drops silently is still caught. */
+var PADDC={mode:false,shown:false,wePaused:false,noted:false,absentSince:0,_li:0,_el:null,_note:null};
+function padDcPresent(){
+  if(GP.virtual||GP.gp)return true;
+  try{ var gs=navigator.getGamepads&&navigator.getGamepads(); if(gs)for(var i=0;i<gs.length;i++){ if(gs[i]&&gs[i].connected!==false)return true; } }catch(e){}
+  return false;
+}
+function padDcBlocked(){ /* a boot ceremony owns the screen: defer, the watcher retries */
+  try{ if((typeof introVideoOn!=='undefined'&&introVideoOn)||(typeof loadActive!=='undefined'&&loadActive)||(typeof zoomActive!=='undefined'&&zoomActive)||(typeof vigActive!=='undefined'&&vigActive)||(typeof walkActive!=='undefined'&&walkActive))return true; }catch(e){}
+  return false;
+}
+function padDcEl(){
+  if(PADDC._el)return PADDC._el;
+  var d=document.createElement('div'); d.id='padDcOverlay';
+  d.style.cssText='position:fixed;inset:0;z-index:120;display:none;align-items:center;justify-content:center;flex-direction:column;background:rgba(5,7,10,.86);color:#fff;text-align:center;font-family:var(--f-ui,sans-serif);padding:20px;box-sizing:border-box;';
+  d.innerHTML='<div style="opacity:.32;margin-bottom:10px"><svg width="300" height="190" viewBox="0 0 320 200" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">'
+    +'<path d="M78 52h164c24 0 40 13 46 34l13 55c4 18-8 33-25 33-10 0-17-4-26-13l-20-19H90l-20 19c-9 9-16 13-26 13-17 0-29-15-25-33l13-55c6-21 22-34 46-34z"/>'
+    +'<path d="M92 92v36M74 110h36"/>'
+    +'<circle cx="238" cy="94" r="9"/><circle cx="262" cy="116" r="9"/><circle cx="214" cy="116" r="9"/><circle cx="238" cy="138" r="9"/>'
+    +'<circle cx="128" cy="140" r="13"/><circle cx="192" cy="140" r="13"/>'
+    +'<rect x="140" y="76" width="16" height="7" rx="3.5"/><rect x="164" y="76" width="16" height="7" rx="3.5"/>'
+    +'</svg></div>'
+    +'<div style="font-size:30px;font-weight:800;letter-spacing:.14em;text-transform:uppercase">Controller disconnected</div>'
+    +'<div style="font-size:16px;opacity:.85;margin-top:10px">Reconnect your controller to keep playing</div>'
+    +'<div style="font-size:13px;opacity:.55;margin-top:16px">Keyboard &amp; mouse still work — press any key or click to play that way instead.</div>';
+  document.body.appendChild(d); PADDC._el=d; return d;
+}
+function padDcNote(on){
+  var pp=$('pausePanel'); if(!pp)return;
+  if(on){
+    if(!PADDC._note){ var n=document.createElement('div'); n.id='padDcNote';
+      n.style.cssText='margin:10px 0;padding:10px 12px;border:1px solid #F0C850;border-radius:6px;color:#F0C850;font-size:14px;text-align:center;';
+      n.textContent='🎮 Controller disconnected — reconnect your controller to keep playing. Keyboard & mouse still work.';
+      var tabs=$('pauseTabs'); if(tabs&&tabs.parentNode===pp)pp.insertBefore(n,tabs.nextSibling); else pp.appendChild(n); PADDC._note=n; }
+    PADDC._note.style.display='block'; PADDC.noted=true;
+  } else if(PADDC._note){ PADDC._note.style.display='none'; PADDC.noted=false; }
+}
+function padDcShow(){
+  if(PADDC.shown||!PADDC.mode||!started||padDcBlocked())return;
+  var po=document.querySelector('.panel.on');
+  if(po){ if(po.id==='pausePanel')padDcNote(true); return; } /* never stack over an open panel: note it in the pause menu, or defer until the panel closes */
+  padDcNote(false); /* the overlay takes over from any earlier pause-panel note */
+  PADDC.shown=true; PADDC.wePaused=true; paused=true;
+  padDcEl().style.display='flex';
+}
+function padDcHide(reconnected){
+  if(PADDC.shown){ PADDC.shown=false; if(PADDC._el)PADDC._el.style.display='none'; }
+  padDcNote(false);
+  if(PADDC.wePaused){ PADDC.wePaused=false; paused=false; }
+  if(reconnected)toast('🎮 Controller reconnected');
+}
+function padDcKb(e){
+  if(e&&e.isTrusted===false)return; /* synthetic padKey() keyboard events must not clear pad mode */
+  PADDC.mode=false;
+  if(PADDC.shown){ padDcHide(false); if(e){ try{e.stopPropagation();}catch(_){}} }
+}
+addEventListener('keydown',padDcKb,true);
+addEventListener('mousedown',padDcKb,true);
+addEventListener('pointerdown',padDcKb,true);
+addEventListener('gamepaddisconnected',function(){ if(PADDC.mode&&started)padDcShow(); });
+addEventListener('gamepadconnected',function(){ if(PADDC.shown||PADDC.noted)padDcHide(true); });
+setInterval(function(){
+  if(GP.lastInput&&GP.lastInput!==PADDC._li){ PADDC._li=GP.lastInput; PADDC.mode=true; }
+  if(!started)return;
+  if(padDcPresent()){ PADDC.absentSince=0; if(PADDC.shown||PADDC.noted)padDcHide(true); return; }
+  if(!PADDC.mode)return;
+  if(!PADDC.absentSince)PADDC.absentSince=performance.now();
+  if(performance.now()-PADDC.absentSince>1000)padDcShow();
+},200);
+window.__PADDC={state:function(){return {mode:PADDC.mode,shown:PADDC.shown,noted:PADDC.noted,wePaused:PADDC.wePaused,present:padDcPresent()};}};
+
 /* Mouse orbit */
 var dragging=false,lx=0,ly=0;
 canvas.addEventListener('pointerdown',function(e){dragging=true;lx=e.clientX;ly=e.clientY;ensureAudio();});
