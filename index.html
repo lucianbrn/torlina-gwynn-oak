@@ -5767,6 +5767,8 @@ var swStaticA=[-82,49],swStaticB=[-73.3,54],swStaticC=[-70.9,58.5]; // west lot 
  var slots=(window.__STALLS||[]).slice();
  for(var si2=slots.length-1;si2>0;si2--){var sj2=(wrnd()*(si2+1))|0,tmp=slots[si2]; slots[si2]=slots[sj2]; slots[sj2]=tmp;}
  var added=0;
+ var preFill=cars.length;
+ var LOT_TARGET=96; /* LOT FILL (owner order 2026-12-15): ~1 parked car per apartment door (~96 units across BLDG_PADS) — fill toward this MEASURED TOTAL (pre-fill cars + this pass) instead of the old blind added>=22 cap. The shuffled slot order fills every row in proportion to its eligible stalls. Named cars placed later (registry / Larry's Ram / visitor) sit on stalls this pass is forbidden to touch (VEH_RESERVED / __RESERVED_STALLS / bulb-arc keep-clear), so they still fit on top. */
  /* PLACEMENT P11/P14: never seed a parked car on the hero's door-out / door-back spots, the load-in walk corridor or an NPC home
     (DOORS / NPC_DEFS are declared later in the script, so the guarded spots are listed here: 46 out/back, Larry's door, WALK_SPAWN +
     walk-in legs, Josiah/Larry/Denise-evening homes, Rob's lean wall, the dumpster-corral opening). */
@@ -5777,12 +5779,12 @@ var swStaticA=[-82,49],swStaticB=[-73.3,54],swStaticC=[-70.9,58.5]; // west lot 
  window.__vehAsphaltAt=vehAsphaltAt;
  /* stalls reserved for the named registry cars + the visitor (placed later, after MODEL_REGISTRY exists) — keep them and their neighbours free */
  var VEH_RESERVED=[[63.5,-65.9],[50.5,47.9],[-66,41],[-62.5,-17.6],[50.5,23.5],[63.5,-17.1],[-69.4,52],[-57.8,46],[50.5,51.9],[-62.5,-47.1],[63.5,-45.6],[63.5,-19.2]];
- slots.forEach(function(st){if(added>=22)return; if(inFootprint(st.x,st.z,1.2))return; if(!vehAsphaltAt(st.x,st.z))return; for(var rv=0;rv<VEH_RESERVED.length;rv++){if(Math.hypot(VEH_RESERVED[rv][0]-st.x,VEH_RESERVED[rv][1]-st.z)<4.5)return;} if(st.row==='bulb-arc'&&Math.hypot(st.x-14.8,st.z-11.4)<20)return; /* keep the arc stalls nearest 45/46 (#7-#17) for Larry's truck + moveHomeCarAside (V26: at 16 m an occupancy car in arc #8 left the 2.5 m Ram no clear stall one boot in three) */ if(String(st.row).indexOf('westlot')===0&&Math.abs(st.x+75)+Math.abs(st.z-38)<16)return; /* THE LINEUP's five stalls + their neighbours */ if(stallReservedConflict(st))return; /* CN-05: reserved lineup/visitor stalls */ if(carOverlapAt(st.x,st.z,st.ang,2.3,5.2))return;
+ slots.forEach(function(st){if(cars.length>=LOT_TARGET)return; if(inFootprint(st.x,st.z,1.2))return; if(!vehAsphaltAt(st.x,st.z))return; for(var rv=0;rv<VEH_RESERVED.length;rv++){if(Math.hypot(VEH_RESERVED[rv][0]-st.x,VEH_RESERVED[rv][1]-st.z)<4.5)return;} if(st.row==='bulb-arc'&&Math.hypot(st.x-14.8,st.z-11.4)<20)return; /* keep the arc stalls nearest 45/46 (#7-#17) for Larry's truck + moveHomeCarAside (V26: at 16 m an occupancy car in arc #8 left the 2.5 m Ram no clear stall one boot in three) */ if(String(st.row).indexOf('westlot')===0&&Math.abs(st.x+75)+Math.abs(st.z-38)<16)return; /* THE LINEUP's five stalls + their neighbours */ if(stallReservedConflict(st))return; /* CN-05: reserved lineup/visitor stalls */ if(carOverlapAt(st.x,st.z,st.ang,2.3,5.2))return;
    for(var np=0;np<NO_PARK.length;np++){if(Math.hypot(NO_PARK[np][0]-st.x,NO_PARK[np][1]-st.z)<NO_PARK[np][2])return;}
    var clear=true; cars.forEach(function(c){if(Math.hypot(c.x-st.x,c.z-st.z)<3.4)clear=false;}); if(!clear)return;
    var typs=['sedan','suv','coupe','beater'];
    var tc=makeCar(typs[(wrnd()*4)|0],'Parked',CAR_PALETTE[(wrnd()*CAR_PALETTE.length)|0],st.x,st.z,st.ang); tc.locked=(wrnd()<0.3); tc.alarm=(added===5); added++;});
- window.__OCCUPANCY={cars:cars.length,added:added};
+ window.__OCCUPANCY={cars:cars.length,added:added,preFill:preFill,target:LOT_TARGET};
 })();
 var curCar=null, shake=0, camAngLag=Math.PI;
 var CAR_LOD_NEAR=80,CAR_LOD_NEAR_FLEET=220,lastCarLodAt=0; /* VEHICLES FIX (PLACEMENT V25, "no blocks"): the 3-box proxy was in plain view 36/60 m from the spawn door; kit 80 m, fleet GLBs never within the 220 m map (fog hides beyond ~150 m) */
