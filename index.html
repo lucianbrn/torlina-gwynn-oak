@@ -22187,6 +22187,390 @@ window.__WANTED={ state:function(){ return {stars:WN.stars,knowledge:WN.knowledg
     for(var i=WN.pursuers.length-1;i>=0;i--)wnFreeCop(WN.pursuers[i]); wnPersist(); wnHudSync(true); } };
 /* ===================== end JOB 09 ===================== */
 
+/* ===================== JOB 03 — FREEWAY + ISLANDS + BIG-ISLAND RETROFIT =====================
+   Owner law served: NO fast travel — islands join ONLY by the looping freeway + bridges
+   (Island Law, EXPANSION-DESIGN 2026-12-14; codex/03-highway-and-maps.md). Gwynn Oak is
+   retrofitted to an island (sea + shoreline skirt AROUND the shipped 360 m slab — its streets,
+   interiors, DOORS and systems are untouched). Tysons Corner = EXIT 1, the first data-driven
+   map (maps/tysons/GEOGRAPHY.md + STREETS.md: plateau island, VA-7 Leesburg Pike E-W,
+   VA-123 Chain Bridge Rd N-S, I-495 Beltway on the east edge, the two malls between them).
+   Vienna = EXIT 2, present as a data-only stub ("under construction", barriered) proving a
+   new map is a data module + one exit entry. Map registry: window.__MAPS.
+   Integration (the ONLY edits to shipped code, each one line): surfY() and surfaceAt() and
+   rendAsphaltAt() consult the J3 hooks below (they return null/false everywhere on the home
+   slab, so Gwynn Oak behaves byte-identically), and the two player position clamps call
+   J3CLAMP (union of map rects; the legacy rect is rect #0 and nearest-rect fallback preserves
+   the old behaviour at home). Traffic: THRU.lanes gains freeway lanes at runtime (no edit).
+   Minimap: roads drawn through the chained window.__GTJ_RADAR hook (Job 09 precedent) —
+   roads only, NO route line (minimap law stands). */
+
+/*JOB03-PURE-BEGIN*/
+var J3SEA=-19.5, J3DECKY=-4;
+var J3RECTS=[[-118,118,-132,122],[96,124,110,716],[-404,624,684,716],[594,626,684,1616],[-404,624,1584,1616],[-406,-374,684,1616],[470,626,684,840],[470,626,1460,1616],[-406,-250,1460,1616],[-406,-250,684,840],[594,1210,1134,1166],[96,124,1584,1702],[1140,1840,870,1430]];
+function J3CLAMP(x,z){
+  if(typeof J3RECTS==='undefined'||!J3RECTS)return [Math.max(-118,Math.min(118,x)),Math.max(-132,Math.min(122,z))]; /* pre-init: legacy bounds */
+  var i,R;
+  for(i=0;i<J3RECTS.length;i++){ R=J3RECTS[i]; if(x>=R[0]&&x<=R[1]&&z>=R[2]&&z<=R[3])return [x,z]; }
+  var bd=1e18,bi=0;
+  for(i=0;i<J3RECTS.length;i++){ R=J3RECTS[i]; var cx=Math.max(R[0],Math.min(R[1],x)), cz=Math.max(R[2],Math.min(R[3],z)), d=(cx-x)*(cx-x)+(cz-z)*(cz-z); if(d<bd){bd=d;bi=i;} }
+  R=J3RECTS[bi]; return [Math.max(R[0],Math.min(R[1],x)),Math.max(R[2],Math.min(R[3],z))];
+}
+var J3SEG=null, J3CHAINS=null, J3NET=null;
+var J3EXITS=[{exit:0,map:'gwynn-oak',label:'Gwynn Oak — The Oak',at:[110,700]},{exit:1,map:'tysons',label:'Tysons Corner',at:[610,1150]},{exit:2,map:'vienna',label:'Vienna',at:[110,1600],status:'under-construction'}];
+function j3PtSeg(px,pz,a,b){ var dx=b[0]-a[0], dz=b[1]-a[1], q=dx*dx+dz*dz, t=q?Math.max(0,Math.min(1,((px-a[0])*dx+(pz-a[1])*dz)/q)):0; return {t:t,d:Math.hypot(px-(a[0]+dx*t),pz-(a[1]+dz*t))}; }
+function j3InitPure(){
+  if(J3SEG)return;
+  var causeway=[[110,186,-17.2],[110,300,-12.8],[110,430,-7.8],[110,540,-4],[110,700,-4]];
+  var ring=[];
+  function line(x1,z1,x2,z2){ var n=Math.max(1,Math.round(Math.hypot(x2-x1,z2-z1)/20)); for(var i=0;i<n;i++)ring.push([x1+(x2-x1)*i/n,z1+(z2-z1)*i/n,J3DECKY]); }
+  function arc(cx,cz,r,a0,a1){ var n=Math.max(2,Math.round(Math.abs(a1-a0)/(Math.PI/24))); for(var i=0;i<n;i++){ var a=a0+(a1-a0)*i/n; ring.push([cx+Math.cos(a)*r,cz+Math.sin(a)*r,J3DECKY]); } }
+  line(110,700,490,700); arc(490,820,120,-Math.PI/2,0); line(610,820,610,1480); arc(490,1480,120,0,Math.PI/2);
+  line(490,1600,-270,1600); arc(-270,1480,120,Math.PI/2,Math.PI); line(-390,1480,-390,820); arc(-270,820,120,Math.PI,Math.PI*1.5);
+  line(-270,700,110,700); ring.push(ring[0].slice());
+  var spur=[[610,1150,-4],[800,1150,-4],[1000,1150,-3.6],[1090,1150,-1],[1175,1150,2.2],[1230,1150,3.5],[1300,1150,3.84]];
+  var stub=[[110,1600,-4],[110,1660,-4.2],[110,1702,-4.6]];
+  J3CHAINS={causeway:causeway,ring:ring,spur:spur,stub:stub};
+  var S=[];
+  function chain(pts,hw){ for(var i=0;i<pts.length-1;i++)S.push([pts[i][0],pts[i][1],pts[i][2],pts[i+1][0],pts[i+1][1],pts[i+1][2],hw]); }
+  chain(causeway,9.4); chain(ring,9.4); chain(spur,7.6); chain(stub,7.6);
+  J3SEG=S;
+  for(var fi=0;fi<J3TYFLATS.length;fi++)J3TYFLATS[fi][5]=tysonsRaw(J3TYFLATS[fi][0],J3TYFLATS[fi][1]);
+  J3NET={nodes:{oak:[110,150],jct:[110,700],ne1:[490,700],neA1:[550,716.1],neA2:[593.9,760],ne2:[610,820],spurJ:[610,1150],se1:[610,1480],seA1:[593.9,1540],seA2:[550,1583.9],se2:[490,1600],stubJ:[110,1600],stubEnd:[110,1690],sw1:[-270,1600],swA1:[-330,1583.9],swA2:[-373.9,1540],sw2:[-390,1480],nw1:[-390,820],nwA1:[-373.9,760],nwA2:[-330,716.1],nw2:[-270,700],shore:[1175,1150],tySpawn:[1230,1150],tyCross:[1540,1150],belt:[1745,1150],mall:[1560,1168],tyN:[1540,1030],galleria:[1530,1055]},
+    edges:[['oak','jct'],['jct','ne1'],['ne1','neA1'],['neA1','neA2'],['neA2','ne2'],['ne2','spurJ'],['spurJ','se1'],['se1','seA1'],['seA1','seA2'],['seA2','se2'],['se2','stubJ'],['stubJ','stubEnd'],['stubJ','sw1'],['sw1','swA1'],['swA1','swA2'],['swA2','sw2'],['sw2','nw1'],['nw1','nwA1'],['nwA1','nwA2'],['nwA2','nw2'],['nw2','jct'],['spurJ','shore'],['shore','tySpawn'],['tySpawn','tyCross'],['tyCross','belt'],['tyCross','mall'],['tyCross','tyN'],['tyN','galleria']]};
+}
+function J3DECKAT(x,z){ if(!J3SEG)return null; var best=null,bd=1e9;
+  for(var i=0;i<J3SEG.length;i++){ var s=J3SEG[i], r=j3PtSeg(x,z,[s[0],s[1]],[s[3],s[4]]); if(r.d<=s[6]&&r.d<bd){ bd=r.d; best=s[2]+(s[5]-s[2])*r.t; } }
+  return best; }
+var J3TY={x0:1130,x1:1870,z0:840,z1:1460};
+function tysonsRaw(x,z){
+  var h=2.6+1.6*Math.sin(x*0.010+1.7)*Math.cos(z*0.0125)+1.1*Math.sin(x*0.021+0.4)*Math.sin(z*0.017+0.6)+0.5*Math.sin(x*0.043)*Math.cos(z*0.037+2.1);
+  var dx=Math.max(1240-x,0,x-1760), dz=Math.max(950-z,0,z-1350), d=Math.sqrt(dx*dx+dz*dz), t=Math.min(1,d/115), s=t*t*(3-2*t);
+  return h-23.5*s;
+}
+var J3TYFLATS=[ /* cx,cz,halfW,halfD,margin,target(filled at init) */
+  [1500,1150,340,17,34,0],[1540,1150,17,300,34,0],[1745,1150,18,280,34,0],[1400,1150,15,215,28,0],
+  [1500,1030,280,14,28,0],[1500,1300,280,14,28,0],[1560,1255,200,100,28,0],[1530,1055,160,85,28,0],[1700,1085,65,65,26,0]];
+var J3TYROADS=[ /* cx,cz,w,d */
+  [1500,1150,680,15],[1540,1150,13,600],[1745,1150,19,560],[1400,1150,9,430],[1500,1030,560,9],[1500,1300,560,9],
+  [1560,1168,380,7],[1560,1342,380,7],[1465,1255,7,180],[1655,1255,7,180]];
+function j3SpurH(x){ if(!J3CHAINS)return null; var C=J3CHAINS.spur;
+  if(x<=C[0][0])return C[0][2]; if(x>=C[C.length-1][0])return C[C.length-1][2];
+  for(var i=0;i<C.length-1;i++){ if(x>=C[i][0]&&x<=C[i+1][0]){ var t=(x-C[i][0])/((C[i+1][0]-C[i][0])||1); return C[i][2]+(C[i+1][2]-C[i][2])*t; } }
+  return null; }
+function tysonsGround(x,z){ var raw=tysonsRaw(x,z), bw=0, bt=0;
+  for(var i=0;i<J3TYFLATS.length;i++){ var F=J3TYFLATS[i], dx=Math.max(Math.abs(x-F[0])-F[2],0), dz=Math.max(Math.abs(z-F[1])-F[3],0), d=Math.max(dx,dz); if(d>=F[4])continue; var w=1-(d/F[4]); w=w*w*(3-2*w); if(w>bw){ bw=w; bt=F[5]; } }
+  var h=bw>0? raw+(bt-raw)*bw : raw;
+  /* landfall road cut: along the spur corridor the terrain is capped at the spur profile,
+     so the shore hill can never poke through the deck (mesh and oracle agree) */
+  if(J3CHAINS&&Math.abs(z-1150)<26&&x<1310){ var ph=j3SpurH(x); if(ph!==null&&h>ph)h=ph; }
+  return h; }
+function tysonsSurf(x,z){ var h=tysonsGround(x,z);
+  for(var i=0;i<J3TYROADS.length;i++){ var R=J3TYROADS[i]; if(Math.abs(x-R[0])<=R[2]/2&&Math.abs(z-R[1])<=R[3]/2)return h+0.04; }
+  return h; }
+function J3HEIGHT(x,z){
+  if(!J3SEG)return null;
+  if(x>-182&&x<182&&z>-182&&z<182)return null; /* home slab: shipped oracles rule, unchanged */
+  var h=null;
+  if(x>=J3TY.x0&&x<=J3TY.x1&&z>=J3TY.z0&&z<=J3TY.z1)h=tysonsSurf(x,z);
+  var dk=J3DECKAT(x,z); if(dk!==null)h=(h===null)?dk:Math.max(h,dk);
+  if(h!==null)return h;
+  return J3SEA-0.35; /* open water */
+}
+function J3ASPHALT(x,z,m){ m=m||0; if(!J3SEG)return false;
+  for(var i=0;i<J3SEG.length;i++){ var s=J3SEG[i]; if(j3PtSeg(x,z,[s[0],s[1]],[s[3],s[4]]).d<=s[6]+m)return true; }
+  for(var j=0;j<J3TYROADS.length;j++){ var R=J3TYROADS[j]; if(Math.abs(x-R[0])<=R[2]/2+m&&Math.abs(z-R[1])<=R[3]/2+m)return true; }
+  return false; }
+function J3SURFACE(x,z){
+  if(!J3SEG)return null; /* pre-init (world build calls surfaceAt long before this module executes) */
+  if(J3ASPHALT(x,z,0))return 'asphalt';
+  if(Math.abs(x-1560)<=200&&Math.abs(z-1255)<=100)return 'asphalt'; /* mall pad */
+  if(x>=J3TY.x0&&x<=J3TY.x1&&z>=J3TY.z0&&z<=J3TY.z1)return 'grass';
+  return null;
+}
+/*JOB03-PURE-END*/
+
+j3InitPure();
+var J3G={freeway:new THREE.Group(),tysons:new THREE.Group()};
+J3G.freeway.name='job03-freeway'; J3G.tysons.name='job03-tysons';
+world.add(J3G.freeway); world.add(J3G.tysons);
+var J3RAILMAT=new THREE.MeshStandardMaterial({color:0x9aa0a4,roughness:0.42,metalness:0.65,side:THREE.DoubleSide});
+var J3WATERMAT=new THREE.MeshStandardMaterial({color:0x275d78,roughness:0.14,metalness:0.05,transparent:true,opacity:0.94,envMapIntensity:1.3});
+var J3CONC=concMat.clone(); J3CONC.side=THREE.DoubleSide;
+var J3GRASS=grassMat.clone(); J3GRASS.side=THREE.DoubleSide;
+var J3LEAFMAT=new THREE.MeshStandardMaterial({color:0x49682f,roughness:1});
+var J3BARKMAT=new THREE.MeshStandardMaterial({color:0x4c3d2c,roughness:1});
+function j3Mesh(geo,mat,parent){ var m=new THREE.Mesh(geo,mat); m.userData.noStaticBatch=true; (parent||J3G.freeway).add(m); return m; }
+function j3Merge(geos){ try{ var u=THREE.BufferGeometryUtils; if(u&&u.mergeGeometries)return u.mergeGeometries(geos); }catch(e){} return null; }
+function j3Ribbon(pts,w,lift,closed){
+  var n=pts.length,pos=[],uv=[],idx=[],cum=0,i;
+  for(i=0;i<n;i++){ var p=pts[i], q=pts[Math.min(n-1,i+1)], r=pts[Math.max(0,i-1)];
+    var dx=q[0]-r[0], dz=q[1]-r[1], L=Math.hypot(dx,dz)||1; dx/=L; dz/=L;
+    if(i>0)cum+=Math.hypot(p[0]-pts[i-1][0],p[1]-pts[i-1][1]);
+    pos.push(p[0]-dz*w/2,p[2]+lift,p[1]+dx*w/2, p[0]+dz*w/2,p[2]+lift,p[1]-dx*w/2);
+    uv.push(cum/9,0, cum/9,1); }
+  var m=closed?n:n-1;
+  for(var j=0;j<m;j++){ var a=j*2, b=((j+1)%n)*2; idx.push(a,b,a+1, b,b+1,a+1); }
+  var g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+function j3RailRibbon(pts,off,closed){
+  var n=pts.length,pos=[],uv=[],idx=[],cum=0,i;
+  for(i=0;i<n;i++){ var p=pts[i], q=pts[Math.min(n-1,i+1)], r=pts[Math.max(0,i-1)];
+    var dx=q[0]-r[0], dz=q[1]-r[1], L=Math.hypot(dx,dz)||1; dx/=L; dz/=L;
+    if(i>0)cum+=Math.hypot(p[0]-pts[i-1][0],p[1]-pts[i-1][1]);
+    var ex=p[0]-dz*off, ez=p[1]+dx*off;
+    pos.push(ex,p[2]+0.32,ez, ex,p[2]+1.02,ez);
+    uv.push(cum/6,0, cum/6,1); }
+  var m=closed?n:n-1;
+  for(var j=0;j<m;j++){ var a=j*2, b=((j+1)%n)*2; idx.push(a,a+1,b, b,a+1,b+1); }
+  var g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+function j3GroundEst(x,z){ if(x>=J3TY.x0&&x<=J3TY.x1&&z>=J3TY.z0&&z<=J3TY.z1)return tysonsGround(x,z); if(x>-182&&x<182&&z>-182&&z<182)return demHeight(x,z); return J3SEA-2.5; }
+function j3Sign(lines,x,z,ry,parent){
+  var cv=document.createElement('canvas'); cv.width=512; cv.height=256;
+  var g=cv.getContext('2d'); g.fillStyle='#0a6c2f'; g.fillRect(0,0,512,256);
+  g.strokeStyle='#f4f4f4'; g.lineWidth=10; g.strokeRect(10,10,492,236);
+  g.fillStyle='#ffffff'; g.textAlign='center'; g.textBaseline='middle';
+  lines.forEach(function(t,i){ var fs=Math.min(i===0?52:42,Math.floor(920/Math.max(1,t.length))); g.font='bold '+fs+'px Arial, sans-serif'; g.fillText(t,256,256*(i+0.5)/lines.length); });
+  var tex=new THREE.CanvasTexture(cv); tex.anisotropy=4;
+  var grp=new THREE.Group();
+  var panel=new THREE.Mesh(new THREE.PlaneGeometry(6.6,3.3),new THREE.MeshStandardMaterial({map:tex,roughness:0.6}));
+  panel.position.y=4.6; panel.userData.noStaticBatch=true; grp.add(panel);
+  var back=new THREE.Mesh(new THREE.BoxGeometry(6.6,3.3,0.12),J3RAILMAT); back.position.set(0,4.6,-0.09); back.userData.noStaticBatch=true; grp.add(back);
+  [-2.6,2.6].forEach(function(px){ var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,4.8,8),J3RAILMAT); pole.position.set(px,2.4,-0.09); pole.userData.noStaticBatch=true; grp.add(pole); });
+  var gy=J3HEIGHT(x,z); grp.position.set(x,(gy===null?0:gy),z); grp.rotation.y=ry;
+  (parent||J3G.freeway).add(grp); return grp;
+}
+function j3BuildFreeway(){
+  /* water: one plane under everything outside the home slab's own ground (the slab hides it at home) */
+  var wgeo=new THREE.PlaneGeometry(6400,4600); wgeo.rotateX(-Math.PI/2);
+  var wm=j3Mesh(wgeo,J3WATERMAT); wm.position.set(750,J3SEA,1000);
+  /* Gwynn Oak shoreline skirt: slab edge (sampled demHeight) down under the sea — the island retrofit */
+  var per=[],step=15,i;
+  for(i=-178.5;i<178.5;i+=step)per.push([i,-178.5]);
+  for(i=-178.5;i<178.5;i+=step)per.push([178.5,i]);
+  for(i=178.5;i>-178.5;i-=step)per.push([i,178.5]);
+  for(i=178.5;i>-178.5;i-=step)per.push([-178.5,i]);
+  per.push(per[0].slice());
+  var sp=[],suv=[],sidx=[];
+  for(i=0;i<per.length;i++){ var px=per[i][0], pz=per[i][1], ty=demHeight(px,pz)+0.3;
+    var L=Math.hypot(px,pz)||1, ox=px/L*238, oz=pz/L*238;
+    sp.push(px,ty,pz, ox,J3SEA-2,oz); suv.push(i*0.4,0, i*0.4,1); }
+  for(i=0;i<per.length-1;i++){ var a=i*2; sidx.push(a,a+1,a+2, a+1,a+3,a+2); }
+  var sg=new THREE.BufferGeometry();
+  sg.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));
+  sg.setAttribute('uv',new THREE.Float32BufferAttribute(suv,2));
+  sg.setIndex(sidx); sg.computeVertexNormals();
+  j3Mesh(sg,J3GRASS);
+  /* decks + medians + rails + piers + lights, per chain */
+  var pierGeos=[], poleGeos=[], headGeos=[];
+  var headMat=new THREE.MeshBasicMaterial({color:0xffd9a0});
+  function buildChain(pts,w,closed){
+    var rp=closed?pts.slice(0,-1):pts;
+    var deck=j3Mesh(j3Ribbon(rp,w,0.02,closed),roadMat); deck.receiveShadow=true;
+    j3Mesh(j3Ribbon(rp,3.2,0.06,closed),J3CONC);
+    j3Mesh(j3RailRibbon(rp,w/2-0.35,closed),J3RAILMAT);
+    j3Mesh(j3RailRibbon(rp,-(w/2-0.35),closed),J3RAILMAT);
+    var acc=0;
+    for(var i=0;i<pts.length;i++){
+      if(i>0)acc+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
+      var p=pts[i];
+      if(Math.round(acc)%55<20){ var ge=j3GroundEst(p[0],p[1]); if(p[2]-0.3>ge+0.6){ var top=p[2]-0.3, bot=Math.min(ge,J3SEA-2.5), bg=new THREE.BoxGeometry(3.2,top-bot,3.2); bg.translate(p[0],(top+bot)/2,p[1]); pierGeos.push(bg); } }
+      if(Math.round(acc)%90<20){ var pg=new THREE.CylinderGeometry(0.09,0.11,8.6,6); pg.translate(p[0],p[2]+4.3,p[1]); poleGeos.push(pg);
+        var hg=new THREE.BoxGeometry(0.35,0.14,4.2); hg.translate(p[0],p[2]+8.6,p[1]); headGeos.push(hg); }
+    }
+    /* rail colliders: stepped AABBs along both edges (CARCOL + on-foot resolve share `colliders`) */
+    [-1,1].forEach(function(side){
+      for(var i=0;i<pts.length-1;i++){
+        var a=pts[i], b=pts[i+1], segL=Math.hypot(b[0]-a[0],b[1]-a[1]); if(segL<1)continue;
+        var dx=(b[0]-a[0])/segL, dz=(b[1]-a[1])/segL, nx=-dz*side*(w/2-0.35), nz=dx*side*(w/2-0.35);
+        var steps=Math.max(1,Math.ceil(segL/26));
+        for(var s2=0;s2<steps;s2++){
+          var t0=s2/steps, t1=(s2+1)/steps;
+          var x0=a[0]+(b[0]-a[0])*t0+nx, z0=a[1]+(b[1]-a[1])*t0+nz, x1=a[0]+(b[0]-a[0])*t1+nx, z1=a[1]+(b[1]-a[1])*t1+nz;
+          addCollider((x0+x1)/2,(z0+z1)/2,Math.abs(x1-x0)+0.55,Math.abs(z1-z0)+0.55);
+        }
+      }
+    });
+  }
+  buildChain(J3CHAINS.causeway,18.8,false);
+  buildChain(J3CHAINS.ring,18.8,true);
+  buildChain(J3CHAINS.spur,15.2,false);
+  buildChain(J3CHAINS.stub,15.2,false);
+  var pmg=j3Merge(pierGeos); if(pmg)j3Mesh(pmg,J3CONC);
+  var plg=j3Merge(poleGeos); if(plg)j3Mesh(plg,J3RAILMAT);
+  var hdg=j3Merge(headGeos); if(hdg)j3Mesh(hdg,headMat);
+  /* signage — generated from the exit registry (J3EXITS) */
+  j3Sign(['GRAND THEFT DMV FREEWAY','Tysons Corner  EXIT 1','Vienna  EXIT 2'],118,330,Math.PI);
+  j3Sign(['EXIT 0','Gwynn Oak — The Oak'],118,270,0);
+  j3Sign(['EXIT 1','Tysons Corner'],618,1020,Math.PI);
+  j3Sign(['Tysons Corner','Leesburg Pike · Chain Bridge Rd'],800,1150,-Math.PI/2);
+  j3Sign(['EXIT 2','Vienna','UNDER CONSTRUCTION'],232,1608,Math.PI/2);
+  /* Vienna stub: construction barriers across the deck (visible wall, collider-backed) */
+  var bGeos=[];
+  [-6.2,0,6.2].forEach(function(bx){ var bg2=new THREE.BoxGeometry(5.6,1.05,0.5); bg2.translate(110+bx,J3DECKY+0.55,1692); bGeos.push(bg2);
+    var st=new THREE.BoxGeometry(5.6,0.28,0.54); st.translate(110+bx,J3DECKY+0.72,1692); bGeos.push(st); });
+  var bmat=new THREE.MeshStandardMaterial({color:0xd8542e,roughness:0.7});
+  var bmg=j3Merge(bGeos); if(bmg)j3Mesh(bmg,bmat); else { var bb=j3Mesh(new THREE.BoxGeometry(18,1.05,0.5),bmat); bb.position.set(110,J3DECKY+0.55,1692); }
+  addCollider(110,1692,19,1.4);
+  j3Sign(['EXIT 2 — VIENNA','UNDER CONSTRUCTION'],110,1684,Math.PI);
+  /* THRU traffic on the freeway straights (spawn stays proximity-gated inside THRU) */
+  try{ if(typeof THRU!=='undefined'&&THRU&&THRU.lanes){
+    THRU.lanes.push({n:'HWY SB',a:[104.5,180],b:[104.5,640]},{n:'HWY NB',a:[115.5,640],b:[115.5,180]},
+      {n:'RING EB',a:[-250,705.5],b:[470,705.5]},{n:'RING WB',a:[470,694.5],b:[-250,694.5]},
+      {n:'RING SB',a:[604.5,840],b:[604.5,1460]},{n:'RING NB',a:[615.5,1460],b:[615.5,840]},
+      {n:'SPUR EB',a:[640,1155.5],b:[1250,1155.5]},{n:'SPUR WB',a:[1250,1144.5],b:[640,1144.5]},
+      {n:'VA7 EB',a:[1250,1155.5],b:[1760,1155.5]},{n:'VA7 WB',a:[1760,1144.5],b:[1250,1144.5]},
+      {n:'VA123 NB',a:[1545.5,1400],b:[1545.5,900]},{n:'VA123 SB',a:[1534.5,900],b:[1534.5,1400]});
+  } }catch(e){}
+}
+function j3Bldg(x,z,w,d,h,mat,glassBand){
+  var gy=tysonsGround(x,z), geos=[];
+  var main=new THREE.BoxGeometry(w,h,d); main.translate(0,h/2,0); geos.push(main);
+  var par=new THREE.BoxGeometry(w+0.6,0.55,d+0.6); par.translate(0,h+0.2,0); geos.push(par);
+  var roof=new THREE.BoxGeometry(w*0.32,0.8,d*0.3); roof.translate(w*0.14,h+0.75,-d*0.1); geos.push(roof);
+  var mg=j3Merge(geos); var m;
+  if(mg)m=j3Mesh(mg,mat,J3G.tysons);
+  else { var bg0=new THREE.BoxGeometry(w,h,d); bg0.translate(0,h/2,0); m=j3Mesh(bg0,mat,J3G.tysons); }
+  m.position.set(x,gy,z); m.castShadow=true; m.receiveShadow=true;
+  if(glassBand){ var gb=new THREE.Mesh(new THREE.BoxGeometry(w+0.08,h*0.3,d+0.08),glassMat); gb.position.set(x,gy+h*0.52,z); gb.userData.noStaticBatch=true; J3G.tysons.add(gb); }
+  return m;
+}
+function j3BuildTysons(){
+  /* terrain */
+  var tg=new THREE.PlaneGeometry(740,620,148,124); tg.rotateX(-Math.PI/2);
+  var pa=tg.attributes.position;
+  for(var i=0;i<pa.count;i++){ pa.setY(i,tysonsGround(pa.getX(i)+1500,pa.getZ(i)+1150)); }
+  tg.computeVertexNormals(); uvGround(tg,740,620,grassMat.userData.uvTile);
+  var tm=j3Mesh(tg,grassMat,J3G.tysons); tm.position.set(1500,0,1150); tm.receiveShadow=true;
+  /* roads (conformed planes, home roadPlane pattern) */
+  J3TYROADS.forEach(function(R){
+    var w=R[2], d=R[3], seg=Math.max(1,Math.round(Math.max(w,d)/4));
+    var g=new THREE.PlaneGeometry(w,d,R[2]>=R[3]?seg:1,R[3]>R[2]?seg:1); g.rotateX(-Math.PI/2);
+    var pp=g.attributes.position;
+    for(var vi=0;vi<pp.count;vi++){ pp.setY(vi,tysonsGround(R[0]+pp.getX(vi),R[1]+pp.getZ(vi))+0.045); }
+    g.computeVertexNormals(); uvGround(g,w,d,roadMat.userData.uvTile);
+    var rm=j3Mesh(g,roadMat,J3G.tysons); rm.position.set(R[0],0,R[1]); rm.receiveShadow=true;
+  });
+  /* medians: VA-7 + I-495 */
+  function median(pts){ var g=j3Ribbon(pts.map(function(p){return [p[0],p[1],tysonsGround(p[0],p[1])+0.02];}),2.6,0.05,false); var mm=j3Mesh(g,J3CONC,J3G.tysons); mm.receiveShadow=true; }
+  median([[1185,1150],[1500,1150],[1815,1150]]);
+  median([[1745,875],[1745,1150],[1745,1425]]);
+  /* the malls (STREETS.md: Tysons Corner Center S of VA-123 between the pike and the beltway; Galleria N) */
+  j3Bldg(1560,1255,200,110,13,concMat,true);            /* Tysons Corner Center — main massing */
+  j3Bldg(1445,1255,58,110,16,brickMat,true);             /* west anchor */
+  j3Bldg(1675,1255,58,110,16,concMat,true);              /* east anchor */
+  j3Bldg(1530,1055,150,80,12,brickMat,true);             /* Tysons Galleria */
+  /* parking decks A–E style: three deck boxes by the Center */
+  [[1380,1200],[1380,1310],[1740,1310]].forEach(function(dp){
+    var gy=tysonsGround(dp[0],dp[1]), geos=[];
+    var body=new THREE.BoxGeometry(55,11,45); body.translate(0,5.5,0); geos.push(body);
+    [3.7,7.4,11].forEach(function(sy){ var slab=new THREE.BoxGeometry(56.4,0.5,46.4); slab.translate(0,sy,0); geos.push(slab); });
+    var dmm=j3Merge(geos); if(!dmm){ dmm=new THREE.BoxGeometry(55,11,45); dmm.translate(0,5.5,0); }
+    var dm=j3Mesh(dmm,J3CONC,J3G.tysons);
+    dm.position.set(dp[0],gy,dp[1]); dm.castShadow=true; dm.receiveShadow=true;
+  });
+  /* towers */
+  j3Bldg(1610,1055,34,34,30,glassMat,false);             /* Ritz-Carlton tower by the Galleria */
+  j3Bldg(1700,1080,30,30,34,glassMat,false);             /* Tysons Tower quadrant */
+  j3Bldg(1330,1100,26,26,24,concMat,true);
+  j3Bldg(1705,1240,28,28,27,glassMat,false);
+  j3Bldg(1360,1240,24,24,20,brickMat,true);
+  j3Bldg(1590,980,30,30,22,concMat,true);
+  j3Bldg(1470,1360,26,26,26,glassMat,false);
+  j3Bldg(1300,1000,70,30,10,concMat,true);               /* office slabs */
+  j3Bldg(1300,1330,70,30,10,brickMat,true);
+  j3Bldg(1650,980,60,28,9,concMat,true);
+  /* streetlights along VA-7 / VA-123 (merged; emissive heads, no pooled PointLights) */
+  var poleGeos=[], headGeos=[];
+  function lamp(x,z){ var gy=tysonsGround(x,z); var pg=new THREE.CylinderGeometry(0.08,0.1,7.6,6); pg.translate(x,gy+3.8,z); poleGeos.push(pg);
+    var hg=new THREE.BoxGeometry(0.3,0.12,1.8); hg.translate(x,gy+7.6,z); headGeos.push(hg); }
+  for(var lx=1210;lx<=1800;lx+=52){ lamp(lx,1141.5); lamp(lx+26,1158.5); }
+  for(var lz=890;lz<=1410;lz+=52){ lamp(1532,lz); lamp(1548,lz+26); }
+  var tpg=j3Merge(poleGeos); if(tpg)j3Mesh(tpg,J3RAILMAT,J3G.tysons);
+  var thg=j3Merge(headGeos); if(thg)j3Mesh(thg,new THREE.MeshBasicMaterial({color:0xffd9a0}),J3G.tysons);
+  /* trees (deterministic scatter on land, off roads/buildings) */
+  var seed=90210; function rnd(){ seed=(seed*1103515245+12345)&0x7fffffff; return seed/0x7fffffff; }
+  var trunkGeos=[], canGeos=[];
+  for(var ti=0;ti<260&&canGeos.length<52;ti++){
+    var tx=1160+rnd()*680, tz=870+rnd()*560;
+    if(J3ASPHALT(tx,tz,3)||tysonsGround(tx,tz)<0.5)continue;
+    if(Math.abs(tx-1560)<215&&Math.abs(tz-1255)<115)continue;
+    var gy2=tysonsGround(tx,tz), th=2.6+rnd()*1.6;
+    var tg2=new THREE.CylinderGeometry(0.14,0.2,th,5); tg2.translate(tx,gy2+th/2,tz); trunkGeos.push(tg2);
+    var cg=new THREE.IcosahedronGeometry(1.9+rnd()*1.1,1); cg.translate(tx,gy2+th+1.7,tz); canGeos.push(cg);
+  }
+  if(trunkGeos.length){ var tg3=j3Merge(trunkGeos); if(tg3)j3Mesh(tg3,J3BARKMAT,J3G.tysons); var cg3=j3Merge(canGeos); if(cg3)j3Mesh(cg3,J3LEAFMAT,J3G.tysons); }
+  /* street-name signs */
+  j3Sign(['VA-7','Leesburg Pike'],1245,1138,0,J3G.tysons);
+  j3Sign(['VA-123','Chain Bridge Rd'],1552,905,-Math.PI/2,J3G.tysons);
+  j3Sign(['I-495','Capital Beltway'],1732,905,Math.PI/2,J3G.tysons);
+  j3Sign(['TYSONS CORNER CENTER','1961 Chain Bridge Rd'],1470,1178,Math.PI,J3G.tysons);
+}
+try{ j3BuildFreeway(); }catch(e){ window.__J3ERR='freeway: '+(e&&e.message); console.error('JOB03 freeway build failed',e); }
+try{ j3BuildTysons(); }catch(e){ window.__J3ERR='tysons: '+(e&&e.message); console.error('JOB03 tysons build failed',e); }
+/* map registry — a map is DATA: shoreline, connections, spawn, exit. Gwynn Oak is the
+   built-in module (build:null — shipped code IS its builder); new maps plug in here. */
+window.__MAPS={ order:['gwynn-oak','tysons','vienna'],
+  list:{
+    'gwynn-oak':{name:'Gwynn Oak — The Oak',exit:0,status:'live',shoreline:'slab retrofit: sea + shoreline skirt, streets/interiors unchanged',connections:[{via:'x=110 arterial south -> causeway',to:'freeway'}],spawn:[0,14],build:null,npcSet:'shipped resident cast'},
+    'tysons':{name:'Tysons Corner',exit:1,status:'live',shoreline:'plateau island — Scotts Run E / Wolftrap Creek S design cut (maps/tysons/GEOGRAPHY.md)',connections:[{via:'EXIT 1 spur bridge',to:'freeway'}],spawn:[1230,1150],build:'j3BuildTysons',npcSet:[{name:'ambient',spawnPoints:[[1260,1140],[1540,1080],[1470,1178],[1700,1160]]}]},
+    'vienna':{name:'Vienna',exit:2,status:'under-construction',shoreline:'design cut pending its build (Wolftrap Creek S per Tysons pack)',connections:[{via:'EXIT 2 stub (barriered)',to:'freeway'}],spawn:null,build:null,npcSet:null}
+  },
+  exits:J3EXITS };
+window.__J3={heightAt:J3HEIGHT,asphaltAt:J3ASPHALT,surfaceAt:J3SURFACE,deckAt:J3DECKAT,clamp:J3CLAMP,net:J3NET,chains:J3CHAINS,version:'job03-2026-12-15'};
+/* minimap: draw the Job 03 road network through the chained radar hook (roads only — no route line) */
+(function(){ var prev=window.__GTJ_RADAR;
+  window.__GTJ_RADAR=function(mm,fx,fz,ph,R,k){ if(prev){ try{ prev(mm,fx,fz,ph,R,k); }catch(e){} }
+    try{ if(!mm.canvas||mm.canvas.id!=='minimap'||!J3CHAINS)return;
+      mm.save(); mm.strokeStyle='rgba(148,152,156,0.95)'; mm.lineCap='round'; mm.lineJoin='round';
+      function draw(pts,wd){ mm.lineWidth=Math.max(1.5,wd*k); mm.beginPath(); var on=false;
+        for(var i=0;i<pts.length;i++){ var px=R+(pts[i][0]-fx)*k, py=R+(pts[i][1]-fz)*k;
+          if(Math.abs(px-R)>R*1.8||Math.abs(py-R)>R*1.8){ on=false; continue; }
+          if(!on){ mm.moveTo(px,py); on=true; } else mm.lineTo(px,py); }
+        mm.stroke(); }
+      draw(J3CHAINS.causeway,17); draw(J3CHAINS.ring,17); draw(J3CHAINS.spur,14); draw(J3CHAINS.stub,14);
+      J3TYROADS.forEach(function(Rd){ mm.lineWidth=Math.max(1.2,Math.min(Rd[2],Rd[3])*k); mm.beginPath();
+        if(Rd[2]>=Rd[3]){ mm.moveTo(R+(Rd[0]-Rd[2]/2-fx)*k,R+(Rd[1]-fz)*k); mm.lineTo(R+(Rd[0]+Rd[2]/2-fx)*k,R+(Rd[1]-fz)*k); }
+        else { mm.moveTo(R+(Rd[0]-fx)*k,R+(Rd[1]-Rd[3]/2-fz)*k); mm.lineTo(R+(Rd[0]-fx)*k,R+(Rd[1]+Rd[3]/2-fz)*k); }
+        mm.stroke(); });
+      mm.restore();
+    }catch(e){} };
+})();
+/* freeway HUD hint + map residency (Tysons group renders only when near — streaming stand-in) */
+var J3HUD=document.createElement('div'); J3HUD.id='j3hud';
+J3HUD.style.cssText='position:fixed;left:50%;bottom:15%;transform:translateX(-50%);background:rgba(8,10,12,.72);color:#f2f2f2;padding:.45em 1.1em;border-radius:6px;font:600 15px Arial,sans-serif;letter-spacing:.12em;display:none;z-index:60;pointer-events:none;border:1px solid rgba(255,255,255,.25);text-align:center';
+document.body.appendChild(J3HUD);
+var J3ZONE='';
+setInterval(function(){ try{
+  if(typeof P==='undefined'||!P)return;
+  var px=curCar?curCar.x:P.x, pz=curCar?curCar.z:P.z;
+  var zone='', txt='';
+  if(J3DECKAT(px,pz)!==null){ zone='freeway';
+    var bd=1e18, be=null;
+    J3EXITS.forEach(function(e){ var d=Math.hypot(px-e.at[0],pz-e.at[1]); if(d>40&&d<bd){ bd=d; be=e; } });
+    txt='FREEWAY'+(be?(' — NEXT EXIT '+be.exit+' · '+be.label.toUpperCase()+' · '+Math.round(bd)+' M'+(be.status?' · UNDER CONSTRUCTION':'')):'');
+  } else if(px>=J3TY.x0&&px<=J3TY.x1&&pz>=J3TY.z0&&pz<=J3TY.z1){ zone='tysons';
+    txt='TYSONS CORNER';
+    if(Math.abs(pz-1150)<22)txt+=' — VA-7 · LEESBURG PIKE';
+    else if(Math.abs(px-1540)<22)txt+=' — VA-123 · CHAIN BRIDGE RD';
+    else if(Math.abs(px-1745)<24)txt+=' — I-495 · CAPITAL BELTWAY';
+  }
+  if(zone!==J3ZONE){ J3ZONE=zone;
+    if(zone==='tysons')toast('TYSONS CORNER — EXIT 1');
+    if(zone==='freeway')toast('GRAND THEFT DMV FREEWAY — take your exit, or loop around');
+  }
+  if(txt){ J3HUD.textContent=txt; J3HUD.style.display='block'; } else J3HUD.style.display='none';
+  J3G.tysons.visible=(Math.hypot(px-1500,pz-1150)<1050)||zone==='tysons'||zone==='freeway';
+}catch(e){} },250);
+/* ===================== end JOB 03 ===================== */
+
+
 applyEnv(); frame();
 },30);
 </script>
