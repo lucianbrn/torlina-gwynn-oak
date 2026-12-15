@@ -12324,7 +12324,7 @@ var AudioDept=(function(){
     var rpm=Math.max(0,Math.min(1,0.25+spd/38*0.55+thr*0.25));
     T.engine.rpm=+rpm.toFixed(2);
     if(thr>0.5&&!A.thrPrev&&spd<0.6&&AC.currentTime-SND.revCd>2.5){ SND.revCd=AC.currentTime; playIf('car.rev',{gain:0.5}); } A.thrPrev=thr>0.5; /* SND v2: free revs (accel files were unused) */
-    var pe=null; try{ pe=wirePlayerEng(rpm); }catch(e){} var lm=(pe&&pe.playing())?0:1; /* SND WIRE: class engine playing -> legacy pair silent */
+    var pe=null; try{ pe=wirePlayerEng(rpm,thr); }catch(e){} var lm=(pe&&pe.playing())?0:1; /* SND WIRE: class engine playing -> legacy pair silent */
     /* SND FIX m7: while the class engine plays, the legacy pair is STOPPED (at gain 0 it still held 2 of the 24 voices); it restarts if the class engine drops */
     if(lm===0){ T.engine.on=true; if(A.eng){ var en0=A.eng; A.eng=null; try{ var t0=AC.currentTime; en0.ga.gain.setTargetAtTime(0,t0,0.05); en0.gb.gain.setTargetAtTime(0,t0,0.05); }catch(e){} setTimeout(function(){ try{en0.sa.stop();}catch(e){} try{en0.sb.stop();}catch(e){} },250); } return; }
     if(!A.eng&&A.engOn&&pc&&pc.engine)setEngine(true);
@@ -12596,7 +12596,7 @@ var AudioDept=(function(){
       case 'carEnter': case 'carExit': { var hv=heavyCar(opt.car); /* SND WIRE: heavy doors for SUVs/trucks/vans; the close is heard from the cabin on the way in */
         ok=playIf(hv?'car.door_open_heavy':'car.door_open',{gain:0.9});
         setTimeout(function(){ playIf(name==='carEnter'?'car.door_close_cabin':(hv?'car.door_close_heavy':'car.door_close'),{gain:name==='carEnter'?0.9:0.85}); },650); break; }
-      case 'ignition': ok=playIf('car.ignition',{gain:0.95}); setEngine(true); break;
+      case 'ignition': ok=(WIRE.pCar&&WIRE.pCar.__sndEng&&!WIRE.pCar.__sndEng.dead())?true:playIf('car.ignition',{gain:0.95}); setEngine(true); break; /* JOB 07: the ENGSYN crank is the start sound; the generic ignition sample only covers a synth that failed to start */
       case 'engineOff': ok=playIf('car.engine_off',{gain:0.9}); setEngine(false);
         try{ if(curCar&&Math.abs(curCar.speed||0)<0.5)setTimeout(function(){ playIf('car.parking_brake',{gain:0.45}); },600); }catch(e){} break;
       case 'lock': ok=playIf(opt.locked===false?'car.unlock':'car.lock',{gain:0.8}); break; // key-fob chirp + clunk (SOUND-PLAN 1.4 #6), not a UI click
@@ -12691,6 +12691,7 @@ var AudioDept=(function(){
       }
     }catch(e){}
     engineFrame();
+    try{ engvFrame(); }catch(e){} /* JOB 07: ENGSYN voices tick per frame (player + world; engineFrame alone early-returns on foot) */
     listenerFrame(); try{ dopFrame(); }catch(e){} SND.spAcc+=dt; if(SND.spAcc>=1/15){ SND.spAcc=0; try{ spatialTick(); }catch(e){} } /* SND v2: listener + Doppler every frame, other emitters/chatter at 15 Hz */
     A.tickAcc+=dt;
     if(A.tickAcc>=0.25){ var bdt=A.tickAcc; A.tickAcc=0; bedTick(bdt); }
@@ -13344,15 +13345,176 @@ var AudioDept=(function(){
       if(hh&&hh.v){ var v=hh.v; if(v.loop||v.wantLoop){ wait=opt.hold||rnd(4,10); setTimeout(function(){ if(hh.stop)hh.stop(0.4); },wait*1000); } else wait=Math.max(v.buf?v.buf.duration/(v.rate||1):0,(v.R&&v.R.dur)||0)+0.15; }
       h.cur=hh; h.tm=setTimeout(next,Math.max(0.25,wait)*1000); }
     next(); return h; }
-  /* AI / NPC engine loop per class (manifest layerOf idle/low/mid/high): AudioDept.engine(car,{cls,rpm}) -> {setRpm,stop} */
+  /* ================= JOB 07 — ENGSYN (2026-12-15): procedural engine voices per engine class =================
+     Owner ENGINE AUDIO LAW (EXPANSION-DESIGN, 2026-12-14): sound is PER ENGINE TYPE, never one generic
+     loop; the V8 is a CAMMED, CHOPPY loping idle ("glug glug") at idle, startup and through the revs;
+     the V6 is audibly smoother. The manifest sample layers this replaces never shipped — every file
+     under assets/audio/sfx/car/engine/ is absent from disk, so all classes fell back to the two generic
+     legacy loops (engine_loop_a/b). ENGSYN is $0 procedural WebAudio only: one voice per car =
+     two looping 720° cycle buffers (firing-pulse train; lope pattern baked into one, even schedule in
+     the other; crossfaded by engLopeAt) + saw body at firing frequency + crank-frequency sub sine +
+     load noise (+ diesel clatter tap), through a shared waveshaper + lowpass onto the traffic bus.
+     Audio only FOLLOWS the shipped engine state machine (car.engine — set by drive attempt / J alone);
+     ENGSYN never starts or stops an engine. Simultaneous-voice hard cap: ENGV.MAX = 6 (1 player + the
+     aiEngines world keep-list of 5). */
+  /* ENGSYN-PURE-BEGIN — dependency-free (Math only); the Job 07 node suite extracts this block verbatim from the shipped file */
+  var ENG_PROFILES={
+    i4:{cyl:4,idle:780,red:6600,crank:210,crankS:0.55,lope:0.15,bright:1.30,sub:0.45,noise:0.30,clatter:0,whine:0,gain:0.70},
+    v6:{cyl:6,idle:720,red:6500,crank:200,crankS:0.60,lope:0.22,bright:1.00,sub:0.60,noise:0.38,clatter:0,whine:0,gain:0.80},
+    v8cam:{cyl:8,idle:660,red:6400,crank:185,crankS:0.85,lope:1.00,bright:0.85,sub:1.00,noise:0.50,clatter:0,whine:0,gain:1.00},
+    diesel:{cyl:6,idle:620,red:3400,crank:165,crankS:1.10,lope:0.30,bright:0.65,sub:0.85,noise:0.42,clatter:0.85,whine:0,gain:0.95},
+    ev:{cyl:0,idle:0,red:11000,crank:0,crankS:0,lope:0,bright:1.50,sub:0,noise:0.10,clatter:0,whine:1.00,gain:0.38}
+  };
+  /* carCls() class -> profile: every class carCls can emit resolves here */
+  var ENG_CLASS_PROFILE={compact:'i4',llv:'i4',sedan:'v6',suv:'v6',v8:'v8cam',pol:'v6',diesel_van:'diesel',diesel_truck:'diesel',bus:'diesel',school:'diesel',ev:'ev'};
+  var ENG_LOPE_IV=[1.16,0.84,1.10,0.90,1.18,0.82,1.08,0.92]; /* firing-interval multipliers across one 720° cycle at full lope: long-short pairs = "glug glug" */
+  var ENG_LOPE_AM=[1.00,0.52,0.94,0.48,1.00,0.58,0.90,0.50]; /* per-pulse amplitude at full lope */
+  function engClamp(v,a,b){ return v<a?a:(v>b?b:v); }
+  function engPulses(P,lopeAmt){ /* firing schedule for one 720° cycle: [{t:0..1, amp}]; lopeAmt 0..1 (default: the profile's own lope) */
+    var out=[]; if(!P||!P.cyl)return out;
+    var lope=engClamp(lopeAmt!=null?lopeAmt:P.lope,0,1), n=P.cyl, ts=[0], tot=0, i, iv;
+    for(i=0;i<n;i++){ iv=1+(ENG_LOPE_IV[i%8]-1)*lope; ts.push(tot+iv); tot+=iv; }
+    for(i=0;i<n;i++)out.push({t:ts[i]/tot, amp:1-(1-ENG_LOPE_AM[i%8])*lope});
+    return out;
+  }
+  function engLopeAt(P,r01){ /* lope audibility vs normalized rpm: full at idle, gone by 45% of the rev range */
+    if(!P||!P.lope)return 0; var x=1-engClamp(r01,0,1)/0.45; return P.lope*(x<0?0:(x>1?1:x)); }
+  function engRpmAt(P,r01){ return P.idle+(P.red-P.idle)*engClamp(r01,0,1); } /* monotonic non-decreasing in r01; idle at 0, redline at 1 */
+  function engCycleSamples(P,sr,lopeAmt){ /* one 720° cycle rendered at idle rpm (peak <= 0.9); null for EV (no firing cycle) */
+    if(!P||!P.cyl||!P.idle)return null;
+    var dur=120/P.idle, n=Math.max(64,Math.round(sr*dur)), s=new Float32Array(n), i, k;
+    var pu=engPulses(P,lopeAmt), plen=Math.max(8,Math.round(sr*0.055));
+    for(i=0;i<pu.length;i++){ var st=Math.floor(pu[i].t*n), amp=pu[i].amp;
+      for(k=0;k<plen;k++){ var idx=st+k; if(idx>=n)break; var x=k/plen;
+        s[idx]+=amp*Math.exp(-5.5*x)*(0.82+0.30*Math.sin(6.28318*k*2/plen)); } }
+    for(i=0;i<n;i++){ var ph=6.28318*i/n; s[i]+=P.sub*0.16*Math.sin(ph)+P.sub*0.07*Math.sin(2*ph+0.4); } /* crank-frequency body + 1st harmonic */
+    var pk=0; for(i=0;i<n;i++){ var a=Math.abs(s[i]); if(a>pk)pk=a; }
+    if(pk>0.9){ var g=0.9/pk; for(i=0;i<n;i++)s[i]*=g; }
+    return s;
+  }
+  function engProfileKeyFor(o){ /* {name,type,pool,cls} -> profile key, matching the REAL car (Job 07 brief).
+       EXPANSION-DESIGN CAMARO SPEC wins over the generic muscle read: Lucian's Camaro is the STOCK 3.6L V6
+       (LFX) — only an SS/ZL1/V8-named Camaro resolves to the cammed V8 here. */
+    o=o||{}; var nm=String(o.name||''), ty=String(o.type||''), pk=String(o.pool||''), cls=String(o.cls||'');
+    if(/electric|model 3|model s|\bev\b|nissan leaf|bolt ev/i.test(nm))return 'ev';
+    if(/camaro/i.test(nm))return (/\bss\b|zl1|v8/i.test(nm))?'v8cam':'v6';
+    if(/charger|challenger|mustang|hellcat|corvette|ls400|ls 400|\bram\b|trx/i.test(nm))return 'v8cam';
+    if(pk==='mail')return 'i4';
+    if(pk==='ems'||/^parcel/.test(pk)||pk==='move')return 'diesel';
+    if(/trash|garbage|tow truck|bge/i.test(nm)||ty==='truck'||ty==='van')return 'diesel';
+    if(pk==='police')return 'v6'; /* Chargers caught above; County Explorers are V6 */
+    if(/civic|hatch|corolla|versa/i.test(nm)||ty==='beater')return 'i4';
+    if(ty==='coupe'||ty==='pickup')return 'v8cam';
+    if(cls&&ENG_CLASS_PROFILE[cls])return ENG_CLASS_PROFILE[cls];
+    return 'v6';
+  }
+  /* ENGSYN-PURE-END */
+  var ENGV={list:[],bufs:{},MAX:6};
+  function engDriveCurve(drive){ var n=256, c=new Float32Array(n); for(var i=0;i<n;i++){ var x=i/(n-1)*2-1; c[i]=(1+drive)*x/(1+drive*Math.abs(x)); } return c; }
+  var ENG_CURVE=engDriveCurve(0.45);
+  function engvBuf(key,lope){ var P=ENG_PROFILES[key]; if(!P||!P.cyl)return null; var ck=key+(lope?':lope':':smooth');
+    if(ENGV.bufs[ck])return ENGV.bufs[ck];
+    var smp=engCycleSamples(P,AC.sampleRate,lope?P.lope:0); if(!smp)return null;
+    var b=AC.createBuffer(1,smp.length,AC.sampleRate); b.getChannelData(0).set(smp); ENGV.bufs[ck]=b; return b; }
+  function engvCount(){ var n=0; for(var i=0;i<ENGV.list.length;i++)if(!ENGV.list[i]._dead)n++; return n; }
+  function engvTeardown(v){ if(!v||v._dead)return; v._dead=true;
+    for(var i=0;i<v.nodes.length;i++){ var nd=v.nodes[i]; try{ if(nd.stop)nd.stop(); }catch(e){} try{ nd.disconnect(); }catch(e){} }
+    var ix=ENGV.list.indexOf(v); if(ix>=0)ENGV.list.splice(ix,1); }
+  function engvStart(car,o){ o=o||{}; if(!A.ready){ if(!init())return null; }
+    for(var i=ENGV.list.length-1;i>=0;i--){ if(ENGV.list[i].car===car)engvTeardown(ENGV.list[i]); } /* one voice per car, dying ones included */
+    if(engvCount()>=ENGV.MAX){ var victim=null, vg=1e9; /* steal the quietest world voice; the player voice is never stolen */
+      for(var j=0;j<ENGV.list.length;j++){ var w=ENGV.list[j]; if(w.player)continue; if(w.lastGain<vg){ vg=w.lastGain; victim=w; } }
+      if(victim)engvTeardown(victim); else return null; }
+    var key=engProfileKeyFor({name:car.name,type:car.type,pool:car.__pool,cls:o.cls||(o.id==='bus.engine'?'bus':(o.id==='schoolbus.engine'?'school':null))});
+    var P=ENG_PROFILES[key]; if(!P)return null;
+    var v={car:car,key:key,P:P,nodes:[],phase:'run',t:0,rpmAbs:P.idle||0,r01:0.15,load:0,loadT:null,player:!!o.inCar,
+      baseGain:(o.gain!=null?o.gain:0.8),lastGain:0,crankT:0,flareT:0,offT:0,_dead:false,handle:null};
+    try{
+      var t=AC.currentTime;
+      v.out=gN(0); v.pan=AC.createStereoPanner?AC.createStereoPanner():null;
+      v.lp=fN('lowpass',900,0.7); v.shaper=AC.createWaveShaper(); v.shaper.curve=ENG_CURVE;
+      v.shaper.connect(v.lp); v.lp.connect(v.out);
+      if(v.pan){ v.out.connect(v.pan); v.pan.connect(A.bus.traffic); v.nodes.push(v.pan); } else v.out.connect(A.bus.traffic);
+      v.nodes.push(v.out,v.lp,v.shaper);
+      if(P.cyl>0){
+        v.srcLope=AC.createBufferSource(); v.srcLope.buffer=engvBuf(key,true); v.srcLope.loop=true;
+        v.gLope=gN(0); v.srcLope.connect(v.gLope); v.gLope.connect(v.shaper); v.srcLope.start(); v.nodes.push(v.srcLope,v.gLope);
+        v.srcSmooth=AC.createBufferSource(); v.srcSmooth.buffer=engvBuf(key,false); v.srcSmooth.loop=true;
+        v.gSmooth=gN(0); v.srcSmooth.connect(v.gSmooth); v.gSmooth.connect(v.shaper); v.srcSmooth.start(); v.nodes.push(v.srcSmooth,v.gSmooth);
+        v.saw=oN('sawtooth',80); v.gSaw=gN(0); v.saw.connect(v.gSaw); v.gSaw.connect(v.shaper); v.saw.start(); v.nodes.push(v.saw,v.gSaw);
+        v.sub=oN('sine',30); v.gSub=gN(0); v.sub.connect(v.gSub); v.gSub.connect(v.lp); v.sub.start(); v.nodes.push(v.sub,v.gSub);
+        if(P.clatter>0){ v.hp=fN('highpass',2400,0.7); v.gClat=gN(0); v.gLope.connect(v.hp); v.hp.connect(v.gClat); v.gClat.connect(v.lp); v.nodes.push(v.hp,v.gClat); }
+      } else { /* EV: whine pair only — near-silent at standstill, pitch follows rpm */
+        v.saw=oN('sine',40); v.gSaw=gN(0); v.saw.connect(v.gSaw); v.gSaw.connect(v.shaper); v.saw.start(); v.nodes.push(v.saw,v.gSaw);
+        v.sub=oN('triangle',80); v.gSub=gN(0); v.sub.connect(v.gSub); v.gSub.connect(v.shaper); v.sub.start(); v.nodes.push(v.sub,v.gSub);
+      }
+      v.noise=nzS('pink'); v.bp=fN('bandpass',800,0.6); v.gNoise=gN(0);
+      v.noise.connect(v.bp); v.bp.connect(v.gNoise); v.gNoise.connect(v.shaper); v.noise.start(); v.nodes.push(v.noise,v.bp,v.gNoise);
+      if(o.inCar&&P.crank>0){ /* crank -> catch -> settle, player car only (world cars are already running when heard) */
+        v.phase='crank'; v.crankT=P.crankS; v.rpmAbs=P.crank;
+        v.starter=oN('sine',640); v.gStarter=gN(0); v.starter.connect(v.gStarter); v.gStarter.connect(v.out); v.starter.start();
+        try{ v.gStarter.gain.setValueAtTime(0.045,t); v.gStarter.gain.exponentialRampToValueAtTime(0.012,t+P.crankS);
+          v.starter.frequency.setValueAtTime(640,t); v.starter.frequency.exponentialRampToValueAtTime(390,t+P.crankS); }catch(e){}
+        v.nodes.push(v.starter,v.gStarter);
+      }
+    }catch(e){ engvTeardown(v); return null; }
+    ENGV.list.push(v); return v;
+  }
+  var ENGV_LAST=0;
+  function engvFrame(){ if(!A.ready||!ENGV.list.length)return; var now=AC.currentTime, dt=ENGV_LAST?Math.min(0.1,Math.max(0.001,now-ENGV_LAST)):0.016; ENGV_LAST=now;
+    var duckV=false; try{ duckV=!!(typeof VOICE!=='undefined'&&VOICE&&VOICE.active&&VOICE.active()); }catch(e){} /* voice lines ride OVER the engine */
+    for(var i=ENGV.list.length-1;i>=0;i--){ var v=ENGV.list[i]; if(v._dead)continue; var P=v.P, t=now; v.t+=dt;
+      var target;
+      if(v.phase==='crank'){ v.crankT-=dt; target=P.crank*(0.92+0.16*Math.sin(v.t*31));
+        if(v.crankT<=0){ v.phase='flare'; v.flareT=0.45; if(v.starter){ try{ v.gStarter.gain.setTargetAtTime(0,t,0.03); v.starter.stop(t+0.15); }catch(e){} } } }
+      else if(v.phase==='flare'){ v.flareT-=dt; target=P.idle*1.3; if(v.flareT<=0)v.phase='run'; }
+      else if(v.phase==='off'){ target=0; }
+      else target=engRpmAt(P,v.r01);
+      var rate=(v.phase==='off')?3.2:((target>v.rpmAbs)?6.5:4.5);
+      v.rpmAbs+=(target-v.rpmAbs)*Math.min(1,dt*rate);
+      var lt=(v.loadT!=null)?v.loadT:clamp(0.15+0.85*v.r01,0,1); /* world cars: load derived from their rpm demand */
+      v.load+=(lt-v.load)*Math.min(1,dt*5);
+      var r01n=(P.red>P.idle)?clamp((v.rpmAbs-P.idle)/(P.red-P.idle),0,1):v.r01;
+      var lope=engLopeAt(P,r01n);
+      try{
+        if(v.srcLope){ var rt=v.rpmAbs/P.idle; v.srcLope.playbackRate.setTargetAtTime(rt,t,0.03); v.srcSmooth.playbackRate.setTargetAtTime(rt,t,0.03);
+          v.gLope.gain.setTargetAtTime(0.85*(0.25+0.75*lope),t,0.05); v.gSmooth.gain.setTargetAtTime(0.85*(1-0.72*lope),t,0.05); }
+        if(v.saw){ if(P.cyl>0){ v.saw.frequency.setTargetAtTime(Math.max(20,v.rpmAbs/60*P.cyl/2),t,0.03); v.gSaw.gain.setTargetAtTime(0.05+0.30*r01n+0.25*v.load,t,0.06); }
+          else { var wf=30+r01n*1250*(1+0.25*v.load); v.saw.frequency.setTargetAtTime(wf,t,0.05); v.gSaw.gain.setTargetAtTime(0.16*r01n+0.02,t,0.08);
+            if(v.sub){ v.sub.frequency.setTargetAtTime(wf*2.02,t,0.05); v.gSub.gain.setTargetAtTime(0.05*r01n,t,0.08); } } }
+        if(v.sub&&P.cyl>0){ v.sub.frequency.setTargetAtTime(Math.max(12,v.rpmAbs/60),t,0.03); v.gSub.gain.setTargetAtTime(P.sub*(0.10+0.10*lope+0.06*v.load),t,0.06); }
+        if(v.gNoise){ v.bp.frequency.setTargetAtTime(500+2600*v.load+900*r01n,t,0.08); v.gNoise.gain.setTargetAtTime(P.noise*(0.03+0.30*v.load+0.10*r01n),t,0.08); }
+        if(v.gClat)v.gClat.gain.setTargetAtTime(P.clatter*(0.20+0.25*v.load)*(v.phase==='crank'?1.3:1),t,0.05);
+        var cut=(420+3400*(0.25+0.75*v.load)+2400*r01n)*P.bright;
+        var isPlayer=false; try{ isPlayer=(typeof curCar!=='undefined'&&curCar===v.car); }catch(e){}
+        var g=v.baseGain*P.gain*(0.5+0.5*Math.max(v.load,r01n*0.8));
+        if(v.phase==='crank')g*=0.8; if(v.phase==='off')g*=clamp(v.rpmAbs/Math.max(1,P.idle||1),0,1);
+        if(isPlayer){ var cab=1; try{ if(curCar&&!curCar.windowDown)cab=0.62; }catch(e){} /* cabin muffle, windows up */
+          cut*=cab; if(duckV)g*=0.4;
+          if(v.pan)try{ v.pan.pan.setTargetAtTime(0,t,0.05); }catch(e){}
+          v.out.gain.setTargetAtTime(g*0.62,t,0.05); v.player=true;
+        } else { var p=posOf(v.car), L=SND.listener, dg=0, pan=0;
+          if(p){ var dx=p.x-L.x, dz=p.z-L.z, dd=Math.sqrt(dx*dx+dz*dz); dg=dGain(d,3,85); if(dd>0.5)pan=clamp((dx*L.rx+dz*L.rz)/dd,-1,1);
+            if(SND.inside)cut*=0.5; /* heard through the walls of 46 */
+            v.lastD=dd; }
+          if(v.pan)try{ v.pan.pan.setTargetAtTime(pan,t,0.05); }catch(e){}
+          v.out.gain.setTargetAtTime(g*dg,t,0.06); v.player=false; }
+        v.lp.frequency.setTargetAtTime(Math.max(180,cut),t,0.05);
+        v.lastGain=v.out.gain.value;
+      }catch(e){}
+      if(v.phase==='off'){ v.offT+=dt; if(v.rpmAbs<55||v.offT>0.9)engvTeardown(v); }
+    }
+  }
+  /* AI / NPC engine loop per class: AudioDept.engine(car,{cls,rpm}) -> {setRpm,stop}.
+     JOB 07: the (never-shipped) sample layers are replaced by the ENGSYN voice above — same handle contract. */
   function engineLoop(car,o){ o=o||{}; if(!car)return null; var e=car.__sndEng; if(o.off){ if(e){ e.stop(); car.__sndEng=null; } return null; } if(e&&!e._d)return e;
-    var id=o.id||('car.engine.'+(o.cls||'sedan')), cur=null, layer=null, pend=false; e={id:id,_d:false,rpm:0.2, /* SND WIRE: o.id (pol.engine, bus.engine, usps.llv...), layer hysteresis, re-pick the layer once a pending file lands */
-      setRpm:function(r){ e.rpm=clamp(+r||0,0,1); var R=e.rpm, want=layer==null?(R<0.35?'idle':(R<0.75?'mid':'high')):(layer==='idle'?(R>0.4?'mid':'idle'):(layer==='mid'?(R<0.3?'idle':(R>0.8?'high':'mid')):(R<0.7?'mid':'high')));
-        if(cur&&!cur.dead()&&cur.v){ if(!cur.v.buf)pend=true; else if(pend){ pend=false; layer=null; } }
-        if(want!==layer||!cur||cur.dead()){ var old=cur; layer=want; cur=sPlay(id,{follow:car,loop:true,layer:want,doppler:o.doppler!==false,gain:o.gain||0.8,fadeIn:0.3,pri:o.pri,inCar:o.inCar}); if(old&&old!==cur)old.stop(0.3); }
-        if(cur)cur.setRate(0.85+0.45*e.rpm); return e; },
-      stop:function(f){ e._d=true; if(cur)cur.stop(f||0.3); cur=null; },dead:function(){ return e._d; },playing:function(){ return !!(cur&&cur.playing()); }};
-    car.__sndEng=e; e.setRpm(o.rpm!=null?o.rpm:0.2); return e; }
+    var v=engvStart(car,o); if(!v)return null;
+    var id=o.id||('car.engine.'+(o.cls||'sedan'));
+    e={id:id,_d:false,rpm:0.2,profile:v.key,
+      setRpm:function(r,load){ e.rpm=clamp(+r||0,0,1); v.r01=e.rpm; v.loadT=(typeof load==='number')?clamp(load,0,1):null; return e; },
+      stop:function(f){ e._d=true; if(v.phase!=='off'){ v.phase='off'; v.offT=0; } }, /* pitch-drop rundown in engvFrame, then teardown */
+      dead:function(){ return e._d||v._dead; },playing:function(){ return !v._dead&&v.phase!=='off'; }};
+    v.handle=e; car.__sndEng=e; e.setRpm(o.rpm!=null?o.rpm:0.2); return e; }
   var LAYER_PREF={idle:['idle','low','mid'],low:['low','idle','mid'],mid:['mid','low','drive','idle','high'],high:['high','mid','drive','low','idle'],drive:['drive','mid','high','low']};
   /* ---- ducking matrix (SOUND-PLAN §5.1) + per-category volumes ---- */
   var DUCK={phone:{world:0.5,world3d:0.5,ambience:0.5,traffic:0.5,radio:0.25,music:0.5,dialogue:0.6,player:0.7},bark:{ambience:0.71,world:0.85},sting:{radio:0.35},tune:{radio:0.25}};
@@ -13399,7 +13561,7 @@ var AudioDept=(function(){
         if(v.loop){ if(!v.virtual&&v.d>v.max*1.1){ virtualize(v); continue; } if(v.virtual){ if(v.d<v.max)revive(v); continue; } } }
       else if(v.virtual&&v.loop){ revive(v); continue; }
       if(v.R&&v.R.tick&&!v.virtual){ try{ v.R.tick(v,t); }catch(e){} } }
-    chatTick(t); if(ctl()){ try{ wireFast(); }catch(e){} } /* SND WIRE 15 Hz (gameplay only) */ var n=live().length; A.voices=n; T.voices=n+legacyN(); if(T.voices>SND.peak)SND.peak=T.voices; }
+    chatTick(t); if(ctl()){ try{ wireFast(); }catch(e){} } /* SND WIRE 15 Hz (gameplay only) */ var n=live().length; A.voices=n; T.voices=n+legacyN()+engvCount(); if(T.voices>SND.peak)SND.peak=T.voices; } /* JOB 07: ENGSYN voices count toward the voice total */
   /* ---- sirens (owner request): looping procedural siren (or a manifest file) attached to a moving object, Doppler + distance ---- */
   function siren(obj,o){ if(!obj)return null; o=o||{}; var mode=o.mode||'wail', h=obj.__sndSiren;
     if(mode==='off'){ if(h){ h.stop(0.25); obj.__sndSiren=null; } return null; }
@@ -13581,6 +13743,15 @@ var AudioDept=(function(){
       chats:SND.chats.length,tts:{ok:SND.tts.ok,voices:SND.tts.voices.length,spoken:SND.tts.n,wlLines:SND.lineN|0,wlLinesSpoken:SND.lineTTS|0},vols:SND.vol,ducks:Object.keys(SND.duck).filter(function(k){ return SND.duck[k]; }),
       inside:SND.inside,inCar:SND.inCar,season:SND.season,ogg:SND.oggOK,reverb:SND.rev?SND.rev.zone:null,mobile:MOBILE,
       worldAmb:{mode:T.worldAmb.mode||null,playing:!!T.worldAmb.playing,blobKB:T.worldAmb.blobKB||0,decodedS:T.worldAmb.decoded||0},wlHook:SND.wlN|0,policeResponses:SND.polResp|0,mem:{trims:SND.trims|0,deferred:SND.memDefer|0}}; };
+  /* JOB 07: __AUDIO.state() — context state, active ENGSYN voices, the player car's profile + rpm */
+  T.state=function(){ var pv=null, vs=[];
+    ENGV.list.forEach(function(v){ if(v._dead)return; var en={profile:v.key,phase:v.phase,rpm:Math.round(v.rpmAbs),r01:+v.r01.toFixed(2),player:!!v.player}; vs.push(en); if(v.player)pv=en; });
+    return {ctx:(typeof AC!=='undefined'&&AC)?AC.state:'none',ready:A.ready,
+      synth:{cap:ENGV.MAX,voices:vs,player:pv},engine:{on:T.engine.on,rpm:T.engine.rpm,profile:pv?pv.profile:null},
+      voices:T.voices,vols:SND.vol,inside:SND.inside,inCar:SND.inCar}; };
+  T.engsyn={profiles:ENG_PROFILES,classProfile:ENG_CLASS_PROFILE,pulses:engPulses,rpmAt:engRpmAt,lopeAt:engLopeAt,cycle:engCycleSamples,
+    profileKey:function(c){ return engProfileKeyFor({name:c&&c.name,type:c&&c.type,pool:c&&c.__pool,cls:c&&c.__cls}); },
+    voices:function(){ return ENGV.list.filter(function(v){ return !v._dead; }).map(function(v){ return {profile:v.key,phase:v.phase,rpm:Math.round(v.rpmAbs),player:!!v.player}; }); }};
   T.list=function(){ var ids={}; Object.keys(PROC_FOR).forEach(function(id){ ids[id]='proc:'+PROC_FOR[id][0]; }); Object.keys(LEGACY_FOR).forEach(function(id){ ids[id]=(ids[id]?ids[id]+'+':'')+'file'; });
     Object.keys(SND.bank).forEach(function(id){ ids[id]='bank:'+SND.bank[id].state+(PROC_FOR[id]?'+proc':''); }); return ids; };
   T.test=function(id,pos,opt){ opt=Object.assign({},opt||{}); if(pos)opt.pos=pos; var h=sPlay(id,opt); if(!h)return {ok:false,id:id}; T.last=h; if(h.seq)return {ok:true,id:id,src:'seq'};
@@ -13622,10 +13793,15 @@ var AudioDept=(function(){
     try{ (TRAFFIC.ai||[]).forEach(chk); (TRAFFIC.cars||[]).forEach(chk); (BGLIFE.POOL||[]).forEach(function(r){ chk(r.c); }); }catch(e){} return best; }
   function surfAtXZ(x,z){ var s='concrete'; if(onTrail(x,z))return 'gravel'; try{ s=surfaceAt(x,z); }catch(e){} if(s==='asphalt')return 'asphalt'; if(s==='grass'){ var w=0; try{ w=WET.v; }catch(e){} return w>0.55?'mud':(Math.random()<0.25?'leaves':'grass'); } return 'concrete'; }
   /* ---- player car: engine per class (engineFrame mutes the legacy pair once it plays) + continuous layers (2D, traffic bus) ---- */
-  function wirePlayerEng(rpm){ var c=null; try{ c=curCar; }catch(e){} if(!c||!c.engine){ if(WIRE.pCar){ engineLoop(WIRE.pCar,{off:true}); WIRE.pCar=null; } return null; }
-    if(WIRE.pCar&&WIRE.pCar!==c){ engineLoop(WIRE.pCar,{off:true}); WIRE.pCar=null; }
-    var e=c.__sndEng; if(!e||e.dead()){ var cls=carCls(c); e=engineLoop(c,{id:engId(cls),gain:cls==='v8'?0.95:0.8,pri:9,doppler:false,inCar:true}); WIRE.pCar=c; wn('playerEngine:'+cls); }
-    if(e)e.setRpm(rpm); return e; }
+  function wirePlayerEng(rpm,load){ var c=null; try{ c=curCar; }catch(e){}
+    if(c&&c.engine){
+      if(WIRE.pCar&&WIRE.pCar!==c){ engineLoop(WIRE.pCar,{off:true}); WIRE.pCar=null; }
+      var e=c.__sndEng; if(!e||e.dead()){ var cls=carCls(c); e=engineLoop(c,{id:engId(cls),cls:cls,gain:cls==='v8'?0.95:0.8,pri:9,doppler:false,inCar:true}); WIRE.pCar=c; wn('playerEngine:'+cls); }
+      if(e)e.setRpm(rpm,load); return e; }
+    if(WIRE.pCar){ /* JOB 07: a car left running (exitEngineOn) keeps idling as a WORLD voice at its own position until its engine is actually off */
+      if(WIRE.pCar.engine){ var e2=WIRE.pCar.__sndEng; if(e2&&!e2.dead()){ e2.setRpm(0,0); return e2; } }
+      engineLoop(WIRE.pCar,{off:true}); WIRE.pCar=null; }
+    return null; }
   function layerSet(k,id,want,gain,par){ var h=WIRE.lay[k]; if(!want){ if(h){ h.stop(0.25); WIRE.lay[k]=null; } return null; }
     if(!h||h.dead()){ h=WIRE.lay[k]=sPlay(id,{loop:true,gain:0.0001,bus:'traffic',pri:7,fadeIn:0.2,param:par||{}}); if(!h)return null; wn(id); }
     h.setGain(Math.max(0.0001,gain)); if(par)for(var p in par)h.set(p,par[p]); return h; }
@@ -13644,12 +13820,13 @@ var AudioDept=(function(){
   function aiEngines(){ var PL=SND.inside?null:playerPos(), list=[];
     if(PL){ try{ (TRAFFIC.ai||[]).forEach(function(c){ if(c&&c.g&&c.g.visible&&c!==SND.car)list.push({c:c,cls:carCls(c),sp:Math.abs(c.speed||0)}); }); }catch(e){}
       try{ (THRU.cars||[]).forEach(function(k){ if(k&&k.c)list.push({c:k.c,cls:carCls(k.c),sp:k.v||0,thru:1}); }); }catch(e){}
-      try{ (BGLIFE.BUS.active||[]).forEach(function(r){ if(r&&r.mesh)list.push({c:r.mesh,cls:r.kind==='school'?'school':'bus',sp:r.v||0,bus:1}); }); }catch(e){} }
+      try{ (BGLIFE.BUS.active||[]).forEach(function(r){ if(r&&r.mesh)list.push({c:r.mesh,cls:r.kind==='school'?'school':'bus',sp:r.v||0,bus:1}); }); }catch(e){}
+      try{ if(typeof WN!=='undefined'&&WN&&WN.pursuers)(WN.pursuers||[]).forEach(function(q){ if(q&&q.c&&q.c.g&&q.c.g.visible)list.push({c:q.c,cls:carCls(q.c),sp:Math.abs(q.speed!=null?q.speed:(q.c.speed||0))}); }); }catch(e){} /* JOB 07: Job 09 pursuers join the same keep-list (shared 5-voice world cap) */ }
     list.forEach(function(o){ var p=posOf(o.c); o.d=p?Math.hypot(p.x-PL.x,p.z-PL.z):1e9; }); list.sort(function(a,b){ return a.d-b.d; });
     var keep=[]; list.forEach(function(o){ if(keep.length<5&&o.d<(o.bus?150:90)&&!(o.thru&&o.d>45))keep.push(o.c); });
     WIRE.ai.forEach(function(c){ if(keep.indexOf(c)<0){ engineLoop(c,{off:true}); try{ if(c.__L&&!c.__L.ai&&c.__L.state==='parked'&&PL&&Math.hypot(c.x-PL.x,c.z-PL.z)<40&&soon('car.engine_off',{pos:{x:c.x,y:0.6,z:c.z},gain:0.7}))wn('ai.engine_off'); }catch(e){} } });
-    var nNew=0; list.forEach(function(o){ if(keep.indexOf(o.c)<0)return; var e=o.c.__sndEng; if(!e||e.dead()){ if(nNew++>=1)return; e=engineLoop(o.c,{id:engId(o.cls),gain:o.bus?0.9:0.7}); wn('aiEngine:'+o.cls); } /* SND FIX m1: at most one new engine voice per tick */
-      if(e)e.setRpm(0.18+clamp(o.sp/14,0,1)*0.62); });
+    var nNew=0; list.forEach(function(o){ if(keep.indexOf(o.c)<0)return; var e=o.c.__sndEng; if(!e||e.dead()){ if(nNew++>=1)return; e=engineLoop(o.c,{id:engId(o.cls),cls:o.cls,gain:o.bus?0.9:0.7}); wn('aiEngine:'+o.cls); } /* SND FIX m1: at most one new engine voice per tick */
+      if(e)e.setRpm(0.18+clamp(o.sp/14,0,1)*0.62); }); /* (engineLoop call above passes cls through for the ENGSYN resolver) */
     WIRE.ai=keep; }
   function passbys(){ var PL=playerPos(), wet=0; try{ wet=WET.v; }catch(e){} if(SND.inside)return;
     try{ (THRU.cars||[]).forEach(function(k){ var c=k.c, L=k.L; if(!c||!L||k.__pb)return; var dx=(L.b[0]-L.a[0])/k.len, dz=(L.b[1]-L.a[1])/k.len, rx=PL.x-c.x, rz=PL.z-c.z, al=rx*dx+rz*dz, lat=Math.abs(rx*dz-rz*dx);
