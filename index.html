@@ -2738,6 +2738,7 @@ function surfPlaneH(P,x,z){
   return hb*(1-u)+hc*(u+v-1)+hd*(1-v);
 }
 function surfY(x,z){
+  var j3h=(typeof J3HEIGHT==='function')?J3HEIGHT(x,z):null; if(j3h!==null)return j3h; /* JOB 03 hook */
   var edx=x-ENCLOSURE.x, edz=z-ENCLOSURE.z, ec=Math.cos(ENCLOSURE.rot), es=Math.sin(ENCLOSURE.rot);
   var elx=edx*ec-edz*es, elz=edx*es+edz*ec;
   if(Math.abs(elx)<ENCLOSURE.padW/2&&Math.abs(elz)<ENCLOSURE.padD/2)return padTopY();
@@ -3566,6 +3567,7 @@ function traceXg(z){var T=TORLINA_TRACE; if(z<=T[0][1])return T[0][0]; for(var i
 /* BAY_EAST/BAY_INSET/BAY_ZMAX (-57.8 / 3.3 / -12) are declared with BULB (CN-01). bay wedge: starts 0.3 m past the ribbon edge (a real gutter line, S13) and ends before 13-15 (S01) */
 function bayAsphaltAt(x,z,m){ m=m||0; if(z<-70-m||z>BAY_ZMAX+m||x>BAY_EAST+m)return false; if(x<traceXg(z)+BAY_INSET-m)return false; return !(window.__WORLD_DATA&&inFootprint(x,z,1.8)); }
 function rendAsphaltAt(x,z,m){ m=m||0;
+  if(typeof J3ASPHALT==='function'&&J3ASPHALT(x,z,m))return true; /* JOB 03 hook */
   for(var i=0;i<SURF_PLANES.length;i++){var P=SURF_PLANES[i]; if(P[0]===-0.05&&P[1]===-40.7)continue; /* the pool deck is concrete */ if(Math.abs(x-P[0])<P[2]/2+m&&Math.abs(z-P[1])<P[3]/2+m){ if(P[6]&&window.__WORLD_DATA&&inFootprint(x,z,P[6]))continue; return true;}}
   if(Math.abs(x+31)<7+m&&Math.abs(z+100)<5+m)return true; /* junction patch */
   if(Math.abs(x-5)<53+m&&Math.abs(z+84)<3+m)return true; /* internal E-W road strip */
@@ -5467,6 +5469,7 @@ function floor46(x,z){var lx=x-400,lz=z,inHouse=lx>=-5.5&&lx<=5.5&&lz>=-6.5&&lz<
   return 0;}
 function pathDistance(x,z,pts){var best=Infinity; for(var i=0;i<pts.length-1;i++){var a=pts[i],b=pts[i+1],dx=b[0]-a[0],dz=b[1]-a[1],q=dx*dx+dz*dz,t=q?Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/q)):0; best=Math.min(best,Math.hypot(x-(a[0]+t*dx),z-(a[1]+t*dz)));} return best;}
 function surfaceAt(x,z){
+ var j3s=(typeof J3SURFACE==='function')?J3SURFACE(x,z):null; if(j3s)return j3s; /* JOB 03 hook */
  if(Math.abs(x-ROAD_DATA.pool.x)<11.8&&Math.abs(z-ROAD_DATA.pool.z)<15.5)return 'pool deck';
  if(backdropAsphaltAt(x,z,0))return 'asphalt'; /* VEG FIX: backdrop roads/lots + E-W road + west-leg bay lot */
  if(bayAsphaltAt(x,z,0))return 'asphalt'; /* CARS-NIGHT FIX CN-01: the drawn west-leg bay wedge is asphalt (surfaceAt called every parked bay car 'grass') */
@@ -9172,7 +9175,7 @@ function frame(){
            moveAng stays as the velocity heading for CARCOL's response math below */
         var moveAng=c.ang-(c.slip||0);
         var nx=c.x+c.pvx*dt, nz=c.z+c.pvz*dt;
-        nx=Math.max(-118,Math.min(118,nx)); nz=Math.max(-132,Math.min(122,nz));
+        var __j3c=J3CLAMP(nx,nz); nx=__j3c[0]; nz=__j3c[1]; /* JOB 03: union-of-maps bounds */
         /* CARCOL (VP-056): the car moves as its true oriented box, substepped so a fast car
            stops AT the surface (nose/tail covered), and only the into-surface velocity dies
            (28% restitution — the old bounce) while the tangential part survives as a scrape.
@@ -9279,7 +9282,7 @@ function frame(){
         }
         var spdNow=Math.hypot(P.vx,P.vz); moving=spdNow>0.35;
         if(spdNow>0.05){P.leanTarget=THREE.MathUtils.clamp(-(P.faceDa||0)*0.12,-0.05,0.05)*Math.min(1,spdNow/4)*(P.mp?P.mp.leanK:1); /* OWNER FIX 12-09: barely-visible <=3 degree lean that only shows at running speed (da is now MOVE.face's residual turn error) */
-          var nx2=P.x+P.vx*dt, nz2=P.z+P.vz*dt; if(inside){nx2=Math.max(380,Math.min(600,nx2)); nz2=Math.max(-30,Math.min(30,nz2));} else {nx2=Math.max(-118,Math.min(118,nx2)); nz2=Math.max(-132,Math.min(122,nz2));}
+          var nx2=P.x+P.vx*dt, nz2=P.z+P.vz*dt; if(inside){nx2=Math.max(380,Math.min(600,nx2)); nz2=Math.max(-30,Math.min(30,nz2));} else {var __j3c2=J3CLAMP(nx2,nz2); nx2=__j3c2[0]; nz2=__j3c2[1]; /* JOB 03: union-of-maps bounds */}
           var rr=resolve(nx2,nz2,0.45); if(Math.abs(rr.x-nx2)>0.01||Math.abs(rr.z-nz2)>0.01){if(P.stagger<=0&&spdNow>4)padRumble(0.22,0.35,110); /* GTA VI PAD: running into a wall */ P.stagger=0.45; P.vx*=0.3; P.vz*=0.3;} if(typeof VEHCOL!=='undefined'&&VEHCOL)VEHCOL.walk(P.x,P.z,rr,dt); /* VEHCOL: cars + people are solid (swept) */ P.x=rr.x;P.z=rr.z; P.walkPhase+=dt*(4+spdNow*1.6)*(0.92+(P.runBlend||0)*0.25);
         } else {P.walkPhase*=0.85; P.leanTarget=0;}
         if(P.stagger>0)P.stagger-=dt; if(typeof VEHCOL!=='undefined'&&VEHCOL)VEHCOL.tick(dt); /* VEHCOL: moving cars + people push him out */
