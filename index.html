@@ -20264,7 +20264,7 @@ console.info('GTJ LOOP: save v2 ('+GTJ_KEY+'), car fund ('+LOOP.CAR+' '+cash$(LO
    7. Density budget: window.__PERF.budget + window.__PERF.register(obj, kind) for the other departments. */
 (function PERF_DEPT(){
   var CFG={smallR:1.2,mediumR:3.5,smallDist:PERF_T.smallDist,mediumDist:PERF_T.mediumDist,hyst:6,shadowSmall:PERF_T.shSmall,shadowMedium:PERF_T.shMed,shadowLarge:PERF_T.shLarge,shadowHyst:6, /* PERF12-09:perfcfg */
-    passInterval:0.25,slices:4,teleport:20,cellInst:40,cellGrass:48,cellMin:150,instCell:80,instMin:3,instMaxR:14,instTransparentR:3,mergeCell:64,mergeMin:3,mergeMaxR:7,decalMaxH:0.3,
+    passInterval:0.25,slices:4,teleport:20,cellInst:40,cellGrass:48,cellMin:150,instCell:80,instMin:3,instMaxR:14,instTransparentR:3,mergeCell:64,mergeMin:2,mergeMaxR:7,decalMaxH:0.3, /* PERF01B: mergeMin 3->2 — 1,685 meshes sat in same-material pairs that merged nothing; a pair merged is a draw saved */
     npcTiers:[35,80,160],cineScale:1.6,rescanSec:8,speedScale:12,lateFallbackSec:30};
   var S={frameMs:0,frames:0,renderMs:0,renders:0,lastCalls:0,lastTris:0,culledDist:0,chunksCulled:0,shadowOff:0,npcTiers:[0,0,0,0],
     passes:0,lastPassMs:0,instObjects:0,instDraws:0,mergedMeshes:0,mergedDraws:0,mergedReverted:0,chunkedFrom:0,chunksMade:0,mirrorDetached:0,instReject:{},mergeReject:{},errors:[]};
@@ -20476,7 +20476,7 @@ console.info('GTJ LOOP: save v2 ('+GTJ_KEY+'), car fund ('+LOOP.CAR+' '+cash$(LO
      Originals stay hidden in the graph; a mirror reverts the whole cell if the game later moves/hides/shows a member. ---------- */
   function mergeStatic(root){
     var utils=THREE.BufferGeometryUtils,merge=utils&&utils.mergeGeometries; if(!merge)return;
-    var groups=Object.create(null),order=[],R=S.mergeReject,BB=new THREE.Box3();
+    var groups=Object.create(null),order=[],R=S.mergeReject,BB=new THREE.Box3(),SZ=new THREE.Vector3(),NM=new THREE.Vector3(),AX=new THREE.Vector3();
     root.traverse(function(o){
       if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||o.isSprite||o.__perfInst||o.__perfMerged||o.userData.perfChunk||o.userData.perfMerged||o.userData.perfNoMerge)return;
       if(!gameVisible(o)||!o.frustumCulled||!o.geometry||!o.material||Array.isArray(o.material))return;
@@ -20486,10 +20486,15 @@ console.info('GTJ LOOP: save v2 ('+GTJ_KEY+'), car fund ('+LOOP.CAR+' '+cash$(LO
       if(underDynamic(o))return reject(R,'dynamic'); if(!ancestorsVisible(o))return reject(R,'hiddenParent');
       var g=o.geometry; if(!g.boundingSphere)g.computeBoundingSphere(); if(!g.boundingSphere||!isFinite(g.boundingSphere.radius))return reject(R,'noSphere');
       V2.setFromMatrixScale(o.matrixWorld); var r=g.boundingSphere.radius*Math.max(Math.abs(V2.x),Math.abs(V2.y),Math.abs(V2.z)); if(r>CFG.mergeMaxR)return reject(R,'big');
-      if(m.transparent&&!(m.alphaTest>0)){ if(!g.boundingBox)g.computeBoundingBox(); BB.copy(g.boundingBox).applyMatrix4(o.matrixWorld); if(BB.max.y-BB.min.y>CFG.decalMaxH)return reject(R,'transparentTall'); }
+      var sheetKey='';
+      if(m.transparent&&!(m.alphaTest>0)){ if(!g.boundingBox)g.computeBoundingBox(); BB.copy(g.boundingBox); BB.getSize(SZ); var md=Math.min(SZ.x,SZ.y,SZ.z);
+        if(md<=0.06){ /* PERF01B: flat transparent SHEET (facade streak decals, vestibule glass): merge only with sheets on the SAME world plane (quantized normal + offset), so the merged mesh sorts at the wall's true depth and coplanar sheets — which never overlap each other — lose nothing. */
+          AX.set(SZ.x===md?1:0,SZ.y===md?1:0,SZ.z===md?1:0); NM.copy(AX).transformDirection(o.matrixWorld); V.setFromMatrixPosition(o.matrixWorld);
+          sheetKey='|sheet'+Math.round(NM.x*20)+','+Math.round(NM.y*20)+','+Math.round(NM.z*20)+','+Math.round(NM.dot(V)*10); }
+        else { BB.applyMatrix4(o.matrixWorld); if(BB.max.y-BB.min.y>CFG.decalMaxH)return reject(R,'transparentTall'); } }
       var sig=Object.keys(g.attributes).sort().map(function(k){var a=g.attributes[k];return k+':'+a.itemSize+':'+(a.normalized?1:0);}).join(',')+(g.index?'|i':'|n');
       V.setFromMatrixPosition(o.matrixWorld);
-      var key=m.uuid+'|'+sig+'|'+(o.castShadow?1:0)+(o.receiveShadow?1:0)+'|'+o.renderOrder+'|'+o.layers.mask+'|'+Math.floor(V.x/CFG.mergeCell)+':'+Math.floor(V.z/CFG.mergeCell);
+      var key=m.uuid+'|'+sig+'|'+(o.castShadow?1:0)+(o.receiveShadow?1:0)+'|'+o.renderOrder+'|'+o.layers.mask+'|'+Math.floor(V.x/CFG.mergeCell)+':'+Math.floor(V.z/CFG.mergeCell)+sheetKey;
       if(!groups[key]){groups[key]=[];order.push(key);} groups[key].push({o:o,r:r});
     });
     order.forEach(function(key){
