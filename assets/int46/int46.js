@@ -148,8 +148,8 @@ window.__INT46.build=function(ctx){
   function floorRect(x0,x1,z0,z1,y,mat){B.put(planeG(x1-x0,z1-z0),mat,(x0+x1)/2,y,(z0+z1)/2,-Math.PI/2,0,0);}
   function ceilRect(x0,x1,z0,z1,y){B.put(planeG(x1-x0,z1-z0),M.ceil,(x0+x1)/2,y,(z0+z1)/2,Math.PI/2,0,0);}
   var HX0=2.85, HX1=4.3, HZ0=0.425, HZ1=5.3; /* stairwell hole in the L2 slab */
-  floorRect(-5.5,4.3,-6.5,6.5,0.005,M.carpet); floorRect(4.3,5.5,-6.5,3.6,0.005,M.carpet); floorRect(4.3,5.5,3.6,6.5,0.005,M.tile); /* L1: carpet, tile in the bathroom */
-  floorRect(-5.5,5.5,-6.5,HZ0,L2,M.carpet); floorRect(-5.5,HX0,HZ0,0.9,L2,M.carpet); floorRect(HX1,5.5,HZ0,6.5,L2,M.carpet); floorRect(-5.5,-1.85,0.9,6.5,L2,M.carpet); floorRect(-1.85,HX0,0.9,6.5,L2,M.tile); floorRect(HX0,HX1,HZ1,6.5,L2,M.carpet);
+  floorRect(-5.5,4.3,-6.5,6.5,0.005,M.carpet); floorRect(4.3,5.5,-6.5,3.6,0.005,M.carpet); floorRect(4.3,5.5,3.6,6.5,0.005,M.carpet); /* L1: carpet everywhere (OWNER 12-15: the floor is only carpet — the bathroom tile is gone) */
+  floorRect(-5.5,5.5,-6.5,HZ0,L2,M.carpet); floorRect(-5.5,HX0,HZ0,0.9,L2,M.carpet); floorRect(HX1,5.5,HZ0,6.5,L2,M.carpet); floorRect(-5.5,-1.85,0.9,6.5,L2,M.carpet); floorRect(-1.85,HX0,0.9,6.5,L2,M.carpet); floorRect(HX0,HX1,HZ1,6.5,L2,M.carpet); /* L2: carpet everywhere too */
   ceilRect(-5.5,HX0,-6.5,6.5,CEIL1); ceilRect(HX1,5.5,-6.5,0.29,CEIL1); ceilRect(HX1+0.07,5.5,0.29,5.36,CEIL1); ceilRect(HX1,5.5,5.36,6.5,CEIL1); ceilRect(HX0,HX1,-6.5,HZ0,CEIL1); ceilRect(HX0,HX1,HZ1+0.07,6.5,CEIL1);
   ceilRect(-5.5,5.5,-6.5,6.5,CEIL2);
   /* ================= 4. WALLS ================= */
@@ -406,14 +406,15 @@ window.__INT46.buildLiving=function(ctx){
     B.box(0.5,0.03,ARM+0.12,MM.throw,x0+0.46,AH+0.06+0.02,zS-ARM/2); B.box(0.5,0.56,0.03,MM.throw,x0+0.46,AH+0.06-0.27,zS+0.03,0,-0.07,0); B.box(0.5,0.22,0.03,MM.throw,x0+0.46,AH+0.06-0.1,zS-ARM-0.025);
     B.box(0.32,0.05,0.26,MM.throw,x0+0.5,PL+SEAT+0.025,zS-ARM-0.2,0.15); B.box(0.2,0.04,0.18,MM.throw,x0+0.52,PL+SEAT+0.07,zS-ARM-0.24,-0.3);
     col(x0+DEP/2,(zN+zS)/2,DEP,zS-zN,0); col((x0+DEP+xE)/2,zN+DEP/2,xE-(x0+DEP),DEP,0);})();
-  /* ---- 2. RUG (bordered, under the coffee table, tucked under the couch fronts) ---- */
-  B.box(2.9,0.012,2.4,MM.rug,-3.25,0.011,-4.25);
+  /* ---- 2. (OWNER 12-15: all mats and rugs are out of 46 — the bordered rug that sat here is gone; bare carpet only) ---- */
   /* ---- 3. WHITE FOLDING TABLE at the couch end (owner: chair -> white folding table -> couch) + Brandi's reading clutter.
      JOB 06 (owner 12-14): the desk is now FIVE TIMES AS LONG along the couch<->chair axis (top 0.76 -> 3.8 m): its north edge
-     keeps the old spot by the couch (z -3.10) and it runs south past Brandi's chair toward the kitchen end of the room (z +0.70).
-     Centre shifted 0.33 east (x -4.95 -> -4.62) so the top clears the chair's tall back (flush at x -5.0), passes over her seat
-     and misses her floor lamp at (-5.08,-0.62); nothing else moves. ---- */
-  var FT={x:-4.62,z:-1.20,h:0.73};
+     keeps the old spot by the couch (z -3.10) and it runs south toward the kitchen end of the room (z +0.70).
+     JOB 06 FOLLOW-UP (owner 12-15): Brandi's chair is a WHITE PLASTIC FOLDING CHAIR beside the table on its left (the west
+     side, between the table and the west wall) — not the brown armchair that sat at the table's end. The desk therefore
+     shifts further east (x -4.95 natural -> -4.44) so the chair fits in the west strip: chair east edge -4.91, desk west
+     edge -4.83. Her reading clutter stays on the desk section right beside her chair (z ~ FT.z). ---- */
+  var FT={x:-4.44,z:-1.20,h:0.73};
   (function(){var x=FT.x,z=FT.z,h=FT.h,DL=3.8;
     B.box(0.76,0.016,DL,MM.lam,x,h-0.008,z); B.box(0.78,0.03,DL+0.02,MM.grey,x,h-0.031,z);
     [-1,1].forEach(function(sx){[-1.77,0,1.77].forEach(function(dz){B.put(new THREE.CylinderGeometry(0.011,0.011,h-0.05,8),MM.grey,x+sx*0.33,(h-0.05)/2,z+dz,0,0,-sx*0.03); B.put(new THREE.CylinderGeometry(0.014,0.014,0.012,8),MM.black,x+sx*0.345,0.006,z+dz);});});
@@ -426,8 +427,24 @@ window.__INT46.buildLiving=function(ctx){
       B.box(0.13,0.028,0.2,MM.book2,x-0.05,h+0.014,z+0.2,0.25); B.box(0.122,0.024,0.192,MM.paper,x-0.05,h+0.014,z+0.2+0.006,0.25); B.box(0.13,0.004,0.2,MM.book2,x-0.05,h+0.03,z+0.2,0.25);
       B.put(new THREE.TorusGeometry(0.02,0.0025,6,16),MM.dark,x+0.08,h+0.004,z-0.22,Math.PI/2,0,0); B.put(new THREE.TorusGeometry(0.02,0.0025,6,16),MM.dark,x+0.125,h+0.004,z-0.22,Math.PI/2,0,0);
     col(x,z,0.82,DL+0.06,0);})();
-  /* ---- 4. BRANDI'S FLOOR LAMP (south of her chair, by the west window) ---- */
-  var FL={x:-5.08,z:-0.62};
+  /* ---- 3b. BRANDI'S CHAIR (OWNER 12-15): a WHITE PLASTIC FOLDING CHAIR beside the table on its left (west side,
+     between the desk and the west wall), facing the TV wall (east). Tube frame, plastic seat + back panel. ---- */
+  MM.plasticW=flat(0xf4f4f1,0.32); MM.plasticW.name='liv_plasticw';
+  (function(){var cx=-5.13, cz=FT.z, seatY=0.46;
+    /* frame: rear legs run floor -> back top (slight recline), front legs floor -> seat, side stretchers + front rung */
+    [-1,1].forEach(function(s){var sz=cz+s*0.17;
+      B.put(new THREE.CylinderGeometry(0.013,0.013,1.02,10),MM.grey,cx-0.185,0.51,sz,0,0,0.10);
+      B.put(new THREE.CylinderGeometry(0.013,0.013,seatY,10),MM.grey,cx+0.175,seatY/2,sz,0,0,-0.05);
+      B.put(new THREE.CylinderGeometry(0.009,0.009,0.32,8),MM.grey,cx+0.01,0.16,sz,0,0,Math.PI/2);
+      B.box(0.05,0.018,0.045,MM.dark,cx-0.134,0.009,sz); B.box(0.05,0.018,0.045,MM.dark,cx+0.164,0.009,sz);});
+    B.put(new THREE.CylinderGeometry(0.009,0.009,0.34,8),MM.grey,cx+0.172,0.14,cz,Math.PI/2,0,0); /* front rung */
+    /* seat + back panel (white plastic, the back panel leans with the rear legs) */
+    B.box(0.42,0.028,0.42,MM.plasticW,cx,seatY,cz);
+    B.box(0.025,0.40,0.42,MM.plasticW,cx-0.225,0.79,cz,0,0,0.10);
+    B.box(0.02,0.05,0.30,MM.plasticW,cx-0.245,0.955,cz,0,0,0.10); /* top rail of the back panel */
+    col(cx,cz,0.52,0.5,0);})();
+  /* ---- 4. BRANDI'S FLOOR LAMP (south of her chair, by the west window; moved with the chair 12-15) ---- */
+  var FL={x:-5.14,z:-0.50};
   (function(){var x=FL.x,z=FL.z; B.put(new THREE.CylinderGeometry(0.15,0.16,0.02,24),M.bronze,x,0.01,z); B.put(new THREE.CylinderGeometry(0.013,0.013,1.36,10),M.bronze,x,0.7,z); B.put(new THREE.SphereGeometry(0.03,10,8),MM.bulb,x,1.38,z);
     B.put(new THREE.CylinderGeometry(0.17,0.2,0.32,24,1,true),MM.shade,x,1.42,z); B.put(new THREE.TorusGeometry(0.17,0.006,6,24),M.bronze,x,1.58,z,Math.PI/2,0,0); col(x,z,0.34,0.34,0);})();
   /* ---- 5. TV WALL extras: cable box + LED, cable; the TV picture ---- */
@@ -539,19 +556,15 @@ window.__INT46.buildLiving=function(ctx){
   function clog(x,z,ry){var F=frm(x,0,z,ry); var top=new THREE.SphereGeometry(0.5,14,8,0,Math.PI*2,0,Math.PI/2); top.scale(0.105,0.075,0.27); fput(F,top,MM.croc,0,0.022,0); fbox(F,0.1,0.025,0.27,MM.croc,0,0.0125,0); fput(F,new THREE.TorusGeometry(0.05,0.008,6,12,Math.PI),MM.croc,0,0.03,-0.085,0,R,0);}
   clog(2.25,-5.4,1.3); clog(2.47,-5.24,1.85);
   (function(){var x=-2.15,z=-5.35; B.put(new THREE.CylinderGeometry(0.15,0.16,0.022,24),MM.blk,x,0.011,z); B.put(new THREE.CylinderGeometry(0.011,0.011,1.78,10),MM.blk,x,0.9,z); B.put(new THREE.CylinderGeometry(0.17,0.05,0.13,24,1,true),MM.blk,x,1.84,z); B.put(new THREE.CylinderGeometry(0.16,0.16,0.006,24),MM.shade,x,1.9,z); col(x,z,0.32,0.32,0);})();
-  /* ---- 7. DINING clutter (table top y=0.754 at (-0.9,0.95)): mail stack, place mats ---- */
-  (function(){var ty=0.754; [[-1.45,0.72,0.2],[-1.42,0.73,0.05],[-1.47,0.74,-0.1]].forEach(function(e,i){B.box(0.23,0.004,0.11,i?MM.paper:MM.mag2,e[0],ty+0.003+i*0.004,e[1],e[2]);});
-    [[-1.35,0.45],[-0.45,0.45],[-1.35,1.45],[-0.45,1.45]].forEach(function(p){B.box(0.42,0.004,0.3,MM.placemat,p[0],ty+0.002,p[1]);});})();
-  /* ---- 8. COFFEE TABLE clutter (coffee_table_round_01 top 0.491 at (-3.45,-4.35)): magazines, coasters ---- */
-  (function(){var ty=0.491, cx=-3.45, cz=-4.35; B.box(0.21,0.005,0.28,MM.mag2,cx-0.28,ty+0.0025,cz+0.2,0.35); B.box(0.21,0.005,0.28,MM.mag,cx-0.26,ty+0.0075,cz+0.19,0.2); B.box(0.21,0.005,0.28,MM.book2,cx-0.3,ty+0.0125,cz+0.22,0.5);
-    B.put(new THREE.CylinderGeometry(0.05,0.05,0.006,16),MM.oak,cx+0.3,ty+0.003,cz-0.28); B.put(new THREE.CylinderGeometry(0.05,0.05,0.006,16),MM.oak,cx+0.12,ty+0.003,cz+0.3);})();
+  /* ---- 7. DINING clutter (table top y=0.754 at (-0.9,0.95)): mail stack (OWNER 12-15: the place mats are out too — all mats) ---- */
+  (function(){var ty=0.754; [[-1.45,0.72,0.2],[-1.42,0.73,0.05],[-1.47,0.74,-0.1]].forEach(function(e,i){B.box(0.23,0.004,0.11,i?MM.paper:MM.mag2,e[0],ty+0.003+i*0.004,e[1],e[2]);});})();
+  /* ---- 8. (OWNER 12-15: there is no coffee table in the living room — the round coffee table and its clutter are out) ---- */
   /* mat inside the slider + a wicker basket at the west jamb (the plant already sits at the east jamb): the bare carpet stretch between the dining table and the slider */
   MM.mat=new THREE.MeshStandardMaterial({color:0x45464a,roughness:1,metalness:0,normalMap:tex2('carpet_cream','normal',false,1/0.3),normalScale:new THREE.Vector2(1,1),name:'liv_mat'}); MM.mat.envMapIntensity=0.1; /* OWNER 12-09 (photo 14): bare carpet at the blinds, no mat */
   /* ---- 8b. OWNER 12-09 (living room): "the space between the couch and the TV is just empty, there's nothing there" -> a lived-in gaming spot in the middle of the room
-     (photos 14/16/17): a second, worn charcoal area rug; a low black coffee table with two remotes, controllers, a fast-food cup + takeout bag, a soda can, a phone on its charger
-     cable trailing to the floor; a slate beanbag facing the TV with a blanket over its back; a white console standing on a black cube shelf beside the TV pole stand with a
-     controller and game cases; a hoodie and a pillow on the floor. Walk paths stay open: entry/dining -> slider passes west of the table (x -2.85..0.12, 3 m clear), the TV
-     side keeps a 0.8 m lane between the beanbag and the chairs, the slider front (z < -5.2) stays bare. ---- */
+     (photos 14/16/17): a slate beanbag facing the TV with a blanket over its back; a white console standing on a black cube shelf beside the TV pole stand with a
+     controller and game cases; a hoodie and a pillow on the floor. (OWNER 12-15: the charcoal area rug and the low black coffee table that used to anchor
+     this spot are OUT — all rugs/mats removed, and there are no coffee tables in the real house.) Walk paths stay open, the slider front (z < -5.2) stays bare. ---- */
   var GC={rx:0.525,rz:-4.3,rw:3.05,rd:2.3, tx:0.45,tz:-4.3,tw:0.6,tl:1.1,th:0.42, bx:1.6,bz:-4.75, sx:4.13,sz:-4.2};
   (function(){function rug2Canvas(){var W=512,H=384,cv=document.createElement('canvas'); cv.width=W; cv.height=H; var c=cv.getContext('2d'); var sd=17; function rnd(){sd=(sd*9301+49297)%233280; return sd/233280;}
       c.fillStyle='#45484e'; c.fillRect(0,0,W,H); c.fillStyle='#3a3c41'; c.fillRect(0,0,W,22); c.fillRect(0,H-22,W,22); c.fillRect(0,0,22,H); c.fillRect(W-22,0,22,H);
@@ -564,21 +577,10 @@ window.__INT46.buildLiving=function(ctx){
     MM.bean=pbr2('cotton_jersey',0.3,{color:0x5a6680,roughness:1,normal:1.0,kinds:['normal','rough']}); MM.kraft=flat(0xa98356,0.95); MM.styro=flat(0xf3f1ea,0.85); MM.cupR=flat(0xc8202a,0.5);
     MM.can=flat(0x1f4fa8,0.3,0.6); MM.canTop=flat(0xc9ccd0,0.3,0.8); MM.cable=flat(0xf2f2f0,0.5); MM.phone=flat(0x101012,0.25,0.2); MM.ps5=flat(0xf4f4f2,0.35); MM.ledB=flat(0x3a7bff,0.5,0,{emissive:new THREE.Color(0x3a7bff),emissiveIntensity:2.2});
     MM.case1=flat(0x1f3fa0,0.4); MM.case2=flat(0x1d1d22,0.4); MM.case3=flat(0xd43a2a,0.4); MM.chip=flat(0xe07a1a,0.35); MM.pillow=flat(0xe9e3d6,0.95);
-    /* rug (same 1.2 cm build-up as the couch rug) */ B.box(GC.rw,0.012,GC.rd,MM.rug2,GC.rx,0.011,GC.rz);
-    /* low black coffee table (cheap laminate, 4 square legs, lower shelf) */ var x=GC.tx,z=GC.tz,w=GC.tw,l=GC.tl,h=GC.th;
-    B.box(w,0.035,l,MM.blkTop,x,h-0.0175,z); B.box(w-0.06,0.04,l-0.06,MM.blk,x,h-0.055,z); [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(function(s){B.box(0.045,h-0.035,0.045,MM.blk,x+s[0]*(w/2-0.035),(h-0.035)/2,z+s[1]*(l/2-0.035));});
-    B.box(w-0.08,0.018,l-0.08,MM.blk,x,0.11,z); B.box(0.14,0.017,0.19,MM.case1,x-0.1,0.128,z+0.25,0.2); B.box(0.14,0.017,0.19,MM.case2,x-0.08,0.145,z+0.27,-0.1); B.box(0.14,0.017,0.19,MM.case3,x+0.12,0.128,z-0.3,0.6); B.box(0.3,0.012,0.22,MM.mag2,x+0.05,0.125,z-0.02,0.3); /* game cases + a magazine on the shelf */
-    /* takeout: kraft bag (rolled top) + a styrofoam clamshell + a fast-food cup with lid + straw */ var ty=h;
-    B.box(0.17,0.24,0.11,MM.kraft,x-0.12,ty+0.12,z+0.36,0.25); B.box(0.17,0.035,0.06,MM.kraft,x-0.12,ty+0.255,z+0.36,0.25,0.35); B.box(0.05,0.07,0.003,MM.paper,x-0.085,ty+0.2,z+0.42,0.25);
-    B.box(0.21,0.07,0.2,MM.styro,x+0.12,ty+0.035,z+0.3,-0.35); B.box(0.2,0.012,0.19,MM.styro,x+0.12,ty+0.074,z+0.3,-0.35);
-    B.put(new THREE.CylinderGeometry(0.047,0.036,0.17,18),MM.styro,x+0.17,ty+0.085,z+0.06); B.put(new THREE.CylinderGeometry(0.0475,0.046,0.045,18),MM.cupR,x+0.17,ty+0.12,z+0.06); B.put(new THREE.CylinderGeometry(0.05,0.05,0.012,18),MM.styro,x+0.17,ty+0.176,z+0.06);
-    B.put(new THREE.CylinderGeometry(0.004,0.004,0.21,6),MM.cupR,x+0.18,ty+0.24,z+0.055,0.12,0,-0.18);
-    /* soda can (one on the table, one crushed on the rug) + an open chip bag */ B.put(new THREE.CylinderGeometry(0.033,0.033,0.122,16),MM.can,x-0.2,ty+0.061,z-0.05); B.put(new THREE.CylinderGeometry(0.03,0.033,0.006,16),MM.canTop,x-0.2,ty+0.125,z-0.05);
-    B.put(new THREE.CylinderGeometry(0.033,0.033,0.06,16),MM.can,1.02,0.05,-3.48,R,0.7,0); B.box(0.16,0.03,0.24,MM.chip,x+0.15,ty+0.016,z-0.42,0.5); B.box(0.13,0.02,0.2,MM.chip,x+0.15,ty+0.034,z-0.42,0.5); [-1,1].forEach(function(sg){B.box(0.16,0.006,0.022,MM.canTop,x+0.15+sg*0.11*Math.sin(0.5),ty+0.008,z-0.42+sg*0.11*Math.cos(0.5),0.5);}); /* chip bag, crimped foil ends */
-    /* phone on its charger: white cable over the table edge, down the leg and along the rug to the brick lying by the beanbag */ B.box(0.075,0.009,0.155,MM.phone,x-0.12,ty+0.0045,z-0.24,0.35);
-    var cab=new THREE.CatmullRomCurve3([new V3(x-0.12,ty+0.005,z-0.31),new V3(x-0.14,ty+0.004,z-0.45),new V3(x-0.16,ty+0.004,z-0.54),new V3(x-0.165,ty-0.02,z-l/2-0.012),new V3(x-0.17,0.2,z-l/2-0.02),new V3(x-0.17,0.025,z-l/2-0.07),new V3(x-0.05,0.022,z-0.85),new V3(x+0.12,0.022,z-0.95)]);
-    B.put(new THREE.TubeGeometry(cab,40,0.0028,5,false),MM.cable,0,0,0); B.box(0.045,0.03,0.045,MM.cable,x+0.15,0.032,z-0.97,0.4);
-    col(x,z,w+0.06,l+0.06,0);
+    /* OWNER 12-15: the charcoal area rug and the low black coffee table are OUT (all rugs/mats gone; no coffee tables in
+       the real house) — the gaming spot is now just the beanbag + the console cube shelf on bare carpet. The crushed soda
+       can that lay by the table stays, dropped to the carpet. */
+    B.put(new THREE.CylinderGeometry(0.033,0.033,0.06,16),MM.can,1.02,0.038,-3.48,R,0.7,0);
     /* beanbag facing the TV (east): slumped body + a taller back lobe on the west side, a seat hollow, a throw pillow */ var bx0=GC.bx, bz0=GC.bz;
     blob(bx0+0.02,0.24,bz0,0.84,0.5,0.82,MM.bean,0); blob(bx0-0.2,0.46,bz0,0.48,0.62,0.74,MM.bean,0); blob(bx0+0.14,0.43,bz0+0.01,0.44,0.1,0.48,MM.bean,0);
     blob(bx0-0.06,0.56,bz0+0.24,0.32,0.14,0.27,MM.pillow,0.6);
@@ -606,16 +608,13 @@ window.__INT46.buildLiving=function(ctx){
     m.position.set(x,y,z); m.rotation.y=ry||0; var s=scale||1; if(Array.isArray(s))m.scale.set(s[0],s[1],s[2]); else m.scale.set(s,s,s); m.name='int46:living:'+file; g.add(m); if(o.after)o.after(m);});}
   var R=Math.PI/2;
   function frameFix(art){return function(q){var n=q.name||''; if(/glass/.test(n))return MM.frameGlass; if(art&&/artwork/.test(n)){var r=q.clone(); r.map=srgbTex(artCanvas(art)); r.map.flipY=false; r.color.setHex(0xffffff); r.emissive=new THREE.Color(0x000000); r.transparent=false; r.opacity=1; return r;} return null;};}
-  /* seating + tables */
-  place('coffee_table_round_01',-3.45,0,-4.35,0.3); col(-3.45,-4.35,1.2,1.2,0);
-  place('mid_century_lounge_chair',-4.70,0,-1.78,R+0.12); col(-4.70,-1.78,1.2,1.0,0);            /* Brandi's chair, facing the TV wall */
-  place('Ottoman_01',-3.5,0,-1.78,R+0.12); col(-3.5,-1.78,0.7,0.9,0);
+  /* seating + tables (OWNER 12-15: the round coffee table, the brown lounge chair and its ottoman are OUT — Brandi's chair
+     is the procedural white plastic folding chair built in section 3b, and there are no coffee tables in the real house) */
   place('throw_pillows_01',-4.85,0.43,-4.95,R,1,{mats:function(q){return MM.pillowPink;}}); place('throw_pillows_01',-3.0,0.43,-5.9,0.08,1,{mats:function(q){return MM.pillowPink;}}); /* JOB 06: pillows = PINK */
   place('proc_mug',DK.x-0.2,DK.h,DK.z+0.3,0.5); place('gamepad',DK.x-0.1,DK.h,DK.z+0.02,1.2,0.8); /* desk clutter (the old cabinet TV + console came out: TV on the pole stand) */
-  place('gamepad',-3.9,0.43,-5.8,2.8,0.8); place('gamepad',-3.3,0.491,-4.55,2.4,0.8); place('proc_remote',-3.55,0.491,-4.05,0.9); place('proc_remote',-3.2,0.491,-3.95,-0.3);
-  place('proc_mug',-3.75,0.491,-4.3); place('proc_mug',-3.15,0.491,-4.7,1.2); place('proc_mug',FT.x+0.25,FT.h,FT.z+0.22,2.0);
-  /* OWNER 12-09 gaming spot (8b): remotes + controllers on the low table, one on the beanbag seat, one on the console shelf */
-  place('proc_remote',GC.tx-0.13,GC.th,GC.tz+0.17,0.4); place('proc_remote',GC.tx+0.17,GC.th,GC.tz-0.15,-0.9); place('gamepad',GC.tx-0.04,GC.th,GC.tz-0.06,1.7,0.8);
+  place('gamepad',-3.9,0.43,-5.8,2.8,0.8);
+  place('proc_mug',FT.x+0.25,FT.h,FT.z+0.22,2.0);
+  /* OWNER 12-09 gaming spot (8b): one controller on the beanbag seat, one on the console shelf (the low-table remotes went with the table, 12-15) */
   place('gamepad',GC.bx+0.18,0.4,GC.bz-0.04,-1.2,0.8); place('gamepad',GC.sx-0.03,0.42,GC.sz+0.16,1.4,0.8);
   place('wicker_basket_02',-2.18,0,-6.12,0.3,1.0); col(-2.18,-6.12,0.4,0.4,0); /* basket at the slider's west jamb */
   /* wall art + clock (frames: pivot centre, face +z) */
@@ -654,7 +653,7 @@ window.__INT46.cat46=function(ctx){
     ['hall','door'],['door','foot'],['foot','top'],['top','land'],['land','jout'],['jout','jdoor'],['jdoor','josiah'],['josiah','josiah2']];
   var IDX={}; N.forEach(function(n,i){IDX[n.id]=i; n.i=i;}); var ADJ=N.map(function(){return [];});
   function link(a,b){ADJ[a].push(b); ADJ[b].push(a);}
-  var PADS=[[-4.7,-1.8,-5.45,-3.05,0.018],[-1.0,2.05,-5.45,-3.15,0.018],[-1.05,-0.15,-6.3,-5.7,0.018],[1.5,2.3,2.3,4.7,0.018],[0.98,2.785,5.0,6.425,0.014],[-5.425,-1.26,2.33,6.425,0.013],[-3.6,-3.1,2.61,2.91,0.02]]; /* rug, slider mat, hall runner, entry tile, bowl mat (OWNER 12-09: under the kitchen calendar) */
+  var PADS=[[-5.425,-1.26,2.33,6.425,0.013],[0.98,2.785,5.0,6.425,0.013]]; /* floor-slab tops only: the kitchen + entry carpet slabs (OWNER 12-15: every rug/mat pad is gone with the rugs and mats themselves; everywhere else is the shell carpet at 0.006) */
   function padH(x,z,f){if(f)return L2+0.006; var h=0.006; PADS.forEach(function(p){if(x>p[0]&&x<p[1]&&z>p[2]&&z<p[3])h=Math.max(h,p[4]);}); return h;}
   function surf(z){if(z>=5.235)return 0.006; if(z<=0.425)return L2+0.006; return Math.min(L2,(Math.floor((5.235-z)/RUN)+1)*RISE)+0.004;}
   function hit(x,z,f,r){if(x<-5.3||x>5.3||z<-6.3||z>6.3)return true; if(x>2.78&&x<4.37&&z>0.35&&z<5.32)return true; /* the stair mass (L1) / the stairwell hole (L2) */
@@ -696,10 +695,10 @@ window.__INT46.cat46=function(ctx){
     var best=0, bd=1e9; N.forEach(function(n){if(n.f!==C.f||n.dead)return; var dd=Math.hypot(n.x-x,n.z-z); if(dd<bd){bd=dd; best=n.i;}}); C.node=best; if(C.grp){C.grp.position.set(C.x,C.y,C.z); C.grp.rotation.set(0,C.head,0,'YXZ');} return [x,z,C.f];};
   C.go=function(id){if(!C.validated)validate(); var p=route(C.node,IDX[id]); if(!p)return null; C.path=p; C.pi=1; C.state='walk'; C.target=N[IDX[id]]; C.cur=null; play('Walk'); return p.map(function(i){return N[i].id;});};
   C.info=function(){return {ready:C.ready,state:C.state,x:+C.x.toFixed(2),z:+C.z.toFixed(2),f:C.f,y:+C.y.toFixed(3),head:+C.head.toFixed(2),clip:C.cur,log:C.log,hooked:C.hooked,eyes:C.eyeVerts,err:C.err||null,clips:Object.keys(C.act)};};
-  /* food + water bowls on a blue mat in the kitchen, against the north wall under the calendar (OWNER 12-09: out of the walk-in path of the front-hall opening) */
+  /* food + water bowls in the kitchen, against the north wall under the calendar (OWNER 12-09: out of the walk-in path of the front-hall opening; OWNER 12-15: their blue mat is gone with all the other mats) */
   (function(){var Bt=L.makeBatcher(); var steel=new THREE.MeshStandardMaterial({color:0xc9cbcd,roughness:0.25,metalness:0.9,side:THREE.DoubleSide,name:'cat_bowl'}); var kib=new THREE.MeshStandardMaterial({color:0x7a4a26,roughness:0.85,name:'cat_kibble'});
     var water=new THREE.MeshStandardMaterial({color:0x9fc3d6,roughness:0.05,metalness:0,transparent:true,opacity:0.7,name:'cat_water'}); var mat=new THREE.MeshStandardMaterial({color:0x3b6fb0,roughness:0.8,name:'cat_mat'}); [steel,kib,water,mat].forEach(function(m){m.envMapIntensity=m===steel?0.6:0.2;});
-    Bt.box(0.5,0.006,0.3,mat,-3.35,0.016,2.76); [[-3.47,kib],[-3.23,water]].forEach(function(b){Bt.put(new THREE.CylinderGeometry(0.08,0.06,0.05,20,1,true),steel,b[0],0.044,2.76); Bt.put(new THREE.CylinderGeometry(0.06,0.06,0.004,20),steel,b[0],0.021,2.76); Bt.put(new THREE.CylinderGeometry(0.072,0.072,0.012,20),b[1],b[0],0.051,2.76);}); /* on the kitchen tile (top 0.013) */
+    [[-3.47,kib],[-3.23,water]].forEach(function(b){Bt.put(new THREE.CylinderGeometry(0.08,0.06,0.05,20,1,true),steel,b[0],0.038,2.76); Bt.put(new THREE.CylinderGeometry(0.06,0.06,0.004,20),steel,b[0],0.015,2.76); Bt.put(new THREE.CylinderGeometry(0.072,0.072,0.012,20),b[1],b[0],0.045,2.76);}); /* OWNER 12-15: the blue mat under the bowls is out (all mats) — the bowls sit straight on the kitchen carpet slab (top 0.013) */
     Bt.flush(g,'cat');})();
   function onLoad(gltf){try{var w=gltf.scene; var bb=new THREE.Box3().setFromObject(w), sz=new THREE.Vector3(); bb.getSize(sz); var len=Math.max(sz.x,sz.z); var cs=(len>0.62||len<0.36)?0.48/len:1; if(cs!==1)w.scale.setScalar(cs);
       var cen=new THREE.Vector3(); bb.getCenter(cen); w.position.set(-cen.x*cs,-bb.min.y*cs,-cen.z*cs); var eyes=0;
@@ -1150,8 +1149,7 @@ window.__INT46.buildKitchen=function(ctx){
       [-0.21,0.21].forEach(function(dx){B.box(0.006,0.16,0.006,K.black,rx+dx,y+0.09,rz-0.15); B.box(0.006,0.16,0.006,K.black,rx+dx,y+0.09,rz+0.15); B.box(0.006,0.006,0.32,K.black,rx+dx,y+0.17,rz);}); B.box(0.42,0.006,0.006,K.black,rx,y+0.17,rz-0.15); B.box(0.42,0.006,0.006,K.black,rx,y+0.17,rz+0.15);
       for(var p=0;p<5;p++){var px=rx-0.13+p*0.05; B.put(new THREE.CylinderGeometry(0.1,0.1,0.006,24),p%2?K.ceramicBlue:K.ceramic,px,y+0.115,rz+0.06,0.14,0,R); B.put(new THREE.CylinderGeometry(0.086,0.086,0.008,24),K.ceramic,px,y+0.115,rz+0.06,0.14,0,R); B.box(0.005,0.1,0.005,K.black,px+0.025,y+0.07,rz+0.14); B.box(0.005,0.1,0.005,K.black,px+0.025,y+0.07,rz-0.02);}
       B.put(new THREE.CylinderGeometry(0.038,0.035,0.085,14),K.ceramic,rx+0.12,y+0.055,rz-0.08,0,0,Math.PI); B.put(new THREE.CylinderGeometry(0.03,0.03,0.11,14),K.glassClr,rx+0.02,y+0.07,rz-0.1); B.put(new THREE.TorusGeometry(0.03,0.006,6,12),K.ceramic,rx+0.16,y+0.055,rz-0.08,0,0,R);
-    /* drying towel over the sink-base door handle, kitchen mat on the floor in front of the sink */ B.box(0.28,0.42,0.016,K.towel,sx+0.12,HB-0.33,SF-0.045,0,0,0.04); B.box(0.28,0.03,0.05,K.towel,sx+0.12,HB-0.125,SF-0.04);
-    B.box(0.78,0.012,0.48,K.mat,sx,0.019,SF-0.3,0.03); })();
+    /* drying towel over the sink-base door handle (OWNER 12-15: the kitchen mat in front of the sink is out — all mats) */ B.box(0.28,0.42,0.016,K.towel,sx+0.12,HB-0.33,SF-0.045,0,0,0.04); B.box(0.28,0.03,0.05,K.towel,sx+0.12,HB-0.125,SF-0.04); })();
   /* ================= 6. RANGE (freestanding electric, z 4.44..5.2 at the west wall): coils, drip pans, oven door + window + handle, backguard with knobs and a clock ================= */
   var ST={z0:4.44,z1:5.2,w:0.76,d:0.64};
   (function(){var zc=(ST.z0+ST.z1)/2, w=ST.w, d=ST.d, xc=WWX+d/2, top=0.9; B.box(d-0.02,top-0.06,w-0.02,K.white,xc,0.03+(top-0.06)/2,zc); B.box(d,0.04,w,K.steel,xc,top-0.02,zc); /* body + cooktop */
@@ -1214,13 +1212,10 @@ window.__INT46.buildKitchen=function(ctx){
     var wz=NWZ; B.put(L.planeG(0.25,0.35),K.cal,-3.15,1.55,wz+0.006,0,0,0); B.put(new THREE.CylinderGeometry(0.004,0.004,0.012,8),K.nickel,-3.15,1.74,wz+0.008,R,0,0);
     B.box(0.42,0.32,0.012,K.steel,-3.85,1.5,wz+0.008); B.put(L.planeG(0.4,0.3),K.board,-3.85,1.5,wz+0.015,0,0,0); B.box(0.3,0.02,0.02,K.steel,-3.85,1.33,wz+0.012); B.box(0.08,0.012,0.012,K.magnet[1],-3.9,1.345,wz+0.02); })();
   (function(){var t=0.008, y0=TOPY, y1=UP0-0.005; B.box(t,y1-y0,PZ1-PZ0,K.bs,EWX-t/2,(y0+y1)/2,(PZ0+PZ1)/2); B.box(0.006,0.115,0.07,K.plasticW,EWX-t-0.003,1.2,4.5); [1.225,1.175].forEach(function(oy){B.box(0.004,0.02,0.012,K.dark,EWX-t-0.007,oy,4.5);});})(); /* backsplash + outlet behind the east counter */
-  /* OWNER 12-09 (the kitchen is its own room): beige 12-inch ceramic tile floor, the same tile as inside the front door (photo 11), instead of the living-room carpet.
-     One slab x -5.425..-1.26, z 2.33..6.425: under the walls it is hidden, so its edge only shows in the two doorways, where an oak threshold strip finishes it */
-  (function(){var W=512, cv=document.createElement('canvas'); cv.width=W; cv.height=W; var c=cv.getContext('2d'); var sd=7; function rnd(){sd=(sd*9301+49297)%233280; return sd/233280;} var T=W/4;
-    for(var i=0;i<4;i++)for(var j=0;j<4;j++){var b=196+rnd()*16; c.fillStyle='rgb('+Math.round(b)+','+Math.round(b*0.89)+','+Math.round(b*0.72)+')'; c.fillRect(i*T,j*T,T,T); for(var k=0;k<70;k++){c.fillStyle='rgba('+(rnd()<0.5?'125,98,62':'246,236,214')+','+(rnd()*0.13).toFixed(3)+')'; c.beginPath(); c.ellipse(i*T+rnd()*T,j*T+rnd()*T,4+rnd()*22,3+rnd()*12,rnd()*3,0,7); c.fill();}}
-    c.fillStyle='#8f8068'; for(var q=0;q<=4;q++){c.fillRect(q*T-2,0,4,W); c.fillRect(0,q*T-2,W,4);}
-    K.ftile=cvMat(cv,1.22,1.22,{rough:0.4}); K.ftile.map.wrapS=K.ftile.map.wrapT=THREE.RepeatWrapping; K.ftile.envMapIntensity=0.3; K.ftile.name='kit_cv_floor';
-    B.box(-1.26-WWX,0.008,SWZ-2.33,K.ftile,(WWX-1.26)/2,0.009,(2.33+SWZ)/2);
+  /* OWNER 12-15: the floor is only carpet — the kitchen's beige tile slab (12-09) is replaced by the house carpet on the
+     same slab footprint (x -5.425..-1.26, z 2.33..6.425, top still 0.013), so the doorway oak threshold strips and the
+     cat's bowl heights are unchanged */
+  (function(){ B.box(-1.26-WWX,0.008,SWZ-2.33,M.carpet,(WWX-1.26)/2,0.009,(2.33+SWZ)/2);
     B.box(0.98,0.012,0.05,TUS.mat.wood,-4.92,0.008,2.335); B.box(0.05,0.012,0.92,TUS.mat.wood,-1.265,0.008,5.90); /* oak thresholds at the two doorways (east one moved by JOB 06) */})();
   /* ================= 12. LIGHTS: under-cabinet strips registered on the '46' plan (OWNER 12-09: the peninsula pendants came out with the peninsula; the ceiling
      fixture is centred on the kitchen room in the shell) ================= */
@@ -1332,31 +1327,28 @@ window.__INT46.buildEntry=function(ctx){
     /* table lamp (west end) */ var lx=x-0.38, lz=z-0.02; B.put(new THREE.CylinderGeometry(0.07,0.08,0.02,20),E.brass,lx,h+0.01,lz); B.put(new THREE.CylinderGeometry(0.045,0.06,0.2,20),E.ceramic,lx,h+0.12,lz); B.put(new THREE.CylinderGeometry(0.008,0.008,0.16,8),E.brass,lx,h+0.3,lz); B.put(new THREE.SphereGeometry(0.028,10,8),E.bulb,lx,h+0.4,lz); B.put(new THREE.CylinderGeometry(0.1,0.14,0.2,24,1,true),E.shade,lx,h+0.42,lz);
     col(x,z,1.02,0.36,0);
     /* mirror above (walnut frame + reflection plane facing north) */ B.box(0.72,0.92,0.03,E.walnut,x,1.52,6.41); B.box(0.68,0.88,0.004,E.dark,x,1.52,6.40); B.put(L.planeG(0.62,0.82),E.mirror,x,1.52,6.393,0,Math.PI,0);})();
-  /* ================= 3. COAT HOOKS (oak rail, 4 hooks) with a grey hoodie, a black puffer, a kid's backpack; boot tray with the shoe pile below ================= */
+  /* ================= 3. COAT HOOKS (oak rail, 4 hooks) with a grey hoodie, a black puffer, a kid's backpack; the shoe pile below (boot tray removed 12-15) ================= */
   (function(){var rz=6.414, ry=1.62; B.box(0.98,0.07,0.022,E.oak,0.64,ry,rz); [0.22,0.5,0.78,1.06].forEach(function(hx){B.box(0.012,0.014,0.06,E.steel,hx,ry-0.005,rz-0.04); B.box(0.012,0.04,0.012,E.steel,hx,ry+0.012,rz-0.064);});
     /* heather-grey hoodie on the first hook + black puffer on the second: draped garments (lathe bodies, sleeves, hood / collar + quilting), not slabs */
     L.garment(B.put,E.fleece,0.26,1.605,6.41,Math.PI,{kind:'hoodie',len:0.62,w:0.36,mat2:E.fleeceD});
     L.garment(B.put,E.puffer,0.58,1.605,6.40,Math.PI,{kind:'jacket',len:0.66,w:0.42,dep:0.5,sag:0.08,mat2:E.pufferD});
     /* kid's navy backpack: rounded top, front pocket, straps, handle */ var bx=1.0, bz=6.335; B.box(0.26,0.3,0.13,E.nylon,bx,1.3,bz); B.put(new THREE.CylinderGeometry(0.065,0.065,0.26,14),E.nylon,bx,1.45,bz,0,0,R); B.box(0.26,0.1,0.13,E.nylon,bx,1.42,bz); B.box(0.18,0.14,0.04,E.nylonD,bx,1.24,bz-0.08); B.box(0.26,0.07,0.135,E.nylonD,bx,1.18,bz);
     B.box(0.05,0.3,0.015,E.nylonD,bx-0.075,1.25,bz+0.073); B.box(0.05,0.3,0.015,E.nylonD,bx+0.075,1.25,bz+0.073); B.put(new THREE.TorusGeometry(0.035,0.007,6,12),E.nylonD,bx,1.53,bz,0,0,0); B.box(0.03,0.02,0.01,E.steel,bx+0.06,1.37,bz-0.07);
-    /* boot tray + flip-flops; the models land on it later */ B.box(0.95,0.014,0.46,E.rubber,0.62,0.012,6.18); B.box(0.91,0.006,0.42,E.dark,0.62,0.02,6.18);
-    [[0.78,6.0,0.3],[0.86,6.03,0.2]].forEach(function(f,i){B.put(new THREE.CylinderGeometry(0.045,0.045,0.012,14),i?E.flip2:E.flip,f[0],0.026,f[1],0,f[2],0); B.put(new THREE.SphereGeometry(0.03,8,6),i?E.flip2:E.flip,f[0],0.026,f[1]-0.05);});})();
-  /* ================= 4. HALL RUNNER + photo gallery on the hall side of the stair wall (x 2.79, facing west) ================= */
-  B.box(0.8,0.012,2.4,E.runner,1.9,0.011,3.5);
-  /* OWNER 12-09 (photo 11): beige 12-inch ceramic tile inside the front door (x 0.98..2.785, z 5.0..6.425), grout lines, mottled glaze */
-  (function(){function tileCanvas(){var W=512,cv=document.createElement('canvas'); cv.width=W; cv.height=W; var c=cv.getContext('2d'); var sd=5; function rnd(){sd=(sd*9301+49297)%233280; return sd/233280;} var T=W/4;
-    for(var i=0;i<4;i++)for(var j=0;j<4;j++){var b=196+rnd()*16; c.fillStyle='rgb('+Math.round(b)+','+Math.round(b*0.89)+','+Math.round(b*0.72)+')'; c.fillRect(i*T,j*T,T,T); for(var k=0;k<70;k++){c.fillStyle='rgba('+(rnd()<0.5?'125,98,62':'246,236,214')+','+(rnd()*0.13).toFixed(3)+')'; c.beginPath(); c.ellipse(i*T+rnd()*T,j*T+rnd()*T,4+rnd()*22,3+rnd()*12,rnd()*3,0,7); c.fill();}}
-    c.fillStyle='#8f8068'; for(var q=0;q<=4;q++){c.fillRect(q*T-2,0,4,W); c.fillRect(0,q*T-2,W,4);} return cv;}
-    E.ftile=cvMat(tileCanvas(),1.22,1.22,{rough:0.4,env:0.3}); E.ftile.map.wrapS=E.ftile.map.wrapT=THREE.RepeatWrapping; E.ftile.name='ent_cv_tile'; B.box(1.805,0.008,1.425,E.ftile,1.8825,0.009,5.7125);})();
-  /* ================= 5. STAIRS: carpet nosings, stairwell gallery (east face of the stair wall), big framed print over the foot (south wall, upstairs), landing mat upstairs ================= */
+    /* flip-flops on the carpet; the shoe models land beside them later (OWNER 12-15: the boot tray is out with all the mats) */
+    [[0.78,6.0,0.3],[0.86,6.03,0.2]].forEach(function(f,i){B.put(new THREE.CylinderGeometry(0.045,0.045,0.012,14),i?E.flip2:E.flip,f[0],0.006,f[1],0,f[2],0); B.put(new THREE.SphereGeometry(0.03,8,6),i?E.flip2:E.flip,f[0],0.006,f[1]-0.05);});})();
+  /* ================= 4. PHOTO GALLERY on the hall side of the stair wall (x 2.79, facing west) (OWNER 12-15: the hall runner is out — all mats/rugs) ================= */
+  /* OWNER 12-15: the floor is only carpet — the beige entry tile (12-09, photo 11) inside the front door is replaced by the
+     house carpet on the same slab footprint (x 0.98..2.785, z 5.0..6.425, top still 0.013) */
+  B.box(1.805,0.008,1.425,M.carpet,1.8825,0.009,5.7125);
+  /* ================= 5. STAIRS: carpet nosings, stairwell gallery (east face of the stair wall), big framed print over the foot (south wall, upstairs) ================= */
   (function(){var NST=13, RISE=2.44/NST, RUN=0.37; for(var si=0;si<NST;si++){var topY=(si+1)*RISE, zc=5.05-si*RUN; B.box(1.3,0.016,0.04,E.carpetDark,3.55,topY+0.004,zc+0.18);}
     /* big print: walnut frame + night skyline on the stairwell south wall above the L1 ceiling, facing north (down the stairs) */ B.box(1.0,0.72,0.035,E.walnut,3.55,3.42,5.2225); B.box(0.96,0.68,0.01,E.paper,3.55,3.42,5.202); B.put(L.planeG(0.92,0.64),E.print,3.55,3.42,5.196,0,Math.PI,0);
-    /* landing mat at the top of the stairs */ B.box(0.65,0.012,1.0,E.landing,3.55,L2+0.011,-0.2);})();
+    /* (OWNER 12-15: the landing mat at the top of the stairs is out — all mats) */})();
   /* ================= 6. STAIR-FOOT VESTIBULE: chrome 2-tier shoe rack on the south wall ================= */
   (function(){var rz=6.414; B.box(0.5,0.06,0.02,E.oak,3.55,1.5,rz); [3.4,3.7].forEach(function(hx){B.box(0.012,0.014,0.05,E.steel,hx,1.495,rz-0.035); B.box(0.012,0.035,0.012,E.steel,hx,1.51,rz-0.055);});
     L.garment(B.put,E.fleeceR,3.42,1.49,6.405,Math.PI,{kind:'hoodie',len:0.5,w:0.3,mat2:E.fleeceRD}); /* kid's red hoodie on the first hook of the shoe-rack rail */
     B.put(new THREE.SphereGeometry(0.09,12,8,0,Math.PI*2,0,Math.PI*0.5),E.nylonD,3.72,1.42,6.37,0.9,0,0); B.box(0.12,0.01,0.09,E.nylonD,3.72,1.4,6.3,0,0.2,0); /* cap on the second hook */
-    B.box(0.5,0.012,0.4,E.rubber,3.55,0.011,6.22);})();
+    /* (OWNER 12-15: the rubber mat under the shoe rack is out — all mats) */})();
   /* ================= 7. BATHROOM (x 4.36..5.425, z 3.66..6.425): tiled wainscot, tub alcove, shower curtain, vanity + mirror + light bar, toilet, towels, clutter ================= */
   var BX0=4.36, BX1=5.425, BZ0=3.66, BZ1=6.425, TUBZ=4.40; var TT=0.009;
   (function(){function tileX(z,x0,x1,y1,sg){B.box(x1-x0,y1,TT,E.tile,(x0+x1)/2,y1/2,z+sg*TT/2,0,0,0,{ax:'x',uo:x0,vo:0}); B.box(x1-x0,0.03,TT+0.01,E.grout,(x0+x1)/2,y1+0.015,z+sg*(TT+0.01)/2);}
@@ -1374,7 +1366,7 @@ window.__INT46.buildEntry=function(ctx){
     var cw=0.88, ch=1.74, cg=new THREE.PlaneGeometry(cw,ch,16,1); var pos=cg.attributes.position; for(var i=0;i<pos.count;i++){var u=pos.getX(i)/cw+0.5; pos.setZ(i,Math.sin(u*Math.PI*8)*0.035);} cg.computeVertexNormals(); var uv=cg.attributes.uv; for(var k=0;k<uv.count;k++)uv.setXY(k,uv.getX(k)*cw,uv.getY(k)*ch);
     B.put(cg,E.curtain,BX1-0.03-cw/2,1.96-ch/2,TUBZ+0.045,0,0,0);
     /* shampoo bottles + rubber duck spot on the back rim */ B.put(new THREE.CylinderGeometry(0.03,0.03,0.19,12),E.shampoo,x1-0.14,H+0.025+0.095,z0+0.035); B.put(new THREE.CylinderGeometry(0.025,0.025,0.16,12),E.shampoo2,x1-0.22,H+0.025+0.08,z0+0.035); B.put(new THREE.CylinderGeometry(0.012,0.012,0.02,8),E.dark,x1-0.14,H+0.025+0.2,z0+0.035);
-    /* bath mat in front of the tub */ B.box(0.46,0.014,0.4,E.terryB,4.6,0.012,4.64);
+    /* (OWNER 12-15: the bath mat in front of the tub is out — all mats) */
     /* mirror over the vanity (east wall) + 3-bulb light bar; towel ring + hand towel */ B.box(0.012,0.8,0.68,E.mirror,BX1-0.012,1.48,4.95); B.box(0.006,0.84,0.72,E.chrome,BX1-0.006,1.48,4.95);
     B.box(0.09,0.06,0.52,E.chrome,BX1-0.045,1.96,4.95); [4.78,4.95,5.12].forEach(function(z){B.put(new THREE.SphereGeometry(0.036,12,10),E.vbulb,BX1-0.07,1.905,z);});
     B.put(new THREE.TorusGeometry(0.075,0.008,8,20),E.chrome,BX1-0.03,1.12,5.5,0,R,0); B.box(0.03,0.32,0.15,E.terryC,BX1-0.04,0.96,5.5); B.box(0.028,0.1,0.15,E.terryC,BX1-0.06,1.1,5.5,0,0,0.3);
@@ -1414,9 +1406,9 @@ window.__INT46.buildEntry=function(ctx){
     m.position.set(x,y,z); m.rotation.y=ry||0; var s=scale||1; if(Array.isArray(s))m.scale.set(s[0],s[1],s[2]); else m.scale.set(s,s,s); m.name='int46:entry:'+file; g.add(m);});}
   function recolor(map){return function(q){var n=(q.name||'').toLowerCase(); for(var k in map)if(n.indexOf(k)>=0){var r=q.clone(); r.color=new THREE.Color(map[k]); return r;} return null;};}
   function photoFix(k){return function(q){var n=q.name||''; if(/glass/i.test(n))return E.frameGlass; if(/artwork|canvas/i.test(n)){var r=new THREE.MeshStandardMaterial({map:srgbTex(photoCanvas(k)),roughness:0.6,metalness:0,name:'ent_photo'+k}); r.map.flipY=false; r.envMapIntensity=0.1; return r;} return null;};}
-  /* shoe pile on the boot tray + a kicked-off pair by the mat; the vestibule rack */
-  place('rubber_boots',0.2,0.02,6.2,0.15,0.85); place('proc_sneaker_pair',0.78,0.02,6.27,0.25); place('proc_sneaker_pair',1.0,0.02,6.1,-0.4,1,{mats:recolor({white:0xc0392b})});
-  place('proc_sneaker_pair',1.12,0.013,5.72,0.7,1,{mats:recolor({white:0x2b2b2b,darkgrey:0xd0d0d0})});
+  /* shoe pile on the carpet where the boot tray was + a kicked-off pair; the vestibule rack */
+  place('rubber_boots',0.2,0,6.2,0.15,0.85); place('proc_sneaker_pair',0.78,0,6.27,0.25); place('proc_sneaker_pair',1.0,0,6.1,-0.4,1,{mats:recolor({white:0xc0392b})});
+  place('proc_sneaker_pair',1.12,0,5.72,0.7,1,{mats:recolor({white:0x2b2b2b,darkgrey:0xd0d0d0})});
   place('proc_sneaker_pair',3.4,0.02,6.24,0.3,0.95,{mats:recolor({white:0x3b5fa8})}); place('proc_sneaker_pair',3.7,0.02,6.2,-0.35,0.95,{mats:recolor({white:0xe8e2d2,darkgrey:0x8a5a3a})});
   place('wicker_basket_02',CT.x-0.12,0.23,CT.z,0.2); place('standing_picture_frame_01',CT.x-0.08,CT.h,CT.z+0.06,Math.PI+0.25,1,{mats:photoFix(1)}); place('potted_plant_04',CT.x+0.42,CT.h,CT.z+0.04);
   /* hall gallery (west face of the stair wall) + stairwell gallery (east face, rising with the stairs) */
@@ -1979,9 +1971,9 @@ window.__INT46.buildOthers=function(ctx){
     /* toy chest east of the door (pine, lid propped open on toys) */ var TX=1.9, TZ=ZZ1-0.32;
     bx(0.8,0.4,0.44,O.pine,TX,0.2,TZ); bx(0.74,0.3,0.38,O.dark,TX,0.265,TZ); [-1,1].forEach(function(sg){bx(0.8,0.02,0.03,O.pine,TX,0.41,TZ+sg*0.205); bx(0.03,0.02,0.44,O.pine,TX+sg*0.385,0.41,TZ);}); bx(0.82,0.03,0.46,O.pine,TX,0.657,TZ+0.259,0,-1.4,0); /* body, dark inside, top rim, lid open against the wall */
     col(TX,TZ,0.84,0.5,1);
-    /* round rug in the middle, Lego and toy cars on it, soccer ball */ var RX=0.4, RZ=-3.7; cyl(0.9,0.9,0.012,36,O.rugZ,RX,0.006,RZ);
-    [[0.1,0.2,O.red],[0.18,0.26,O.blue],[0.05,0.3,O.yellow],[0.24,0.14,O.green],[-0.1,0.3,O.white],[0.3,0.3,O.blue]].forEach(function(b,i){bx(0.032,0.019,0.016,b[2],RX+b[0],0.0215,RZ+b[1],i*0.5); [-0.008,0.008].forEach(function(d){cyl(0.0045,0.0045,0.004,6,b[2],RX+b[0]+d*Math.cos(i*0.5),0.033,RZ+b[1]-d*Math.sin(i*0.5));});});
-    bx(0.09,0.03,0.045,O.red,RX-0.3,0.028,RZ-0.3,0.6); bx(0.05,0.025,0.04,O.red,RX-0.3,0.05,RZ-0.3,0.6); bx(0.09,0.03,0.045,O.blue,RX-0.45,0.028,RZ-0.1,-0.3); bx(0.05,0.025,0.04,O.blue,RX-0.45,0.05,RZ-0.1,-0.3); [[-0.3,-0.3,0.6],[-0.45,-0.1,-0.3]].forEach(function(cc){[[-0.03,0.022],[0.03,0.022],[-0.03,-0.022],[0.03,-0.022]].forEach(function(w2){cyl(0.012,0.012,0.008,8,O.black,RX+cc[0]+w2[0]*Math.cos(cc[2])-w2[1]*Math.sin(cc[2]),0.013,RZ+cc[1]-w2[0]*Math.sin(cc[2])-w2[1]*Math.cos(cc[2]),0,0,R);});}); /* two toy cars */
+    /* Lego and toy cars on the carpet in the middle, soccer ball (OWNER 12-15: the round rug is out — all rugs; the toys drop to the carpet) */ var RX=0.4, RZ=-3.7;
+    [[0.1,0.2,O.red],[0.18,0.26,O.blue],[0.05,0.3,O.yellow],[0.24,0.14,O.green],[-0.1,0.3,O.white],[0.3,0.3,O.blue]].forEach(function(b,i){bx(0.032,0.019,0.016,b[2],RX+b[0],0.0145,RZ+b[1],i*0.5); [-0.008,0.008].forEach(function(d){cyl(0.0045,0.0045,0.004,6,b[2],RX+b[0]+d*Math.cos(i*0.5),0.026,RZ+b[1]-d*Math.sin(i*0.5));});});
+    bx(0.09,0.03,0.045,O.red,RX-0.3,0.021,RZ-0.3,0.6); bx(0.05,0.025,0.04,O.red,RX-0.3,0.043,RZ-0.3,0.6); bx(0.09,0.03,0.045,O.blue,RX-0.45,0.021,RZ-0.1,-0.3); bx(0.05,0.025,0.04,O.blue,RX-0.45,0.043,RZ-0.1,-0.3); [[-0.3,-0.3,0.6],[-0.45,-0.1,-0.3]].forEach(function(cc){[[-0.03,0.022],[0.03,0.022],[-0.03,-0.022],[0.03,-0.022]].forEach(function(w2){cyl(0.012,0.012,0.008,8,O.black,RX+cc[0]+w2[0]*Math.cos(cc[2])-w2[1]*Math.sin(cc[2]),0.006,RZ+cc[1]-w2[0]*Math.sin(cc[2])-w2[1]*Math.cos(cc[2]),0,0,R);});}); /* two toy cars */
     sph(0.11,O.white,1.25,0.11,-3.3); [[0,0.1,0.05],[0.08,0.05,-0.06],[-0.07,0.06,0.07],[0.02,-0.02,0.108]].forEach(function(p){sph(0.03,O.black,1.25+p[0],0.11+p[1],-3.3+p[2],1,1,0.4);}); /* soccer ball with patches */
     /* posters + drawings: dino on the west wall north of the TV unit, rocket on the east wall south of the bed, ABC chart on the north wall west of the window, crayon drawing taped east of the window */
     bx(0.004,0.75,0.5,O.poster.dino,ZX0+0.003,1.55,-5.3); [[-5.53,1.9],[-5.07,1.9],[-5.53,1.2],[-5.07,1.2]].forEach(function(t){bx(0.003,0.03,0.035,O.plastic,ZX0+0.006,t[1],t[0]);});
@@ -2063,7 +2055,7 @@ window.__INT46.buildOthers=function(ctx){
     (function(){var cy=1.35, w=0.74, h=0.44, z=2.3; bx(0.03,0.3,0.3,O.dark,MX0+0.015,cy,z); bx(0.025,h,w,O.black,MX0+0.045,cy,z); pl(w-0.04,h-0.04,O.tvOff,MX0+0.059,cy,z,0,R,0); bx(0.006,0.004,0.006,O.ledR,MX0+0.06,cy-h/2+0.012,z);})(); /* 32-inch TV on the west wall (off) */
     (function(){var x=-2.85, z=MZ0+0.04, lean=0.08; bx(0.5,1.6,0.03,O.walnutD,x,0.8,z+lean,0,-0.1,0); pl(0.44,1.54,O.mirror,x,0.8,z+lean+0.018,-0.1,0,0);})(); /* leaning full-length mirror east of the door */
     cyl(0.2,0.17,0.55,20,O.wicker,MX0+0.3,0.275,2.9); tor(0.2,0.01,O.wicker,MX0+0.3,0.55,2.9,R,0,0); bx(0.34,0.03,0.34,O.wicker,MX0+0.3,0.575,2.9,0.2); col(MX0+0.3,2.9,0.44,0.44,1); /* wicker hamper with its lid */
-    /* rug under the foot of the bed, slippers, magazine, charger */ bx(1.9,0.012,1.6,O.rugM,-3.95,0.006,cz); [[-3.3,2.3],[-3.5,2.32]].forEach(function(p){bx(0.1,0.03,0.25,O.tan,p[0],0.027,p[1],0.1); sph(0.05,O.tan,p[0],0.04,p[1]-0.08,1,0.6,1);}); bx(0.21,0.004,0.28,O.art[1],-4.6,0.014,2.9,0.3);
+    /* slippers, magazine, charger at the foot of the bed (OWNER 12-15: the rug that was under them is out — all rugs) */ [[-3.3,2.3],[-3.5,2.32]].forEach(function(p){bx(0.1,0.03,0.25,O.tan,p[0],0.02,p[1],0.1); sph(0.05,O.tan,p[0],0.033,p[1]-0.08,1,0.6,1);}); bx(0.21,0.004,0.28,O.art[1],-4.6,0.007,2.9,0.3);
     bx(0.03,0.004,0.06,O.plastic,-2.1,0.002,2.5); bx(0.004,0.004,0.5,O.plastic,-2.0,0.002,2.75,0.1);
     /* art: canvas triptych above the headboard on the east wall; family photo frame (GLB) on the north wall east of the door above the mirror; ceiling fan under the shell's dome */
     [cz-0.5,cz,cz+0.5].forEach(function(z,i){bx(0.03,0.5,0.4,O.cream,MX1-0.015,1.85,z); pl(0.38,0.48,O.art[i],MX1-0.032,1.85,z,0,-R,0);});
