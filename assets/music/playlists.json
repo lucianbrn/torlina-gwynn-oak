@@ -98,7 +98,7 @@
     "lexus-es": "aunties-house-917",
     "lexus-nx": "baba-booey-1027",
     "lexus-lbx": "trap-house-1069",
-    "civic": "no-hook-1015",
+    "civic": "loophole-1015",
     "ram-pickup": "low-places-1041",
     "fleet-rideshare-sedan": "sazon-985",
     "hooptie": "dub-oak-961",
@@ -230,14 +230,14 @@
       "cover": "assets/radio/logos/paid-in-full-99.9.webp"
     },
     {
-      "id": "no-hook-1015",
-      "name": "NO HOOK 101.5",
+      "id": "loophole-1015",
+      "name": "LOOPHOLE 101.5",
       "freq": "101.5",
       "tagline": "Straight through. No chorus.",
-      "art": "assets/radio/logos/no-hook-101.5.webp",
+      "art": "assets/radio/logos/loophole-101.5.webp",
       "kind": "station",
-      "genre": "Rap",
-      "sub": "Rap",
+      "genre": "Instrumentals",
+      "sub": "Instrumentals",
       "host": "",
       "introLines": [],
       "dir": "tracks",
@@ -245,7 +245,7 @@
       "defaultCars": [
         "civic"
       ],
-      "cover": "assets/radio/logos/no-hook-101.5.webp"
+      "cover": "assets/radio/logos/loophole-101.5.webp"
     },
     {
       "id": "baba-booey-1027",
