@@ -8489,6 +8489,7 @@ function frame(){
         if(keys['KeyS']||keys['ArrowDown'])brake=1;
         if(PAD.active){if(PAD.throttle>0.1)throttle=Math.max(throttle,PAD.throttle); if(PAD.brake>0.1)brake=Math.max(brake,PAD.brake);}
         var steerIn=0; if(keys['KeyA']||keys['ArrowLeft'])steerIn=1; if(keys['KeyD']||keys['ArrowRight'])steerIn=-1; if(Math.abs(joy.x)>0.25)steerIn=-joy.x; if(PAD.active&&Math.abs(PAD.steer)>0.01)steerIn=-PAD.steer; /* radial-deadzoned + rescaled in pollGamepad */
+        if(!c.engine&&(throttle>0||brake>0||Math.abs(steerIn)>0.35||(PAD.active&&PAD.mag>0.3))){ if(window.__attemptStart)window.__attemptStart(c); }
         var handbrake=keys['Space']||(PAD.active&&PAD.hand);
         if(c.coughT>0)c.coughT-=dt;
         if(smoking&&cabinHaze>0.65&&c.coughT<=0&&wrnd()<dt*0.3){c.coughT=1.1; if(!(window.AudioDept&&AudioDept.event('cough'))){beep(130,0.11,'sawtooth',0.14); setTimeout(function(){beep(110,0.13,'sawtooth',0.12);},150);} toast('😮‍💨 Coughing fit — coasting, no throttle…');}
@@ -9545,7 +9546,7 @@ var DOORS=[
 function fadeTeleport(x,z,cam){var f=$('fadeBlack'); f.style.opacity=1; setTimeout(function(){P.x=x; P.z=z; P.vx=0; P.vz=0; if(inside){P.y=0; P.vy=0;} /* MOM 12-10: walking in from 46's stoop (groundH 5.07 m at DOORS[0].out) kept the outdoor P.y, and floor46 (P.y>1.5 => 2.44) dropped Jo onto the L2 plane at the front door; interiors start on their ground floor */ if(cam!==undefined)camYaw=cam; player.position.set(x,0,z); setTimeout(function(){f.style.opacity=0;},120);},480);}
 /* IV bed save (bible §15): sleep at the safehouse bed = save + clock advances 6h + health restored */
 function sleepSave(){var f=$('fadeBlack'); f.style.opacity=1; setTimeout(function(){clockMin+=360; if(clockMin>=1440){clockMin-=1440; dayIdx=(dayIdx+1)%7;} health=100; SAVE.slept=(SAVE.slept||0)+1; persistSave('sleep'); applyEnv(); setTimeout(function(){f.style.opacity=0;},160); toast('Slept at 46 — six hours pass. Health restored, game saved.');},540);}
-function enterInterior(d){ if(d&&(d.id==='larry'||d.id==='studio'||d.id==='deluxe')){ if(!(window.AudioDept&&AudioDept.event('error'))){beep(210,0.07,'square',0.07); setTimeout(function(){beep(170,0.09,'square',0.07);},95);} toast(d.label+' — locked. Handle jiggles, nothing gives.'); return; } try{if(window.__PERF_BUILD46)window.__PERF_BUILD46(); if(d&&d.id==='46'&&typeof perfShrink46==='function')perfShrink46();}catch(_b46){} window.__intCamSave=camMode; camMode=3; inside=d.id; fadeTeleport(d.inn[0],d.inn[1],d.cam); INT_LIGHTS.forEach(function(L){L.light.visible=(L.plan===d.id);}); INT_SMOKER.g.visible=(d.id==='studio'); toast('— '+d.label+' —');}
+function enterInterior(d){ if(d&&(d.id==='larry'||d.id==='studio'||d.id==='deluxe'||d.id==='pool')){ if(!(window.AudioDept&&AudioDept.event('error'))){beep(210,0.07,'square',0.07); setTimeout(function(){beep(170,0.09,'square',0.07);},95);} toast(d.label+' — locked. Handle jiggles, nothing gives.'); return; } try{if(window.__PERF_BUILD46)window.__PERF_BUILD46(); if(d&&d.id==='46'&&typeof perfShrink46==='function')perfShrink46();}catch(_b46){} window.__intCamSave=camMode; camMode=3; inside=d.id; fadeTeleport(d.inn[0],d.inn[1],d.cam); INT_LIGHTS.forEach(function(L){L.light.visible=(L.plan===d.id);}); INT_SMOKER.g.visible=(d.id==='studio'); toast('— '+d.label+' —');}
 function exitInterior(){ try{ if(inside==='46')setTimeout(perfFree46,2500); }catch(_f46){} var d=DOORS.find(function(x){return x.id===inside;}); inside=null; if(window.__intCamSave!=null){camMode=window.__intCamSave; window.__intCamSave=null; if(camMode!==3)headG.visible=true;} INT_LIGHTS.forEach(function(L){L.light.visible=false;}); INT_SMOKER.g.visible=false; if(d)fadeTeleport(d.back[0],d.back[1],undefined);}
 INT_LIGHTS.forEach(function(L){L.light.visible=false;});
 function intTick(dt,t){
@@ -16973,21 +16974,25 @@ if(!WL.__wrapped){ WL.__wrapped=true;
       telemetry() re-modelled on the new driving physics. */
 var GPLAY={ver:'2026-12-08',frameNo:0,lastT:0,engineAuto:0,cam:{},lineup:{beamX:-46,pickedAt:null,claims:0},crunches:0,prevGround:true};
 window.__GAMEPLAY=GPLAY;
-/* ---------- (3) engine auto-start on entry: the key turns as Josiah sits (GTA rule); J stays the manual toggle ---------- */
+/* ---------- (3) engine start law (OWNER 2026-12-14): sitting in the car does NOTHING.
+   The engine starts when the driver tries to drive: J, W/S or up/down arrows, triggers,
+   or pushing the left stick. Entry auto-start is REMOVED by owner order. ---------- */
+window.__attemptStart=function(c){
+  if(!c||c.engine)return;
+  var now=performance.now();
+  if(breakdown&&breakdown.car===c){ if(!c.__crankT||now-c.__crankT>1400){ c.__crankT=now; if(!(window.AudioDept&&AudioDept.event('crankFail',{click:true})))beep(1400,0.05,'square',0.08); toast('Click. Click. Battery is dead — Larry, one door uphill from 46.'); } return; }
+  if(SAVE.breakdownArmed&&c===personalCar&&!SAVE.larryDone){SAVE.breakdownArmed=false; triggerBreakdown(c); return;} /* the dead-battery story beat fires on the first start attempt */
+  if(SAVE.larryDone&&SAVE.driveTime>150&&wrnd()<0.08){triggerBreakdown(c); return;}
+  c.engine=true; GPLAY.engineAuto++; updateCarSys(); /* AudioDept poll plays ignition + engine loop on this transition */
+  if(!(window.AudioDept&&AudioDept.ready&&AudioDept.ready()))beep(90,0.4,'sawtooth',0.12);
+  if(!SAVE.engHintSeen){SAVE.engHintSeen=true; toast('Engine ON — J turns it off · H lights · Space handbrake · V camera');}
+};
 var _gpEnterCar=enterCar;
 enterCar=function(c){
   _gpEnterCar(c);
   GP_CAM.yaw=c.ang; GP_CAM.px=null; GP_CAM.revT=0; GP_CAM.rev=false; GP_CAM.stamp=-1;
   GP_SYS.txt=''; try{updateCarSys();}catch(e){} /* contextual status line on entry */
-  if(!c.engine&&c.fuel>0){
-    setTimeout(function(){
-      if(curCar!==c||c.engine)return;
-      if(breakdown&&breakdown.car===c){if(!(window.AudioDept&&AudioDept.event('crankFail',{click:true})))beep(1400,0.05,'square',0.08); toast('Click. Click. Battery is dead — Larry, one door uphill from 46.'); return;}
-      if(SAVE.breakdownArmed&&c===personalCar&&!SAVE.larryDone){SAVE.breakdownArmed=false; triggerBreakdown(c); return;} /* the dead-battery story beat used to hang on the first J press; it now fires on the auto-start */
-      c.engine=true; c.__autoAt=performance.now(); c.__jAck=false; GPLAY.engineAuto++; updateCarSys(); /* AudioDept's state poll plays the ignition one-shot + starts the engine loop on this transition */
-      if(!SAVE.engHintSeen){SAVE.engHintSeen=true; toast('Engine started. J turns it off or back on · H lights · Space handbrake · V camera');}
-    },420);
-  }
+  if(!c.engine&&!SAVE.engHintSeen){ toast('Engine off — J, gas/brake, or push the stick to start her up'); }
 };
 var _gpExitCar=exitCar;
 exitCar=function(silent){ var had=!!curCar; _gpExitCar(silent); if(had){GP_CAM.px=null; GP_CAM.stamp=-1; GP_SYS.txt=''; clearTimeout(GP_SYS.t); $('speedo').classList.remove('show');} }; /* P.fovKick eases back to 62 in the on-foot branch — no pop */
