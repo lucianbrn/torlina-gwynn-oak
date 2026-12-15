@@ -36,3 +36,14 @@ or surface pattern, per the brief.
    one-tap combos. Migration defaults to the current preset's decomposition.
 5. Verify: screenshots of 3 MIXED outfits (brief finish line), persistence
    save->reload, DOORS=5 / locks / minimap regressions checked.
+
+## CORRECTION (same evening, deeper inspection)
+The sections above describe the PRIMITIVE player layer. The VISIBLE third-person
+hero is assets/models/people/mix/josiah.glb — one skinned mesh with clothes baked
+into its diffuse; heroRetint() early-returns for it, so today's dresser changes
+NOTHING the player sees in third person. Full evidence + the honest Phase B
+route (hybrid: mask-painted item designs + bone-attached hat/accessory geometry,
+gated on a mask-alignment test paint) are in the companion report
+05-wardrobe-phaseA-report.md in the project codex folder. The "per-item
+procedural geometry" verdict above applies only to the hidden primitive/FP
+layers and is WITHDRAWN as the plan for the visible character.
