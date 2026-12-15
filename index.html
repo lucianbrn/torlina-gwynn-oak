@@ -5835,11 +5835,16 @@ function gvThemePreload(){var a=$('loadTheme'); if(a&&a.preload!=='auto'){a.prel
 function gvThemeRamp(to,ms,stop){var a=$('loadTheme'); if(!a)return; clearInterval(GV_THEME.iv); var from=a.volume,t0=performance.now(); GV_THEME.iv=setInterval(function(){var p=Math.min(1,(performance.now()-t0)/ms); try{a.volume=Math.max(0,Math.min(1,from+(to-from)*p));}catch(e){} if(p>=1){clearInterval(GV_THEME.iv); GV_THEME.iv=null; if(stop){try{a.pause();}catch(e){}}}},50);}
 function gvThemeStart(){var a=$('loadTheme'); if(!a)return; try{gvThemePreload(); a.loop=true; a.volume=0; var p=a.play(); if(p&&p.catch)p.catch(function(){});}catch(e){} gvThemeRamp(gvVol()*0.55,GV_XFADE_MS);}
 /* ---------- first-stage preload (legal 2 holds for it): logos, cover, cards.json + its first 3 cards, fonts, menu.mp3 ---------- */
+function gvImgOk(src){return new Promise(function(res){var im=new Image(); im.onload=function(){res(true);}; im.onerror=function(){res(false);}; im.src=src;});}
+/* BOOT FIX 2026-12-15 (owner: loading slideshow never fades): keep only cards whose image
+   actually loads; if none survive, probe the fallback panels the same way. gvImg() resolves
+   on error too, so before this the rotation happily cross-faded 404 cards (black on black). */
+function gvLoadable(list,fb){return Promise.all(list.map(function(c){return gvImgOk(c.src).then(function(ok){return ok?c:null;});})).then(function(a){var ok=a.filter(function(c){return !!c;}); if(ok.length||!fb)return ok; return gvLoadable(fb,null).then(function(b){return b.length?b:fb;});});}
 function gvCardsLoad(){if(GV.cardsP)return GV.cardsP;
   var fb=GV_LS_FALLBACK.map(function(s){return {src:s,name:''};});
   GV.cardsP=fetch('assets/boot/loading/cards.json',{cache:'no-cache'}).then(function(r){if(!r.ok)throw new Error('cards.json '+r.status); return r.json();})
     .then(function(j){var l=(Array.isArray(j)?j:[]).filter(function(c){return c&&c.file;}).map(function(c){return {src:'assets/boot/loading/'+c.file,name:c.name||''};}); return l.length?l:fb;})
-    .catch(function(){return fb;}).then(function(l){GV.cards=l; return l;});
+    .catch(function(){return fb;}).then(function(l){return gvLoadable(l,fb);}).then(function(l){GV.cards=l; console.info('GTJ BOOT: loading-card list resolved — '+l.length+' loadable card(s)'); return l;});
   return GV.cardsP;}
 function gvFirstStage(){if(GV.fsP)return GV.fsP;
   var ps=['assets/torlina-cover-16x9.webp','assets/boot/bruckstar-logo.webp','assets/boot/title-logo.webp'].map(gvImg);
@@ -6269,7 +6274,7 @@ function walkCamTick(dt){
    layer ~380 m as the load mask, three STEPPED snap descents with holds
    (500→180, 180→60, 60→12), then a 0.8 s tilt-settle into the gameplay camera.
    The steps are the verified GTA V switch signature: never a smooth glide. ---------- */
-var zoomActive=false, zoomT=0, zoomTarget={x:16,z:20}, zoomQ0=null, zoomQ1=null, zoomE0=null, zoomWispDone=false, zoomFadeDone=false, zoomGateWait=0;
+var zoomActive=false, zoomT=0, zoomTarget={x:16,z:20}, zoomQ0=null, zoomQ1=null, zoomE0=null, zoomWispDone=false, zoomFadeDone=false, zoomGateWait=0, zoomSfxStep=-1;
 var ZOOM_CENTRE={x:2,z:-8};
 var cloudGroup=null, cloudBase=[];
 function buildClouds(){if(cloudGroup)return; cloudGroup=new THREE.Group();
@@ -6277,7 +6282,15 @@ function buildClouds(){if(cloudGroup)return; cloudGroup=new THREE.Group();
   var tex=new THREE.CanvasTexture(cv);
   for(var i=0;i<30;i++){var op=0.5+((i*37)%45)/100; cloudBase.push(op); var sm=new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,opacity:op}); var sp=new THREE.Sprite(sm); var a=i/30*Math.PI*2, r=30+((i*53)%270); sp.position.set(ZOOM_CENTRE.x+Math.cos(a)*r,376+((i*29)%30)-15,ZOOM_CENTRE.z+Math.sin(a)*r); var s=130+((i*71)%150); sp.scale.set(s,s*0.42,1); cloudGroup.add(sp);}
   cloudGroup.visible=false; scene.add(cloudGroup);}
-function startZoom(){buildClouds(); zoomTarget={x:P.x,z:P.z}; zoomActive=true; zoomT=0; zoomGateWait=0; zoomQ0=null; zoomQ1=null; zoomE0=null; zoomWispDone=false; zoomFadeDone=false; camera.up.set(0,0,-1); camera.far=1600; camera.updateProjectionMatrix(); if(cloudGroup)cloudGroup.visible=true; $('hud').classList.remove('on'); console.info('TORLINA ZOOM: start — target '+zoomTarget.x.toFixed(1)+','+zoomTarget.z.toFixed(1));}
+/* BOOT FIX 2026-12-15 (owner: the per-level swooshes are gone — bring back the GTA V-style
+   zoom swooshes): one synthesised air swoosh per stepped descent, fired from zoomTick as each
+   step begins. Same recipe as the sting's whoosh (gvNoise bandpass sweep — the game's own
+   WebAudio synth, no audio files); pitch and volume climb as the camera descends, and a soft
+   falling sweep lands the settle. Git archaeology note: no version in this repo's history ever
+   called a sound from zoomTick (checked ccbb6b9 -> HEAD, all branches) — the steps were silent
+   in every recoverable build, so the effect is re-implemented to the original design here. */
+function gvZoomSwoosh(step){var F0=[300,420,560],F1=[1500,2000,2600],V=[0.20,0.26,0.32]; gvNoise(0,0.7,V[step]||0.2,'bandpass',F0[step]||300,F1[step]||1500,1.1);}
+function startZoom(){buildClouds(); zoomTarget={x:P.x,z:P.z}; zoomActive=true; zoomT=0; zoomGateWait=0; zoomQ0=null; zoomQ1=null; zoomE0=null; zoomWispDone=false; zoomFadeDone=false; zoomSfxStep=-1; camera.up.set(0,0,-1); camera.far=1600; camera.updateProjectionMatrix(); if(cloudGroup)cloudGroup.visible=true; $('hud').classList.remove('on'); console.info('TORLINA ZOOM: start — target '+zoomTarget.x.toFixed(1)+','+zoomTarget.z.toFixed(1));}
 function zoomEase(u){return u<0.5?2*u*u:1-Math.pow(-2*u+2,2)/2;}
 function zoomPose(tt){
   /* [until, altFrom, altTo, fFrom, fTo] — holds are segments with From === To */
@@ -6292,6 +6305,11 @@ function zoomTick(dt){
      pose at a frozen zoomT is the apex hold itself, so the hold is seamless. */
   if(zoomT<0.8&&zoomGateWait<20&&!loadStreamReady()){zoomGateWait+=dt; dt=0;}
   zoomT+=dt; var tt=zoomT; var pose=zoomPose(tt);
+  /* per-step swooshes: descent steps begin at tt 0.8 / 1.9 / 3.0 in BOTH segment tables
+     (hardware + software), the settle at 4.0. dt===0 calls are QA seeks (__BOOT.zoomAt) —
+     they advance the step tracker silently so a seek never fires a stray swoosh. */
+  var __zs=tt<0.8?-1:(tt<1.9?0:(tt<3.0?1:(tt<4.0?2:3)));
+  if(__zs>zoomSfxStep){if(dt>0){if(__zs<=2)gvZoomSwoosh(__zs); else gvNoise(0,0.8,0.14,'bandpass',1000,300,1.0);} zoomSfxStep=__zs;}
   var tx=zoomTarget.x, tz=zoomTarget.z;
   var x=ZOOM_CENTRE.x+(tx-ZOOM_CENTRE.x)*pose.f, z=ZOOM_CENTRE.z+(tz-ZOOM_CENTRE.z)*pose.f;
   if(tt>0.8&&tt<1.9)fadeMenuMusic((tt-0.8)/1.1); else if(tt>=1.9&&!zoomFadeDone){zoomFadeDone=true; fadeMenuMusic(1);}
