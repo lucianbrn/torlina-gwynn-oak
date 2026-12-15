@@ -1676,7 +1676,7 @@ function $(id){return document.getElementById(id)}
 /* ============ STATE ============ */
 var started=false, paused=false;
 var keys={}, camYaw=0.44, camPitch=0.32, camMode=0; // camera behind spawn, looking NNW at the 46 door (downhill end of the slab) across the cul-de-sac
-var SAVE={carId:null,cash:247,missionsDone:[],talks:{},supplyUnlocked:false,smokeSupply:2,chainStep:0,poolIdx:0,larryDone:false,larryMissions:0,driveTime:0,breakdownArmed:false,uncMet:false,found:{},borrowedCar:null,profile:'JOSIAH',playSec:0,pullupDone:false,pullupStarted:false,lineupDone:false,npcMem:{},typeHintSeen:false,combat:null};
+var SAVE={carId:null,cash:247,missionsDone:[],talks:{},supplyUnlocked:false,smokeSupply:2,chainStep:0,poolIdx:0,larryDone:false,larryMissions:0,driveTime:0,breakdownArmed:false,uncMet:false,found:{},borrowedCar:null,profile:'JOSIAH',playSec:0,pullupDone:false,pullupStarted:false,lineupDone:false,npcMem:{},typeHintSeen:false,combat:null,story:{done:{},active:null,decision:null,ch1Done:false,m5Pinged:false,m1Intro:false}};
 /* Boot/wizard settings (session-only, like everything in this build) */
 var SETTINGS={done:false,minimap:'dynamic',textSize:'medium',subtitles:true,bright:1.0};
 /* BOOT PASS: first-boot state persists across page loads (wizard done, intro seen, wizard choices) */
@@ -6107,7 +6107,7 @@ var bootTimers=[];
 function bootLater(fn,ms){bootTimers.push(setTimeout(fn,ms));}
 function bootClearTimers(){bootTimers.forEach(clearTimeout); bootTimers=[];}
 function bootShow(id){document.querySelectorAll('.bootStage').forEach(function(s){s.classList.toggle('on',s.id===id);}); $('boot').style.display=id?'block':'none';}
-function resetSave(){SAVE.cash=247; SAVE.missionsDone=[]; SAVE.talks={}; SAVE.supplyUnlocked=false; SAVE.smokeSupply=2; SAVE.chainStep=0; SAVE.poolIdx=0; SAVE.larryDone=false; SAVE.larryMissions=0; SAVE.driveTime=0; SAVE.breakdownArmed=false; SAVE.uncMet=false; SAVE.found={}; SAVE.borrowedCar=null; SAVE.playSec=0; SAVE.pullupDone=false; SAVE.pullupStarted=false; SAVE.lineupDone=false; SAVE.carId=null; SAVE.npcMem={}; SAVE.typeHintSeen=false; SAVE.combat=null; health=100; armour=40; clockMin=395; dayIdx=2; timeIdx=0; wxIdx=1; if(window.__STASH_BEAM)window.__STASH_BEAM.visible=false; syncMoney(); refreshCloset(); if(window.__fitReset)window.__fitReset();}
+function resetSave(){SAVE.cash=247; SAVE.missionsDone=[]; SAVE.talks={}; SAVE.supplyUnlocked=false; SAVE.smokeSupply=2; SAVE.chainStep=0; SAVE.poolIdx=0; SAVE.larryDone=false; SAVE.larryMissions=0; SAVE.driveTime=0; SAVE.breakdownArmed=false; SAVE.uncMet=false; SAVE.found={}; SAVE.borrowedCar=null; SAVE.playSec=0; SAVE.pullupDone=false; SAVE.pullupStarted=false; SAVE.lineupDone=false; SAVE.carId=null; SAVE.npcMem={}; SAVE.typeHintSeen=false; SAVE.combat=null; SAVE.story={done:{},active:null,decision:null,ch1Done:false,m5Pinged:false,m1Intro:false}; health=100; armour=40; clockMin=395; dayIdx=2; timeIdx=0; wxIdx=1; if(window.__STASH_BEAM)window.__STASH_BEAM.visible=false; syncMoney(); refreshCloset(); if(window.__fitReset)window.__fitReset();}
 /* ---------- persistence: game save (localStorage gwynn-oak-save-v1) ---------- */
 var SAVE_KEY='gwynn-oak-save-v1';
 function readStoredSave(){try{var s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null'); return (s&&s.save)?s:null;}catch(e){return null;}}
@@ -22748,6 +22748,319 @@ setInterval(function(){ try{
   J3G.tysons.visible=(Math.hypot(px-1500,pz-1150)<1050)||zone==='tysons'||zone==='freeway';
 }catch(e){} },250);
 /* ===================== end JOB 03 ===================== */
+
+/* ===================== MISSIONS — STORY FRAMEWORK + CHAPTER 1 (2026-12-15) =====================
+   Registry: 04-048 mission framework · 04-049 Borrowed Sound · 04-053 story-gated world state ·
+   04-093 Snapmatic beat keys (mission titles feed the shipped after:<KEY> gate) · 04-131 minimap law.
+   Canon: story/STORY-SCRIPT.md Draft 1 (owner-approved 2026-12-15, "Go"). Dialogue below uses the
+   script's draft lines verbatim where the script quotes them; a few short bridging lines are
+   adapted from the script's own flow text (flagged in qa/missions/ch1-2026-12-15.md).
+   ARCHITECTURE: story missions ride the shipped global `mission` object as tpl:'story', so every
+   shipped `if(mission)` gate behaves and the pool/chain system is untouched. Story offers are
+   layered over giverHasOffer / offerFor / startMission / talkTo / npcVisible / misTick by wrapper
+   (the Job 02 / Job 09 precedent — zero shipped lines edited). Story progress persists in
+   SAVE.story; legacy flags (lineupDone, chainStep, breakdownArmed, missionsDone titles) are
+   mirrored so every downstream system (lectures, LOOP, Snapmatic keys, CHASE, SHOP) sees the
+   same end state the legacy chain produced.
+   MINIMAP LAW: story missions NEVER set mission.tx/tz, so gpsTick can never draw the GPS route
+   line for them — the route line stays exclusive to Mission 1's shipped in-car segment. The
+   active objective's minimap blip is drawn from STORY.objPt through the chained
+   window.__GTJ_RADAR hook (Job 09 precedent).
+   CUTSCENE LAW: no cutscene is implemented. CS-1 / CS-2 fire placeholder beats only (fade +
+   subtitle card naming the cutscene ID) and are owed to the owner as approval packages.
+   ============================================================================================ */
+var STORY={activeId:null,stage:null,t:0,objPt:null,pinned:null,pinManaged:false,sayFor:null,sayAge:0,
+  talkSpec:null,talkWatch:null,talkWasOpen:false,talkEndT:0,lapIdx:0,brandiTalked:false,brandiSub:false,
+  outfit0:0,pkg:null,decisionKey:null,cs2:false,bootWait:0,checkpoint:null};
+var STORY_GATES={M1:[],M2:['M1'],M3:['M1'],M4:['M3'],M5:['M4']};
+var STORY_TITLES={M1:'THE LINEUP',M2:'THE OAK',M3:'FIRST STEPS',M4:'FRESH FIT',M5:'BORROWED SOUND'};
+var STORY_LAP=['Ms. Pearl','Rob','Dee','Mr. Freeman'];
+var STORY_PICKUP_PT={x:27.5,z:26.5};
+var STORY_LOOK_PT={x:-24,z:54};
+var STORY_STRANGER={name:'Stranger',voice:4,seed:7,talkCount:0,curX:STORY_LOOK_PT.x,curZ:STORY_LOOK_PT.z};
+var STORY_KAM={name:'Kam',phone:true,voice:5,seed:11,talkCount:0};
+function storySave(){ if(!SAVE.story||typeof SAVE.story!=='object')SAVE.story={done:{},active:null,decision:null,ch1Done:false,m5Pinged:false,m1Intro:false}; if(!SAVE.story.done)SAVE.story.done={}; return SAVE.story; }
+function storyNpc(name){ for(var i=0;i<npcs.length;i++) if(npcs[i].name===name) return npcs[i]; return null; }
+function storyState(id){ var S=storySave(); if(S.done[id])return 'done'; if(STORY.activeId===id)return 'active'; var g=STORY_GATES[id]||[]; for(var i=0;i<g.length;i++) if(!S.done[g[i]])return 'locked'; return 'offered'; }
+function storyDist(x,z){ return Math.hypot(P.x-x,P.z-z); }
+function storyObj(text,x,z){ objSet('OBJECTIVE',text); if(x!=null){ misBeamAt(x,z); STORY.objPt={x:x,z:z}; } else { misBeam.visible=false; STORY.objPt=null; } }
+function storyPin(n){ if(!n||STORY.pinned===n)return; storyUnpin(); STORY.pinned=n; STORY.pinManaged=!!n.lifeManaged; n.lifeManaged=false; n.away=false; n.__storyPin=true;
+  if(Math.hypot(n.curX-n.homeX,n.curZ-n.homeZ)>25){ n.curX=n.homeX; n.curZ=n.homeZ; n.g.position.set(n.homeX,groundH(n.homeX,n.homeZ),n.homeZ); } }
+function storyUnpin(){ var n=STORY.pinned; if(!n)return; n.__storyPin=false; if(STORY.pinManaged)n.lifeManaged=true; STORY.pinned=null; STORY.pinManaged=false; }
+function storyJingle(){ try{ if(window.AudioDept&&AudioDept.event){ AudioDept.event('missionComplete'); return; } }catch(e){}
+  try{ beep(659,0.12,'sine',0.1); setTimeout(function(){beep(880,0.14,'sine',0.1);},110); setTimeout(function(){beep(988,0.24,'sine',0.1);},230); }catch(e){} }
+function storySay(npcObj,lines,names,after){ if(dlg.open)return false; dlg.free=false; dlg.decision=null; dlgShowN(npcObj,lines,names||null,after||null); return true; }
+function storyFire(key,fn){ if(STORY.sayFor===key||dlg.open)return false; STORY.sayFor=key; STORY.sayAge=0; fn(); return true; }
+function storyControlReady(){ try{ if(typeof started!=='undefined'&&started)return true; }catch(e){} try{ if(window.__BOOT&&window.__BOOT.stage)return window.__BOOT.stage()==='game'; }catch(e){} return STORY.bootWait>25; }
+function storyKamCar(){ try{ if(typeof COMBAT==='undefined'||!COMBAT.kamUid)return null; for(var i=0;i<cars.length;i++){ if(cbCarUid(cars[i])===COMBAT.kamUid)return cars[i]; } }catch(e){} return null; }
+function storyPhonesTaken(){ try{ if(typeof headphonesUnlocked!=='undefined'&&headphonesUnlocked)return true; var st=cbSt(); if(st&&st.instances){ for(var k in st.instances){ var it=st.instances[k]; if(it&&it.kind==='item'&&it.item==='headphones'&&it.state==='carried')return true; } } }catch(e){} return false; }
+function storyM5Ping(){ var S=storySave(); if(S.m5Pinged||!S.done.M4||S.done.M5)return; S.m5Pinged=true; try{persistSave('story');}catch(e){}
+  toast('📱 Kam texted — your headphones are in his trunk. Lower lot.');
+  subLine('Kam: "They in my trunk. Lower lot. You want \'em, go get \'em — consider it cardio."',4200); }
+/* ---------- wrappers over shipped systems (Job 02/09 precedent) ---------- */
+var _storyNpcVisible=npcVisible;
+npcVisible=function(n){ if(n&&n.__storyPin)return true; return _storyNpcVisible(n); };
+function storyOfferFor(n){ if(mission||dlg.open||!n)return null;
+  if(n.name==='Denise'&&storyState('M3')==='offered')return {tpl:'story',storyId:'M3',title:'FIRST STEPS',giver:n};
+  if(n.name==='Marquis'&&storyState('M4')==='offered')return {tpl:'story',storyId:'M4',title:'FRESH FIT',giver:n};
+  return null; }
+var _storyGHO=giverHasOffer; giverHasOffer=function(n){ if(storyOfferFor(n))return true; return _storyGHO(n); };
+var _storyOF=offerFor; offerFor=function(n){ var so=storyOfferFor(n); if(so)return so; return _storyOF(n); };
+var _storySM=startMission; startMission=function(off){ if(off&&off.tpl==='story'&&off.storyId){ storyStart(off.storyId); return; } _storySM(off); };
+var _storyTT=talkTo;
+talkTo=function(n){
+  if(STORY.activeId&&mission&&mission.tpl==='story'&&STORY.talkSpec&&n&&n.name===STORY.talkSpec.npc){
+    var spec=STORY.talkSpec;
+    if(spec.lines){ STORY.talkSpec=null; dlg.free=false; dlg.decision=null; dlgShowN(n,spec.lines,spec.names||null,function(){ storyTalkDone(spec); }); return; }
+    STORY.talkWatch=n; STORY.talkWasOpen=true; STORY.talkEndT=0; _storyTT(n); return;
+  }
+  _storyTT(n);
+};
+function storyTalkDone(spec){ if(spec.id==='M1')storyM1Release(); }
+function storyLectureDone(n){ if(STORY.activeId==='M2'&&STORY.stage==='lap'&&n&&n.name===STORY_LAP[STORY.lapIdx]){ STORY.lapIdx++; STORY.talkSpec=null; storyM2LapArm(); } }
+/* ---------- minimap blip for the ACTIVE story objective only (chained radar hook) ---------- */
+(function(){ var prev=window.__GTJ_RADAR;
+  window.__GTJ_RADAR=function(mm,fx,fz,ph,R,k){ if(prev){ try{ prev(mm,fx,fz,ph,R,k); }catch(e){} }
+    try{ if(!mm.canvas||mm.canvas.id!=='minimap')return; var pt=STORY.objPt; if(!pt||!STORY.activeId)return;
+      var cx=R+(pt.x-fx)*k, cy=R+(pt.z-fz)*k, dx=cx-R, dy=cy-R, dd=Math.hypot(dx,dy), maxD=R-6;
+      if(dd>maxD){ cx=R+dx/dd*maxD; cy=R+dy/dd*maxD; }
+      mm.save(); mm.translate(cx,cy); mm.rotate(Math.PI/4); mm.fillStyle='#F0C850'; mm.strokeStyle='#000'; mm.lineWidth=1.4;
+      mm.fillRect(-5,-5,10,10); mm.strokeRect(-5,-5,10,10); mm.restore();
+    }catch(e){} };
+})();
+/* ---------- framework core ---------- */
+function storyStart(id){ var S=storySave(); if(S.done[id]||STORY.activeId)return false;
+  STORY.activeId=id; STORY.stage='start'; STORY.t=0; STORY.talkSpec=null; STORY.talkWatch=null; STORY.decisionKey=null; STORY.sayFor=null;
+  STORY.checkpoint={x:P.x,z:P.z}; S.active=id;
+  mission={tpl:'story',title:STORY_TITLES[id],storyId:id,stage:'start',giver:null};
+  misCardShow('Mission',STORY_TITLES[id]);
+  if(id==='M1')storyM1Start(); else if(id==='M2')storyM2Start(); else if(id==='M3')storyM3Start(); else if(id==='M4')storyM4Start(); else if(id==='M5')storyM5Start();
+  try{persistSave('story');}catch(e){} return true; }
+function storyComplete(id){ var S=storySave();
+  if(!S.done[id]){ S.done[id]=true; if(SAVE.missionsDone.indexOf(STORY_TITLES[id])<0)SAVE.missionsDone.push(STORY_TITLES[id]); }
+  if(id==='M3'){ SAVE.chainStep=3; SAVE.breakdownArmed=true; }
+  if(STORY.activeId===id){ STORY.activeId=null; STORY.stage=null; }
+  if(S.active===id)S.active=null;
+  storyUnpin(); STORY.talkSpec=null; STORY.talkWatch=null; STORY.objPt=null; STORY.sayFor=null;
+  if(STORY.pkg){ try{world.remove(STORY.pkg);}catch(e){} STORY.pkg=null; }
+  if(mission&&mission.tpl==='story')mission=null;
+  misBeam.visible=false; objClear(); storyJingle();
+  misCardShow('MISSION COMPLETE',STORY_TITLES[id]);
+  if(id==='M4')storyM5Ping();
+  if(!S.ch1Done&&S.done.M1&&S.done.M2&&S.done.M3&&S.done.M4&&S.done.M5){ S.ch1Done=true;
+    setTimeout(function(){ misCardShow('CHAPTER 1 COMPLETE','COME HOME — the block knows your face now.',4200); },3900); }
+  try{persistSave('auto');}catch(e){} }
+function storyFail(id,why){ var S=storySave(); if(STORY.activeId!==id)return false;
+  if(id==='M1'&&mission&&mission.tpl==='lineup'){ toast('THE LINEUP is already rolling — finish the loop.'); return false; }
+  STORY.activeId=null; STORY.stage=null; S.active=null;
+  storyUnpin(); STORY.talkSpec=null; STORY.talkWatch=null; STORY.objPt=null; STORY.sayFor=null;
+  if(STORY.pkg){ try{world.remove(STORY.pkg);}catch(e){} STORY.pkg=null; }
+  if(mission&&mission.tpl==='story')mission=null;
+  misBeam.visible=false; objClear();
+  if(curCar){ try{exitCar(true);}catch(e){} }
+  var cp=STORY.checkpoint||{x:DOORS[0].out[0],z:DOORS[0].out[1]};
+  fadeTeleport(cp.x,cp.z);
+  toast('Mission failed — '+(why||'back to the checkpoint.'));
+  try{persistSave('story');}catch(e){} return true; }
+function storySkip(){ var id=STORY.activeId; if(!id)return false; var st=STORY.stage;
+  if(id==='M1'){ if(st==='cs1'){ STORY.t=99; return true; } if(st==='denise'){ if(dlg.open)dlgClose(); storyM1Release(); return true; } return false; }
+  if(id==='M2'){ if(st==='lap'&&STORY.talkWatch){ var tw=STORY.talkWatch; STORY.talkWatch=null; if(dlg.open)dlgClose(); storyLectureDone(tw); return true; }
+    if(st==='brandi'){ STORY.stage='unc2'; var u=storyNpc('Unc'); storyPin(u); storyObj('Back to the steps — sit with Unc',u.homeX,u.homeZ); return true; } return false; }
+  if(id==='M4'&&st==='dresser'){ STORY.stage='walkout'; var mq=storyNpc('Marquis'); storyPin(mq); storyObj('Walk out — let Marquis see the fit',mq.homeX,mq.homeZ); return true; }
+  return false; }
+/* ---------- M1 · THE LINEUP (framework intro wrapped around the shipped lineup mission) ---------- */
+function storyM1Start(){ STORY.stage='cs1'; STORY.t=0; STORY.cs2=false;
+  var f=$('fadeBlack'); if(f){ f.style.opacity=1; setTimeout(function(){ f.style.opacity=0; },1500); }
+  misCardShow('CS-1 · CUTSCENE PLACEHOLDER','THE ARRIVAL — approval package pending',4200);
+  subLine('CS-1 · THE ARRIVAL — placeholder beat. The full cutscene ships only with owner approval.',4200); }
+function storyM1Release(){ var S=storySave(); S.m1Intro=true; STORY.stage='lineup'; STORY.talkSpec=null; storyUnpin();
+  if(mission&&mission.tpl==='story')mission=null;
+  STORY.objPt=null; misBeam.visible=false; objClear();
+  toast('Denise: "First Steps" — she\'ll have work for you once you\'re rolling.');
+  try{persistSave('story');}catch(e){} }
+function storyTickM1(dt){
+  if(STORY.stage==='cs1'){ STORY.t+=dt; if(STORY.t>2.6){ STORY.stage='denise'; var d=storyNpc('Denise'); storyPin(d);
+    STORY.talkSpec={npc:'Denise',id:'M1',lines:[
+      'You been gone so long the lot forgot your face. Fix that first — then we talk.',
+      'West lot — a whole row of cars, and one of \'em\'s got your name on it. If you can claim it.',
+      'Which one\'s mine?',
+      'The one you can start, baby. This ain\'t a gift shop.'],
+      names:['DENISE','DENISE','JOSIAH','DENISE']};
+    storyObj('Talk to Denise — she\'s waiting by 46',d.homeX,d.homeZ); } return; }
+  if(STORY.stage==='lineup'){
+    if(mission&&mission.tpl==='lineup'&&mission.stage==='drive'&&!STORY.cs2){ STORY.cs2=true;
+      misCardShow('CS-2 · CUTSCENE PLACEHOLDER','FIRST DRIVE — approval package pending',3000);
+      subLine('CS-2 · FIRST DRIVE — placeholder beat. The full cutscene ships only with owner approval.',3000); }
+    if(SAVE.lineupDone){ storyComplete('M1');
+      setTimeout(function(){ toast('THE OAK is waiting at the steps — and Denise has work. (M2 / M3)'); },3900); }
+    return; }
+}
+/* ---------- M2 · THE OAK ---------- */
+function storyM2Start(){ STORY.stage='unc1'; var u=storyNpc('Unc'); storyPin(u); storyObj('Talk to Unc — on the steps',u.homeX,u.homeZ); }
+function storyM2LapArm(){ var name=STORY_LAP[STORY.lapIdx];
+  if(!name){ STORY.stage='brandi'; STORY.brandiTalked=false; STORY.brandiSub=false; storyUnpin();
+    storyObj('Go inside 46 — Brandi\'s in her chair',DOORS[0].out[0],DOORS[0].out[1]); return; }
+  var n=storyNpc(name); storyPin(n); STORY.talkSpec={npc:name,id:'M2lap'};
+  storyObj('Talk to '+name+' — the court is introducing itself',n.homeX,n.homeZ); }
+function storyTickM2(dt){ var u=storyNpc('Unc');
+  if(STORY.stage==='unc1'){ if(u)misBeamAt(u.curX,u.curZ);
+    if(u&&!inside&&storyDist(u.curX,u.curZ)<3.4){ storyFire('m2unc1',function(){ storySay(u,[
+      'Steps don\'t charge rent, Jo. That\'s why I know everything that happens on \'em.',
+      'You know everybody, huh.',
+      'Walk the court. Pearl, Rob, Dee, Freeman — let \'em see your face, so they stop asking me about it.'],
+      ['UNC','JOSIAH','UNC'],function(){ STORY.sayFor=null; STORY.stage='lap'; STORY.lapIdx=0; storyM2LapArm(); }); }); } return; }
+  if(STORY.stage==='lap'){ var n=storyNpc(STORY_LAP[STORY.lapIdx]); if(n)misBeamAt(n.curX,n.curZ); return; }
+  if(STORY.stage==='brandi'){
+    if(inside==='46'){ if(!STORY.brandiSub){ STORY.brandiSub=true; subLine('Brandi: "You eat yet? Don\'t answer — sit down, the answer\'s no."',4200); }
+      if(P.y<1.2&&dlg.open)STORY.brandiTalked=true;
+      if(STORY.brandiTalked&&!dlg.open){ STORY.stage='unc2'; storyPin(u); storyObj('Back to the steps — sit with Unc',u.homeX,u.homeZ); } }
+    return; }
+  if(STORY.stage==='unc2'){ if(u)misBeamAt(u.curX,u.curZ);
+    if(u&&!inside&&storyDist(u.curX,u.curZ)<3.4){ storyFire('m2unc2',function(){ try{ wxIdx=0; applyEnv(); }catch(e){}
+      storySay(u,[
+      'See? Court introduced itself. Sun\'s even thinking about coming out for you.',
+      'Steps don\'t charge rent.',
+      'Now you learning, Jo. Now you learning.'],
+      ['UNC','JOSIAH','UNC'],function(){ STORY.sayFor=null; storyComplete('M2'); }); }); } return; }
+}
+/* ---------- M3 · FIRST STEPS ---------- */
+function storyM3Start(){ STORY.stage='pickup';
+  try{ STORY.pkg=box(0.42,0.32,0.42,new THREE.MeshStandardMaterial({color:0xc7a23a,roughness:0.6}),STORY_PICKUP_PT.x,surfY(STORY_PICKUP_PT.x,STORY_PICKUP_PT.z)+0.16,STORY_PICKUP_PT.z); }catch(e){ STORY.pkg=null; }
+  storyObj('Pick up the package — front of the court',STORY_PICKUP_PT.x,STORY_PICKUP_PT.z); }
+function storyM3Pay(){ SAVE.cash+=15; try{syncMoney();}catch(e){} toast('+$15 — Denise\'s money, on time.'); }
+function storyTickM3(dt){
+  if(STORY.stage==='pickup'){ if(storyDist(STORY_PICKUP_PT.x,STORY_PICKUP_PT.z)<2.2){
+      if(STORY.pkg){ try{world.remove(STORY.pkg);}catch(e){} STORY.pkg=null; }
+      toast('📦 Package in hand.'); STORY.stage='marquis'; var mq=storyNpc('Marquis'); storyPin(mq);
+      storyObj('Deliver the package to Marquis',mq.homeX,mq.homeZ); } return; }
+  if(STORY.stage==='marquis'){ var mq2=storyNpc('Marquis'); if(mq2)misBeamAt(mq2.curX,mq2.curZ);
+    if(mq2&&storyDist(mq2.curX,mq2.curZ)<2.8){ storyFire('m3marquis',function(){ storySay(mq2,[
+      'You Denise\'s runner now? She got you working day one — that\'s love.',
+      'Something like that. This is yours.',
+      'Then we good, Jo. Anybody ask — you was with me.'],
+      ['MARQUIS','JOSIAH','MARQUIS'],function(){ STORY.sayFor=null; storySave().metMarquis=true; storyM3Pay();
+        STORY.stage='tee'; var t=storyNpc('Tee'); storyPin(t); storyObj('Drop off with Tee — he\'s posted up with Marquis',t.homeX,t.homeZ); }); }); } return; }
+  if(STORY.stage==='tee'){ var t2=storyNpc('Tee'); if(t2)misBeamAt(t2.curX,t2.curZ);
+    if(t2&&storyDist(t2.curX,t2.curZ)<2.8){ storyFire('m3tee',function(){ storySay(t2,[
+      'You the one running for Denise now? …Aight. Don\'t run slow.',
+      'I look slow to you?',
+      'You look new. New is worse. …We good though.'],
+      ['TEE','JOSIAH','TEE'],function(){ STORY.sayFor=null; storyM3Pay();
+        STORY.stage='lookout'; storyUnpin(); storyObj('Go look at the back court for Grace — and come back',STORY_LOOK_PT.x,STORY_LOOK_PT.z); }); }); } return; }
+  if(STORY.stage==='lookout'){ if(storyDist(STORY_LOOK_PT.x,STORY_LOOK_PT.z)<3){ STORY.stage='decision';
+      storyFire('m3dec',function(){ dlg.free=false;
+        dlg.decision={at:1,done:false,opts:[{label:'Hold it for him',key:'trouble'},{label:'"Nah. I just got home."',key:'listen'}]};
+        dlgShowN(STORY_STRANGER,[
+          'Yo. Hold this for me a second? Don\'t ask what\'s in it.',
+          '…',
+          'Forget you saw me. Either way.'],
+          ['STRANGER','JOSIAH','STRANGER'],function(){ dlg.decision=null; STORY.sayFor=null;
+            STORY.stage='grace'; var g=storyNpc('Grace'); storyPin(g); storyObj('Report back to Grace',g.homeX,g.homeZ); }); }); } return; }
+  if(STORY.stage==='decision'){ if(dlg.decision&&dlg.decision.done&&!STORY.decisionKey){
+      var key=null; for(var li=0;li<dlg.lines.length;li++){ for(var kk in LECTURE_REACT){ if(LECTURE_REACT[kk]===dlg.lines[li])key=kk; } }
+      if(key){ STORY.decisionKey=(key==='trouble'||key==='money')?'held':'refused'; storySave().decision=STORY.decisionKey; try{persistSave('story');}catch(e){} } } return; }
+  if(STORY.stage==='grace'){ var g2=storyNpc('Grace'); if(g2)misBeamAt(g2.curX,g2.curZ);
+    if(g2&&storyDist(g2.curX,g2.curZ)<2.8){ storyFire('m3grace',function(){ storySay(g2,[
+      'You went and looked. Most boys your age just say they did.',
+      'Place is quiet, Ms. Grace.',
+      'Quiet is a thing you keep, baby. It don\'t keep itself.'],
+      ['GRACE','JOSIAH','GRACE'],function(){ STORY.sayFor=null; storyM3Pay();
+        STORY.stage='denise'; var d=storyNpc('Denise'); storyPin(d); storyObj('Report back to Denise',d.homeX,d.homeZ); }); }); } return; }
+  if(STORY.stage==='denise'){ var d2=storyNpc('Denise'); if(d2)misBeamAt(d2.curX,d2.curZ);
+    if(d2&&storyDist(d2.curX,d2.curZ)<3){ storyFire('m3denise',function(){ storySay(d2,[
+      'First steps, Jo. Nobody builds nothing without \'em. Not a house, not a name.',
+      'Three jobs. Forty-five dollars. A lot of names.',
+      'That\'s the Oak\'s errand man now. Larry\'ll be next — man\'s got a toolbox with your name on it.'],
+      ['DENISE','JOSIAH','DENISE'],function(){ STORY.sayFor=null; storyComplete('M3'); }); }); } return; }
+}
+/* ---------- M4 · FRESH FIT ---------- */
+function storyM4Start(){ STORY.stage='roast'; }
+function storyTickM4(dt){ var mq=storyNpc('Marquis');
+  if(STORY.stage==='roast'){ if(mq){ storyFire('m4roast',function(){ storySay(mq,[
+      'Man came home dressed like a substitute teacher.',
+      'Whole court saw it, Jo. I ain\'t the only one thinking it — I\'m just the loudest.',
+      '…Upstairs. Five minutes.'],
+      ['MARQUIS','MARQUIS','JOSIAH'],function(){ STORY.sayFor=null; STORY.stage='dresser'; STORY.outfit0=outfitIdx;
+        storyObj('Change at the dresser — upstairs at 46',DOORS[0].out[0],DOORS[0].out[1]); }); }); } return; }
+  if(STORY.stage==='dresser'){ if(outfitIdx!==STORY.outfit0){ STORY.stage='walkout'; storyPin(mq);
+      storyObj('Walk out — let Marquis see the fit',mq.homeX,mq.homeZ); } return; }
+  if(STORY.stage==='walkout'){ if(mq)misBeamAt(mq.curX,mq.curZ);
+    if(mq&&!inside&&storyDist(mq.curX,mq.curZ)<3.2){ storyFire('m4conc',function(){ storySay(mq,[
+      'Say it again.',
+      '…I ain\'t say nothing.'],
+      ['JOSIAH','MARQUIS'],function(){ STORY.sayFor=null; storyComplete('M4'); }); }); } return; }
+}
+/* ---------- M5 · BORROWED SOUND ---------- */
+function storyM5Start(){ STORY.stage='call'; }
+function storyTickM5(dt){
+  if(STORY.stage==='call'){ storyFire('m5call',function(){ toast('📱 Incoming call — Kam');
+      storySay(STORY_KAM,[
+      'They in my trunk. Lower lot. You want \'em, go get \'em — consider it cardio.',
+      'My headphones. In YOUR trunk.',
+      'Borrowed \'em. You welcome — they got a whole tour of the lower lot.'],
+      ['KAM','JOSIAH','KAM'],function(){ STORY.sayFor=null; STORY.stage='trunk';
+        subLine('Josiah reaches for his music out of habit — nothing. Liked Songs: LOCKED.',3600);
+        var kc=storyKamCar(); if(kc)storyObj('Get Kam\'s headphones — his car, lower lot (E at the rear for the trunk)',kc.x,kc.z);
+        else storyObj('Get Kam\'s headphones — his car, lower lot (E at the rear for the trunk)',null,null); }); }); return; }
+  if(STORY.stage==='trunk'){ var kc2=storyKamCar(); if(kc2){ misBeamAt(kc2.x,kc2.z); STORY.objPt={x:kc2.x,z:kc2.z}; }
+    if(storyPhonesTaken()){ subLine('Josiah: "There he is. *There\'s* Jo."',3600); storyComplete('M5'); } return; }
+}
+/* ---------- framework tick (wrapped onto the shipped misTick) ---------- */
+function storyTick(dt){ var S=storySave();
+  if(STORY.pinned){ var pn=STORY.pinned; pn.away=false;
+    if(Math.hypot(pn.curX-pn.homeX,pn.curZ-pn.homeZ)>8){ pn.curX=pn.homeX; pn.curZ=pn.homeZ; } }
+  if(STORY.sayFor){ if(dlg.open)STORY.sayAge=0; else { STORY.sayAge+=dt; if(STORY.sayAge>0.8){ STORY.sayFor=null; STORY.sayAge=0; } } }
+  if(STORY.talkWatch){ var tw=STORY.talkWatch;
+    if(!dlg.open){ STORY.talkWatch=null; storyLectureDone(tw); }
+    else if(dlg.li>=dlg.lines.length-1){ var ln=dlg.lines[dlg.li]||'';
+      if(dlg.shown>=ln.length){ STORY.talkEndT+=dt; if(STORY.talkEndT>3){ STORY.talkWatch=null; try{dlgClose();}catch(e){} storyLectureDone(tw); } } } }
+  /* M1 boot/resume: fresh saves open on the intro; a save that already did the intro
+     (or already owns its car) skips straight to the shipped lineup. */
+  if(!STORY.activeId&&!S.done.M1&&!SAVE.lineupDone&&!SAVE.carId){
+    if(S.m1Intro){ STORY.activeId='M1'; STORY.stage='lineup'; }
+    else if(!mission&&!dlg.open){ STORY.bootWait+=dt; if(STORY.bootWait>1.2&&storyControlReady())storyStart('M1'); } }
+  /* offered-giver pin: keep Denise / Marquis findable while their story offer is live
+     (CAST_LIFE critical() already guards Denise in the legacy window; this extends the
+     same protection to Marquis for M4, only while the player is nearby). */
+  if(!STORY.activeId&&!mission){
+    var og=null; if(storyState('M3')==='offered')og=storyNpc('Denise'); else if(storyState('M4')==='offered')og=storyNpc('Marquis');
+    if(og){ if(storyDist(og.homeX,og.homeZ)<60)storyPin(og); else if(STORY.pinned===og)storyUnpin(); } }
+  /* M2 starts by walking to the steps. */
+  if(!STORY.activeId&&!mission&&!dlg.open&&!inside&&storyState('M2')==='offered'){
+    var u2=storyNpc('Unc'); if(u2&&storyDist(u2.homeX,u2.homeZ)<4.5)storyStart('M2'); }
+  /* M5: already holding the headphones when it unlocks = already done; walking up to
+     Kam's car starts it. */
+  if(storyState('M5')==='offered'){
+    if(storyPhonesTaken()){ storyComplete('M5'); toast('BORROWED SOUND — the headphones were already yours. Liked Songs stays unlocked.'); }
+    else if(!STORY.activeId&&!mission&&!dlg.open){ var kc3=storyKamCar(); if(kc3&&storyDist(kc3.x,kc3.z)<4.5)storyStart('M5'); } }
+  if(STORY.activeId==='M1')storyTickM1(dt);
+  else if(STORY.activeId==='M2')storyTickM2(dt);
+  else if(STORY.activeId==='M3')storyTickM3(dt);
+  else if(STORY.activeId==='M4')storyTickM4(dt);
+  else if(STORY.activeId==='M5')storyTickM5(dt);
+}
+var _storyMisTick=misTick;
+misTick=function(dt){ _storyMisTick(dt); try{ storyTick(dt); }catch(e){ try{ console.warn('STORY tick',e); }catch(_){} } };
+/* ---------- init: reconcile with saves that predate the framework ---------- */
+(function(){ var S=storySave();
+  if(SAVE.lineupDone||SAVE.carId){ if(!S.done.M1)S.done.M1=true; if(S.active==='M1')S.active=null; }
+  if(S.active&&S.active!=='M1'&&!S.done[S.active])S.active=null; /* mid-mission reload restarts that mission from offered */
+  if(storyState('M5')==='offered')storyM5Ping();
+})();
+/* ---------- test API (same always-on precedent as __COMBAT / __WANTED / __AUDIO) ---------- */
+window.__MISSIONS={
+  state:function(){ var m={}; ['M1','M2','M3','M4','M5'].forEach(function(id){ m[id]=storyState(id); });
+    return {active:STORY.activeId,stage:STORY.stage,missions:m,story:JSON.parse(JSON.stringify(storySave())),
+      legacy:{lineupDone:!!SAVE.lineupDone,carId:SAVE.carId||null,chainStep:SAVE.chainStep,breakdownArmed:!!SAVE.breakdownArmed,
+        headphonesUnlocked:(typeof headphonesUnlocked!=='undefined')?!!headphonesUnlocked:null,missionsDone:SAVE.missionsDone.slice()}}; },
+  start:function(id){ if(storyState(id)!=='offered')return false; return storyStart(id); },
+  complete:function(id){ if(STORY.activeId===id){ storyComplete(id); return true; } if(storyState(id)==='offered'){ storyComplete(id); return true; } return false; },
+  fail:function(why){ if(!STORY.activeId)return false; return storyFail(STORY.activeId,why||'failed (API)'); },
+  tp:function(x,z){ if(curCar)return false; P.x=x; P.z=z; P.vx=0; P.vz=0; try{ player.position.set(x,0,z); }catch(e){} return true; },
+  skip:function(){ return storySkip(); }
+};
+/* ===================== end MISSIONS — STORY FRAMEWORK + CHAPTER 1 ===================== */
+
 
 
 applyEnv(); frame();
