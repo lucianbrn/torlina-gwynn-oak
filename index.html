@@ -23752,6 +23752,318 @@ misTick=function(dt){ _ch2MisTick(dt); try{ storyTick2(dt); }catch(e){ try{ cons
     return _skip(); };
 })();
 /* ===================== end MISSIONS — CHAPTER 2 ===================== */
+/* ===================== MISSIONS — CHAPTER 4 "DEFEND IT" (M15–M18) (2026-12-15) =====================
+   Canon: story/STORY-SCRIPT.md Draft 1, Chapter 4 (owner-approved 2026-12-15, "Go"). Dialogue uses
+   the script's draft lines verbatim where the script quotes them (Ms. Pearl, Jasmine, Andre,
+   Josiah's talk-down, the kid's "Saturday" line, Brandi, Unc); short bridging lines adapted from
+   the script's own flow text are flagged in qa/missions/ch4-2026-12-15.md.
+   ARCHITECTURE: a self-contained layer over the Chapter 1 framework (the Ch.5 STORY-layer
+   pattern) — gates/titles register additively into STORY_GATES / STORY_TITLES, storyStart /
+   storyComplete / storyFail / storySkip are chained by wrapper, and the chapter tick chains onto
+   the wrapped misTick. Zero Ch.1 or shipped lines edited, so this branch merges after Ch.3
+   without depending on its code: gating reads SAVE.story mission IDs only (M15 waits for M14 —
+   and for M8, the script-stated requirement).
+   MINIMAP LAW: story missions NEVER set mission.tx/tz (asserted in tests) — the GPS route line
+   stays exclusive to M1's shipped in-car segment.
+   CUTSCENE LAW: no cutscene is implemented. CS-5 (M17) and CS-6 (M18) fire placeholder beats
+   only (fade + subtitle card naming the cutscene ID) and are owed to the owner as approval
+   packages.
+   THE SENDER is never named. The Woodlawn kid has no character model in the shipped game: his
+   beats run on a dialogue object + the objective marker (residual, flagged in the QA report) —
+   no look is invented for him. The M17 trunk gun's roster identity is owner open-question Q2:
+   the plant is recorded in SAVE.story.trunkGun as 'kidGun', undecided.
+   ============================================================================================ */
+STORY_GATES.M15=['M14','M8']; STORY_GATES.M16=['M15']; STORY_GATES.M17=['M16']; STORY_GATES.M18=['M17'];
+STORY_TITLES.M15='BLOCK CAPTAIN'; STORY_TITLES.M16='STATIC'; STORY_TITLES.M17='YOUNGBLOODS'; STORY_TITLES.M18='QUIET BEFORE';
+var STORY4={lap:0,carT:0,carSub:0,leg:1,photoT:0,photos:0,made:0,threadT:0,threadSub:0,runner:null,cornerPt:null,
+  escapeT:0,swings:0,lastMeleeCd:0,stowT:0,lookT:0,lookSub:0,jumpPt:null,trunkCar:null,brandiSub:false,brandiTalked:false,
+  satT:0,satSub:0,lastX:0,lastZ:0,failGuard:false};
+var STORY4_KID={name:'Kid',voice:8,seed:23,talkCount:0,curX:0,curZ:0};
+var STORY4_STATIONS=['Dee','Rob','Grace'];
+var STORY4_TAIL=[{x:-24,z:54},{x:-44,z:-6},{x:-60.5,z:-13.5}];
+function story4Save(){ var S=storySave(); if(S.ch4Done===undefined)S.ch4Done=false; if(S.oakAffinity===undefined)S.oakAffinity=false;
+  if(S.senderThread===undefined)S.senderThread=false; if(S.trunkGun===undefined)S.trunkGun=null;
+  if(S.saturdayNamed===undefined)S.saturdayNamed=false; return S; }
+function story4CirclePt(){ var u=storyNpc('Unc'); if(u)return {x:u.homeX,z:u.homeZ}; return {x:-19.95,z:31.01}; }
+function story4Card(id,title){ var f=$('fadeBlack'); if(f){ f.style.opacity=1; setTimeout(function(){ f.style.opacity=0; },1500); }
+  misCardShow(id+' · CUTSCENE PLACEHOLDER',title+' — approval package pending',4200);
+  subLine(id+' · '+title+' — placeholder beat. The full cutscene ships only with owner approval.',4200); }
+function story4JumpPt(){ try{ var kc=storyKamCar(); if(kc)return {x:kc.x+3.5,z:kc.z+2.5}; }catch(e){}
+  if(typeof personalCar!=='undefined'&&personalCar)return {x:personalCar.x+3.5,z:personalCar.z+2.5};
+  return {x:STORY_PICKUP_PT.x,z:STORY_PICKUP_PT.z}; }
+function story4PickTrunkCar(jp){ var best=null,bd=1e9;
+  try{ for(var i=0;i<cars.length;i++){ var c=cars[i]; if(curCar&&c===curCar)continue;
+    var d=Math.hypot(c.x-jp.x,c.z-jp.z); if(d<bd){ bd=d; best=c; } } }catch(e){}
+  if(!best&&(typeof personalCar!=='undefined'))best=personalCar; return best; }
+/* ---------- M15 · BLOCK CAPTAIN ---------- */
+function story4M15Start(){ STORY.stage='pearl'; STORY4.lap=0; var p=storyNpc('Ms. Pearl'); storyPin(p);
+  storyObj('Talk to Ms. Pearl — she\'s organizing something on the court',p.homeX,p.homeZ); }
+function story4M15ArmStations(){ var name=STORY4_STATIONS[STORY4.lap];
+  if(!name){ STORY.stage='car'; STORY4.carT=0; STORY4.carSub=0; storyUnpin();
+    var cp=story4CirclePt(); storyObj('Back to the circle — stay with the cookout',cp.x,cp.z); return; }
+  var n=storyNpc(name); storyPin(n); STORY.stage='stations';
+  storyObj('Cookout duty — see '+name+' ('+(STORY4.lap+1)+' of '+STORY4_STATIONS.length+')',n.homeX,n.homeZ); }
+function story4M15ArmJasmine(){ STORY.stage='jasmine'; var j=storyNpc('Jasmine'); storyPin(j);
+  storyObj('Jasmine\'s got something for you — from Ms. Carter',j.homeX,j.homeZ); }
+function story4TickM15(dt){
+  if(STORY.stage==='pearl'){ var p=storyNpc('Ms. Pearl'); if(p)misBeamAt(p.curX,p.curZ);
+    if(p&&!inside&&storyDist(p.curX,p.curZ)<3.2){ storyFire('m15pearl',function(){ storySay(p,[
+      'Anybody can hold a corner, baby. Holding a *community*? That\'s the work.',
+      'Then put me to work, Ms. Pearl.',
+      'Chairs with Dee. Eyes with Rob. Grace holds the list. And baby — everybody eats.'],
+      ['MS. PEARL','JOSIAH','MS. PEARL'],function(){ STORY.sayFor=null; story4M15ArmStations(); }); }); } return; }
+  if(STORY.stage==='stations'){ var name=STORY4_STATIONS[STORY4.lap]; var n=storyNpc(name); if(n)misBeamAt(n.curX,n.curZ);
+    if(n&&!inside&&storyDist(n.curX,n.curZ)<3){ var key='m15st'+name;
+      storyFire(key,function(){ var lines,names;
+        if(name==='Dee'){ lines=['Grill\'s hot and I got forty chairs to feed. Talk fast.',
+          'Chairs are set, Dee. Where you want me?',
+          'Standing where the street can see you. That\'s a job too.']; names=['DEE','JOSIAH','DEE']; }
+        else if(name==='Rob'){ lines=['Two entries to this court. I got eyes on both till they cross.',
+          'Then I\'ll be the third set, Rob.',
+          'That\'s all defense ever is, Jo. Enough eyes.']; names=['ROB','JOSIAH','ROB']; }
+        else { lines=['Count the chairs, baby. Forty. That ain\'t a cookout — that\'s a census.',
+          'Forty witnesses, Ms. Grace.',
+          'Forty *neighbors*. Witnesses is just what they turn into if somebody\'s foolish.']; names=['GRACE','JOSIAH','GRACE']; }
+        storySay(n,lines,names,function(){ STORY.sayFor=null; STORY4.lap++; story4M15ArmStations(); }); }); } return; }
+  if(STORY.stage==='car'){ var cp2=story4CirclePt();
+    if(storyDist(cp2.x,cp2.z)<14){ STORY4.carT+=dt;
+      if(STORY4.carSub===0&&STORY4.carT>0.5){ STORY4.carSub=1; subLine('A car nobody knows rolls the circle — slow.',3400); }
+      else if(STORY4.carSub===1&&STORY4.carT>3){ STORY4.carSub=2; subLine('Forty people look at it at the same time.',3400); }
+      else if(STORY4.carSub===2&&STORY4.carT>5.5){ subLine('It leaves. Nobody had to say a word.',3400); story4M15ArmJasmine(); } }
+    return; }
+  if(STORY.stage==='jasmine'){ var j2=storyNpc('Jasmine'); if(j2)misBeamAt(j2.curX,j2.curZ);
+    if(j2&&!inside&&storyDist(j2.curX,j2.curZ)<3){ storyFire('m15jasmine',function(){ storySay(j2,[
+      'Ms. Carter says tell Jo: it ain\'t the kids he needs to see coming. It\'s who sends \'em.',
+      'Who sends \'em, Jasmine?',
+      'Old heads know the name — and knew it before you were standing on this court, Jo. That\'s all she\'d say.'],
+      ['JASMINE','JOSIAH','JASMINE'],function(){ STORY.sayFor=null; storyComplete('M15'); }); }); } return; }
+}
+/* ---------- M16 · STATIC ---------- */
+function story4M16Start(){ STORY.stage='spot'; STORY4.leg=1; STORY4.photos=0; STORY4.made=0; STORY4.photoT=0;
+  STORY_STRANGER.curX=STORY4_TAIL[0].x; STORY_STRANGER.curZ=STORY4_TAIL[0].z;
+  storyObj('The stranger\'s back — get eyes on him, back court',STORY4_TAIL[0].x,STORY4_TAIL[0].z); }
+function story4M16ArmThread(){ STORY.stage='thread'; STORY4.threadT=0; STORY4.threadSub=0; storyUnpin();
+  var a=storyNpc('Andre'); storyObj('The thread ends at Andre\'s truck',a?a.homeX:-47.5,a?a.homeZ:-41.6); }
+function story4M16ArmAndre(){ STORY.stage='andre'; var a=storyNpc('Andre'); storyPin(a);
+  storyObj('Confront Andre',a.homeX,a.homeZ); }
+function story4TickM16(dt){
+  if(STORY.stage==='spot'){ var t0=STORY4_TAIL[0];
+    if(storyDist(t0.x,t0.z)<20){ subLine('There. Same walk. Same hurry.',3000); STORY.stage='tail'; STORY4.lastX=P.x; STORY4.lastZ=P.z;
+      var t1=STORY4_TAIL[1]; storyObj('Tail him — close enough to see, far enough to breathe',t1.x,t1.z); } return; }
+  if(STORY.stage==='tail'){ var tp=STORY4_TAIL[STORY4.leg]; var d=storyDist(tp.x,tp.z);
+    if(d<6){ STORY4.made++; STORY.stage='cold'; subLine('He clocked you — fall back till he moves again.',3200); return; }
+    var moved=Math.hypot(P.x-STORY4.lastX,P.z-STORY4.lastZ); STORY4.lastX=P.x; STORY4.lastZ=P.z;
+    if(d>=10&&d<=26){ if(moved<0.35){ STORY4.photoT+=dt;
+        if(STORY4.photoT>=1.5){ STORY4.photoT=0; STORY4.photos++;
+          if(STORY4.leg===1){ subLine('📸 Got him — face, walk, hurry. (Snapmatic, as a tool.)',3600); STORY4.leg=2;
+            var t2=STORY4_TAIL[2]; storyObj('He\'s moving — stay on him, phone ready',t2.x,t2.z); }
+          else { subLine('📸 Him — and whose truck he clocks in at.',3600); story4M16ArmThread(); } } }
+      else STORY4.photoT=0; }
+    else STORY4.photoT=0;
+    return; }
+  if(STORY.stage==='cold'){ var tp2=STORY4_TAIL[STORY4.leg];
+    if(storyDist(tp2.x,tp2.z)>16){ STORY.stage='tail'; STORY4.lastX=P.x; STORY4.lastZ=P.z; subLine('He\'s moving again. Easy.',2600); } return; }
+  if(STORY.stage==='thread'){ STORY4.threadT+=dt;
+    if(STORY4.threadSub===0&&STORY4.threadT>0.3){ STORY4.threadSub=1; subLine('The route ends at Andre\'s truck. It always ended at Andre\'s truck.',3800); }
+    else if(STORY4.threadSub===1&&STORY4.threadT>3.6){ STORY4.threadSub=2; subLine('M9\'s pickup. The route. The response. It was a test — of him.',3800); }
+    else if(STORY4.threadSub===2&&STORY4.threadT>6.8){ story4M16ArmAndre(); } return; }
+  if(STORY.stage==='andre'){ var a2=storyNpc('Andre'); if(a2)misBeamAt(a2.curX,a2.curZ);
+    if(a2&&!inside&&storyDist(a2.curX,a2.curZ)<3.2){ storyFire('m16andre',function(){ storySay(a2,[
+      'The stranger\'s route ends at your truck, Andre. Every road he walked ended here.',
+      'You followed the wrong man a long way to ask the right question.',
+      'I don\'t pick sides, Jo. I pick exits.',
+      'Then exit.',
+      'When it happens? It happens all at once. That\'s the style.'],
+      ['JOSIAH','ANDRE','ANDRE','JOSIAH','ANDRE'],function(){ STORY.sayFor=null; storyComplete('M16'); }); }); } return; }
+}
+/* ---------- M17 · YOUNGBLOODS ---------- */
+function story4M17Start(){ STORY.stage='go'; STORY4.swings=0; STORY4.escapeT=0; STORY4.stowT=0; STORY4.runner=null; STORY4.cornerPt=null;
+  try{ STORY4.lastMeleeCd=(typeof COMBAT!=='undefined'&&COMBAT)?COMBAT.meleeCd:0; }catch(e){ STORY4.lastMeleeCd=0; }
+  STORY4.jumpPt=story4JumpPt(); STORY4.trunkCar=story4PickTrunkCar(STORY4.jumpPt);
+  try{ STORY.pkg=box(0.42,0.32,0.42,new THREE.MeshStandardMaterial({color:0xc7a23a,roughness:0.6}),STORY4.jumpPt.x,surfY(STORY4.jumpPt.x,STORY4.jumpPt.z)+0.16,STORY4.jumpPt.z); }catch(e){ STORY.pkg=null; }
+  storyObj('Cartel delivery — the lower lot. Move.',STORY4.jumpPt.x,STORY4.jumpPt.z); }
+function story4M17ArmFight(){ STORY.stage='fight';
+  if(STORY.pkg){ try{world.remove(STORY.pkg);}catch(e){} STORY.pkg=null; }
+  storyObj('Win the fight — swing on them (melee) and stay in it',STORY4.jumpPt.x,STORY4.jumpPt.z); }
+function story4M17ArmChase(){ STORY.stage='chase'; STORY4.escapeT=0;
+  STORY4.runner={x:STORY4.jumpPt.x,z:STORY4.jumpPt.z,wp:0,pts:[{x:-24,z:54},{x:-30.5,z:38.5},{x:-36,z:24}]};
+  subLine('The youngest one bolts — up through the hill. Stay on him!',3400);
+  storyObj('Don\'t let him get away — stay on him',STORY4.runner.x,STORY4.runner.z); }
+function story4M17ArmCorner(){ STORY.stage='corner'; STORY4.cornerPt={x:STORY4.runner.x,z:STORY4.runner.z};
+  storyObj('He\'s cornered — close in, easy',STORY4.cornerPt.x,STORY4.cornerPt.z); }
+function story4M17ArmTrunk(){ STORY.stage='trunk'; STORY4.stowT=0; var c=STORY4.trunkCar;
+  if(c)storyObj('Put the gun in the trunk — '+c.name+'. Remember this trunk.',c.x,c.z);
+  else storyObj('Put the gun in a trunk. Remember it.',null,null); }
+function story4M17ArmSaturday(){ STORY.stage='saturday'; STORY4.satT=0; STORY4.satSub=0;
+  if(STORY4.runner)STORY4.runner.pts=[{x:-70,z:70}]; STORY4.runner.wp=0;
+  storyObj('Saturday. Whatever that means — it\'s a clock now.',null,null); }
+function story4TickM17(dt){
+  if(STORY.stage==='go'){ if(storyDist(STORY4.jumpPt.x,STORY4.jumpPt.z)<4){ STORY.stage='jump';
+      storyFire('m17jump',function(){ STORY4_KID.curX=STORY4.jumpPt.x; STORY4_KID.curZ=STORY4.jumpPt.z;
+        storySay(STORY4_KID,[
+        'Run it. All of it. Now.',
+        'Three of you. One of me. And you still picked the loud way to be wrong.'],
+        ['KID','JOSIAH'],function(){ STORY.sayFor=null; story4M17ArmFight(); }); }); } return; }
+  if(STORY.stage==='fight'){ var cd=0; try{ cd=(typeof COMBAT!=='undefined'&&COMBAT)?COMBAT.meleeCd:0; }catch(e){}
+    if(cd>STORY4.lastMeleeCd+0.01){ STORY4.lastMeleeCd=cd;
+      if(storyDist(STORY4.jumpPt.x,STORY4.jumpPt.z)<7){ STORY4.swings++;
+        if(STORY4.swings===2)subLine('One of them folds — the other two are thinking about it.',3000);
+        if(STORY4.swings>=4){ subLine('The other two run. The youngest doesn\'t.',3200); story4M17ArmChase(); } } }
+    return; }
+  if(STORY.stage==='chase'){ var r=STORY4.runner; if(!r)return;
+    var wp=r.pts[r.wp];
+    if(wp){ var dx=wp.x-r.x,dz=wp.z-r.z,dd=Math.hypot(dx,dz),step=4.6*dt;
+      if(dd<1.5){ r.wp++; } else { r.x+=dx/dd*Math.min(step,dd); r.z+=dz/dd*Math.min(step,dd); } }
+    misBeamAt(r.x,r.z); STORY.objPt={x:r.x,z:r.z};
+    var pd=storyDist(r.x,r.z);
+    if(pd<3.2){ story4M17ArmCorner(); return; }
+    if(!wp||r.wp>=r.pts.length){ story4M17ArmCorner(); return; }
+    if(pd>30){ STORY4.escapeT+=dt; if(STORY4.escapeT>5){ storyFail('M17','the kid got away — and the gun walks with him.'); return; } }
+    else STORY4.escapeT=Math.max(0,STORY4.escapeT-dt);
+    return; }
+  if(STORY.stage==='corner'){ var cp=STORY4.cornerPt; if(!cp)return;
+    if(storyDist(cp.x,cp.z)<4){ STORY.stage='cs5'; STORY.t=0; story4Card('CS-5','THE TALK-DOWN'); } return; }
+  if(STORY.stage==='cs5'){ STORY.t+=dt; if(STORY.t>2.6){ STORY.stage='talkdown';
+      storyFire('m17talk',function(){ STORY4_KID.curX=STORY4.cornerPt.x; STORY4_KID.curZ=STORY4.cornerPt.z;
+        storySay(STORY4_KID,[
+        'Back up! Back — I said back up!',
+        'Put it down. You don\'t want your whole life to be the next ten seconds.',
+        '…I ain\'t even — man, I ain\'t even want—',
+        'I\'m taking the gun. You\'re taking the walk. Run.'],
+        ['KID','JOSIAH','KID','JOSIAH'],function(){ STORY.sayFor=null; story4M17ArmTrunk(); }); }); } return; }
+  if(STORY.stage==='talkdown'){ return; }
+  if(STORY.stage==='trunk'){ var c2=STORY4.trunkCar;
+    if(c2){ misBeamAt(c2.x,c2.z); STORY.objPt={x:c2.x,z:c2.z};
+      if(storyDist(c2.x,c2.z)<2.6){ STORY4.stowT+=dt;
+        if(STORY4.stowT>=1.2){ var S=story4Save(); var uid=null; try{ uid=cbCarUid(c2); }catch(e){}
+          S.trunkGun={carUid:uid,car:c2.name,item:'kidGun',planted:true};
+          try{persistSave('story');}catch(e){}
+          subLine('The gun goes in the trunk. THIS trunk. Remember it.',4000);
+          story4M17ArmSaturday(); } }
+      else STORY4.stowT=0; }
+    return; }
+  if(STORY.stage==='saturday'){ STORY4.satT+=dt; var r2=STORY4.runner;
+    if(r2){ var wp2=r2.pts[0]; if(wp2){ var dx2=wp2.x-r2.x,dz2=wp2.z-r2.z,dd2=Math.hypot(dx2,dz2);
+      if(dd2>1.5){ r2.x+=dx2/dd2*Math.min(5.5*dt,dd2); r2.z+=dz2/dd2*Math.min(5.5*dt,dd2); } } }
+    if(STORY4.satSub===0&&STORY4.satT>0.3){ STORY4.satSub=1; subLine('Kid: "You think we NEED this lot? Wait till you see Saturday."',3800); }
+    else if(STORY4.satSub===1&&STORY4.satT>3.4){ STORY4.satSub=2; subLine('Kid (running): "Saturday, old head! ALL of us! Saturday!"',3800); }
+    else if(STORY4.satSub===2&&STORY4.satT>6){ story4Save().saturdayNamed=true; storyComplete('M17'); }
+    return; }
+}
+/* ---------- M18 · QUIET BEFORE ---------- */
+function story4M18Start(){ STORY.stage='cs6'; STORY.t=0; STORY4.brandiSub=false; STORY4.brandiTalked=false;
+  story4Card('CS-6','QUIET BEFORE'); storyObj('Dinner at 46 — sit with everybody',null,null); }
+function story4M18ArmCircle(){ STORY.stage='circle'; var u=storyNpc('Unc'); storyPin(u);
+  storyObj('Step out to the circle — the Oak at night',u.homeX,u.homeZ); }
+function story4M18ArmLook(){ STORY.stage='look'; STORY4.lookT=0; STORY4.lookSub=0;
+  var cp=story4CirclePt(); storyObj('A long look at the whole complex',cp.x,cp.z); }
+function story4M18ArmDawn(){ STORY.stage='dawn'; STORY.t=0;
+  var f=$('fadeBlack'); if(f){ f.style.opacity=1; setTimeout(function(){ f.style.opacity=0; },2200); }
+  misCardShow('DAWN','The biggest supply run of the season — two towns over. He\'s gone one day too long.',4200);
+  storyObj('Chapter 5 is coming',null,null); }
+function story4TickM18(dt){
+  if(STORY.stage==='cs6'){ STORY.t+=dt; if(STORY.t>2.6){ STORY.stage='dinner'; } return; }
+  if(STORY.stage==='dinner'){
+    if(inside==='46'){ if(!STORY4.brandiSub){ STORY4.brandiSub=true;
+        subLine('Brandi: "Whatever\'s coming, it comes to a full house. Remember that when you\'re scared."',4600); }
+      if(P.y<1.2&&dlg.open)STORY4.brandiTalked=true;
+      if(STORY4.brandiTalked&&!dlg.open){ story4M18ArmCircle(); } }
+    return; }
+  if(STORY.stage==='circle'){ var u=storyNpc('Unc'); if(u)misBeamAt(u.curX,u.curZ);
+    if(u&&!inside&&storyDist(u.curX,u.curZ)<3.4){ storyFire('m18unc',function(){ storySay(u,[
+      'I sat on these steps twenty years, Jo. Ain\'t a Saturday yet that scared me.',
+      'Then I won\'t be either, Unc.'],
+      ['UNC','JOSIAH'],function(){ STORY.sayFor=null; story4M18ArmLook(); }); }); } return; }
+  if(STORY.stage==='look'){ var cp=story4CirclePt();
+    if(!inside&&storyDist(cp.x,cp.z)<7){ STORY4.lookT+=dt;
+      if(STORY4.lookSub===0&&STORY4.lookT>0.3){ STORY4.lookSub=1; subLine('The Oak, quiet.',3200); }
+      else if(STORY4.lookSub===1&&STORY4.lookT>3.2){ STORY4.lookSub=2; subLine('Rob on watch. Everybody home. Everything he\'d be defending.',3600); }
+      else if(STORY4.lookSub===2&&STORY4.lookT>=6){ story4M18ArmDawn(); } }
+    return; }
+  if(STORY.stage==='dawn'){ STORY.t+=dt; if(STORY.t>2.8){ storyComplete('M18'); } return; }
+}
+/* ---------- chapter tick: auto-starts (M2/M5 proximity pattern) + dispatch ---------- */
+function story4Tick(dt){
+  if(!STORY.activeId&&!mission&&!dlg.open){
+    if(!inside&&storyState('M15')==='offered'){ var p=storyNpc('Ms. Pearl');
+      if(p&&storyDist(p.homeX,p.homeZ)<4.5)storyStart('M15'); }
+    else if(!inside&&storyState('M16')==='offered'){ if(storyDist(STORY4_TAIL[0].x,STORY4_TAIL[0].z)<5)storyStart('M16'); }
+    else if(storyState('M17')==='offered'){ var jp=story4JumpPt();
+      if(STORY4.failGuard){ if(storyDist(jp.x,jp.z)>12)STORY4.failGuard=false; }
+      else if(storyDist(jp.x,jp.z)<6)storyStart('M17'); }
+    else if(storyState('M18')==='offered'){ if(inside==='46'||storyDist(DOORS[0].out[0],DOORS[0].out[1])<3.5)storyStart('M18'); }
+  }
+  if(STORY.activeId==='M15')story4TickM15(dt);
+  else if(STORY.activeId==='M16')story4TickM16(dt);
+  else if(STORY.activeId==='M17')story4TickM17(dt);
+  else if(STORY.activeId==='M18')story4TickM18(dt);
+}
+/* ---------- wrappers: start dispatch / completion hooks / fail cleanup / skip ---------- */
+var _story4Start=storyStart;
+storyStart=function(id){ var r=_story4Start(id);
+  if(r){ try{ if(id==='M15')story4M15Start(); else if(id==='M16')story4M16Start();
+    else if(id==='M17')story4M17Start(); else if(id==='M18')story4M18Start(); }catch(e){ try{ console.warn('STORY4 start',e); }catch(_){} } }
+  return r; };
+var _story4Complete=storyComplete;
+storyComplete=function(id){ _story4Complete(id);
+  try{ var S=story4Save();
+    if(id==='M15'){ S.oakAffinity=true; S.senderThread=true;
+      try{ for(var i=0;i<npcs.length;i++){ var mm=npcMem(npcs[i]); if(mm)mm.affinity=Math.min(1,(mm.affinity||0)+0.15); } }catch(e){} }
+    if(id==='M15'||id==='M16'||id==='M17'||id==='M18'){
+      if(S.done.M15&&S.done.M16&&S.done.M17&&S.done.M18&&!S.ch4Done){ S.ch4Done=true;
+        setTimeout(function(){ misCardShow('CHAPTER 4 COMPLETE','DEFEND IT — the Oak is fully built in your heart. Now take it away.',4200); },3900); } }
+    try{ persistSave('story'); }catch(e){} }catch(e){} };
+var _story4Fail=storyFail;
+storyFail=function(id,why){ if(STORY.activeId===id&&(id==='M15'||id==='M16'||id==='M17'||id==='M18')){
+    STORY4.runner=null; STORY4.cornerPt=null; STORY4.photoT=0; STORY4.swings=0; STORY4.stowT=0; STORY4.escapeT=0;
+    if(id==='M17')STORY4.failGuard=true; /* respawn lands on the start trigger — don't instantly re-arm */
+  }
+  return _story4Fail(id,why); };
+function story4Skip(){ var id=STORY.activeId, st=STORY.stage; if(dlg.open){ try{ dlgClose(); }catch(e){} }
+  if(id==='M15'){ if(st==='pearl'){ story4M15ArmStations(); return true; }
+    if(st==='stations'){ STORY4.lap++; story4M15ArmStations(); return true; }
+    if(st==='car'){ story4M15ArmJasmine(); return true; }
+    if(st==='jasmine'){ storyComplete('M15'); return true; } return false; }
+  if(id==='M16'){ if(st==='spot'){ STORY.stage='tail'; STORY4.lastX=P.x; STORY4.lastZ=P.z;
+      storyObj('Tail him — close enough to see, far enough to breathe',STORY4_TAIL[1].x,STORY4_TAIL[1].z); return true; }
+    if(st==='tail'){ STORY4.photos++; if(STORY4.leg===1){ STORY4.leg=2; storyObj('He\'s moving — stay on him, phone ready',STORY4_TAIL[2].x,STORY4_TAIL[2].z); } else story4M16ArmThread(); return true; }
+    if(st==='cold'){ STORY.stage='tail'; return true; }
+    if(st==='thread'){ story4M16ArmAndre(); return true; }
+    if(st==='andre'){ storyComplete('M16'); return true; } return false; }
+  if(id==='M17'){ if(st==='go'){ STORY.stage='jump'; story4M17ArmFight(); return true; }
+    if(st==='jump'){ story4M17ArmFight(); return true; }
+    if(st==='fight'){ story4M17ArmChase(); return true; }
+    if(st==='chase'){ story4M17ArmCorner(); return true; }
+    if(st==='corner'||st==='cs5'){ STORY.stage='talkdown'; story4M17ArmTrunk(); return true; }
+    if(st==='talkdown'){ story4M17ArmTrunk(); return true; }
+    if(st==='trunk'){ var S=story4Save(); var c=STORY4.trunkCar; var uid=null;
+      if(c){ try{ uid=cbCarUid(c); }catch(e){} S.trunkGun={carUid:uid,car:c.name,item:'kidGun',planted:true}; }
+      story4M17ArmSaturday(); return true; }
+    if(st==='saturday'){ story4Save().saturdayNamed=true; storyComplete('M17'); return true; } return false; }
+  if(id==='M18'){ if(st==='cs6'){ STORY.stage='dinner'; return true; }
+    if(st==='dinner'){ story4M18ArmCircle(); return true; }
+    if(st==='circle'){ story4M18ArmLook(); return true; }
+    if(st==='look'){ story4M18ArmDawn(); return true; }
+    if(st==='dawn'){ storyComplete('M18'); return true; } return false; }
+  return false; }
+var _story4Skip=storySkip;
+storySkip=function(){ var id=STORY.activeId;
+  if(id==='M15'||id==='M16'||id==='M17'||id==='M18'){ if(story4Skip())return true; }
+  return _story4Skip(); };
+var _story4MisTick=misTick;
+misTick=function(dt){ _story4MisTick(dt); try{ story4Tick(dt); }catch(e){ try{ console.warn('STORY4 tick',e); }catch(_){} } };
+/* ---------- init: seed chapter-4 SAVE fields (mid-mission reload restarts from offered —
+   the Ch.1 init already clears a non-M1 S.active, Ch.4 IDs included) ---------- */
+(function(){ story4Save(); })();
+/* ---------- test API: extend the shipped __MISSIONS surface additively ---------- */
+if(window.__MISSIONS){ var _story4State=window.__MISSIONS.state;
+  window.__MISSIONS.state=function(){ var s=_story4State();
+    ['M15','M16','M17','M18'].forEach(function(id){ s.missions[id]=storyState(id); });
+    var S=story4Save();
+    s.story4={ch4Done:!!S.ch4Done,oakAffinity:!!S.oakAffinity,senderThread:!!S.senderThread,
+      trunkGun:S.trunkGun||null,saturdayNamed:!!S.saturdayNamed};
+    return s; }; }
+/* ===================== end MISSIONS — CHAPTER 4 "DEFEND IT" ===================== */
 
 
 
