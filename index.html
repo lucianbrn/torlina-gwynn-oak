@@ -22541,6 +22541,500 @@ window.__WANTED={ state:function(){ return {stars:WN.stars,knowledge:WN.knowledg
     for(var i=WN.pursuers.length-1;i>=0;i--)wnFreeCop(WN.pursuers[i]); wnPersist(); wnHudSync(true); } };
 /* ===================== end JOB 09 ===================== */
 
+/* ===================== JOB 09 P2 — ROADBLOCKS · FOOT COPS · STATION · IMPOUND · CCTV =====================
+   Muse build 2026-12-15, branch job09-p2. Extends Job 09 P1 in place:
+   ZERO shipped lines edited — behaviour changes ride wrappers (wnCrime,
+   wnDoBust, resetSave, __WANTED.state) and one chained radar hook, the
+   same precedents P1 itself set. Hard laws held: descriptors clear ONLY
+   by suspect counter-action (the CCTV line's counter-action is the
+   on-site footage wipe, per research/GTA6-CRIMINAL-PROFILE.md A4/A10 —
+   or the camera never files because its footage was wiped in time);
+   witness-gating stays (foot cops and cameras are WITNESSES who file
+   through the shipped wnFileReport — nobody gets stars for an
+   unperceived crime); NO cop blips ever (the radar hook draws a CCTV
+   ZONE ring only while the player stands inside it, plus a static PD
+   place marker like the shipped GAS place marker — never a unit).
+   Pure logic lives between the WN2_CORE markers for headless tests. */
+/*__WN2_CORE_START__*/
+var WN2_FOOT_MIN_STARS=3;          /* foot cops deploy at 3+ stars */
+var WN2_BLOCK_MIN_STARS=4;         /* roadblocks at 4+ stars */
+var WN2_BLOCK_MAX=2;               /* concurrent roadblocks (2nd needs 5+ stars) */
+var WN2_CAM_R=27;                  /* one camera's coverage radius, m */
+var WN2_RADIO_DUR=1.6;             /* officer radio report delay, s (civilians: 4–8 s) */
+/* Foot-cop strength by star level: none below 3, then 2 / 3 / 4 / 4. */
+function wn2FootCopCount(stars){ if(stars<WN2_FOOT_MIN_STARS)return 0; return Math.min(4,stars-1); }
+/* How many roadblocks the heat supports: 0 below 4 stars, 1 at 4, 2 at 5+. */
+function wn2BlockCount(stars){ if(stars<WN2_BLOCK_MIN_STARS)return 0; return stars>=5?WN2_BLOCK_MAX:1; }
+/* CCTV call-in: the shipped civilian duration compressed (a camera is
+   already connected) but never instant — footage still takes time to
+   be pulled and filed. */
+function wn2CctvDelay(civilianDur){ var d=civilianDur*0.35; return Math.max(1.5,Math.round(d*10)/10); }
+/* What one camera perceives of an act at distance d from the camera.
+   Fixed optics: outfit/vehicle read across the whole coverage radius,
+   a face only up close, a weapon only when it is visibly out. */
+function wn2CctvPerceive(d,inCar,weaponVisible){ if(d>WN2_CAM_R)return null;
+  return {seen:true,heardOnly:false,sawFace:d<=15,sawOutfit:true,
+    sawWeapon:!!(weaponVisible&&d<=22),sawVehicle:!!inCar,dist:d}; }
+/* Impound reclaim fee by stars at bust (PROPOSED — owner sign-off pending,
+   same status as the WN_FINES table). */
+function wn2ImpoundFee(stars){ return 50+25*Math.max(1,Math.min(6,stars|0)); }
+function wn2ImpoundRecord(stars,name){ return {fee:wn2ImpoundFee(stars),name:name||'car',stars:stars|0,bay:-1,prevLocked:false}; }
+/* Impound ledger on a plain state object ({impound:{key:rec}}) — the game
+   layer points this at SAVE; the harness points it at a fake. Release
+   returns {ok,fee} or {ok:false,why}; cash is checked by the caller so a
+   failed release never mutates the ledger. */
+function wn2ImpoundPut(st,key,rec){ if(!st.impound)st.impound={}; if(st.impound[key])return false; st.impound[key]=rec; return true; }
+function wn2ImpoundRelease(st,key,cash){ var rec=st.impound&&st.impound[key]; if(!rec)return {ok:false,why:'not-impounded'};
+  if(cash<rec.fee)return {ok:false,why:'cash',fee:rec.fee};
+  delete st.impound[key]; return {ok:true,fee:rec.fee,rec:rec}; }
+/* BUSTED hold meter — mirrors the shipped rule exactly (wnTick): +dt
+   while the hold condition is true, −2·dt otherwise, floored at 0. */
+function wn2BustHold(cur,dt,cond){ var v=cond?cur+dt:cur-2*dt; return v<0?0:v; }
+/* Roadblock candidate filter + choice. A candidate is
+   {x,z,ang,dist,halfW,route,drive} (ang = road direction of travel,
+   halfW = measured drivable half-width, drive = nav drive-cell value).
+   A site is only usable if the layout can leave a real gap: a cruiser
+   line needs ~4.0 m and the gap needs >= 2.4 m, so a road under ~6.4 m
+   of drivable width is NEVER walled — the block simply doesn't happen
+   there (the "never the only route" law, enforced geometrically: even
+   on the chosen road a >= 2.4 m lane always stays open). */
+function wn2BlockFits(c){ return !!(c&&c.drive>0&&c.drive<90&&c.dist>=40&&c.dist<=85&&(c.halfW*2)>=6.4); }
+function wn2PickRoadblocks(cands,maxN){ var ok=(cands||[]).filter(wn2BlockFits);
+  ok.sort(function(a,b){ var sa=Math.abs(a.dist-62), sb=Math.abs(b.dist-62); return sa-sb; });
+  var out=[], routes={};
+  for(var i=0;i<ok.length&&out.length<maxN;i++){ if(out.length&&routes[ok[i].route])continue; /* one per route */
+    routes[ok[i].route]=1; out.push(ok[i]); }
+  return out; }
+/* Layout for one chosen site: two Explorers angled across the road from
+   the LEFT edge (approach frame), staggered, leaving the right-hand gap.
+   Returns {cars:[{x,z,ang}...], gap:{width,side}} or null when the gap
+   would come out under 2.4 m. Pure geometry — the game layer probes
+   halfW and poses the pool cars. */
+function wn2BlockLayout(site){ var hw=site.halfW, ang=site.ang;
+  var ca=Math.cos(ang), sa=Math.sin(ang);
+  var vx=ca, vz=-sa; /* side vector (CARCOL frame: side = (cos, -sin)) */
+  var ux=sa, uz=ca;  /* forward = (sin, cos) */
+  function at(lat,along){ return {x:site.x+vx*lat+ux*along, z:site.z+vz*lat+uz*along}; }
+  var a=at(-hw+1.7,-2.0), b=at(-hw+4.6,2.5);
+  var gapW=(hw)-(-hw+4.6+1.1);
+  if(gapW<2.4)return null;
+  return {cars:[{x:a.x,z:a.z,ang:ang+0.85},{x:b.x,z:b.z,ang:ang-0.85}],
+    officers:[at(-hw+1.7,2.2),at(-hw+4.6,-2.6)], gap:{width:Math.round(gapW*10)/10,side:'right'} }; }
+/*__WN2_CORE_END__*/
+
+/* ================= JOB 09 P2 — game layer ================= */
+var WN2={cops:[],copSeq:0,block:null,blockCd:0,blockT:0,radioQ:[],cctvQ:[],
+  zone:null,wipeT:0,wiping:null,bustHold:0,planT:0,mgmtT:0,adopted:false,hintEl:null,now:0};
+var WN2_STATION={x:50,z:13,frontX:54,frontZ:2};      /* the (54,2) stand-in lot grows the building; the shipped bust teleport already lands at its front */
+var WN2_BAYS=[{x:59.5,z:9.5,ang:-Math.PI/2},{x:59.5,z:14.5,ang:-Math.PI/2},{x:59.5,z:19.5,ang:-Math.PI/2}];
+var WN2_ZONES=[
+  {id:'station',label:'County Precinct',x:50,z:13,r:34,terminal:[51.5,7.2],cams:[[57.5,5.5],[42.5,20.5]]},
+  {id:'core',label:'The Oak',x:0,z:-8,r:88,terminal:[7.6,-22.8],cams:[[24,-30],[-30,20],[12,44]]},
+  {id:'gas',label:'OAK FUEL',x:78,z:4,r:34,terminal:[78.3,8.6],cams:[[84.5,-5]]},
+  {id:'tysons',label:'Tysons Corner',x:1500,z:1150,r:210,terminal:[1264,1144],cams:[[1262,1142],[1542,1082],[1702,1162]]}];
+function wn2Dist(x1,z1,x2,z2){ return Math.hypot(x1-x2,z1-z2); }
+function wn2SaveImpound(){ try{ if(!SAVE.impound)SAVE.impound={}; persistSave('impound'); }catch(e){} }
+
+/* ---------- the precinct: a real station on the (54,2) lot ----------
+   Built at script time (before `started`), so the footprint lands in
+   __WORLD_DATA before LIFE_NAV classifies and the colliders are live
+   for every shipped system. Storefront/exterior only — no interior,
+   no DOORS entry (DOORS stays exactly 5). The shipped BUSTED teleport
+   target (54, 2) is untouched: it is now the station's front apron. */
+(function(){
+  var G=new THREE.Group(); G.name='Baltimore County Police — Gwynn Oak Precinct (Job 09 P2)'; world.add(G);
+  function bx(w,h,d,mat,x,y,z){ return box(w,h,d,mat,x,y,z,G); }
+  function tex(w,h,draw){ var cv=document.createElement('canvas'); cv.width=w; cv.height=h; var g=cv.getContext('2d'); draw(g,w,h);
+    var t=new THREE.CanvasTexture(cv); if(THREE.SRGBColorSpace!==undefined)t.colorSpace=THREE.SRGBColorSpace; if(typeof qualityTexture==='function')qualityTexture(t); return t; }
+  var CX=WN2_STATION.x, CZ=WN2_STATION.z, W=13, D=9;
+  window.__WORLD_DATA.buildings.push({i:91,osm:0,label:'BALTIMORE COUNTY POLICE — GWYNN OAK PRECINCT',addr:null,isHome:false,kind:'police-station',x:CX,z:CZ,rotY:0,L:W,W:D,front:[0,-1],faceCentre:[CX,CZ-D/2],frontSource:'p2build',entrances:[0],alignShiftPx:[0,0],alignScore:1,src:'job09-p2-2026-12-15'});
+  /* seat on the lot: sample the shipped surface at the corners (gas pattern) */
+  var sc=[surfY(CX-W/2,CZ-D/2),surfY(CX+W/2,CZ-D/2),surfY(CX-W/2,CZ+D/2),surfY(CX+W/2,CZ+D/2)];
+  var sHi=Math.max.apply(null,sc), sLo=Math.min.apply(null,sc), base=sHi-0.04;
+  var matGlass=new THREE.MeshStandardMaterial({map:WD_GLASS_TEX,color:0xbcc6cc,roughness:0.08,metalness:0.25,envMapIntensity:1.7});
+  var matDark=new THREE.MeshStandardMaterial({color:0x24272a,roughness:0.7,metalness:0.3});
+  var matNavy=new THREE.MeshStandardMaterial({color:0x1c4f9c,roughness:0.55,metalness:0.15});
+  var matRoof=new THREE.MeshStandardMaterial({color:0x33363a,roughness:0.9});
+  var sf=bx(W+0.6,0.5,D+0.6,foundMat,CX,base-0.19,CZ); uvScaleBoxGeo(sf.geometry,W+0.6,0.5,D+0.6,foundMat.userData.uvTile);
+  var floor1=3.4, floor2=2.8, y0=base+0.06, top1=y0+floor1, top2=top1+floor2;
+  /* ground floor + upper floor (brick siding, banded) */
+  var w1=bx(W,floor1,D,sidingMat,CX,y0+floor1/2,CZ); uvScaleBoxGeo(w1.geometry,W,floor1,D,sidingMat.userData.uvTile);
+  var w2=bx(W-0.5,floor2,D-0.5,sidingMat,CX,top1+floor2/2,CZ); uvScaleBoxGeo(w2.geometry,W-0.5,floor2,D-0.5,sidingMat.userData.uvTile);
+  bx(W+0.24,0.28,D+0.24,matNavy,CX,top1+0.02,CZ);                       /* navy band between floors */
+  bx(W+0.3,0.24,D+0.3,matRoof,CX,top2+0.12,CZ);                        /* parapet cap / roof slab */
+  bx(2.2,0.7,1.6,matDark,CX-3.6,top2+0.55,CZ-1.5);                     /* roof plant */
+  bx(1.4,0.5,1.1,matDark,CX+3.1,top2+0.45,CZ+1.8);
+  var mast=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.07,3.4,8),poleMat); mast.position.set(CX+5.2,top2+1.9,CZ-3.2); mast.castShadow=true; G.add(mast);
+  /* front face (-z): glass entrance + window strips, both floors */
+  var FZ=CZ-D/2;
+  [-4.2,-1.5,1.5,4.2].forEach(function(off){ bx(2.0,2.2,0.1,matGlass,CX+off,y0+1.55,FZ-0.03); });
+  [-3.4,0,3.4].forEach(function(off){ bx(2.4,1.1,0.1,matGlass,CX+off,top1+1.5,FZ-0.28); });
+  [-0.55,0.55].forEach(function(off){ bx(1.0,2.5,0.09,matGlass,CX+off,y0+1.31,FZ-0.05); bx(0.05,0.05,0.44,matDark,CX+off+(off<0?0.32:-0.32),y0+1.3,FZ-0.11); }); /* door pair + pulls (visual only — NOT a DOORS entry) */
+  bx(W,0.5,0.14,matDark,CX,y0+0.25,FZ-0.04);                           /* sill rail */
+  /* entrance canopy on two posts + bollards */
+  bx(4.6,0.16,2.0,matRoof,CX,y0+2.95,FZ-1.0);
+  [-2.0,2.0].forEach(function(off){ var p=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,2.9,10),poleMat); p.position.set(CX+off,y0+1.45,FZ-1.85); p.castShadow=true; G.add(p); });
+  [-2.6,0,2.6].forEach(function(off){ var b=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,0.8,10),matNavy); b.position.set(CX+off,y0+0.4,FZ-1.6); b.castShadow=true; G.add(b); });
+  /* sign band over the entrance (canvas, the gas-station pattern) */
+  var signTex=tex(1024,128,function(g){ g.fillStyle='#12294d'; g.fillRect(0,0,1024,128); g.fillStyle='#f2f2f2'; g.font='900 58px Arial'; g.textAlign='center'; g.fillText('BALTIMORE COUNTY POLICE',512,58);
+    g.fillStyle='#d9a92c'; g.font='bold 30px Arial'; g.fillText('GWYNN OAK PRECINCT',512,104); });
+  var signMats=[matNavy,matNavy,matNavy,matNavy,matNavy,new THREE.MeshBasicMaterial({map:signTex})];
+  var sign=new THREE.Mesh(new THREE.BoxGeometry(9.6,1.0,0.24),signMats); sign.position.set(CX,y0+3.05,FZ-0.14); sign.castShadow=true; G.add(sign);
+  addCollider(CX,CZ,W+0.4,D+0.4);
+  /* front lights, driven at night like the gas station's (own driver) */
+  var frontLights=[];
+  [-3.4,3.4].forEach(function(off){ var pl=new THREE.PointLight(0xcfe0ff,0,13); pl.position.set(CX+off,y0+2.9,FZ-1.2); G.add(pl); frontLights.push(pl);
+    var gs=new THREE.Sprite(LAMP_GLOW_MAT); gs.position.set(CX+off,y0+2.95,FZ-1.15); gs.scale.set(2.6,2.6,1); G.add(gs); });
+  /* ---- impound lot: fenced bays on the station's east side ---- */
+  bx(7.4,0.07,15.4,concMat,59.6,sHi+0.015,14.6);                        /* impound pad */
+  var fenceMat=new THREE.MeshStandardMaterial({color:0x3a4046,roughness:0.5,metalness:0.7,transparent:true,opacity:0.55});
+  function fenceRun(x,z,w,d){ var f=bx(w,1.9,d,fenceMat,x,sHi+0.95,z); f.castShadow=false;
+    var rail=bx(w===0.24?0.3:w,0.07,d===0.24?0.3:d,matDark,x,sHi+1.93,z); rail.castShadow=false; }
+  fenceRun(59.6,21.6,6.2,0.24); fenceRun(59.6,7.6,6.2,0.24); fenceRun(62.6,14.6,0.24,14.2);
+  fenceRun(56.6,9.9,0.24,4.4); fenceRun(56.6,19.3,0.24,4.4);           /* west side, gate gap z 12.1..16.5 */
+  [[56.6,7.6],[62.6,7.6],[56.6,21.6],[62.6,21.6],[56.6,12.1],[56.6,16.5]].forEach(function(pp){ var p=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,2.0,8),poleMat); p.position.set(pp[0],sHi+1.0,pp[1]); G.add(p); });
+  addCollider(59.6,21.6,6.4,0.35); addCollider(59.6,7.6,6.4,0.35); addCollider(62.6,14.6,0.35,14.4);
+  addCollider(56.6,9.9,0.35,4.6); addCollider(56.6,19.3,0.35,4.6);
+  WN2_BAYS.forEach(function(b,i){ var s=bx(0.14,0.012,4.6,matNavy,b.x-1.15,sHi+0.06,b.z); s.castShadow=false; var s2=bx(0.14,0.012,4.6,matNavy,b.x+1.15,sHi+0.06,b.z); s2.castShadow=false; });
+  var impTex=tex(512,96,function(g){ g.fillStyle='#7a1d1d'; g.fillRect(0,0,512,96); g.fillStyle='#fff'; g.font='900 52px Arial'; g.textAlign='center'; g.fillText('POLICE IMPOUND',256,62); });
+  var impFace=new THREE.MeshBasicMaterial({map:impTex});
+  var impSign=new THREE.Mesh(new THREE.BoxGeometry(3.4,0.62,0.1),[matDark,matDark,matDark,matDark,impFace,impFace]);
+  impSign.position.set(59.6,sHi+2.25,7.45); impSign.castShadow=true; G.add(impSign);
+  setInterval(function(){ try{ var dk=(clockMin<390||clockMin>1130)?1:((clockMin<470||clockMin>1080)?0.5:0);
+    frontLights.forEach(function(pl){ pl.intensity=22*dk; pl.visible=dk>0; }); }catch(e){} },700);
+  window.__WN2_STATION={x:CX,z:CZ,base:base,top:top2,bays:WN2_BAYS};
+  /* ---- clear the site: any parked car standing in the footprint or the
+     impound bays is re-seated at the nearest free stall (shipped logic) ---- */
+  try{ var rects=[{x1:CX-W/2-1.2,x2:CX+W/2+1.2,z1:CZ-D/2-1.2,z2:CZ+D/2+1.2},{x1:56.2,x2:63.2,z1:7.0,z2:22.2}];
+    cars.forEach(function(c){ if(!c||c.proxy||c.__pool)return;
+      for(var ri=0;ri<rects.length;ri++){ var R=rects[ri];
+        if(c.x>R.x1&&c.x<R.x2&&c.z>R.z1&&c.z<R.z2){ var st=freeStall(c.x,c.z,160,3.4);
+          if(st){ c.x=st.x; c.z=st.z; c.ang=st.ang; try{ seatCar(c); }catch(e){} }
+          break; } } });
+  }catch(e){}
+  console.log('JOB 09 P2: precinct built at ('+CX+','+CZ+'), impound bays '+WN2_BAYS.length+', bust front ('+WN2_STATION.frontX+','+WN2_STATION.frontZ+')');
+})();
+/* ---------- CCTV camera props + footage terminals (per zone) ---------- */
+WN2.camMeshes=[];
+(function(){
+  var headMat=new THREE.MeshStandardMaterial({color:0x1a1c1f,roughness:0.45,metalness:0.4});
+  var ledMat=new THREE.MeshBasicMaterial({color:0xff2a20});
+  var scrTex=(function(){ var cv=document.createElement('canvas'); cv.width=256; cv.height=160; var g=cv.getContext('2d');
+    g.fillStyle='#0b1420'; g.fillRect(0,0,256,160); g.fillStyle='#39d353'; g.font='bold 21px monospace'; g.textAlign='center';
+    g.fillText('COUNTY SURVEILLANCE',128,52); g.fillText('FOOTAGE TERMINAL',128,84); g.fillStyle='#d9a92c'; g.font='bold 17px monospace'; g.fillText('AUTHORIZED ACCESS',128,122);
+    var t=new THREE.CanvasTexture(cv); if(THREE.SRGBColorSpace!==undefined)t.colorSpace=THREE.SRGBColorSpace; return t; })();
+  WN2_ZONES.forEach(function(zn){
+    zn.cams.forEach(function(cp){ var gy=groundH(cp[0],cp[1]);
+      var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.09,5.2,8),poleMat); pole.position.set(cp[0],gy+2.6,cp[1]); pole.castShadow=true; world.add(pole);
+      var head=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.22,0.62),headMat); head.position.set(cp[0],gy+5.15,cp[1]); head.lookAt(zn.x,gy+1.2,zn.z); world.add(head);
+      var led=new THREE.Mesh(new THREE.SphereGeometry(0.035,6,6),ledMat); led.position.set(cp[0],gy+5.32,cp[1]); world.add(led);
+      WN2.camMeshes.push({zone:zn.id,x:cp[0],z:cp[1]}); });
+    var tp=zn.terminal, gy2=groundH(tp[0],tp[1]);
+    var kb=box(0.62,1.25,0.4,new THREE.MeshStandardMaterial({color:0x2a2e33,roughness:0.6,metalness:0.3}),tp[0],gy2+0.625,tp[1]); kb.rotation.y=Math.atan2(zn.x-tp[0],zn.z-tp[1]);
+    var scr=new THREE.Mesh(new THREE.PlaneGeometry(0.5,0.32),new THREE.MeshBasicMaterial({map:scrTex}));
+    scr.position.set(tp[0],gy2+1.02,tp[1]); scr.rotation.y=kb.rotation.y; scr.translateZ(0.21); world.add(scr);
+    addCollider(tp[0],tp[1],0.8,0.6);
+  });
+})();
+
+/* ---------- CCTV: cameras are witnesses (compressed call-in) ---------- */
+function wn2ZoneAt(x,z){ for(var i=0;i<WN2_ZONES.length;i++){ var zn=WN2_ZONES[i];
+  if(wn2Dist(x,z,zn.x,zn.z)<zn.r)return zn; } return null; }
+function wn2CamPerc(ev){ /* nearest live camera that covers the act, if any */
+  var zn=wn2ZoneAt(ev.x,ev.z); if(!zn)return null;
+  var best=null,bd=1e9;
+  zn.cams.forEach(function(cp){ var d=wn2Dist(ev.x,ev.z,cp[0],cp[1]); if(d<bd){ bd=d; best=cp; } });
+  if(!best)return null;
+  var perc=wn2CctvPerceive(bd,!!ev.vehicleCar,!!ev.weaponVisible);
+  return perc?{perc:perc,zone:zn}:null; }
+function wn2FileCctv(item){ wnFileReport({ev:item.ev,perc:item.perc});
+  if(WN.profile){ WN.profile.cctvKnown=true; wnPersist(); wnHudSync(true); }
+  toast('CCTV filed your description — wipe the footage at a surveillance terminal.'); }
+/* ---------- foot cops ---------- */
+var WN2_CALL_SENTINEL={done:'cop',t:0,dur:0,ev:null,perc:null,cop:true};
+var WN2_COP_LOOKS=[{skin:0x6e4526,hair:0x14100a},{skin:0xc9a184,hair:0x3a2a18},{skin:0x8a5a3b,hair:0x0e0a06},{skin:0x4a2e1a,hair:0x14100a}];
+function wn2SpawnCop(x,z,mode,post){ var look=WN2_COP_LOOKS[WN2.copSeq%WN2_COP_LOOKS.length];
+  var cfg={name:'County Officer',trait:'young',x:x,z:z,face:Math.atan2(wnPX()-x,wnPZ()-z),beh:'walk',wx:x,wz:z,
+    top:0x1c2f57,pants:0x141c2c,skin:look.skin,hair:look.hair,hairStyle:'cap',shoes:0x111111,voice:4,when:'always'};
+  var n=null;
+  try{ var r=buildNPC(cfg); n=Object.assign({},cfg,r); }catch(e){ return null; }
+  n.idx=9000+(WN2.copSeq++); n.seed=7000+n.idx*37; n.talkCount=0; n.lastKey=''; n.phase=(n.idx%7)*1.3;
+  n.homeX=x; n.homeZ=z; n.curX=x; n.curZ=z; n.startleT=0; n.talkTurn=false; n.passenger=false;
+  n.__hp=100; n.__cop=true; n.__wnCall=WN2_CALL_SENTINEL;   /* never a civilian caller — officers radio in (below) */
+  n.speed=1.1; n.g.position.set(x,groundH(x,z),z); n.g.rotation.y=cfg.face;
+  npcs.push(n);
+  var cop={n:n,mode:mode||'search',post:post||null,visual:false,lastVisualAt:-99,searchPt:null,searchT:0,leaveT:0,down:false};
+  WN2.cops.push(cop); return cop; }
+function wn2RemoveCop(cop){ var i=WN2.cops.indexOf(cop); if(i>=0)WN2.cops.splice(i,1);
+  var j=npcs.indexOf(cop.n); if(j>=0)npcs.splice(j,1);
+  try{ scene.remove(cop.n.g); }catch(e){} }
+function wn2CopTarget(cop,tx,tz,speed){ var n=cop.n; n.homeX=tx; n.homeZ=tz; n.wx=tx; n.wz=tz; n.speed=speed; }
+function wn2SpawnFootCop(){ if(!WN.hot&&WN.stars<1)return null;
+  var cx=WN.lkp?WN.lkp.x:wnPX(), cz=WN.lkp?WN.lkp.z:wnPZ();
+  for(var k=0;k<6;k++){ var a=Math.random()*6.283, rr=24+Math.random()*16;
+    var x=cx+Math.cos(a)*rr, z=cz+Math.sin(a)*rr;
+    if(wn2Dist(x,z,wnPX(),wnPZ())<20)continue;
+    var s=null; try{ s=LIFE_NAV&&LIFE_NAV.ready?LIFE_NAV.snap('walk',x,z,6):null; }catch(e){}
+    if(s){ x=s.x; z=s.z; }
+    var r=resolve(x,z,0.45);
+    return wn2SpawnCop(r.x,r.z,'search',null); }
+  return null; }
+/* Officer radio reports: a foot cop who perceives a crime files through
+   the SHIPPED wnFileReport after a short radio delay. If the officer
+   goes down first, the report dies with him (witnessDown rule). */
+function wn2QueueCopReport(cop,ev){ if(ev.__wn2CopFiled)return; ev.__wn2CopFiled=true;
+  var d=wn2Dist(cop.n.curX,cop.n.curZ,ev.x,ev.z);
+  var perc={seen:d<=(wnNight()?20:30),heardOnly:false,sawFace:d<=18,sawOutfit:d<=(wnNight()?20:30),
+    sawWeapon:!!ev.weaponVisible,sawVehicle:!!ev.vehicleCar,dist:d};
+  if(!perc.seen&&!(ev.noise>0&&d<=ev.noise*6))return;      /* heard the shots, saw nothing: position only */
+  if(!perc.seen)perc.heardOnly=true;
+  WN2.radioQ.push({ev:ev,perc:perc,cop:cop,t:0,dur:WN2_RADIO_DUR}); }
+/* ---------- crime hook: CCTV + officer perception ride wnCrime ---------- */
+(function(){ var _wnCrime=wnCrime;
+  wnCrime=function(type,x,z,opts){ _wnCrime(type,x,z,opts);
+    try{ if(inside)return; opts=opts||{};
+      var ev={type:type,x:x,z:z,noise:opts.noise||0,weaponDef:opts.weaponDef||null,
+        weaponVisible:!!opts.weaponVisible,vehicleCar:opts.vehicleCar||null,at:WN.now};
+      var hit=wn2CamPerc(ev);
+      if(hit)WN2.cctvQ.push({ev:ev,perc:hit.perc,zone:hit.zone,t:0,dur:wn2CctvDelay(wnCallDuration(hit.perc.dist,hit.perc.heardOnly))});
+      var seenR=wnNight()?20:30, ci3;
+      for(ci3=0;ci3<WN2.cops.length;ci3++){ var copS=WN2.cops[ci3];   /* seers file first… */
+        if(copS.n.__dead||copS.n.__down)continue;
+        if(wn2Dist(copS.n.curX,copS.n.curZ,x,z)<=seenR)wn2QueueCopReport(copS,ev); }
+      for(ci3=0;ci3<WN2.cops.length;ci3++){ var copH=WN2.cops[ci3];   /* …hearers only if no seer filed */
+        if(copH.n.__dead||copH.n.__down||ev.__wn2CopFiled)continue;
+        var dh=wn2Dist(copH.n.curX,copH.n.curZ,x,z);
+        if(ev.noise>0&&dh<=ev.noise*6)wn2QueueCopReport(copH,ev); }
+    }catch(e){} };
+})();
+/* ---------- minimap: CCTV zone ring (only while inside) + PD place marker ---------- */
+(function(){ var prev=window.__GTJ_RADAR;
+  window.__GTJ_RADAR=function(mm,fx,fz,ph,R,k){ if(prev){ try{ prev(mm,fx,fz,ph,R,k); }catch(e){} }
+    try{ if(!mm.canvas||mm.canvas.id!=='minimap')return;
+      var px=wnPX(), pz=wnPZ(), zn=wn2ZoneAt(px,pz);
+      if(zn){ var cx=R+(zn.x-fx)*k, cy=R+(zn.z-fz)*k;
+        mm.save(); mm.beginPath(); mm.arc(cx,cy,zn.r*k,0,7);
+        mm.strokeStyle='rgba(255,176,32,0.85)'; mm.lineWidth=2; mm.setLineDash([6,4]); mm.stroke(); mm.setLineDash([]);
+        mm.fillStyle='rgba(255,176,32,0.95)'; mm.font='bold 8px Arial'; mm.textAlign='center';
+        mm.fillText('CCTV',cx,cy-zn.r*k-4); mm.restore(); }
+      var sx=R+(WN2_STATION.x-fx)*k, sy=R+(WN2_STATION.z-fz)*k;
+      if(Math.abs(sx-R)<R-4&&Math.abs(sy-R)<R-4){ mm.save(); mm.beginPath(); mm.arc(sx,sy,4,0,7);
+        mm.fillStyle='#3a7bd5'; mm.fill(); mm.lineWidth=1.5; mm.strokeStyle='rgba(0,0,0,.75)'; mm.stroke();
+        mm.fillStyle='#7db3ff'; mm.font='bold 8px Arial'; mm.textAlign='center'; mm.fillText('PD',sx,sy-6.5); mm.restore(); }
+    }catch(e){} };
+})();
+/* ---------- proximity hint + E interactions (wipe / reclaim) ---------- */
+function wn2HintInit(){ if(WN2.hintEl)return; WN2.hintEl=document.createElement('div'); WN2.hintEl.id='wn2Hint';
+  WN2.hintEl.style.cssText='position:fixed;left:50%;bottom:19%;transform:translateX(-50%);z-index:61;display:none;pointer-events:none;text-align:center;background:rgba(8,10,14,.72);border:1px solid rgba(255,255,255,.35);border-radius:6px;padding:6px 14px;color:#fff;font-size:13px;font-weight:600;letter-spacing:.04em;';
+  document.body.appendChild(WN2.hintEl); }
+function wn2Hint(txt){ wn2HintInit(); if(txt){ WN2.hintEl.textContent=txt; WN2.hintEl.style.display='block'; } else WN2.hintEl.style.display='none'; }
+function wn2NearTerminal(){ var zn=WN2.zone; if(!zn)return null;
+  return wn2Dist(P.x,P.z,zn.terminal[0],zn.terminal[1])<2.3?zn:null; }
+function wn2NearImpound(){ if(!SAVE.impound)return null;
+  var keys=Object.keys(SAVE.impound); if(!keys.length)return null;
+  for(var i=0;i<cars.length;i++){ var c=cars[i]; if(!c||c.proxy)continue;
+    var key=wnCarKey(c); if(!SAVE.impound[key])continue;
+    if(wn2Dist(P.x,P.z,c.x,c.z)<3.6)return {car:c,key:key,rec:SAVE.impound[key]}; }
+  return null; }
+document.addEventListener('keydown',function(e){ if(e.code!=='KeyE'||e.repeat)return;
+  try{ if(!started||paused||curCar||inside)return; if(typeof dlg!=='undefined'&&dlg.open)return;
+    if(typeof COMBAT!=='undefined'&&COMBAT.trunk&&COMBAT.trunk.open)return;
+    var im=wn2NearImpound();   /* an impounded car in reach owns E: its trunk stays shut until the fee is paid */
+    if(im){ var rel=wn2ImpoundRelease(SAVE,im.key,SAVE.cash);
+      if(!rel.ok){ toast(rel.why==='cash'?('Impound fee is $'+rel.fee+' — you have $'+SAVE.cash+'.'):'That car is not impounded.'); return; }
+      SAVE.cash-=rel.fee; try{ syncMoney(); }catch(e){}
+      im.car.locked=rel.rec.prevLocked; wn2SaveImpound();
+      toast('Reclaimed your '+rel.rec.name+' — $'+rel.fee+' impound fee paid.'); return; }
+    if(typeof cbRearCar==='function'&&cbRearCar())return;   /* a trunk in reach owns E (shipped) */
+    var zn=wn2NearTerminal();
+    if(zn&&WN.profile&&(WN.profile.cctvKnown||WN2.cctvQ.some(function(q){ return q.zone===zn; }))&&!WN2.wiping){ WN2.wiping={zone:zn,x:P.x,z:P.z}; WN2.wipeT=0;
+      toast('Wiping the '+zn.label+' footage… hold still.'); return; }
+  }catch(err){} },true);
+
+/* ---------- roadblocks ---------- */
+function wn2HalfW(x,z,ang){ if(!LIFE_NAV||!LIFE_NAV.ready)return 0;
+  var vx=Math.cos(ang), vz=-Math.sin(ang), best=0;
+  [-1,1].forEach(function(s){ var d=0;
+    for(var step=0.5;step<=7;step+=0.5){ var ci=LIFE_NAV.cell(x+vx*s*step,z+vz*s*step);
+      if(ci<0||!LIFE_NAV.drive[ci]||LIFE_NAV.drive[ci]>=90)break; d=step; }
+    if(d>best)best=d; });
+  return best; }
+function wn2PlanRoadblock(){ if(!LIFE_NAV||!LIFE_NAV.ready)return null;
+  var px=wnPX(), pz=wnPZ(); if(LIFE_NAV.cell(px,pz)<0)return null;   /* off-grid (freeway / Tysons): no blocks */
+  var anchors=[[px+170,pz],[px-170,pz],[px,pz+170],[px,pz-170],[110,-100],[110,120]];
+  var cands=[];
+  for(var ai=0;ai<anchors.length&&cands.length<4;ai++){ var path=null;
+    try{ path=LIFE_NAV.path('drive',px,pz,anchors[ai][0],anchors[ai][1],{force:true}); }catch(e){}
+    if(!path||path.length<3)continue;
+    var acc=0, placed=false;
+    for(var i=1;i<path.length;i++){ var seg=wn2Dist(path[i][0],path[i][1],path[i-1][0],path[i-1][1]); acc+=seg;
+      if(acc>=42&&acc<=82){ var ang=Math.atan2(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]);
+        var ci=LIFE_NAV.cell(path[i][0],path[i][1]);
+        cands.push({x:path[i][0],z:path[i][1],ang:ang,dist:Math.round(acc),halfW:wn2HalfW(path[i][0],path[i][1],ang),route:ai,drive:ci>=0?LIFE_NAV.drive[ci]:0});
+        placed=true; break; } }
+    if(!placed)continue; }
+  var picks=wn2PickRoadblocks(cands,wn2BlockCount(WN.stars));
+  for(var pi=0;pi<picks.length;pi++){ var lay=wn2BlockLayout(picks[pi]); if(lay)return {site:picks[pi],layout:lay}; }
+  return null; }
+function wn2RaiseRoadblock(plan){ var carsOut=[];
+  for(var i=0;i<plan.layout.cars.length;i++){ var rec=null;
+    try{ rec=BGLIFE.vehicle('police'); }catch(e){}
+    if(!rec||!rec.c){ carsOut.forEach(function(r){ try{ BGLIFE.freeVehicle(r); }catch(e){} }); return false; }
+    var c=rec.c, spec=plan.layout.cars[i];
+    c.x=spec.x; c.z=spec.z; c.ang=spec.ang; c.speed=0; c.g.visible=true;
+    if(c.__L)c.__L.state='parked'; if(rec.bar)rec.bar.userData.on=true;
+    try{ c.g.position.set(c.x,groundH(c.x,c.z)+0.01,c.z); c.g.rotation.y=c.ang; }catch(e){}
+    carsOut.push(rec); }
+  var offs=[];
+  plan.layout.officers.forEach(function(op){ var cop=wn2SpawnCop(op.x,op.z,'post',{x:op.x,z:op.z}); if(cop)offs.push(cop); });
+  WN2.block={site:plan.site,cars:carsOut,cops:offs,raisedAt:WN.now,gap:plan.layout.gap};
+  toast('Roadblock ahead — County is sealing the route.');
+  return true; }
+function wn2DropRoadblock(){ if(!WN2.block)return;
+  WN2.block.cars.forEach(function(rec){ try{ BGLIFE.freeVehicle(rec); }catch(e){} });
+  WN2.block.cops.forEach(function(cop){ if(cop.mode==='post')cop.mode='leave'; });
+  WN2.block=null; WN2.blockCd=WN.now+40; }
+/* Roadblock cars are pool cars (outside cars[]), so CARCOL never sees
+   them: contact is answered here — a heavy shunt that bleeds speed and
+   shoves the Explorer, so the block can be muscled through at a crawl
+   or taken clean through the gap, but never ghosted through. */
+function wn2BlockCollide(){ if(!WN2.block||!curCar)return;
+  WN2.block.cars.forEach(function(rec){ var c=rec.c;
+    var d=wn2Dist(curCar.x,curCar.z,c.x,c.z); if(d>3.3||d<0.01)return;
+    var nx=(curCar.x-c.x)/d, nz=(curCar.z-c.z)/d, sp=Math.abs(curCar.speed||0);
+    if(sp>2){ curCar.speed*=0.45; curCar.damage=(curCar.damage||0)+2;
+      try{ shake=Math.max(shake||0,0.35); }catch(e){}
+      c.x-=nx*0.3; c.z-=nz*0.3; }
+    else { c.x-=nx*0.04; c.z-=nz*0.04; curCar.speed*=0.82; }
+    try{ c.g.position.set(c.x,groundH(c.x,c.z)+0.01,c.z); }catch(e){} });
+}
+/* ---------- impound: the bust wrapper ---------- */
+function wn2ImpoundCar(car,stars){ if(!car||car.__pool||car.proxy)return false;
+  var key=wnCarKey(car); if(!key)return false;
+  if(!SAVE.impound)SAVE.impound={};
+  var rec=wn2ImpoundRecord(stars,car.name); rec.prevLocked=!!car.locked;
+  var usedBay={}; Object.keys(SAVE.impound).forEach(function(k){ usedBay[SAVE.impound[k].bay]=1; });
+  var bayIdx=WN2_BAYS.length-1; for(var bi2=0;bi2<WN2_BAYS.length;bi2++){ if(!usedBay[bi2]){ bayIdx=bi2; break; } }
+  rec.bay=bayIdx;
+  if(!wn2ImpoundPut(SAVE,key,rec))return false;
+  var bay=WN2_BAYS[bayIdx];
+  car.x=bay.x; car.z=bay.z; car.ang=bay.ang; car.speed=0; car.locked=true;
+  try{ seatCar(car); }catch(e){ try{ car.g.position.set(car.x,groundH(car.x,car.z),car.z); car.g.rotation.y=car.ang; }catch(e2){} }
+  wn2SaveImpound();
+  toast('Your '+rec.name+' was impounded — reclaim it at the precinct lot ($'+rec.fee+').');
+  return true; }
+(function(){ var _wnDoBust=wnDoBust;
+  wnDoBust=function(){ var cc=curCar, st=WN.stars; _wnDoBust(); if(cc)wn2ImpoundCar(cc,st); };
+  var _wn2Reset=resetSave;
+  resetSave=function(){ _wn2Reset(); SAVE.impound={};
+    for(var i=WN2.cops.length-1;i>=0;i--)wn2RemoveCop(WN2.cops[i]);
+    wn2DropRoadblock(); WN2.radioQ.length=0; WN2.cctvQ.length=0; };
+})();
+/* ---------- state/API: __WANTED.state gains a p2 block; __WANTED2 for QA ---------- */
+(function(){ var _wnState=window.__WANTED.state;
+  window.__WANTED.state=function(){ var s=_wnState();
+    s.p2={footCops:WN2.cops.filter(function(c){ return !c.n.__dead&&!c.n.__down; }).length,
+      roadblock:WN2.block?{x:Math.round(WN2.block.site.x),z:Math.round(WN2.block.site.z),gap:WN2.block.gap}:null,
+      zone:WN2.zone?WN2.zone.id:null,
+      impound:SAVE.impound?JSON.parse(JSON.stringify(SAVE.impound)):{},
+      station:{x:WN2_STATION.x,z:WN2_STATION.z,front:[WN2_STATION.frontX,WN2_STATION.frontZ]},
+      radioQ:WN2.radioQ.length,cctvQ:WN2.cctvQ.length};
+    return s; };
+  window.__WANTED2={ state:function(){ return window.__WANTED.state().p2; },
+    zones:WN2_ZONES, station:WN2_STATION, bays:WN2_BAYS,
+    debug:{ block:function(){ var p=wn2PlanRoadblock(); return p?wn2RaiseRoadblock(p):false; },
+      heat:function(s){ WN.stars=s|0; if(!WN.profile)WN.profile=wnNewProfile();
+        WN.knowledge='identified'; WN.lkp={x:wnPX(),z:wnPZ()}; WN.hot={x:wnPX(),z:wnPZ(),r:70};
+        if(!WN.incident)WN.incident={crimes:['gunfire'],kills:0,t0:WN.now};
+        wnSpawnResponse(); wnHudSync(true); return WN.stars; },
+      cop:function(){ var c=wn2SpawnFootCop(); return !!c; },
+      impound:function(){ return personalCar?wn2ImpoundCar(personalCar,WN.stars||2):false; },
+      dropBlock:function(){ wn2DropRoadblock(); } } };
+})();
+/* ---------- adoption: a loaded save's impounded cars are already at the lot ---------- */
+function wn2Adopt(){ if(!SAVE.impound)SAVE.impound={};
+  Object.keys(SAVE.impound).forEach(function(key){ var rec=SAVE.impound[key];
+    for(var i=0;i<cars.length;i++){ var c=cars[i]; if(!c||c.proxy||wnCarKey(c)!==key)continue;
+      var bay=WN2_BAYS[Math.max(0,Math.min(WN2_BAYS.length-1,rec.bay||0))];
+      c.x=bay.x; c.z=bay.z; c.ang=bay.ang; c.speed=0; c.locked=true;
+      try{ seatCar(c); }catch(e){} break; } });
+}
+/* ---------- main tick ---------- */
+var wn2LastT=performance.now();
+function wn2Tick(){ requestAnimationFrame(wn2Tick); var nowMs=performance.now();
+  var dt=Math.min(0.05,(nowMs-wn2LastT)/1000); wn2LastT=nowMs;
+  if(!started||paused)return; WN2.now+=dt;
+  if(!WN2.adopted){ WN2.adopted=true; try{ wn2Adopt(); }catch(e){} }
+  var px=wnPX(), pz=wnPZ();
+  WN2.zone=wn2ZoneAt(px,pz);
+  /* radio + CCTV queues */
+  for(var ri=WN2.radioQ.length-1;ri>=0;ri--){ var rq=WN2.radioQ[ri];
+    if(rq.cop.n.__dead||rq.cop.n.__down){ WN2.radioQ.splice(ri,1); continue; }
+    rq.t+=dt; if(rq.t>=rq.dur){ WN2.radioQ.splice(ri,1); try{ wnFileReport({ev:rq.ev,perc:rq.perc}); }catch(e){} } }
+  for(var qi=WN2.cctvQ.length-1;qi>=0;qi--){ var cq=WN2.cctvQ[qi];
+    cq.t+=dt; if(cq.t>=cq.dur){ WN2.cctvQ.splice(qi,1); try{ wn2FileCctv(cq); }catch(e){} } }
+  /* footage wipe in progress */
+  if(WN2.wiping){ var wz=WN2.wiping;
+    if(curCar||wn2Dist(P.x,P.z,wz.x,wz.z)>1.6){ WN2.wiping=null; toast('Wipe interrupted.'); }
+    else { WN2.wipeT+=dt;
+      if(WN2.wipeT>=3){ WN2.wiping=null;
+        if(WN.profile&&WN.profile.cctvKnown){ WN.profile.cctvKnown=false; wnPersist(); wnHudSync(true); }
+        for(var wi=WN2.cctvQ.length-1;wi>=0;wi--)if(WN2.cctvQ[wi].zone===wz.zone)WN2.cctvQ.splice(wi,1);
+        toast('Footage wiped — the camera line is burned.'); } } }
+  /* foot-cop management (0.5 s cadence) */
+  WN2.mgmtT-=dt;
+  if(WN2.mgmtT<=0){ WN2.mgmtT=0.5;
+    var want=wn2FootCopCount(WN.stars);
+    var duty=WN2.cops.filter(function(c){ return c.mode!=='post'&&!c.n.__dead&&!c.n.__down; });
+    if(WN.stars>0){ for(var si=duty.length;si<want;si++){ if(!wn2SpawnFootCop())break; } }
+    else WN2.cops.forEach(function(c){ if(c.mode!=='post'&&c.mode!=='leave')c.mode='leave'; });
+    /* roadblock lifecycle */
+    var wantBlocks=wn2BlockCount(WN.stars);
+    if(WN2.block){ var bd=wn2Dist(px,pz,WN2.block.site.x,WN2.block.site.z);
+      if(wantBlocks===0||bd>140)wn2DropRoadblock(); }
+    else if(wantBlocks>0&&WN.now>WN2.blockCd){ var plan=null; try{ plan=wn2PlanRoadblock(); }catch(e){}
+      if(plan){ if(!wn2RaiseRoadblock(plan))WN2.blockCd=WN.now+15; } else WN2.blockCd=WN.now+8; } }
+  /* foot-cop behaviour (every frame) */
+  var anyCopVisual=false;
+  for(var ci2=WN2.cops.length-1;ci2>=0;ci2--){ var cop=WN2.cops[ci2], n=cop.n;
+    if(n.__dead||n.__down){ cop.down=true; continue; }
+    var dP=wn2Dist(n.curX,n.curZ,px,pz);
+    cop.visual=!inside&&dP<(wnNight()?38:55);
+    if(cop.visual&&WN.stars>0){ anyCopVisual=true; cop.lastVisualAt=WN.now; }
+    if(cop.mode==='post'){ if(WN.stars>0&&!curCar&&dP<14)cop.mode='pursue';
+      else wn2CopTarget(cop,cop.post.x,cop.post.z,1.1); }
+    else if(cop.mode==='pursue'||cop.mode==='search'){
+      if(cop.visual)wn2CopTarget(cop,px,pz,4.35);
+      else if(WN.lkp){ wn2CopTarget(cop,WN.lkp.x,WN.lkp.z,3.4);
+        if(wn2Dist(n.curX,n.curZ,WN.lkp.x,WN.lkp.z)<3){ if(!cop.searchPt||WN.now>cop.searchT){ var hr=WN.hot||{x:px,z:pz,r:60};
+            cop.searchPt={x:hr.x+(Math.random()*2-1)*hr.r*0.6,z:hr.z+(Math.random()*2-1)*hr.r*0.6}; cop.searchT=WN.now+6; }
+          wn2CopTarget(cop,cop.searchPt.x,cop.searchPt.z,2.2); } }
+      if(curCar&&Math.abs(curCar.speed||0)>7&&dP>25)wn2CopTarget(cop,n.curX,n.curZ,0); /* a car at speed walks away from foot pursuit */
+      if(WN.stars===0)cop.mode='leave'; }
+    else if(cop.mode==='leave'){ cop.leaveT+=dt;
+      wn2CopTarget(cop,n.curX+(n.curX-px),n.curZ+(n.curZ-pz),3.2);
+      if(dP>70||cop.leaveT>25)wn2RemoveCop(cop); } }
+  if(anyCopVisual&&WN.stars>0){ WN.lkp={x:px,z:pz}; WN.losT=0; }
+  /* foot-cop BUSTED hold (the shipped ~3 s rule, officer on foot) */
+  var holdCond=false;
+  if(WN.stars>0&&!curCar&&wnPSpeed()<1){ for(var bi=0;bi<WN2.cops.length;bi++){ var bc=WN2.cops[bi];
+    if(!bc.n.__dead&&!bc.n.__down&&bc.mode!=='leave'&&wn2Dist(bc.n.curX,bc.n.curZ,px,pz)<2.4){ holdCond=true; break; } } }
+  WN2.bustHold=wn2BustHold(WN2.bustHold,dt,holdCond);
+  if(WN2.bustHold>0.05&&WN2.bustHold<3)WN.bustT=Math.max(WN.bustT,WN2.bustHold);
+  if(WN2.bustHold>=3){ WN2.bustHold=0; WN.bustT=0; wnDoBust(); }
+  wn2BlockCollide();
+  /* proximity hint */
+  var hint=null;
+  if(!curCar&&!inside){ var zn2=wn2NearTerminal();
+    if(WN2.wiping)hint='WIPING FOOTAGE… '+Math.max(0,3-WN2.wipeT).toFixed(1);
+    else if(zn2&&WN.profile&&(WN.profile.cctvKnown||WN2.cctvQ.some(function(q){ return q.zone===zn2; })))hint='E — Wipe CCTV footage ('+zn2.label+')';
+    else { var im2=wn2NearImpound(); if(im2)hint='E — Reclaim '+im2.rec.name+' ($'+im2.rec.fee+')'; } }
+  wn2Hint(hint);
+}
+requestAnimationFrame(wn2Tick);
+/* ===================== end JOB 09 P2 ===================== */
+
+
 /* ===================== JOB 03 — FREEWAY + ISLANDS + BIG-ISLAND RETROFIT =====================
    Owner law served: NO fast travel — islands join ONLY by the looping freeway + bridges
    (Island Law, EXPANSION-DESIGN 2026-12-14; codex/03-highway-and-maps.md). Gwynn Oak is
