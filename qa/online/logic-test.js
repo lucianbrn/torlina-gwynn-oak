@@ -24,7 +24,17 @@ const body = mkEl('body'), head = mkEl('head');
 let keyHandler = null;
 const doc = { getElementById: id => { if (!els.has(id)) els.set(id, mkEl(id)); return els.get(id); },
   createElement: () => mkEl(''), head, body,
-  addEventListener: (ev, fn) => { if (ev === 'keydown') keyHandler = fn; } };
+  /* v2: the block registers several document keydown listeners (menu,
+     ride E-block, cinematic lock). A real browser calls them all in
+     registration order — dispatch the same way, honouring
+     stopImmediatePropagation. */
+  addEventListener: (ev, fn) => { if (ev === 'keydown') {
+    if (!keyHandler) keyHandler = e => { let stopped = false;
+      const ev2 = Object.assign({}, e, {
+        preventDefault: () => { ev2._pd = true; if (e.preventDefault) e.preventDefault(); },
+        stopImmediatePropagation: () => { stopped = true; } });
+      for (const h of keyHandler._hs) { if (stopped) break; h(ev2); } };
+    (keyHandler._hs = keyHandler._hs || []).push(fn); } } };
 /* HUD + menu elements the block touches */
 ['toast', 'subLine', 'objLine', 'objHead', 'objText', 'moneyLine'].forEach(id => els.set(id, mkEl(id)));
 const saMenu = mkEl('saMenu'); saMenu._cls.add('on'); els.set('saMenu', saMenu);

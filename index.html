@@ -23874,6 +23874,29 @@ html,body{touch-action:none;overscroll-behavior:none;}
      chained __GTJ_RADAR hook, like every other mission marker.
    - Nobody plays as Josiah online: the created character is the
      account identity; Josiah is an NPC contact (the Lamar pattern).
+
+   V2 (2026-12-15, owner scope 19:09 ET):
+   - FIRST-LOAD CINEMATIC: a first-ever Online entry (no intro seen,
+     no Gas Run done, no prior session) arms the Gas Run as a
+     hands-off cinematic — the objective tells the player to get in
+     and sit down; once seated, input locks, the camera cuts between
+     cinematic angles (via the sanctioned __WORLDLIFE.cam render
+     override — the same door the QA photo camera uses), Josiah
+     drives, and on arrival control hands straight back into live
+     gameplay. The cinematic can never replay for a returning
+     player: the first-load test requires introSeen false (it is set
+     when the ride hands control back), Gas Run undone, AND zero
+     prior sessions. Replays of Gas Run are normal missions, and
+     skipIntro() refuses during a first viewing (a skip exists only
+     once introSeen is already true).
+   - RETURN SPAWN: SAVE.online.lastLogout is recorded while Online
+     is active (1 s cadence, persisted ~every 20 s, on exit-chip
+     click, and via a purse-safe blob patch on pagehide). A returning
+     player spawns at a randomized ground-valid point 6–30 m from
+     the logout area — never the exact spot, never in the interior
+     band / open water / inside a car, and walk-grid reachable from
+     the logout point when LIFE_NAV is ready. Fallbacks: a compass
+     ring around the area, then the shipped home spawn.
    ================================================================ */
 (function(){
 'use strict';
@@ -23903,7 +23926,8 @@ var ONL_LANES={
   ghost:{label:'Ghost', cash:250, blurb:'Nobody in the DMV knows your face yet. Keep it that way.'}
 };
 function onlDefault(){ return {v:1, devUnlock:false, character:null, cash:0,
-  missions:{gasrun:{done:false, completions:0}}, lastPos:null, sessions:0}; }
+  missions:{gasrun:{done:false, completions:0}}, lastPos:null, sessions:0,
+  introSeen:false, lastLogout:null}; }
 function onlSave(){
   var S=gSAVE(); if(!S)return null;
   if(!S.online||typeof S.online!=='object')S.online=onlDefault();
@@ -23911,6 +23935,8 @@ function onlSave(){
   if(!o.missions||typeof o.missions!=='object')o.missions={gasrun:{done:false,completions:0}};
   if(!o.missions.gasrun)o.missions.gasrun={done:false,completions:0};
   if(typeof o.cash!=='number')o.cash=0;
+  if(typeof o.introSeen!=='boolean')o.introSeen=false;
+  if(!('lastLogout' in o))o.lastLogout=null;
   return o;
 }
 
@@ -23930,6 +23956,7 @@ function isOnlineUnlocked(){
 /* ---------------- runtime state ---------------- */
 var ONL={active:false, pendingEnter:false, pendingAt:0, enteredAt:0, storyCash:0, session:null,
   menuItemWired:false, radarWired:false, lastClickAt:0, padPrev:false,
+  entryKind:null, spawnPoint:null,
   mission:{stage:'off', car:null, josiah:null, t0:0, arriveHold:0, retried:false, promptOn:false, stallAt:0, lastS:0},
   drive:null, ride:null};
 
@@ -24151,6 +24178,11 @@ function entryDriver(){
 /* ---------------- entering / leaving Online ---------------- */
 function enterWorld(){
   var o=onlSave(), S=gSAVE(), P=gP(); if(!o||!o.character||!S||!P)return;
+  /* v2 entry kind: 'first' = first-ever Online load (intro not seen,
+     Gas Run never done, no prior session) -> the intro cinematic arms.
+     Everyone else is 'return' and spawns near their logout area. */
+  var firstLoad=!o.introSeen&&!(o.missions&&o.missions.gasrun&&o.missions.gasrun.done)&&!(o.sessions|0);
+  ONL.entryKind=firstLoad?'first':'return';
   ONL.active=true; ONL.pendingEnter=false; ONL.enteredAt=nowMs();
   ONL.storyCash=S.cash; S.cash=o.cash|0; gMoney();
   o.sessions=(o.sessions|0)+1;
@@ -24158,10 +24190,21 @@ function enterWorld(){
   document.body.classList.add('onl-live');
   try{ var t=T(); if(t&&t.state().inCar)t.exit(); }catch(e){}
   try{ T().outfit(o.character.outfit|0); }catch(e){}
-  P.x=15.5; P.z=18.5; P.vx=0; P.vz=0; P.angle=Math.atan2(HOME_STALL.x-15.5,HOME_STALL.z-18.5);
+  var sp=firstLoad?null:pickReturnSpawn(o);
+  if(sp){
+    P.x=sp.x; P.z=sp.z; P.vx=0; P.vz=0;
+    var lc=o.lastLogout||o.lastPos;
+    P.angle=lc?Math.atan2(lc.x-sp.x,lc.z-sp.z):Math.atan2(HOME_STALL.x-sp.x,HOME_STALL.z-sp.z);
+    ONL.spawnPoint={x:sp.x,z:sp.z};
+  } else {
+    P.x=15.5; P.z=18.5; P.vx=0; P.vz=0; P.angle=Math.atan2(HOME_STALL.x-15.5,HOME_STALL.z-18.5);
+    ONL.spawnPoint={x:15.5,z:18.5};
+  }
   setupGasRun();
+  if(firstLoad)cineStart();
   gameSave();
-  gToast('GTA DMV ONLINE — welcome to Gwynn Oak, '+o.character.name+'.');
+  gToast(firstLoad?('GTA DMV ONLINE — welcome to Gwynn Oak, '+o.character.name+'.')
+                   :('GTA DMV ONLINE — welcome back, '+o.character.name+'.'));
 }
 function exitOnline(){
   if(!ONL.active)return;
@@ -24292,6 +24335,7 @@ function startDrive(){
 function boardCar(){
   var M=ONL.mission; if(M.stage!=='toCar'||!M.car)return false;
   M.stage='boarding'; M.t0=nowMs();
+  cineBoard(); /* v2: seating the player starts the locked cinematic ride (first load only) */
   setPrompt(false);
   /* Josiah gets in (driver), the player gets in (passenger) — the game's
      own convention for AI-driven cars: occupants ride hidden. */
@@ -24377,8 +24421,9 @@ setInterval(function(){ /* slow tick */
     /* hold the Online spawn through the story load-in ceremony — but never
        fight the player once they have walked to Josiah's car */
     if(nowMs()-ONL.enteredAt<5000&&M.stage==='toCar'&&P&&M.car&&!ONL.ride){
+      var sp0=ONL.spawnPoint||{x:15.5,z:18.5};
       var dp0=doorPoint(M.car,'pass');
-      if(hyp(P.x,P.z,15.5,18.5)>3&&hyp(P.x,P.z,dp0.x,dp0.z)>3.5){ P.x=15.5; P.z=18.5; }
+      if(hyp(P.x,P.z,sp0.x,sp0.z)>3&&hyp(P.x,P.z,dp0.x,dp0.z)>3.5){ P.x=sp0.x; P.z=sp0.z; }
     }
     if(M.stage==='toCar'&&M.car&&P){
       var J=M.josiah, dp=doorPoint(M.car,'driver');
@@ -24404,10 +24449,159 @@ setInterval(function(){ /* fast tick: driver + passenger pin */
   try{
     if(!ONL.active)return;
     if(ONL.drive&&ONL.drive.active)driveTick(dt);
+    cineFastTick(dt);
     if(ONL.ride){ var c=ONL.ride.car, sp=seatPoint(c), P=gP();
       if(P){ P.x=sp.x; P.z=sp.z; P.vx=0; P.vz=0; P.angle=c.ang; } }
   }catch(e){}
 },40);
+
+/* ================= v2: first-load cinematic + return spawn =================
+   The cinematic is live in-engine, not a video: while it runs, the
+   mission's own driver (startDrive/driveTick) moves the car and this
+   section only owns the camera (via __WORLDLIFE.cam, the sanctioned
+   render override), the input lock, and the handover. Camera shots
+   are computed from the car's live transform every fast tick, so
+   they track smoothly; the cut is a jump cut between angles, the
+   way the game's own scenes cut. */
+var CINE={on:false, phase:'off', locked:false, shot:0, shotT:0};
+function camSet(x,y,z,lx,ly,lz){ try{ var W=window.__WORLDLIFE;
+  if(W&&typeof W.cam==='function')return W.cam(x,y,z,lx,ly,lz); }catch(e){} return false; }
+function camClear(){ camSet(null); }
+/* [hold seconds, camera offset (local x, up, local z), look offset] —
+   local space is the mission car's: +z forward, passenger side -x. */
+var CINE_SHOTS=[
+  {d:4.6, off:[-7.5,2.7,-6.0], look:[7,0.9,0]},      /* rear three-quarter chase */
+  {d:4.6, off:[6.8,1.7,5.4],   look:[0,1.0,0]},      /* front three-quarter tracking */
+  {d:4.8, off:[-3.1,1.15,0.9], look:[-0.44,0.95,0.05]}, /* passenger-side close-up */
+  {d:4.8, off:[3.1,1.15,-0.9], look:[0.44,0.95,0.05]},  /* driver-side close-up */
+  {d:4.0, off:[-11,8.5,-9],    look:[0,0.6,0]}       /* high wide, brief */
+];
+function cineStart(){
+  CINE.on=true; CINE.phase='invite'; CINE.locked=false; CINE.shot=0; CINE.shotT=0;
+  gObj('ONLINE — GAS RUN','Josiah\u2019s waiting by his car. Get in and sit down \u2014 he\u2019s driving you to the gas station.');
+}
+function cineBoard(){
+  if(!CINE.on||CINE.phase!=='invite')return;
+  CINE.phase='ride'; CINE.locked=true; CINE.shot=0; CINE.shotT=0;
+  /* introSeen is deliberately NOT set here: it is set when the ride
+     hands control back (cineEnd), so skipIntro() can refuse during
+     this first viewing. Replay protection does not need the early
+     set — the first-load test also requires zero prior sessions and
+     an undone Gas Run, so a mid-ride quit can never re-arm it. */
+  cineHint(true);
+}
+function cineEnd(){
+  if(!CINE.on)return;
+  CINE.on=false; CINE.locked=false; CINE.phase='done';
+  camClear(); cineHint(false);
+  var o=onlSave(); if(o&&!o.introSeen)o.introSeen=true;
+  gameSave();
+}
+function cineHint(on){
+  var el=$('onlPrompt'); if(!el)return;
+  if(on){ el.innerHTML='Sit back \u2014 Josiah\u2019s got the wheel.'; el.style.display='block'; }
+  else if(!ONL.mission.promptOn)el.style.display='none';
+}
+function skipIntro(){
+  if(!CINE.on)return false;
+  var o=onlSave();
+  if(!o||!o.introSeen)return false; /* no skipping a first full viewing */
+  cineEnd(); return true;
+}
+function cineFastTick(dt){
+  if(!CINE.on)return;
+  var M=ONL.mission;
+  if(CINE.phase!=='ride')return;
+  if(!ONL.active||(M.stage!=='boarding'&&M.stage!=='driving')){ cineEnd(); return; } /* arrival / stall / exit: hand control back */
+  var c=M.car; if(!c)return;
+  CINE.shotT+=dt;
+  var sh=CINE_SHOTS[CINE.shot%CINE_SHOTS.length];
+  if(CINE.shotT>=sh.d){ CINE.shotT=0; CINE.shot=(CINE.shot+1)%CINE_SHOTS.length; sh=CINE_SHOTS[CINE.shot]; }
+  var base=(c.g&&c.g.position&&typeof c.g.position.y==='number')?c.g.position.y:0;
+  var cp=localToWorld(c,sh.off[0],sh.off[2]), lp=localToWorld(c,sh.look[0],sh.look[2]);
+  camSet(cp.x, base+sh.off[1], cp.z, lp.x, base+sh.look[1], lp.z);
+}
+/* input lock: while the cinematic ride runs, locomotion / action /
+   exit keys are swallowed in the capture phase (the same door the
+   v1 E-block uses). Camera input is moot — the render override owns
+   the camera. Gamepad polling lives inside the game closure and
+   cannot be blocked from here; the seat pin owns the body anyway. */
+var CINE_LOCK_KEYS={KeyW:1,KeyA:1,KeyS:1,KeyD:1,KeyE:1,KeyF:1,KeyQ:1,Space:1,Tab:1,
+  ArrowUp:1,ArrowDown:1,ArrowLeft:1,ArrowRight:1,ShiftLeft:1,ShiftRight:1};
+document.addEventListener('keydown',function(e){
+  if(!CINE.locked)return;
+  if(CINE_LOCK_KEYS[e.code]){ e.preventDefault(); e.stopImmediatePropagation(); }
+},true);
+
+/* ---------------- v2: return spawn ---------------- */
+function groundHeightAt(x,z){ try{ var J=window.__J3;
+  if(J&&typeof J.heightAt==='function')return J.heightAt(x,z); }catch(e){} return null; }
+function walkPathTo(ax,az,bx,bz){ try{ var W=window.__WORLDLIFE;
+  if(W&&typeof W.path==='function')return W.path('walk',ax,az,bx,bz); }catch(e){} return undefined; }
+function spawnValid(x,z,from){
+  if(x>380)return false; /* interior band (the houses live at x≈400–560) — never spawn inside one */
+  var h=groundHeightAt(x,z);
+  if(h!==null&&h<-18)return false; /* open water (J3HEIGHT puts the sea at -19.85) */
+  var cs=gCars();
+  for(var i=0;i<cs.length;i++){ var c=cs[i]; if(!c||!c.g||!c.g.visible)continue;
+    if(hyp(x,z,c.x,c.z)<2.3)return false; } /* not inside a car */
+  if(navReady()){
+    var p=walkPathTo(from.x,from.z,x,z);
+    if(p===null)return false;
+    if(p!==undefined&&(!p||!p.length))return false;
+  }
+  return true;
+}
+function pickReturnSpawn(o,rng){
+  rng=rng||Math.random;
+  var c=(o&&(o.lastLogout||o.lastPos))||null;
+  if(!c||typeof c.x!=='number'||typeof c.z!=='number'||c.x>380)return null;
+  var R=30, i, a, d, x, z;
+  for(i=0;i<28;i++){
+    a=rng()*Math.PI*2; d=6+rng()*(R-6);
+    x=c.x+Math.sin(a)*d; z=c.z+Math.cos(a)*d;
+    if(spawnValid(x,z,c))return {x:Math.round(x*10)/10, z:Math.round(z*10)/10};
+  }
+  for(i=0;i<8;i++){ /* compass-ring fallback, still in the area, still off the exact spot */
+    a=i*Math.PI/4; x=c.x+Math.sin(a)*8; z=c.z+Math.cos(a)*8;
+    if(spawnValid(x,z,c))return {x:Math.round(x*10)/10, z:Math.round(z*10)/10};
+  }
+  return null; /* caller falls back to the shipped home spawn */
+}
+
+/* ---------------- v2: logout recording ---------------- */
+function recordLogout(){
+  if(!ONL.active)return false;
+  var o=onlSave(), P=gP(); if(!o||!P)return false;
+  o.lastLogout={x:Math.round(P.x*10)/10, z:Math.round(P.z*10)/10, at:Date.now()};
+  return true;
+}
+var onl2TickN=0;
+setInterval(function(){ /* v2 housekeeping: logout trail + cinematic safety */
+  try{
+    if(!ONL.active){ if(CINE.on)cineEnd(); return; }
+    recordLogout();
+    onl2TickN++;
+    if(onl2TickN%20===0)gameSave(); /* periodic persist, ~every 20 s (the purse guardian keeps the blob honest) */
+  }catch(e){}
+},1000);
+window.addEventListener('pagehide',function(){
+  if(!ONL.active)return;
+  recordLogout();
+  try{ /* patch ONLY the online record in the saved blob — the cash
+          fields belong to the purse law and are not touched here */
+    var o=onlSave(); if(!o)return;
+    var raw=localStorage.getItem(GTJ_BLOB_KEY); if(!raw)return;
+    var blob=JSON.parse(raw); if(!blob||!blob.save)return;
+    if(!blob.save.online)blob.save.online={};
+    blob.save.online.lastLogout=o.lastLogout;
+    blob.save.online.introSeen=o.introSeen;
+    localStorage.setItem(GTJ_BLOB_KEY,JSON.stringify(blob));
+  }catch(e){}
+});
+document.addEventListener('click',function(e){ /* exit chip: bank the logout spot before exitOnline's save */
+  try{ if(e&&e.target&&e.target.id==='onlChip')recordLogout(); }catch(err){}
+},true);
 
 /* ---------------- session + test API ---------------- */
 var ONL_MISSIONS=[{id:'gasrun', title:'GAS RUN', giver:'Josiah',
@@ -24419,6 +24613,9 @@ window.__ONLINE={
       character:o?o.character:null, onlineCash:o?o.cash:0, liveCash:S?S.cash:null,
       session:ONL.session, missionStage:ONL.mission.stage,
       gasrun:o?o.missions.gasrun:null, gasSite:ONL_GAS_SITE,
+      introSeen:o?!!o.introSeen:false, entryKind:ONL.entryKind,
+      cine:{on:CINE.on, phase:CINE.phase, locked:CINE.locked, shot:CINE.shot},
+      lastLogout:o?o.lastLogout:null,
       carAt:ONL.mission.car?{x:Math.round(ONL.mission.car.x*10)/10,z:Math.round(ONL.mission.car.z*10)/10}:null}; },
   unlocked:isOnlineUnlocked,
   storyComplete:onlStoryComplete,
@@ -24429,7 +24626,17 @@ window.__ONLINE={
   missions:function(){ return ONL_MISSIONS.slice(); },
   startMission:function(id){ if(id!=='gasrun')return false; if(!ONL.active)return false; return setupGasRun(); },
   board:function(){ return boardCar(); },
-  site:function(){ return ONL_GAS_SITE; }
+  site:function(){ return ONL_GAS_SITE; },
+  /* v2 */
+  introSeen:function(){ var o=onlSave(); return !!(o&&o.introSeen); },
+  entryKind:function(){ return ONL.entryKind; },
+  spawnPoint:function(){ return ONL.spawnPoint; },
+  cine:function(){ return {on:CINE.on, phase:CINE.phase, locked:CINE.locked, shot:CINE.shot}; },
+  skipIntro:skipIntro,
+  pickSpawn:function(logout,rng){ var o=onlSave(); if(!o)return null;
+    return pickReturnSpawn(logout?{lastLogout:logout,lastPos:null}:o, rng); },
+  lastLogout:function(){ var o=onlSave(); return o?o.lastLogout:null; },
+  recordLogout:recordLogout
 };
 try{ injectDOM(); }catch(e){}
 })();
