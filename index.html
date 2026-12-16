@@ -24887,6 +24887,10 @@ function enterWorld(){
   try{ var t=T(); if(t&&t.state().inCar)t.exit(); }catch(e){}
   try{ T().outfit(o.character.outfit|0); }catch(e){}
   var sp=firstLoad?null:pickReturnSpawn(o);
+  /* x1 hook (Online Expansion Phase 1): an owned apartment chosen as the
+     spawn preference replaces the return-spawn point. Inert unless the
+     phase-1 block is loaded and the preference is set. */
+  if(!firstLoad&&o.x1&&o.x1.spawnPref==='apartment'&&typeof window.__ONL_APT_SPAWN==='function'){ try{ var _asp=window.__ONL_APT_SPAWN(o); if(_asp)sp=_asp; }catch(e){} }
   if(sp){
     P.x=sp.x; P.z=sp.z; P.vx=0; P.vz=0;
     var lc=o.lastLogout||o.lastPos;
@@ -25332,6 +25336,685 @@ window.__ONLINE={
     return pickReturnSpawn(logout?{lastLogout:logout,lastPos:null}:o, rng); },
   lastLogout:function(){ var o=onlSave(); return o?o.lastLogout:null; },
   recordLogout:recordLogout
+};
+try{ injectDOM(); }catch(e){}
+})();
+
+</script>
+<script id="onlinex1">
+/* ================================================================
+   GTA DMV ONLINE — EXPANSION PHASE 1 (Online build, 2026-12-15)
+   Add-on block, appended after the v1/v2 onlinejs block. Touches the
+   game ONLY through the same sanctioned window surface as onlinejs
+   (__TORLINA__ / __WORLDLIFE / __LOOP / __GTJ_RADAR / __ONLINE / DOM)
+   plus ONE hook inside enterWorld (the apartment spawn preference).
+   ZERO story-layer edits. Session stays local-single-session: there
+   is NO networking in this build and nothing here claims otherwise.
+
+   WHAT SHIPS:
+   1. PROPERTIES (V2B Dynasty 8 model + V6 price anchors): two
+      listings — a small apartment at 28-30 Torlina Ct (West Hamlet,
+      $45,000 = low end of the approved $45K-$85K band, bundled 2-car
+      garage) and a standalone garage at 22-24 Torlina Ct ($35,000 =
+      low end of the V6 standalone-garage band, 2-car). 8-slot total
+      cap (houses + apartments + businesses, V2B SS1.5). Bought from
+      the ONLINE purse only. Owned apartment can be set as the spawn
+      preference (persisted); the v2 return-spawn rule stays default.
+      Trade-in is NOT in this phase (deferred, flagged in QA).
+   2. DEPARTMENTS + OFFICER REGISTRATION (V7): the design's
+      recommended Option B — police academy, no rank gate, no fee —
+      as a six-module playable chain anchored at the shipped
+      precinct-lot stand-in (54, 2): (1) Registration (department
+      select + rules), (2) Radio basics, (3) Traffic stop,
+      (4) Suspect handling, (5) Search exercise (descriptor BOLO,
+      search-area circle only — never a blip on the suspect),
+      (6) Assessment (supervised stop + booking; failures retry,
+      3 failures = the design's PROPOSED 10-minute retry delay).
+      Launch roster (V7 SS7.2 PROPOSAL): Baltimore County PD,
+      Fairfax County PD, Virginia State Police. Registration,
+      department and duty state persist in SAVE.online.x1.police.
+      Stops/arrests/dispatch for live duty are later V7 phases.
+   3. COURIER JOB SEED (V6 "First Run"): Josiah-issued package runs
+      between real map anchors (The Oak / Oak Fuel station / the
+      precinct lot), base pay scaled by leg distance inside the
+      design band $2,000-$3,500, repeatable with the V6 diminishing
+      returns table (repetitions in 30 min: 1-2 = 100%, 3-4 = 80%,
+      5-6 = 60%, 7+ = 40%). Online purse only. Unlock: Gas Run done
+      (the Online intro mission) — the design's M4 gate re-anchored
+      to this game's own intro chain (Concern #12 pattern).
+
+   PURSE LAW (inherited from v1, enforced here): while Online is
+   active the live SAVE.cash IS the Online purse (the v1 guardian
+   keeps the saved blob's cash field on the story purse); while
+   Online is inactive this block NEVER touches SAVE.cash and reads /
+   writes only SAVE.online.cash. Story money cannot move here.
+   ================================================================ */
+(function(){
+'use strict';
+function $(id){ return document.getElementById(id); }
+function hyp(ax,az,bx,bz){ var dx=ax-bx, dz=az-bz; return Math.sqrt(dx*dx+dz*dz); }
+function nowMs(){ return (typeof performance!=='undefined'&&performance.now)?performance.now():Date.now(); }
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+function money(n){ return '$'+Number(n|0).toLocaleString('en-US'); }
+
+/* ---------------- sanctioned game access (all lazy, all nullable) ---------------- */
+function T(){ return window.__TORLINA__||null; }
+function gSAVE(){ var t=T(); if(!t)return null; try{ return t.save(); }catch(e){ return null; } }
+function gP(){ var t=T(); return t?t.P:null; }
+function gNpcs(){ var t=T(); if(!t)return []; try{ return t.npcs()||[]; }catch(e){ return []; } }
+function gameSave(){ try{ if(window.__LOOP&&window.__LOOP.save)return window.__LOOP.save(); }catch(e){} return false; }
+function onlActive(){ var A=window.__ONLINE; if(!A||!A.state)return false; try{ return !!A.state().active; }catch(e){ return false; } }
+function groundHeightAt(x,z){ try{ var J=window.__J3; if(J&&typeof J.heightAt==='function')return J.heightAt(x,z); }catch(e){} return null; }
+
+/* ---------------- HUD (shipped elements, same as onlinejs) ---------------- */
+var subTimer=null;
+function gToast(t){ try{ var el=$('toast'); if(el){ el.textContent=t; el.style.display='block';
+  clearTimeout(gToast._t); gToast._t=setTimeout(function(){ el.style.display='none'; },2800); } }catch(e){} }
+function gSub(t,ms){ try{ var el=$('subLine'); if(!el)return; el.textContent=t; el.style.display='block';
+  clearTimeout(subTimer); subTimer=setTimeout(function(){ el.style.display='none'; },ms||3400); }catch(e){} }
+function gObj(h,t){ try{ var el=$('objLine'); if(!el)return;
+  $('objHead').textContent=h; $('objText').textContent=t; el.style.display='block'; }catch(e){} }
+function gObjClear(){ try{ var el=$('objLine'); if(el)el.style.display='none'; }catch(e){} }
+function gMoney(){ try{ var S=gSAVE(), el=$('moneyLine'); if(S&&el)el.textContent='$'+S.cash; }catch(e){} }
+
+/* ---------------- SAVE.online.x1 ---------------- */
+function xDefault(){ return {v:1, spawnPref:'return', properties:[],
+  police:{status:'UNREGISTERED', department:null, duty:'OFF_DUTY', registeredAt:0,
+    academy:{done:{}, searchTarget:null, assessAttempts:0, retryAfter:0}},
+  jobs:{firstrun:{completions:0, times:[], totalEarned:0, active:null}}}; }
+function xSave(){
+  var S=gSAVE(); if(!S)return null;
+  if(!S.online||typeof S.online!=='object')return null; /* onlinejs owns creating SAVE.online */
+  var o=S.online;
+  if(!o.x1||typeof o.x1!=='object')o.x1=xDefault();
+  var x=o.x1;
+  if(x.spawnPref!=='apartment')x.spawnPref='return';
+  if(!Array.isArray(x.properties))x.properties=[];
+  if(!x.police||typeof x.police!=='object')x.police=xDefault().police;
+  if(!x.police.academy||typeof x.police.academy!=='object')x.police.academy={done:{},searchTarget:null,assessAttempts:0,retryAfter:0};
+  if(!x.police.academy.done||typeof x.police.academy.done!=='object')x.police.academy.done={};
+  if(!x.jobs||typeof x.jobs!=='object')x.jobs={firstrun:{completions:0,times:[],totalEarned:0,active:null}};
+  if(!x.jobs.firstrun||typeof x.jobs.firstrun!=='object')x.jobs.firstrun={completions:0,times:[],totalEarned:0,active:null};
+  if(!Array.isArray(x.jobs.firstrun.times))x.jobs.firstrun.times=[];
+  return o;
+}
+
+/* ---------------- the Online purse (and ONLY the Online purse) ---------------- */
+function xPurseBal(){
+  var S=gSAVE(), o=xSave(); if(!S||!o)return 0;
+  return onlActive()?(S.cash|0):(o.cash|0);
+}
+function xPurseSet(v){
+  var S=gSAVE(), o=xSave(); if(!S||!o)return false;
+  v=Math.max(0,Math.round(v));
+  if(onlActive()){ S.cash=v; o.cash=v; gMoney(); } /* live purse is Online's; keep the stored copy in sync */
+  else o.cash=v; /* inactive: SAVE.cash is STORY money here — never touched */
+  return true;
+}
+function xDebit(n){ var b=xPurseBal(); if(b<n)return false; return xPurseSet(b-n); }
+function xCredit(n){ return xPurseSet(xPurseBal()+n); }
+
+/* ---------------- 1. PROPERTIES (V2B / V6) ---------------- */
+var X1_SLOT_CAP=8; /* V2B SS1.5: houses + apartments + businesses, total */
+var X1_LISTINGS=[
+  {id:'apt-28-30', type:'apartment', name:'West Hamlet Court Apartment', addr:'28\u201330 Torlina Ct, Hamlet West',
+   price:45000, garage:2, x:16.1, z:31.0,
+   blurb:'Economy apartment in the Hamlet West slabs — your own door in the complex, bundled 2-car garage, and a spawn point that is actually yours.'},
+  {id:'gar-22-24', type:'garage', name:'Torlina Court Garages', addr:'22\u201324 Torlina Ct, Hamlet West',
+   price:35000, garage:2, x:62.0, z:25.6,
+   blurb:'Standalone garage unit on the east side of the court. Storage only — no spawn, no interior — priced at the low end of the standalone band.'}
+];
+function xListing(id){ for(var i=0;i<X1_LISTINGS.length;i++)if(X1_LISTINGS[i].id===id)return X1_LISTINGS[i]; return null; }
+function xOwnedRec(id){ var o=xSave(); if(!o)return null;
+  for(var i=0;i<o.x1.properties.length;i++)if(o.x1.properties[i].id===id)return o.x1.properties[i]; return null; }
+function xSlotsUsed(o){ o=o||xSave(); return o?o.x1.properties.length:0; }
+function xGarageTotal(o){ o=o||xSave(); if(!o)return 0; var n=0;
+  for(var i=0;i<o.x1.properties.length;i++)n+=o.x1.properties[i].garage|0; return n; }
+function xBuy(id){
+  var o=xSave(); if(!o)return {ok:false, why:'no-save'};
+  var L=xListing(id); if(!L)return {ok:false, why:'no-listing'};
+  if(xOwnedRec(id))return {ok:false, why:'owned'};
+  if(xSlotsUsed(o)>=X1_SLOT_CAP)return {ok:false, why:'slots'};
+  if(xPurseBal()<L.price)return {ok:false, why:'funds'};
+  if(!xDebit(L.price))return {ok:false, why:'funds'};
+  o.x1.properties.push({id:L.id, type:L.type, name:L.name, price:L.price, garage:L.garage, at:Date.now()});
+  gameSave();
+  return {ok:true, id:id};
+}
+function xSetSpawnPref(p){
+  var o=xSave(); if(!o)return {ok:false, why:'no-save'};
+  if(p==='apartment'){
+    var has=false; for(var i=0;i<o.x1.properties.length;i++)if(o.x1.properties[i].type==='apartment')has=true;
+    if(!has)return {ok:false, why:'no-apartment'};
+    o.x1.spawnPref='apartment';
+  } else o.x1.spawnPref='return';
+  gameSave();
+  return {ok:true, pref:o.x1.spawnPref};
+}
+/* Called by the enterWorld hook in onlinejs (window.__ONL_APT_SPAWN).
+   Returns the owned apartment's front point, or null to keep the
+   v2 return-spawn. Validated the same way v2 validates spawns. */
+function xAptSpawn(o){
+  o=o||xSave(); if(!o||!o.x1||o.x1.spawnPref!=='apartment')return null;
+  var rec=null;
+  for(var i=0;i<o.x1.properties.length;i++)if(o.x1.properties[i].type==='apartment')rec=o.x1.properties[i];
+  if(!rec)return null;
+  var L=xListing(rec.id); if(!L)return null;
+  if(L.x>380)return null; /* interior band — never */
+  var h=groundHeightAt(L.x,L.z);
+  if(h!==null&&h<-18)return null; /* open water — never */
+  return {x:L.x, z:L.z};
+}
+window.__ONL_APT_SPAWN=xAptSpawn;
+
+/* ---------------- 2. DEPARTMENTS + ACADEMY (V7) ---------------- */
+var X1_DEPTS=[
+  {id:'bcopd', name:'Baltimore County Police Department', short:'Baltimore County PD', zone:'Gwynn Oak / Woodlawn and Baltimore County patrol'},
+  {id:'fcpd', name:'Fairfax County Police Department', short:'Fairfax County PD', zone:'Fairfax County patrol'},
+  {id:'vsp', name:'Virginia State Police', short:'Virginia State Police', zone:'Virginia roads and state response'}
+];
+var X1_PRECINCT={x:54, z:2, label:'the precinct lot'};
+var X1_STOP_PT={x:62, z:12, label:'the training stop on the precinct road'};
+var X1_SUSPECT_PT={x:47, z:-8, label:'the training yard south of the precinct'};
+var X1_MODULES=[
+  {id:'register', n:1, name:'Registration', desc:'At the precinct: pick a department and accept the officer rules.'},
+  {id:'radio', n:2, name:'Radio Basics', desc:'At the precinct: run a dispatch radio check.'},
+  {id:'stop', n:3, name:'Traffic Stop', desc:'At the training stop: approach, warn, cite.'},
+  {id:'suspect', n:4, name:'Suspect Handling', desc:'At the training yard: a suspect refuses — complete the arrest.'},
+  {id:'search', n:5, name:'Search Exercise', desc:'Find the BOLO suspect inside the search area. No blip on the person — work the area.'},
+  {id:'assess', n:6, name:'Assessment', desc:'Supervised stop at the training stop, then bring your suspect back to the precinct for booking.'}
+];
+function xDept(id){ for(var i=0;i<X1_DEPTS.length;i++)if(X1_DEPTS[i].id===id)return X1_DEPTS[i]; return null; }
+function xModule(id){ for(var i=0;i<X1_MODULES.length;i++)if(X1_MODULES[i].id===id)return X1_MODULES[i]; return null; }
+function xNextModule(o){ o=o||xSave(); if(!o)return null;
+  for(var i=0;i<X1_MODULES.length;i++)if(!o.x1.police.academy.done[X1_MODULES[i].id])return X1_MODULES[i];
+  return null; }
+function xRegister(deptId){
+  var o=xSave(); if(!o)return {ok:false, why:'no-save'};
+  var D=xDept(deptId); if(!D)return {ok:false, why:'no-dept'};
+  var P=o.x1.police;
+  if(P.status==='REGISTERED')return {ok:false, why:'registered'};
+  P.department=deptId;
+  P.academy.done.register=true;
+  gameSave();
+  return {ok:true, dept:deptId};
+}
+function xCompleteModule(id){
+  var o=xSave(); if(!o)return {ok:false, why:'no-save'};
+  var M=xModule(id); if(!M)return {ok:false, why:'no-module'};
+  var P=o.x1.police, A=P.academy;
+  if(A.done[id])return {ok:false, why:'done'};
+  var nxt=xNextModule(o);
+  if(!nxt||nxt.id!==id)return {ok:false, why:'locked'};
+  if(id==='register')return {ok:false, why:'needs-department'}; /* module 1 completes via xRegister */
+  if(id==='assess'){
+    if(A.retryAfter&&Date.now()<A.retryAfter)return {ok:false, why:'retry-delay', until:A.retryAfter};
+    A.done.assess=true;
+    P.status='REGISTERED'; P.registeredAt=Date.now();
+    gameSave();
+    return {ok:true, registered:true};
+  }
+  A.done[id]=true;
+  gameSave();
+  return {ok:true};
+}
+function xAssessFail(){
+  var o=xSave(); if(!o)return {ok:false, why:'no-save'};
+  var A=o.x1.police.academy;
+  A.assessAttempts=(A.assessAttempts|0)+1;
+  var delayed=false;
+  if(A.assessAttempts>=3){ A.retryAfter=Date.now()+600000; A.assessAttempts=0; delayed=true; } /* PROPOSED 10 min (V7) */
+  gameSave();
+  return {ok:true, delayed:delayed, until:A.retryAfter||0};
+}
+function xSetDuty(on){
+  var o=xSave(); if(!o)return {ok:false, why:'no-save'};
+  var P=o.x1.police;
+  if(P.status!=='REGISTERED')return {ok:false, why:'unregistered'};
+  P.duty=on?'ON_DUTY':'OFF_DUTY';
+  gameSave();
+  return {ok:true, duty:P.duty};
+}
+/* Search exercise: pick a training actor from the live cast (never
+   Josiah — he is a contact, not a suspect) and remember the search
+   area. The stored centre is the AREA, not a tracker: the suspect
+   is found by working the area, exactly like Job 09's model. */
+function xPickSearchTarget(){
+  var o=xSave(); if(!o)return null;
+  var A=o.x1.police.academy;
+  if(A.searchTarget)return A.searchTarget;
+  var ns=gNpcs();
+  for(var i=0;i<ns.length;i++){ var n=ns[i];
+    if(!n||n.name==='Josiah')continue;
+    var cx=(typeof n.curX==='number')?n.curX:n.homeX, cz=(typeof n.curZ==='number')?n.curZ:n.homeZ;
+    if(typeof cx!=='number'||typeof cz!=='number')continue;
+    A.searchTarget={name:n.name, x:Math.round(cx*10)/10, z:Math.round(cz*10)/10};
+    gameSave();
+    return A.searchTarget;
+  }
+  return null;
+}
+function xFindNpc(name){ var ns=gNpcs();
+  for(var i=0;i<ns.length;i++)if(ns[i]&&ns[i].name===name)return ns[i]; return null; }
+
+/* ---------------- 3. COURIER — FIRST RUN (V6) ---------------- */
+var X1_ANCHORS={
+  oak:{x:14, z:16, label:'The Oak — 46 Torlina Ct'},
+  gas:{x:83.4, z:2.6, label:'the Oak Fuel station'},
+  precinct:{x:54, z:2, label:'the precinct lot'}
+};
+var X1_LEGS=[['oak','gas'],['oak','precinct'],['gas','oak'],['precinct','oak'],['gas','precinct'],['precinct','gas']];
+function xLegFor(completions){ return X1_LEGS[(completions|0)%X1_LEGS.length]; }
+function xBasePay(from,to){
+  var A=X1_ANCHORS[from], B=X1_ANCHORS[to]; if(!A||!B)return 2000;
+  var d=hyp(A.x,A.z,B.x,B.z);
+  return Math.min(3500, 2000+Math.round(d*18)); /* design band $2,000-$3,500, scaled by leg distance */
+}
+function xMult(times,now){
+  var n=0; times=times||[];
+  for(var i=0;i<times.length;i++)if(now-times[i]<1800000)n++;
+  return n<2?1:(n<4?0.8:(n<6?0.6:0.4)); /* V6 SS6.2 diminishing returns, rolling 30 min */
+}
+function xCourierUnlocked(o){ o=o||xSave(); if(!o)return false;
+  return !!(o.missions&&o.missions.gasrun&&o.missions.gasrun.done); }
+function xPendingLeg(o){ o=o||xSave(); if(!o)return null;
+  var F=o.x1.jobs.firstrun; if(F.active)return null;
+  return xLegFor(F.completions); }
+function xPickup(){
+  var o=xSave(); if(!o)return {ok:false, why:'no-save'};
+  var F=o.x1.jobs.firstrun;
+  if(F.active)return {ok:false, why:'active'};
+  if(!xCourierUnlocked(o))return {ok:false, why:'locked'};
+  var leg=xLegFor(F.completions);
+  F.active={from:leg[0], to:leg[1], base:xBasePay(leg[0],leg[1]), at:Date.now()};
+  gameSave();
+  return {ok:true, run:F.active};
+}
+function xDeliver(now){
+  var o=xSave(); if(!o)return {ok:false, why:'no-save'};
+  var F=o.x1.jobs.firstrun;
+  if(!F.active)return {ok:false, why:'no-run'};
+  now=(typeof now==='number')?now:Date.now();
+  var m=xMult(F.times,now);
+  var pay=Math.round(F.active.base*m);
+  if(!xCredit(pay))return {ok:false, why:'purse'};
+  F.times.push(now);
+  F.times=F.times.filter(function(t){ return now-t<1800000; });
+  F.completions=(F.completions|0)+1;
+  F.totalEarned=(F.totalEarned|0)+pay;
+  var done={pay:pay, mult:m, base:F.active.base, to:F.active.to};
+  F.active=null;
+  gameSave();
+  return {ok:true, pay:pay, mult:m, base:done.base, to:done.to};
+}
+
+/* ---------------- DOM: chip, prompt, services panel ---------------- */
+function injectDOM(){
+  if($('onlxStyle'))return;
+  var st=document.createElement('style'); st.id='onlxStyle';
+  st.textContent=
+  '#onlxChip{position:fixed;right:10px;bottom:12px;z-index:120;display:none;padding:8px 14px;border-radius:999px;background:rgba(10,12,14,.82);border:1px solid rgba(242,201,138,.55);color:#f2c98a;font:700 11.5px Archivo,system-ui,sans-serif;letter-spacing:.06em;cursor:pointer}'+
+  'body.onl-live #onlxChip{display:block}'+
+  '#onlxPrompt{position:fixed;left:50%;bottom:26%;transform:translateX(-50%);z-index:130;display:none;background:rgba(10,12,14,.85);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:10px;padding:9px 16px;font:600 13.5px Archivo,system-ui,sans-serif}'+
+  '#onlxPrompt b{color:#f2c98a;border:1px solid #f2c98a;border-radius:5px;padding:0 6px;margin-right:8px}'+
+  '.onlxOv{position:fixed;inset:0;z-index:210;background:rgba(4,6,10,.88);display:none;align-items:center;justify-content:center;font-family:Archivo,system-ui,sans-serif;color:#e8e4da}'+
+  '.onlxOv.on{display:flex}'+
+  '.onlxCard{width:min(620px,94vw);max-height:88vh;overflow:auto;background:#101318;border:1px solid #2c3138;border-radius:14px;padding:24px 26px;box-shadow:0 24px 60px rgba(0,0,0,.6)}'+
+  '.onlxCard h2{margin:0 0 2px;font-size:24px;letter-spacing:.04em;color:#fff}.onlxCard h2 b{color:#f2c98a}'+
+  '.onlxSub{color:#9aa0a8;font-size:12.5px;margin:0 0 14px;line-height:1.5}'+
+  '.onlxTabs{display:flex;gap:8px;margin:0 0 16px}'+
+  '.onlxTab{padding:8px 14px;border-radius:9px;border:1px solid #333842;background:#161a20;color:#e8e4da;cursor:pointer;font-size:13.5px}'+
+  '.onlxTab.sel{border-color:#f2c98a;background:#1d2126;color:#fff}'+
+  '.onlxItem{border:1px solid #2c3138;border-radius:10px;padding:12px 14px;margin:10px 0;background:#14181e}'+
+  '.onlxItem b{color:#fff;font-size:15px}.onlxItem .pr{float:right;color:#f2c98a;font-weight:700}'+
+  '.onlxItem p{color:#9aa0a8;font-size:12.5px;line-height:1.5;margin:6px 0}'+
+  '.onlxItem .meta{color:#c8cdd4;font-size:12px}'+
+  '.onlxBtn{padding:8px 15px;border-radius:9px;border:1px solid #333842;background:#1a1e24;color:#e8e4da;cursor:pointer;font-size:13.5px;margin-top:8px}'+
+  '.onlxBtn.primary{background:#f2c98a;color:#16130c;border-color:#f2c98a;font-weight:700}'+
+  '.onlxBtn[disabled]{opacity:.45;cursor:default}'+
+  '.onlxRadio{display:block;width:100%;text-align:left;margin:7px 0;padding:10px 12px;border-radius:10px;border:1px solid #333842;background:#161a20;color:#e8e4da;cursor:pointer}'+
+  '.onlxRadio.sel{border-color:#f2c98a;background:#1d2126}.onlxRadio b{color:#fff}.onlxRadio span{display:block;font-size:12px;color:#9aa0a8;margin-top:2px}'+
+  '.onlxMod{color:#9aa0a8;font-size:13px;margin:5px 0}.onlxMod.done{color:#8fd48a}.onlxMod.cur{color:#fff}';
+  document.head.appendChild(st);
+  var chip=document.createElement('div'); chip.id='onlxChip'; chip.textContent='ONLINE SERVICES — B';
+  chip.addEventListener('click',function(){ xPanelToggle(); });
+  document.body.appendChild(chip);
+  var pr=document.createElement('div'); pr.id='onlxPrompt';
+  document.body.appendChild(pr);
+  var ov=document.createElement('div'); ov.className='onlxOv'; ov.id='onlxOv';
+  ov.innerHTML='<div class="onlxCard" id="onlxCard"></div>';
+  document.body.appendChild(ov);
+}
+function xPanelOpen(tab){
+  injectDOM();
+  X1.tab=tab||X1.tab||'props';
+  var ov=$('onlxOv'); if(ov)ov.classList.add('on');
+  xPanelRender();
+}
+function xPanelClose(){ var ov=$('onlxOv'); if(ov)ov.classList.remove('on'); }
+function xPanelToggle(){ var ov=$('onlxOv'); if(ov&&ov.classList.contains('on'))xPanelClose(); else xPanelOpen(); }
+function xPanelIsOpen(){ var ov=$('onlxOv'); return !!(ov&&ov.classList.contains('on')); }
+var X1={tab:'props', deptSel:null, promptKey:null, promptText:null, promptFn:null,
+  seq:null, assessStage:null, assessDeadline:0, wasActive:false, objOwned:false, radarWired:false};
+
+function xPanelRender(){
+  var card=$('onlxCard'); if(!card)return;
+  var o=xSave(); if(!o){ card.innerHTML='<h2>GTA DMV <b>ONLINE</b></h2><p class="onlxSub">World still loading.</p>'; return; }
+  var x=o.x1, bal=xPurseBal();
+  var h='<h2>GTA DMV <b>ONLINE</b> — SERVICES</h2>'+
+    '<p class="onlxSub">Online balance: <b style="color:#f2c98a">'+money(bal)+'</b> · Session: local-single-session (no networking in this build) · <a href="#" id="onlxClose" style="color:#f2c98a">Close</a></p>'+
+    '<div class="onlxTabs">'+
+    '<button class="onlxTab'+(X1.tab==='props'?' sel':'')+'" data-tab="props">Dynasty 8 — Properties</button>'+
+    '<button class="onlxTab'+(X1.tab==='police'?' sel':'')+'" data-tab="police">Police — Academy</button>'+
+    '<button class="onlxTab'+(X1.tab==='jobs'?' sel':'')+'" data-tab="jobs">Jobs</button></div>';
+  if(X1.tab==='props'){
+    h+='<p class="onlxSub">Property slots: '+xSlotsUsed(o)+' / '+X1_SLOT_CAP+' used · Total garage capacity owned: '+xGarageTotal(o)+' cars. Trade-in arrives in a later phase.</p>';
+    for(var i=0;i<X1_LISTINGS.length;i++){ var L=X1_LISTINGS[i], rec=xOwnedRec(L.id);
+      h+='<div class="onlxItem"><span class="pr">'+money(L.price)+'</span><b>'+esc(L.name)+'</b>'+
+        '<p>'+esc(L.addr)+' · '+(L.type==='apartment'?'Apartment':'Standalone garage')+' · '+L.garage+'-car garage</p><p>'+esc(L.blurb)+'</p>';
+      if(rec)h+='<span class="meta">OWNED — bought for '+money(rec.price)+'</span>';
+      else if(xSlotsUsed(o)>=X1_SLOT_CAP)h+='<button class="onlxBtn" disabled>No free property slots</button>';
+      else if(bal<L.price)h+='<button class="onlxBtn" disabled>Need '+money(L.price-bal)+' more</button>';
+      else h+='<button class="onlxBtn primary" data-buy="'+L.id+'">Buy — '+money(L.price)+'</button>';
+      h+='</div>';
+    }
+    var hasApt=false; for(var j=0;j<x.properties.length;j++)if(x.properties[j].type==='apartment')hasApt=true;
+    h+='<div class="onlxItem"><b>Spawn point</b><p>Where you load into Online.</p>'+
+      '<button class="onlxRadio'+(x.spawnPref==='return'?' sel':'')+'" data-spawn="return"><b>Return spawn</b><span>Near where you last logged out (the standard rule).</span></button>'+
+      '<button class="onlxRadio'+(x.spawnPref==='apartment'?' sel':'')+'" data-spawn="apartment"'+(hasApt?'':' disabled')+'><b>My apartment</b><span>'+(hasApt?'Outside 28\u201330 Torlina Ct.':'Own the West Hamlet Court Apartment to use this.')+'</span></button></div>';
+  }
+  if(X1.tab==='police'){
+    var P=x.police, D=P.department?xDept(P.department):null;
+    h+='<p class="onlxSub">Officer registration runs through the police academy at the precinct lot (54, 2). No fee, no rank gate. '+
+      'Status: <b style="color:#fff">'+esc(P.status)+'</b>'+(D?' · '+esc(D.name):'')+(P.status==='REGISTERED'?' · Duty: <b style="color:#fff">'+esc(P.duty)+'</b>':'')+'</p>';
+    if(P.status!=='REGISTERED'){
+      if(!P.department){
+        h+='<p class="onlxSub">Module 1 — Registration: choose your department, then accept the officer rules at the precinct.</p>';
+        for(var d=0;d<X1_DEPTS.length;d++){ var dp=X1_DEPTS[d];
+          h+='<button class="onlxRadio'+(X1.deptSel===dp.id?' sel':'')+'" data-dept="'+dp.id+'"><b>'+esc(dp.name)+'</b><span>'+esc(dp.zone)+'</span></button>'; }
+        h+='<button class="onlxBtn primary" id="onlxRegister"'+(X1.deptSel?'':' disabled')+'>Accept the officer rules &amp; register for the academy</button>';
+      } else {
+        h+='<p class="onlxSub">Department: <b style="color:#fff">'+esc(D.name)+'</b>. Work the modules in the world — prompts appear at the precinct, the training stop, and the training yard.</p>';
+      }
+    }
+    for(var m=0;m<X1_MODULES.length;m++){ var M=X1_MODULES[m], dn=!!P.academy.done[M.id], cur=xNextModule(o)&&xNextModule(o).id===M.id;
+      h+='<div class="onlxMod'+(dn?' done':(cur?' cur':''))+'">'+(dn?'\u2713':(cur?'\u2192':'\u00B7'))+' Module '+M.n+' — '+esc(M.name)+'<span style="display:block;font-size:12px">'+esc(M.desc)+'</span></div>'; }
+    if(P.academy.retryAfter&&Date.now()<P.academy.retryAfter)
+      h+='<p class="onlxSub" style="color:#e08a8a">Assessment retry delay in effect until '+new Date(P.academy.retryAfter).toLocaleTimeString()+'.</p>';
+    if(P.status==='REGISTERED')
+      h+='<button class="onlxBtn primary" id="onlxDuty">'+(P.duty==='ON_DUTY'?'Go off duty':'Go on duty')+'</button>'+
+         '<p class="onlxSub">Duty state is saved. Patrol work (stops, arrests, dispatch) arrives in a later officer phase.</p>';
+  }
+  if(X1.tab==='jobs'){
+    var F=x.jobs.firstrun, unl=xCourierUnlocked(o), nxt=xMult(F.times,Date.now());
+    h+='<div class="onlxItem"><b>First Run — Josiah (courier)</b><p>Deliver a small package across the local area. '+
+      (unl?'Walk to the package marker to pick up; drive it to the drop.':'Locked — finish the Gas Run intro mission first.')+'</p>'+
+      '<span class="meta">Completions: '+F.completions+' · Earned: '+money(F.totalEarned)+' · Next-run rate: '+Math.round(nxt*100)+'%'+
+      (F.active?' · ACTIVE: '+esc(X1_ANCHORS[F.active.from].label)+' \u2192 '+esc(X1_ANCHORS[F.active.to].label):'')+'</span></div>'+
+      '<p class="onlxSub">Repeat rate follows the courier table: full pay for your first runs in a 30-minute window, then 80% / 60% / 40%.</p>';
+  }
+  card.innerHTML=h;
+  var cl=$('onlxClose'); if(cl)cl.addEventListener('click',function(e){ e.preventDefault(); xPanelClose(); });
+  var tabs=card.querySelectorAll?card.querySelectorAll('[data-tab]'):[];
+  for(var t=0;t<tabs.length;t++)(function(el){ el.addEventListener('click',function(){ X1.tab=el.getAttribute('data-tab'); xPanelRender(); }); })(tabs[t]);
+  var buys=card.querySelectorAll?card.querySelectorAll('[data-buy]'):[];
+  for(var b=0;b<buys.length;b++)(function(el){ el.addEventListener('click',function(){
+    var r=xBuy(el.getAttribute('data-buy'));
+    if(r.ok)gToast('PROPERTY BOUGHT — '+esc(xListing(r.id).name)); else gToast('Purchase failed: '+r.why);
+    xPanelRender(); }); })(buys[b]);
+  var sps=card.querySelectorAll?card.querySelectorAll('[data-spawn]'):[];
+  for(var s=0;s<sps.length;s++)(function(el){ el.addEventListener('click',function(){
+    var r=xSetSpawnPref(el.getAttribute('data-spawn'));
+    if(r.ok)gToast('Spawn preference: '+(r.pref==='apartment'?'my apartment':'return spawn')); xPanelRender(); }); })(sps[s]);
+  var dps=card.querySelectorAll?card.querySelectorAll('[data-dept]'):[];
+  for(var q=0;q<dps.length;q++)(function(el){ el.addEventListener('click',function(){ X1.deptSel=el.getAttribute('data-dept'); xPanelRender(); }); })(dps[q]);
+  var rg=$('onlxRegister'); if(rg)rg.addEventListener('click',function(){
+    if(!X1.deptSel)return;
+    var r=xRegister(X1.deptSel);
+    if(r.ok){ gToast('ACADEMY — registered with '+xDept(r.dept).short); gSub('Instructor: \u201CModule 1 done. Radio basics next — stay at the precinct.\u201D',3800); }
+    else gToast('Registration failed: '+r.why);
+    xPanelRender(); });
+  var dy=$('onlxDuty'); if(dy)dy.addEventListener('click',function(){
+    var oo=xSave(); if(!oo)return;
+    var r=xSetDuty(oo.x1.police.duty!=='ON_DUTY');
+    if(r.ok)gToast('Duty: '+r.duty.replace('_',' ')); xPanelRender(); });
+}
+
+/* ---------------- prompts + interaction ---------------- */
+function xSetPrompt(key,text,fn){
+  var el=$('onlxPrompt'); if(!el)return;
+  if(key){ el.innerHTML='<b>E</b>'+esc(text||''); el.style.display='block';
+    X1.promptKey=key; X1.promptText=text; X1.promptFn=fn; }
+  else { el.style.display='none'; X1.promptKey=null; X1.promptFn=null; }
+}
+function xGasRunOwnsE(){
+  var A=window.__ONLINE; if(!A||!A.state)return true;
+  var st; try{ st=A.state(); }catch(e){ return true; }
+  if(st.missionStage==='boarding'||st.missionStage==='driving')return true;
+  var gp=$('onlPrompt'); if(gp&&gp.style.display!=='none'&&gp.style.display!=='')return true;
+  return false;
+}
+document.addEventListener('keydown',function(e){
+  if(e.code==='KeyB'&&onlActive()&&!xPanelIsOpen()){ xPanelOpen(); return; }
+  if(e.code==='Escape'&&xPanelIsOpen()){ xPanelClose(); return; }
+  if(e.code!=='KeyE')return;
+  if(!onlActive()||xPanelIsOpen())return;
+  if(xGasRunOwnsE())return;
+  if(X1.promptFn){ e.preventDefault(); var f=X1.promptFn; X1.promptFn=null; try{ f(); }catch(err){} }
+},true);
+function saySeq(lines){
+  var i=0;
+  function step(){ if(i>=lines.length)return; gSub(lines[i],3000); i++; if(i<lines.length)setTimeout(step,2900); }
+  step();
+}
+
+/* Academy step sequences. Each returns true while it owns the prompt. */
+function xSeqPrompt(id,pt,steps,radius){
+  var P=gP(); if(!P)return false;
+  if(hyp(P.x,P.z,pt.x,pt.z)>(radius||5))return false;
+  if(!X1.seq||X1.seq.id!==id)X1.seq={id:id, step:0};
+  var s=X1.seq, cur=steps[s.step];
+  xSetPrompt('seq:'+id+':'+s.step, cur.prompt, function(){
+    if(cur.say)saySeq(cur.say);
+    s.step++;
+    if(s.step>=steps.length){ X1.seq=null; if(cur.done)cur.done(); }
+  });
+  return true;
+}
+function xAcademyPrompt(o){
+  var P=gP(); if(!P)return false;
+  var pol=o.x1.police;
+  if(pol.status==='REGISTERED'){
+    if(hyp(P.x,P.z,X1_PRECINCT.x,X1_PRECINCT.z)<=6){
+      xSetPrompt('duty', pol.duty==='ON_DUTY'?'Go off duty':'Go on duty', function(){
+        var r=xSetDuty(pol.duty!=='ON_DUTY');
+        if(r.ok)gToast('Duty: '+r.duty.replace('_',' '));
+      });
+      return true;
+    }
+    return false;
+  }
+  var nxt=xNextModule(o); if(!nxt)return false;
+  if(nxt.id==='register'){
+    if(hyp(P.x,P.z,X1_PRECINCT.x,X1_PRECINCT.z)<=6){
+      xSetPrompt('register','Police academy — register (Module 1)',function(){ xPanelOpen('police'); });
+      return true;
+    }
+    return false;
+  }
+  if(nxt.id==='radio'){
+    if(hyp(P.x,P.z,X1_PRECINCT.x,X1_PRECINCT.z)<=6){
+      xSetPrompt('radio','Module 2 — run the radio check',function(){
+        saySeq(['Dispatch: \u201CUnit training-1, radio check.\u201D',
+                'You: \u201CLoud and clear, dispatch.\u201D',
+                'Dispatch: \u201CChannels are priority order. Acknowledge before you roll. Module 2 complete.\u201D']);
+        xCompleteModule('radio'); gToast('ACADEMY — Module 2 complete');
+      });
+      return true;
+    }
+    return false;
+  }
+  if(nxt.id==='stop'){
+    return xSeqPrompt('stop', X1_STOP_PT, [
+      {prompt:'Module 3 — approach the training car', say:['Instructor (radio): \u201CLights on, announce yourself, watch the hands.\u201D']},
+      {prompt:'Issue the warning', say:['You: \u201CLicense and registration. You were doing 52 in a 35.\u201D','Driver: \u201CSorry, officer.\u201D']},
+      {prompt:'Issue the citation', say:['You: \u201CThis citation is a promise to appear. Slow down.\u201D','Instructor (radio): \u201CClean stop. Module 3 complete.\u201D'],
+       done:function(){ xCompleteModule('stop'); gToast('ACADEMY — Module 3 complete'); }}
+    ], 6);
+  }
+  if(nxt.id==='suspect'){
+    return xSeqPrompt('suspect', X1_SUSPECT_PT, [
+      {prompt:'Module 4 — confront the suspect', say:['You: \u201CSir, I need you to stop right there.\u201D','Suspect: \u201CI ain\u2019t stopping for nobody.\u201D']},
+      {prompt:'Give a lawful order', say:['You: \u201CYou are under arrest. Hands where I can see them.\u201D']},
+      {prompt:'Complete the arrest', say:['Instructor (radio): \u201CControlled, no force beyond the order. Module 4 complete.\u201D'],
+       done:function(){ xCompleteModule('suspect'); gToast('ACADEMY — Module 4 complete'); }}
+    ], 6);
+  }
+  if(nxt.id==='search'){
+    var tg=xPickSearchTarget();
+    if(!tg)return false;
+    var npc=xFindNpc(tg.name);
+    if(npc){ var nx=(typeof npc.curX==='number')?npc.curX:npc.homeX, nz=(typeof npc.curZ==='number')?npc.curZ:npc.homeZ;
+      if(typeof nx==='number'&&hyp(P.x,P.z,nx,nz)<=3.5){
+        xSetPrompt('search','Confirm the BOLO suspect',function(){
+          saySeq(['You: \u201CYou match the BOLO from this morning\u2019s exercise.\u201D','Instructor (radio): \u201CFound by working the area, not a blip. Module 5 complete.\u201D']);
+          xCompleteModule('search'); gToast('ACADEMY — Module 5 complete');
+        });
+        return true;
+      }
+    }
+    return false;
+  }
+  if(nxt.id==='assess'){
+    var A=pol.academy;
+    if(A.retryAfter&&Date.now()<A.retryAfter)return false;
+    if(X1.assessStage==='escort'){
+      if(hyp(P.x,P.z,X1_PRECINCT.x,X1_PRECINCT.z)<=6){
+        xSetPrompt('assess-book','Book the suspect at the precinct',function(){
+          X1.assessStage=null;
+          var r=xCompleteModule('assess');
+          if(r.ok&&r.registered){ saySeq(['Instructor: \u201CBooked clean. That is the job done properly.\u201D','Dispatch: \u201CRegistration confirmed. Welcome to '+xDept(pol.department).short+'.\u201D']);
+            gToast('REGISTERED — '+xDept(pol.department).name); }
+          else gToast('Assessment failed: '+r.why);
+        });
+        return true;
+      }
+      return false;
+    }
+    return xSeqPrompt('assess', X1_STOP_PT, [
+      {prompt:'Assessment — approach the training car', say:['Instructor: \u201CFinal assessment. Same stop as Module 3 — do it by the book.\u201D']},
+      {prompt:'Assessment — warn and cite', say:['You: \u201CLicense and registration.\u201D','Driver: \u201CYes, officer.\u201D']},
+      {prompt:'Assessment — take the suspect in', say:['You: \u201CYou are coming back to the precinct with me for booking.\u201D'],
+       done:function(){ X1.assessStage='escort'; X1.assessDeadline=Date.now()+120000;
+         gToast('ASSESSMENT — escort your suspect to the precinct (2:00)'); }}
+    ], 6);
+  }
+  return false;
+}
+
+/* Courier runtime: radius triggers only — the E key belongs to others. */
+function xCourierTick(o){
+  var P=gP(); if(!P)return;
+  var F=o.x1.jobs.firstrun;
+  if(F.active){
+    var B=X1_ANCHORS[F.active.to];
+    if(hyp(P.x,P.z,B.x,B.z)<=5){
+      var r=xDeliver(Date.now());
+      if(r.ok){ gToast('FIRST RUN — DELIVERED  +'+money(r.pay)+(r.mult<1?'  ('+Math.round(r.mult*100)+'% repeat rate)':''));
+        gSub('Josiah (phone): \u201CClean run. There is always another package when you want it.\u201D',3400); }
+    }
+    return;
+  }
+  if(!xCourierUnlocked(o))return;
+  var leg=xPendingLeg(o); if(!leg)return;
+  var A=X1_ANCHORS[leg[0]];
+  if(hyp(P.x,P.z,A.x,A.z)<=3){
+    var r2=xPickup();
+    if(r2.ok){ gToast('FIRST RUN — package picked up');
+      gSub('Josiah (phone): \u201CTake that to '+X1_ANCHORS[r2.run.to].label+'. Pay is '+money(r2.run.base)+' at full rate.\u201D',3600); }
+  }
+}
+function xObjectiveTick(o){
+  var F=o.x1.jobs.firstrun, mine=false, h='', t='';
+  if(F.active){ h='FIRST RUN'; t='Deliver the package to '+X1_ANCHORS[F.active.to].label+'.'; mine=true; }
+  else if(o.x1.police.status!=='REGISTERED'&&o.x1.police.department){
+    var nxt=xNextModule(o);
+    if(nxt){ h='POLICE ACADEMY'; t='Module '+nxt.n+' — '+nxt.name+'. '+nxt.desc; mine=true; }
+  }
+  else if(xCourierUnlocked(o)){ var leg=xPendingLeg(o);
+    if(leg){ h='FIRST RUN'; t='Josiah has a package at '+X1_ANCHORS[leg[0]].label+' — walk to the marker to pick it up.'; mine=true; } }
+  if(mine){ gObj(h,t); X1.objOwned=true; }
+  else if(X1.objOwned){ gObjClear(); X1.objOwned=false; }
+}
+
+/* Radar: courier target blip + academy search-area circle (never a
+   suspect blip), chained on the shipped hook like every other layer. */
+function xWireRadar(){
+  if(X1.radarWired)return;
+  var prev=window.__GTJ_RADAR;
+  if(typeof prev!=='function')return;
+  X1.radarWired=true;
+  window.__GTJ_RADAR=function(mm,fx,fz,ph,R,k){
+    if(prev){ try{ prev(mm,fx,fz,ph,R,k); }catch(e){} }
+    try{
+      if(!onlActive()||!mm.canvas||mm.canvas.id!=='minimap')return;
+      var o=xSave(); if(!o)return;
+      var F=o.x1.jobs.firstrun, tgt=null;
+      if(F.active)tgt=X1_ANCHORS[F.active.to];
+      else if(xCourierUnlocked(o)){ var leg=xPendingLeg(o); if(leg)tgt=X1_ANCHORS[leg[0]]; }
+      if(tgt){ var cx=R+(tgt.x-fx)*k, cy=R+(tgt.z-fz)*k;
+        mm.save(); mm.beginPath(); mm.arc(cx,cy,5,0,7);
+        mm.fillStyle='#7fd4ff'; mm.fill(); mm.lineWidth=2; mm.strokeStyle='rgba(0,0,0,.8)'; mm.stroke(); mm.restore(); }
+      var nxt=xNextModule(o);
+      if(nxt&&nxt.id==='search'&&o.x1.police.academy.searchTarget){
+        var tg=o.x1.police.academy.searchTarget;
+        var sx=R+(tg.x-fx)*k, sy=R+(tg.z-fz)*k;
+        mm.save(); mm.beginPath(); mm.arc(sx,sy,30*k,0,7);
+        mm.strokeStyle='rgba(127,212,255,.85)'; mm.lineWidth=2; mm.stroke(); mm.restore();
+      }
+    }catch(e){}
+  };
+}
+
+/* ---------------- slow tick ---------------- */
+setInterval(function(){
+  try{
+    xWireRadar();
+    var active=onlActive();
+    if(active&&!X1.wasActive){
+      gSub('Online services are live — Dynasty 8 properties, the police academy at the precinct, and courier work from Josiah. Press B for services.',4200);
+    }
+    X1.wasActive=active;
+    if(!active){ if(X1.promptKey)xSetPrompt(null); if(xPanelIsOpen())xPanelClose(); return; }
+    var o=xSave(); if(!o)return;
+    /* assessment escort timer */
+    if(X1.assessStage==='escort'&&Date.now()>X1.assessDeadline){
+      X1.assessStage=null; X1.seq=null;
+      var fr=xAssessFail();
+      gToast(fr.delayed?'ASSESSMENT FAILED — retry delay in effect (design proposal: 10 min)':'ASSESSMENT FAILED — the suspect walked. Try again.');
+    }
+    if(!xAcademyPrompt(o))xSetPrompt(null);
+    xCourierTick(o);
+    xObjectiveTick(o);
+  }catch(e){}
+},500);
+
+/* ---------------- test / debug API ---------------- */
+window.__ONLINE_X1={
+  state:function(){ var o=xSave(); if(!o)return null;
+    return {spawnPref:o.x1.spawnPref, properties:o.x1.properties.slice(),
+      slotsUsed:xSlotsUsed(o), garageTotal:xGarageTotal(o), purse:xPurseBal(),
+      police:o.x1.police, firstrun:o.x1.jobs.firstrun, active:onlActive()}; },
+  listings:function(){ return X1_LISTINGS.slice(); },
+  depts:function(){ return X1_DEPTS.slice(); },
+  modules:function(){ return X1_MODULES.slice(); },
+  buy:xBuy, setSpawnPref:xSetSpawnPref, aptSpawn:xAptSpawn,
+  register:xRegister, completeModule:xCompleteModule, assessFail:xAssessFail,
+  setDuty:xSetDuty, nextModule:function(){ return xNextModule(); },
+  pickSearchTarget:xPickSearchTarget,
+  courier:{ unlocked:function(){ return xCourierUnlocked(); }, pendingLeg:function(){ return xPendingLeg(); },
+    basePay:xBasePay, mult:xMult, pickup:xPickup, deliver:xDeliver },
+  purse:{ bal:xPurseBal, credit:xCredit, debit:xDebit }
 };
 try{ injectDOM(); }catch(e){}
 })();
