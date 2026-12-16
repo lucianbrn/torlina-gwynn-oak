@@ -18244,6 +18244,7 @@ var THRU=(function(B,T){
   H.clear=function(){ H.cars.forEach(function(k){ T.garageCar(k.c); B.freeVehicle(k.V); }); H.cars=[]; };
   return H;
 })(BGLIFE,TRAFFIC);
+try{ window.__THRU=THRU; }catch(e){} /* TYNF INTEGRATION (2026-12-15): THRU is WL_install-local, so Job 03's freeway/Tysons lane push (guarded by typeof THRU at file scope) could never reach it — this one line exposes the shipped THRU object; TYNF pushes the lane data through it. Re-pointed on every WL_install() run. */
 /* ------------------------------------------------------------------ scripted mini-events + cookout props + the cat ------------------------------------------------------------------ */
 (function(C,T,B){
   /* Ms. Pearl's night rule: an arrival / horn / rev after 22:00 within 60 m of 1-3 brings her to her stoop with a line */
@@ -23417,6 +23418,199 @@ setInterval(function(){ try{
   J3G.tysons.visible=(Math.hypot(px-1500,pz-1150)<1050)||zone==='tysons'||zone==='freeway';
 }catch(e){} },250);
 /* ===================== end JOB 03 ===================== */
+
+/* ===================== TYSONS NF — NORTHERN FRONT DENSITY + LIVE POPULATION (2026-12-15) =====================
+   Owner order 2026-12-15 20:06 ET: "finish every other part of the game" + explicit permission to
+   steal Northern Front assets ("If you need to steal assets and code and maps and textures from
+   Northern Front to get the map for Tyson's Corner you can do that"); go-ahead for this worktree
+   confirmed 20:10 ET ("do wtv is best"). Job 03 built the island (terrain, roads, malls, decks,
+   towers, lamps, trees) and wrote VA-7 / VA-123 THRU lane data, but its registry npcSet was DATA
+   only — no people, no parked cars, and the island read empty next to the Oak. This build is
+   additive except ONE integration line (window.__THRU exposure inside WL_install — THRU is
+   install-local, which is why Job 03's lane push never landed; see section 1). It populates
+   and dresses Tysons through the SHIPPED
+   systems only: THRU lanes for moving traffic, makeCar for parked fill, the peds array +
+   updatePeds for walkers, buildNPC + npcs for standing cast, j3Sign/j3Merge for native dressing,
+   and createModelLoader for the Northern Front GLB props (copied into assets/models/nf/).
+   NF vehicle GLBs were NOT used as parked cars: the shipped makeCar fleet is enterable, LOD- and
+   trunk-managed, and mixing RTS statics into the same lots would read as a different game — the
+   reuse lands on props (streetlight, traffic light, hydrant, barrel, trash bags, pine), which is
+   where NF fits the world. QA: qa/geography/tysons-nf-2026-12-15.md. Probe: window.__TYNF. */
+var TYNF={lanes:0,parked:0,peds:0,npcs:0,props:0,propKinds:{},signs:0,draws:0,err:[]};
+window.__TYNF=TYNF;
+(function(){
+  var seed=4177; function rnd(){ seed=(seed*1103515245+12345)&0x7fffffff; return seed/0x7fffffff; }
+
+  /* ---- 1) moving traffic through the shipped THRU system. THRU is WL_install-local (see the
+         window.__THRU integration line at its IIFE), so Job 03's own lane push at file scope
+         silently no-oped and NO freeway/Tysons THRU lane was ever live. This block pushes Job
+         03's exact lane data (HWY / RING / SPUR / VA-7, copied verbatim from j3BuildFreeway)
+         plus TYNF's new lanes (I-495, International Dr, mall ring) through window.__THRU.
+         VA-123 is pushed as two segments that stop at the Galleria faces: Job 03 drew the
+         VA-123 line through the Galleria footprint (x 1455-1605, z 1015-1095), and traffic
+         will not be routed through a building (residual, see QA). The mall-ring connector
+         lanes were dropped for the same reason (both connectors cross the anchor stores).
+         THRU spawn stays proximity-gated inside THRU itself. ---- */
+  try{ var TT=window.__THRU;
+    if(TT&&TT.lanes){
+    [ {n:'HWY SB',a:[104.5,180],b:[104.5,640]},
+      {n:'HWY NB',a:[115.5,640],b:[115.5,180]},
+      {n:'RING EB',a:[-250,705.5],b:[470,705.5]},
+      {n:'RING WB',a:[470,694.5],b:[-250,694.5]},
+      {n:'RING SB',a:[604.5,840],b:[604.5,1460]},
+      {n:'RING NB',a:[615.5,1460],b:[615.5,840]},
+      {n:'SPUR EB',a:[640,1155.5],b:[1250,1155.5]},
+      {n:'SPUR WB',a:[1250,1144.5],b:[640,1144.5]},
+      {n:'VA7 EB',a:[1250,1155.5],b:[1760,1155.5]},
+      {n:'VA7 WB',a:[1760,1144.5],b:[1250,1144.5]},
+      {n:'VA123 NB',a:[1545.5,1400],b:[1545.5,1105]},
+      {n:'VA123 SB',a:[1534.5,1005],b:[1534.5,900]},
+      {n:'I495 NB',a:[1749.5,890],b:[1749.5,1410]},
+      {n:'I495 SB',a:[1740.5,1410],b:[1740.5,890]},
+      {n:'INTL NB',a:[1401.6,1340],b:[1401.6,960]},
+      {n:'INTL SB',a:[1398.4,960],b:[1398.4,1340]},
+      {n:'TYRING E',a:[1380,1169.9],b:[1740,1169.9]},
+      {n:'TYRING W',a:[1740,1166.1],b:[1380,1166.1]},
+      {n:'TYRING2 E',a:[1475,1343.9],b:[1645,1343.9]},
+      {n:'TYRING2 W',a:[1645,1338.1],b:[1475,1338.1]}
+    ].forEach(function(L){ TT.lanes.push(L); TYNF.lanes++; });
+  } else { TYNF.err.push('lanes: window.__THRU unavailable'); } }catch(e){ TYNF.err.push('lanes: '+(e&&e.message)); }
+
+  /* ---- 2) parked fill: shipped makeCar fleet in the mall / Galleria / office lots ---- */
+  var TYPES=['sedan','suv','coupe','beater','sedan','suv'], TI=0;
+  function parkAt(x,z,ang){ try{ var c=makeCar(TYPES[TI++%TYPES.length],'Parked — Tysons',CAR_PALETTE[(rnd()*CAR_PALETTE.length)|0],x,z,ang);
+    if(c){ c.locked=(rnd()<0.55); TYNF.parked++; } }catch(e){} }
+  function parkRow(x0,x1,z,ang,skipP){ for(var x=x0;x<=x1;x+=5.6){ if(rnd()<skipP)continue; parkAt(x,z,ang); } }
+  parkRow(1480,1640,1183,Math.PI,0.25);   /* Center north lot, two nose rows + aisle */
+  parkRow(1480,1640,1194,0,0.35);
+  parkRow(1468,1522,1109,0,0.30);         /* Galleria south lot (west of VA-123) */
+  parkRow(1558,1598,1109,0,0.30);         /* Galleria south lot (east of VA-123) */
+  parkRow(1272,1328,1024,Math.PI,0.30);   /* west office slab lot */
+  parkRow(1718,1729,1280,Math.PI,0.25);   /* deck C front row (capped west of the I-495 lanes, x<1735.5) */
+
+  /* ---- 3) walking population: the shipped peds system (updatePeds), Tysons sidewalk routes ---- */
+  var PEDCOLS=[0x74553a,0x39536b,0x5d3a54,0x2f4f4f,0x8a3324,0x36454f,0x6b3a2a,0x445544,0x584a68,0x715c1f];
+  var ROUTES=[ [1250,1140.8,1460,1140.8],[1580,1140.8,1790,1140.8],[1530.8,970,1530.8,1125],
+               [1472,1175.5,1648,1175.5],[1470,1101.5,1524,1101.5],[1558,1101.5,1600,1101.5],
+               [1470,1322,1648,1322],[1412,1185,1412,1305] ];
+  function makePed(r,i){
+    var g=new THREE.Group(); scene.add(g);
+    var cm=new THREE.MeshStandardMaterial({color:PEDCOLS[i%PEDCOLS.length],roughness:0.9});
+    var b=new THREE.Mesh(new THREE.BoxGeometry(0.55,0.95,0.3),cm); b.position.y=1.05; b.castShadow=true; g.add(b);
+    var h=new THREE.Mesh(new THREE.BoxGeometry(0.36,0.4,0.36),new THREE.MeshStandardMaterial({color:0x8a6248,roughness:0.7})); h.position.y=1.75; g.add(h);
+    var lm=new THREE.MeshStandardMaterial({color:0x22242a,roughness:0.9});
+    var l1=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.62,0.2),lm); l1.position.set(-0.14,0.32,0); g.add(l1);
+    var l2=l1.clone(); l2.position.x=0.14; g.add(l2);
+    var um=new THREE.Mesh(new THREE.ConeGeometry(0.85,0.3,8),new THREE.MeshStandardMaterial({color:0x2a2d33,roughness:0.6})); um.position.y=2.45; um.visible=false; g.add(um);
+    var flip=(i%2===1);
+    var p={g:g,um:um, x:flip?r[2]:r[0], z:flip?r[3]:r[1], tx:flip?r[0]:r[2], tz:flip?r[1]:r[3],
+           ox:flip?r[2]:r[0], oz:flip?r[3]:r[1], sp:0.9+rnd()*0.5, wait:0, ph:rnd()*6, tysons:true};
+    g.position.set(p.x,groundH(p.x,p.z),p.z);
+    peds.push(p); TYNF.peds++;
+  }
+  ROUTES.forEach(function(r,i){ makePed(r,i); if(i%3===0)makePed(r,i+5); });
+
+  /* ---- 4) standing cast: buildNPC (the Ch.5 holdout pattern), mall staff + shoppers ---- */
+  var STAND=[
+    {name:'Mall Security',x:1560,z:1198.5,face:Math.PI,top:0xd8b93a,pants:0x1c1e24,skin:0x6e4526,hair:0x14100a,hairStyle:'cap',shoes:0x111111,voice:3,trait:'oldtimer'},
+    {name:'Mall Security',x:1471,z:1179.5,face:2.6,top:0xd8b93a,pants:0x1c1e24,skin:0xc9a184,hair:0x3a2a18,hairStyle:'cap',shoes:0x111111,voice:2,trait:'oldtimer'},
+    {name:'Shopper',x:1520,z:1178,face:0.4,top:0x7a3a5e,pants:0x2e2a3a,skin:0x9a6a42,hair:0x2a1c10,hairStyle:'bun',shoes:0x333333,voice:5,trait:'auntie'},
+    {name:'Shopper',x:1602,z:1178,face:-0.5,top:0x2e6e8e,pants:0xf2f2f2,skin:0x8a5a3b,hair:0x14100a,hairStyle:'curls',shoes:0xf2f2f2,voice:7,trait:'young',shorts:true},
+    {name:'Shopper',x:1490,z:1099,face:Math.PI,top:0xb06a2e,pants:0x2e2a3a,skin:0x7a4e2e,hair:0x14100a,hairStyle:'bun',shoes:0x111111,voice:6,trait:'auntie'},
+    {name:'Valet',x:1610,z:1079.5,face:0,top:0x8a1f2f,pants:0x181818,skin:0x5a3a22,hair:0x0e0a06,hairStyle:'cap',shoes:0x111111,voice:4,trait:'young'},
+    {name:'Office Worker',x:1300,z:1031,face:Math.PI,top:0x3a4a5e,pants:0x3a3f2f,skin:0xb98a64,hair:0x4a3a28,hairStyle:'cap',shoes:0x2a1f14,voice:2,trait:'carguy'},
+    {name:'Office Worker',x:1698,z:1112,face:-1.2,top:0x4a4238,pants:0x2a2d33,skin:0x7a4e2e,hair:0x8a8a86,hairStyle:'bald',shoes:0x2a1f14,voice:2,trait:'oldtimer'}
+  ];
+  STAND.forEach(function(cfg,i){ try{ cfg.beh='loiter'; cfg.when='most';
+      var r=buildNPC(cfg); var n=Object.assign({},cfg,r); n.idx=npcs.length; n.seed=7100+i*149;
+      n.talkCount=0; n.lastKey=''; n.phase=i*1.31; n.homeX=cfg.x; n.homeZ=cfg.z; n.curX=cfg.x; n.curZ=cfg.z;
+      n.startleT=0; n.talkTurn=(i%2===0); n.passenger=false; n.tysons=true;
+      n.g.position.set(cfg.x,groundH(cfg.x,cfg.z),cfg.z); n.g.rotation.y=cfg.face; npcs.push(n); TYNF.npcs++;
+    }catch(e){ TYNF.err.push('npc '+i+': '+(e&&e.message)); } });
+
+  /* ---- 5) native dressing: storefront signage, canopies, stall lines, planters, bus shelter ---- */
+  function signTex(lines,cw,ch){ var cv=document.createElement('canvas'); cv.width=cw; cv.height=ch; var g=cv.getContext('2d');
+    g.fillStyle='#14161a'; g.fillRect(0,0,cw,ch); g.strokeStyle='#c8ccd2'; g.lineWidth=4; g.strokeRect(4,4,cw-8,ch-8);
+    g.fillStyle='#f2f2ee'; g.textAlign='center'; g.textBaseline='middle';
+    lines.forEach(function(t,i){ var fs=Math.min(ch*0.52,Math.floor(cw*0.92/Math.max(1,t.length)*1.55)); g.font='bold '+fs+'px Arial, sans-serif'; g.fillText(t,cw/2,ch*(i+0.5)/lines.length); });
+    var tx=new THREE.CanvasTexture(cv); tx.anisotropy=4; return tx; }
+  function signPlane(lines,w,h,x,y,z,ry){ var tx=signTex(lines,512,Math.max(32,Math.round(512*h/w)));
+    var m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:tx,roughness:0.6,emissive:0xffffff,emissiveIntensity:0.30,emissiveMap:tx}));
+    m.position.set(x,y,z); m.rotation.y=ry; m.userData.noStaticBatch=true; J3G.tysons.add(m); TYNF.signs++; return m; }
+  function mergeAdd(geos,mat,shadow){ if(!geos.length)return; var g=j3Merge(geos); if(!g)return;
+    var m=j3Mesh(g,mat,J3G.tysons); m.castShadow=!!shadow; m.receiveShadow=true; TYNF.draws++; }
+  var DCONC=[], DRAIL=[], DGLASS=[], DLEAF=[], DLINE=[];
+  function bx(list,w,h,d,x,y,z){ var g=new THREE.BoxGeometry(w,h,d); g.translate(x,y,z); list.push(g); }
+  function post(list,x,y,z,h){ var g=new THREE.CylinderGeometry(0.09,0.09,h,6); g.translate(x,y+h/2,z); list.push(g); }
+  /* Center (1560,1255; N face z=1200, S face z=1310) */
+  var gyC=tysonsGround(1560,1255);
+  signPlane(['TYSONS CORNER CENTER'],26,3.0,1560,gyC+9.8,1199.9,Math.PI);
+  [['CINEMA 16',1490],['FOOD COURT',1522],['ELECTRONICS',1554],['COFFEE HOUSE',1586],['SPORTING GOODS',1618],['BOOKS & MUSIC',1650]].forEach(function(s){
+    signPlane([s[0]],15,2.0,s[1],gyC+7.4,1199.9,Math.PI);
+    bx(DGLASS,17,3.0,0.18,s[1],gyC+1.7,1199.92); });
+  bx(DCONC,34,0.35,5.5,1560,gyC+4.3,1196.9);            /* north entrance canopy */
+  [[1544,1194.6],[1576,1194.6],[1544,1199.2],[1576,1199.2]].forEach(function(p){ post(DRAIL,p[0],gyC,p[1],4.15); });
+  bx(DCONC,30,0.35,5.0,1560,gyC+4.3,1313.1);            /* south entrance canopy */
+  [[1546,1311],[1574,1311],[1546,1315.4],[1574,1315.4]].forEach(function(p){ post(DRAIL,p[0],gyC,p[1],4.15); });
+  signPlane(['FOOD COURT · PARKING'],18,2.2,1560,gyC+8.5,1310.1,0);
+  /* Galleria (1530,1055; S face z=1095) */
+  var gyG=tysonsGround(1530,1055);
+  signPlane(['TYSONS GALLERIA'],22,2.6,1530,gyG+8.8,1095.15,0);
+  signPlane(['FINE DINING · LUXURY'],14,1.4,1530,gyG+6.4,1095.15,0);
+  [1475,1530,1585].forEach(function(x){ bx(DGLASS,20,2.8,0.18,x,gyG+1.6,1095.08); });
+  /* deck P signs */
+  signPlane(['P'],2.6,2.6,1380,tysonsGround(1380,1200)+8.2,1177.3,Math.PI);
+  signPlane(['P'],2.6,2.6,1740,tysonsGround(1740,1310)+8.2,1287.3,Math.PI);
+  /* monument sign at the spur landfall */
+  j3Sign(['TYSONS CORNER','Center · Galleria · I-495'],1242,1163,-Math.PI/2,J3G.tysons);
+  /* stall lines (merged): Center north lot, Galleria lot, slab lot */
+  var sx;
+  for(sx=1477.2;sx<=1643;sx+=2.8)bx(DLINE,0.1,0.02,16.5,sx,tysonsGround(sx,1188.5)+0.07,1188.5);
+  for(sx=1465.2;sx<=1524.8;sx+=2.8)bx(DLINE,0.1,0.02,8,sx,tysonsGround(sx,1109)+0.07,1109);
+  for(sx=1555.2;sx<=1600.4;sx+=2.8)bx(DLINE,0.1,0.02,8,sx,tysonsGround(sx,1109)+0.07,1109);
+  for(sx=1269.2;sx<=1330.8;sx+=2.8)bx(DLINE,0.1,0.02,8,sx,tysonsGround(sx,1024)+0.07,1024);
+  /* planters along the Center front */
+  [1485,1515,1590,1620,1645].forEach(function(x){ var gy=tysonsGround(x,1177.8);
+    bx(DCONC,3.2,0.55,0.9,x,gy+0.28,1177.8); bx(DLEAF,2.9,0.65,0.7,x,gy+0.85,1177.8); });
+  /* bus shelter on VA-7 (1330,1139.3) */
+  var gyB=tysonsGround(1330,1139.3);
+  bx(DCONC,4.4,0.12,1.7,1330,gyB+2.35,1139.3); post(DRAIL,1328.1,gyB,1139.3,2.3); post(DRAIL,1331.9,gyB,1139.3,2.3);
+  bx(DCONC,3.6,0.08,0.45,1330,gyB+0.55,1139.5); bx(DGLASS,4.4,1.1,0.06,1330,gyB+1.45,1140.05);
+  mergeAdd(DCONC,J3CONC,true); mergeAdd(DRAIL,J3RAILMAT,false); mergeAdd(DGLASS,glassMat,false);
+  mergeAdd(DLEAF,J3LEAFMAT,false); mergeAdd(DLINE,new THREE.MeshStandardMaterial({color:0xd8d8d2,roughness:0.9}),false);
+
+  /* ---- 6) Northern Front GLB props (assets/models/nf/, loaded once, cloned per placement) ---- */
+  var NFPROPS=[
+    {f:'traffic_light',h:5.6,col:0.5,at:[[1530.5,1140.5,2.35],[1549.5,1140.5,-2.35],[1530.5,1159.5,0.79],[1549.5,1159.5,-0.79],[1734.5,1140.5,2.35],[1755.5,1159.5,-0.79]]},
+    {f:'streetlight',h:7.6,at:[[1420,1162.8,0],[1560,1162.8,0],[1700,1162.8,0],[1420,1347.3,0],[1560,1347.3,0],[1700,1347.3,0],[1470,1100.3,0],[1590,1100.3,0],[1380,1170.8,0],[1725,1280.8,0]]},
+    {f:'fire_hydrant',h:0.78,at:[[1472,1175.6,0.5],[1648,1175.6,2.2],[1496,1099.2,1.1],[1611.5,1077,2.8],[1300,1030.5,0.3],[1699,1110,1.9]]},
+    {f:'barrel',h:0.92,at:[[1495,1317,0.3],[1501,1317,1.2],[1555,1317,2.1],[1690,1317,0.8],[1472,1009,1.6],[1592,1009,2.6],[1411.5,1326,0.9],[1350,1336.5,1.4]]},
+    {f:'trash_bags',h:0.85,at:[[1442,1315,0.7],[1682,1315,1.9],[1466,1009,2.4],[1411.5,1290,0.2],[1769.5,1326,1.1],[1290,1347,2.9]]},
+    {f:'pine',h:9.5,at:[[1245,1095,0.4],[1255,1215,1.3],[1760,960,2.2],[1765,1390,0.9],[1270,990,1.7],[1560,880,2.8],[1235,1000,0.1],[1690,1330,1.5],[1310,1200,2.5],[1762,1050,0.6],[1390,1080,1.9],[1420,960,2.3]]}
+  ];
+  function loadNF(def){
+    var loader; try{ loader=createModelLoader('TYNF '+def.f); }catch(e){ TYNF.err.push(def.f+': loader '+(e&&e.message)); return; }
+    loader.load('assets/models/nf/'+def.f+'.glb',function(gltf){ try{
+        var src=gltf.scene, bb=new THREE.Box3().setFromObject(src), sz=new THREE.Vector3(); bb.getSize(sz);
+        var s=def.h/Math.max(0.01,sz.y);
+        def.at.forEach(function(p){ var c=src.clone(true); c.scale.setScalar(s); c.rotation.y=p[2]||0; c.updateMatrixWorld(true);
+          var b2=new THREE.Box3().setFromObject(c), cx=(b2.min.x+b2.max.x)/2, cz=(b2.min.z+b2.max.z)/2;
+          c.position.set(p[0]-cx,tysonsGround(p[0],p[1])-b2.min.y,p[1]-cz);
+          c.traverse(function(o){ if(o.isMesh){ o.castShadow=true; o.userData.noStaticBatch=true; } });
+          J3G.tysons.add(c); TYNF.props++; TYNF.propKinds[def.f]=(TYNF.propKinds[def.f]||0)+1; });
+        if(def.col)def.at.forEach(function(p){ addCollider(p[0],p[1],def.col,def.col); });
+      }catch(e){ TYNF.err.push(def.f+': place '+(e&&e.message)); } },
+      undefined,function(err){ TYNF.err.push(def.f+': load failed'); });
+  }
+  NFPROPS.forEach(loadNF);
+
+  /* ---- 7) registry: the npcSet is live now, say so in the map data ---- */
+  try{ if(window.__MAPS&&window.__MAPS.list&&window.__MAPS.list.tysons){
+    window.__MAPS.list.tysons.npcSet=[{name:'ambient-live',spawnPoints:[[1472,1175],[1560,1198],[1490,1099],[1300,1031]],note:'TYNF live: peds walkers + buildNPC standing cast + makeCar parked fill + THRU traffic'}];
+    window.__MAPS.list.tysons.dressing='TYNF: Northern Front props (assets/models/nf/) + storefront signage + stall lines + planters';
+  } }catch(e){}
+})();
+/* ===================== end TYSONS NF ===================== */
 
 /* ===================== MISSIONS — STORY FRAMEWORK + CHAPTER 1 (2026-12-15) =====================
    Registry: 04-048 mission framework · 04-049 Borrowed Sound · 04-053 story-gated world state ·
