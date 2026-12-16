@@ -38,6 +38,11 @@
 <link rel="icon" href="data:,"/>
 <link rel="stylesheet" href="assets/load/fonts/fonts.css"/><!-- LOAD: Archivo / Archivo Narrow / Yellowtail self-hosted (OFL) — no third-party, render-blocking font CSS on the boot path -->
 <script>/* LOAD: Pricedown (the GTA logo face) stays on cdnfonts but OFF the critical path: injected as a non-render-blocking stylesheet (media=print until loaded), so a slow or unreachable CDN can no longer stall first paint. Skipped under automation (navigator.webdriver): the headless QA sandbox has no route to the CDN and a refused connection would log a network error that fails the zero-console-error gate; real browsers load it as before. */(function(){try{if(navigator.webdriver||/HeadlessChrome/i.test(navigator.userAgent))return;var l=document.createElement("link");l.rel="stylesheet";l.href="https://fonts.cdnfonts.com/css/pricedown";l.media="print";l.onload=function(){this.media="all";};document.head.appendChild(l);}catch(e){}})();</script>
+<meta name="description" content="Grand Theft DMV — an open-world game set in the real DMV: The Oak in Gwynn Oak, the freeway to Tysons Corner and Vienna. Story mode with Josiah, plus GTA DMV Online."/>
+<meta property="og:title" content="Grand Theft DMV"/>
+<meta property="og:description" content="An open-world game set in the real DMV — Gwynn Oak, Tysons Corner and Vienna, joined by freeway. No fast travel."/>
+<meta property="og:type" content="website"/>
+<meta property="og:image" content="assets/torlina-cover-16x9.webp"/>
 <title>Grand Theft DMV</title>
 <script src="assets/render/three.bundle.js"></script>
 <script src="assets/DRACOLoader.js"></script>
@@ -1736,7 +1741,7 @@ var STATIONS=[
   {id:'loophole-1015',kind:'playlist',type:'station',live:true,name:'LOOPHOLE 101.5',sub:'Instrumentals',freq:'101.5',cover:'assets/radio/logos/loophole-101.5.webp',base:'assets/music/tracks/',tracks:[],lines:[],pending:true},
   {id:'baba-booey-1027',kind:'playlist',type:'station',live:true,name:'BABA BOOEY 102.7',sub:'Talk & Music',freq:'102.7',cover:'assets/radio/logos/baba-booey-102.7.webp',base:'assets/music/tracks/',tracks:[],lines:[],pending:true},
   {id:'mothership-1039',kind:'playlist',type:'station',live:true,name:'THE MOTHERSHIP 103.9',sub:'Funk & Soul',freq:'103.9',cover:'assets/radio/logos/the-mothership-103.9.webp',base:'assets/music/tracks/',tracks:[],lines:[],pending:true},
-  {id:'low-places-1041',kind:'playlist',type:'station',live:true,name:'LOW PLACES 104.1',sub:'Alternative',freq:'104.1',cover:'assets/radio/logos/low-places-104.1.webp',base:'assets/music/tracks/',tracks:[],lines:[],pending:true},
+  {id:'low-places-1041',kind:'playlist',type:'station',live:true,name:'LOW PLACES 104.1',sub:'Country',freq:'104.1',cover:'assets/radio/logos/low-places-104.1.webp',base:'assets/music/tracks/',tracks:[],lines:[],pending:true},
   {id:'trap-house-1069',kind:'playlist',type:'station',live:true,name:'THE TRAP HOUSE 106.9',sub:'Hip-Hop & Trap',freq:'106.9',host:'Mook the Mayor',cover:'assets/radio/logos/trap-house-106.9.webp',base:'assets/music/tracks/',tracks:[],lines:[],pending:true},
   {id:'pl-liked-songs',kind:'playlist',type:'playlist',name:'Liked Songs',sub:'Josiah · 15 songs',owner:'Josiah',cover:'assets/music/art/liked-songs.webp',base:'assets/music/tracks/',tracks:[],lines:[],pending:true,headphonesRequired:true}
 ];
@@ -6842,7 +6847,7 @@ function gvThemePreload(){var a=$('loadTheme'); if(a&&a.preload!=='auto'){a.prel
 function gvThemeRamp(to,ms,stop){var a=$('loadTheme'); if(!a)return; clearInterval(GV_THEME.iv); var from=a.volume,t0=performance.now(); GV_THEME.iv=setInterval(function(){var p=Math.min(1,(performance.now()-t0)/ms); try{a.volume=Math.max(0,Math.min(1,from+(to-from)*p));}catch(e){} if(p>=1){clearInterval(GV_THEME.iv); GV_THEME.iv=null; if(stop){try{a.pause();}catch(e){}}}},50);}
 function gvThemeStart(){var a=$('loadTheme'); if(!a)return; try{gvThemePreload(); a.loop=true; a.volume=0; var p=a.play(); if(p&&p.catch)p.catch(function(){});}catch(e){} gvThemeRamp(gvVol()*0.55,GV_XFADE_MS);}
 /* ---------- first-stage preload (legal 2 holds for it): logos, cover, cards.json + its first 3 cards, fonts, menu.mp3 ---------- */
-function gvImgOk(src){return new Promise(function(res){var im=new Image(); im.onload=function(){res(true);}; im.onerror=function(){res(false);}; im.src=src;});}
+function gvImgOk(src){return new Promise(function(res){var im=new Image(),done=false; var to=setTimeout(function(){if(!done){done=true;res(false);}},6000); im.onload=function(){if(!done){done=true;clearTimeout(to);res(true);}}; im.onerror=function(){if(!done){done=true;clearTimeout(to);res(false);}}; im.src=src;});}
 /* BOOT FIX 2026-12-15 (owner: loading slideshow never fades): keep only cards whose image
    actually loads; if none survive, probe the fallback panels the same way. gvImg() resolves
    on error too, so before this the rotation happily cross-faded 404 cards (black on black). */
@@ -7947,7 +7952,7 @@ var PHB=(function(){
   function chrome(title,soft){ var t=document.querySelector('#phApp .phTitle'); if(t)t.textContent=title; var s=document.querySelector('#phApp .phSoft span'); if(s)s.textContent=soft; }
   function rows(b,fn){ b.querySelectorAll('[data-i]').forEach(function(r){ r.onclick=function(ev){ ev.stopPropagation(); fn(+r.getAttribute('data-i'),r); }; }); var s=b.querySelector('.sel'); if(s&&s.scrollIntoView)try{s.scrollIntoView({block:'nearest'});}catch(e){} }
   var PFP={Lucian:'lucian',Daouda:'daouda',Abdul:'abdul',Kam:'kam',Philippe:'philippe',Vu:'vu',Matthew:'matthew',Chayse:'chayse',Jonie:'jonie',Kendall:'kendall'}; /* contact PFPs, Lucian-confirmed mapping 2026-12-14 (Juju photo on Abdul) */
-  function av(n,cls){ if(PFP[n])return '<div class="av '+(cls||'')+'" style="background:'+(COL[n]||'#2f7fd0')+'"><img src="assets/ui/pfp/'+PFP[n]+'.webp" alt=""></div>'; return '<div class="av '+(cls||'')+'" style="background:'+(COL[n]||'#2f7fd0')+'">'+esc(String(n).charAt(0))+'</div>'; }
+  function av(n,cls){ if(PFP[n])return '<div class="av '+(cls||'')+'" style="background:'+(COL[n]||'#2f7fd0')+'"><img src="assets/ui/pfp/'+PFP[n]+'.webp" alt="" onerror="this.style.display=\'none\'"></div>'; return '<div class="av '+(cls||'')+'" style="background:'+(COL[n]||'#2f7fd0')+'">'+esc(String(n).charAt(0))+'</div>'; }
   function okUI(){ return started&&!paused&&!loadActive&&!zoomActive&&!vigActive&&!walkActive&&!document.querySelector('.panel.on'); }
   /* ---------- audio: call tones go straight to the destination (not ducked); game audio (master) ducks 50% while connected ---------- */
   var cg=null; function CG(){ ensureAudio(); if(!AC)return null; if(!cg){cg=AC.createGain(); cg.gain.value=0.55; cg.connect((window.AudioDept&&AudioDept.out&&AudioDept.out('ui'))||AC.destination);} /* SND v2: call tones through the ui bus (slider + limiter; ui is never ducked) */ return cg; }
