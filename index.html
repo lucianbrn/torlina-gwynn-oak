@@ -23062,6 +23062,215 @@ window.__MISSIONS={
 /* ===================== end MISSIONS — STORY FRAMEWORK + CHAPTER 1 ===================== */
 
 
+/* ===================== MISSIONS — STORY CHAPTER 5 · THE FINALE (2026-12-15) =====================
+   Registry: 04 (character/story systems) — M19 WOODLAWN TAKEOVER + story completion gate.
+   Canon: story/STORY-SCRIPT.md Draft 1 (owner-approved 2026-12-15, "Go"). Dialogue uses the
+   script's M19 draft lines verbatim where the script quotes them.
+   ARCHITECTURE: a self-contained STORY5 layer chained AFTER the Chapter 1 module — it mutates
+   STORY_GATES / STORY_TITLES additively and wraps storyStart / storyComplete / misTick /
+   offerFor / giverHasOffer / window.__MISSIONS (the same wrapper precedent as Ch.1 over the
+   shipped systems), so the parallel chapter branches (Ch.2/3/4) merge without conflicts: no
+   Ch.1 line is edited. Story missions NEVER set mission.tx/tz (minimap law holds for M19).
+   CUTSCENE LAW: CS-7 (M19 open) and CS-8 (post-M19) fire placeholder beats only (fade +
+   subtitle card naming the cutscene ID) and are owed to the owner as approval packages.
+   OPEN QUESTIONS (built as the approved script writes them, flagged in
+   qa/missions/ch5-2026-12-15.md — never silently decided): finale sequencing (takeover
+   first, Lucian's arrival after — script §4 proposal), the finale trunk gun (the script
+   names no roster gun — the plant resolves to a generic pistol-class roster entry,
+   glock19), THE SENDER's identity (literal placeholder, never named), "Saturday"
+   (M17's line stands as written; no dated finale trigger is built).
+   ============================================================================================ */
+STORY_GATES.M19=['M18'];
+STORY_TITLES.M19='WOODLAWN TAKEOVER';
+var S5={active:false,stage:null,t:0,hint:false,walkArm:true,plantUid:null,plantCarUid:null,plantCar:null,areas:[],areaIdx:0,
+  senderBeat:false,deathSeen:false,uncHidden:false,allies:[],closingFired:false};
+var S5_AREA_DEFS=[
+ {key:'west', label:'the west lot', anchor:{x:-70,z:41.5}, posts:[[-78,34],[-64,44],[-70,52]], ally:'Rob', hold:{x:-66,z:38}},
+ {key:'lower', label:'the lower lot', anchor:null, posts:[[4,3],[-5,6],[0,-6]], ally:'Marquis', hold:{x:3,z:-3}},
+ {key:'pool', label:'the pool fence line', anchor:{x:0,z:-40}, posts:[[-6,-34],[7,-31],[0,-47]], ally:'Tee', hold:{x:5,z:-33}},
+ {key:'circle', label:'the circle', anchor:{x:-3,z:17}, posts:[[-12,24],[6,22],[-2,8]], ally:'Larry', hold:{x:2,z:14}},
+ {key:'laststand', label:'the front of 46', anchor:{x:10,z:10}, posts:[[14,4],[4,16],[18,14]], ally:null, hold:null}
+];
+var S5_HOLDOUT_LOOKS=[
+ {top:0x24303e,pants:0x1c1e24,hairStyle:'cap'}, {top:0x3a2e2e,pants:0x22242a,hairStyle:'durag'},
+ {top:0x2e3a2e,pants:0x181818,hairStyle:'bald'}, {top:0x40342a,pants:0x2a2d33,hairStyle:'cap'},
+ {top:0x1f2a38,pants:0x22242a,hairStyle:'durag'}];
+function s5Save(){ return storySave(); }
+function s5PlantCarPos(){ var c=S5.plantCar; if(c)return {x:c.x,z:c.z}; return {x:60,z:40}; }
+/* --- the M17 plant: adopt a weapon already planted in a trunk (Ch.4's M17 beat, whatever
+       car it chose), else seed the plant the same way so the finale is self-sufficient --- */
+function s5ResolvePlant(){ var st; try{ st=cbSt(); }catch(e){ return null; }
+  var S=s5Save();
+  if(S.m19Plant&&S.m19Plant.uid&&st.instances[S.m19Plant.uid]){ S5.plantUid=S.m19Plant.uid; S5.plantCarUid=S.m19Plant.carUid; }
+  else { var adopted=null;
+    for(var cu in st.trunks){ if(cu===COMBAT.personalUid||cu===COMBAT.kamUid)continue; var t=st.trunks[cu]||[];
+      for(var i=0;i<t.length;i++){ var inst=st.instances[t[i]]; if(inst&&inst.kind==='weapon'){ adopted={uid:t[i],carUid:cu}; break; } }
+      if(adopted)break; }
+    if(adopted){ S5.plantUid=adopted.uid; S5.plantCarUid=adopted.carUid; S.m19Plant={uid:adopted.uid,carUid:adopted.carUid,adopted:true}; }
+    else { var car=s5PickPlantCar(); if(!car)return null; var cu2=cbCarUid(car);
+      var g=cbMakeInst(st,'glock19',{owned:false}); if(!g)return null; g.mag=10; g.chamber=1;
+      if((st.ammo['9mm']||0)<40)st.ammo['9mm']=40;
+      if(!cbTrunkPut(st,cu2,g.uid))return null;
+      S5.plantUid=g.uid; S5.plantCarUid=cu2; S.m19Plant={uid:g.uid,carUid:cu2,adopted:false}; }
+    try{persistSave('story');}catch(e){} }
+  S5.plantCar=null;
+  for(var j=0;j<cars.length;j++){ if(cbCarUid(cars[j])===S5.plantCarUid){ S5.plantCar=cars[j]; break; } }
+  return S5.plantCar; }
+function s5PickPlantCar(){ var kam=null; try{ kam=storyKamCar(); }catch(e){}
+  var best=null,bestGy=1e9;
+  for(var i=0;i<cars.length;i++){ var c=cars[i];
+    if(c.proxy||c===personalCar||c===homeCar||c.larryTruck||c===kam)continue;
+    if(String(c.name).indexOf('Lineup')===0)continue;
+    var gy=groundH(c.x,c.z); if(gy<-2&&gy<bestGy){ bestGy=gy; best=c; } }
+  if(best)return best;
+  if(kam){ var bd=1e18; for(var k=0;k<cars.length;k++){ var c2=cars[k];
+      if(c2.proxy||c2===personalCar||c2===homeCar||c2.larryTruck||c2===kam)continue;
+      if(String(c2.name).indexOf('Lineup')===0)continue;
+      var d=Math.hypot(c2.x-kam.x,c2.z-kam.z); if(d<bd){ bd=d; best=c2; } } }
+  return best; }
+function s5SpawnHoldouts(){ var kam=null; try{ kam=storyKamCar(); }catch(e){}
+  S5.areas=S5_AREA_DEFS.map(function(def,ai){ var anchor=def.anchor;
+    if(def.key==='lower')anchor=kam?{x:kam.x,z:kam.z}:{x:55,z:40};
+    var set=[];
+    def.posts.forEach(function(off,pi){ var px,pz;
+      if(def.key==='lower'){ px=anchor.x+off[0]; pz=anchor.z+off[1]; } else { px=off[0]; pz=off[1]; }
+      var look=S5_HOLDOUT_LOOKS[(ai+pi)%S5_HOLDOUT_LOOKS.length];
+      var cfg={name:'Woodlawn Kid',trait:'young',x:px,z:pz,face:Math.atan2(P.x-px,P.z-pz),beh:'loiter',
+        top:look.top,pants:look.pants,skin:0x6e4526,hair:0x100c08,hairStyle:look.hairStyle,shoes:0x181818,voice:8,when:'most'};
+      var n=null;
+      try{ var r=buildNPC(cfg); n=Object.assign({},cfg,r); n.idx=npcs.length; n.seed=5000+ai*131+pi*17;
+        n.talkCount=0; n.lastKey=''; n.phase=(ai+pi)*1.7; n.homeX=px; n.homeZ=pz; n.curX=px; n.curZ=pz;
+        n.startleT=0; n.talkTurn=false; n.passenger=false; n.__hp=100; n.__s5Holdout=true; n.__s5Area=ai;
+        n.g.position.set(px,groundH(px,pz),pz); n.g.rotation.y=cfg.face; npcs.push(n); }catch(e){ n=null; }
+      if(n)set.push(n); });
+    return {def:def,anchor:anchor,set:set,cleared:false}; }); }
+function s5HoldoutCount(ai){ var a=S5.areas[ai]; if(!a)return 0; var left=0;
+  a.set.forEach(function(n){ if(!n.__dead&&!n.__down)left++; }); return left; }
+function s5Seat(n,x,z){ if(!n||n.__dead)return; n.curX=x; n.curZ=z;
+  try{ n.g.position.set(x,groundH(x,z),z); }catch(e){} }
+function s5FreeAlly(area){ var def=area.def; if(!def.ally)return; var n=storyNpc(def.ally); if(!n)return;
+  var hold=def.hold; if(def.key==='lower')hold={x:area.anchor.x+3,z:area.anchor.z-3};
+  S5.allies.push({n:n,hold:hold,lifeManaged:!!n.lifeManaged});
+  n.lifeManaged=false; n.away=false; s5Seat(n,hold.x,hold.z);
+  subLine(def.ally+' holds '+def.label+'.',2600); }
+function s5Cleanup(){ S5.areas.forEach(function(a){ a.set.forEach(function(n){ var i=npcs.indexOf(n);
+    if(i>=0)npcs.splice(i,1); try{ scene.remove(n.g); }catch(e){} }); });
+  S5.areas=[]; S5.allies.forEach(function(a){ a.n.lifeManaged=a.lifeManaged; s5Seat(a.n,a.n.homeX,a.n.homeZ); });
+  S5.allies=[]; var u=storyNpc('Unc'); if(u&&S5.uncHidden){ u.g.visible=true; s5Seat(u,u.homeX,u.homeZ); }
+  S5.uncHidden=false; S5.active=false; S5.stage=null; S5.deathSeen=false; S5.closingFired=false;
+  S5.walkArm=false; /* after any ending, the walk-up start must be re-armed by stepping away */ }
+/* ---------- M19 start / stages ---------- */
+function s5Start(){ if(S5.areas.length)s5Cleanup(); /* never double-spawn over a stale run */
+  S5.active=true; S5.stage='cs7'; S5.t=0; S5.hint=false; S5.walkArm=false; S5.areaIdx=0; S5.senderBeat=false; S5.closingFired=false;
+  try{ clockMin=1150; applyEnv(); }catch(e){} /* dusk — the homecoming light */
+  var u=storyNpc('Unc'); if(u){ u.g.visible=false; S5.uncHidden=true; } /* Unc's spot is empty */
+  s5ResolvePlant(); s5SpawnHoldouts();
+  var f=$('fadeBlack'); if(f){ f.style.opacity=1; setTimeout(function(){ f.style.opacity=0; },1500); }
+  misCardShow('CS-7 · CUTSCENE PLACEHOLDER','THE TAKEOVER REVEAL — approval package pending',4200);
+  subLine('CS-7 · THE TAKEOVER REVEAL — placeholder beat. The full cutscene ships only with owner approval.',4200); }
+function s5AdvanceClear(){ var a=S5.areas[S5.areaIdx]; if(!a)return;
+  storyObj('Clear '+a.def.label+' — '+s5HoldoutCount(S5.areaIdx)+' still standing',a.anchor.x,a.anchor.z); }
+function s5Finish(){ s5Cleanup(); storyComplete('M19'); }
+function s5Tick(dt){ var S=s5Save();
+  if(STORY.activeId!=='M19'){ if(S5.active)s5Cleanup();
+    /* M19 walk-up start: at 46's doorstep when it's offered. Edge-triggered — the start
+       only arms after the player has stepped away (>9 m), so a fail/checkpoint return to
+       the doorstep can never instantly restart the finale. */
+    if(!mission&&!dlg.open&&!inside&&storyState('M19')==='offered'){
+      var d46=storyDist(DOORS[0].out[0],DOORS[0].out[1]);
+      if(d46>9)S5.walkArm=true;
+      else if(d46<4.5&&S5.walkArm)storyStart('M19'); }
+    return; }
+  if(!S5.active)return;
+  /* holdouts hold their ground; freed allies hold theirs */
+  S5.areas.forEach(function(a){ a.set.forEach(function(n){ if(n.__dead||n.__down)return;
+    if(Math.hypot(n.curX-n.homeX,n.curZ-n.homeZ)>3.5)s5Seat(n,n.homeX,n.homeZ); }); });
+  S5.allies.forEach(function(al){ var n=al.n; if(n.__dead||n.__down)return;
+    if(Math.hypot(n.curX-al.hold.x,n.curZ-al.hold.z)>4)s5Seat(n,al.hold.x,al.hold.z); });
+  var u=storyNpc('Unc'); if(u&&S5.uncHidden&&S5.stage!=='closing')u.g.visible=false;
+  /* death = the hospital flow respawns you at 46; the framework fail takes it from there */
+  try{ if(health<=0)S5.deathSeen=true; }catch(e){}
+  if(S5.deathSeen&&health>50){ S5.deathSeen=false; storyFail('M19','they put you down — the Oak keeps its head down and waits'); return; }
+  var st=null; try{ st=cbSt(); }catch(e){}
+  if(S5.stage==='cs7'){ S5.t+=dt; if(S5.t>2.6){ S5.stage='sneak';
+      subLine('Josiah: "…My steps. My circle. *My* Oak. Aight. Aight."',4200);
+      var pp=s5PlantCarPos();
+      storyObj('Cut through the backs, unseen — the trunk car from that night',pp.x,pp.z); } return; }
+  if(S5.stage==='sneak'){ var pp2=s5PlantCarPos(); misBeamAt(pp2.x,pp2.z); STORY.objPt={x:pp2.x,z:pp2.z};
+    if(st&&S5.plantUid){ var trunk=(st.trunks[S5.plantCarUid]||[]);
+      if(trunk.indexOf(S5.plantUid)<0){ /* the gun has left the trunk */
+        subLine('Josiah: "Didn\'t want you. Kept you anyway. Let\'s go."',4200);
+        S5.stage='wheel'; storyObj('Draw it — hold TAB / LB and wheel to the pistol',null,null); return; }
+      if(storyDist(pp2.x,pp2.z)<3.4&&!S5.hint){ S5.hint=true; subLine('The trunk — E at the rear. Take what\'s inside.',3000); } }
+    return; }
+  if(S5.stage==='wheel'){ if(st&&st.inHand){ S5.stage='clear'; S5.areaIdx=0;
+      toast('WOODLAWN TAKEOVER — take it back, piece by piece.');
+      s5AdvanceClear(); } return; }
+  if(S5.stage==='clear'){ var a=S5.areas[S5.areaIdx]; if(!a){ S5.stage='closing'; return; }
+    misBeamAt(a.anchor.x,a.anchor.z); STORY.objPt={x:a.anchor.x,z:a.anchor.z};
+    if(s5HoldoutCount(S5.areaIdx)===0){ a.cleared=true; s5FreeAlly(a);
+      S5.areaIdx++;
+      if(S5.areaIdx===2&&!S5.senderBeat){ S5.senderBeat=true;
+        misCardShow('THE SENDER','A car circles the court — and keeps circling.',3600);
+        subLine('Denise was right. Kids don\'t organize themselves — somebody\'s driving that car.',4200); }
+      if(S5.areaIdx>=S5.areas.length-1){ S5.stage='laststand'; var la=S5.areas[S5.areas.length-1];
+        storyObj('Last stand — clear the front of 46',la.anchor.x,la.anchor.z); }
+      else s5AdvanceClear(); }
+    return; }
+  if(S5.stage==='laststand'){ var la2=S5.areas[S5.areas.length-1];
+    misBeamAt(la2.anchor.x,la2.anchor.z); STORY.objPt={x:la2.anchor.x,z:la2.anchor.z};
+    if(s5HoldoutCount(S5.areas.length-1)===0){ S5.stage='closing';
+      var u2=storyNpc('Unc'); if(u2){ u2.g.visible=true; S5.uncHidden=false; s5Seat(u2,u2.homeX,u2.homeZ); storyPin(u2); }
+      storyObj('Back to the steps — Unc is waiting',u2?u2.homeX:DOORS[0].out[0],u2?u2.homeZ:DOORS[0].out[1]); }
+    return; }
+  if(S5.stage==='closing'){ var u3=storyNpc('Unc'); if(u3)misBeamAt(u3.curX,u3.curZ);
+    if(u3&&!inside&&storyDist(u3.curX,u3.curZ)<3.6&&!S5.closingFired){
+      if(storyFire('m19close',function(){ storySay(u3,[
+        'Steps don\'t charge rent. But they do remember who kept \'em.',
+        'It\'s yours again, Jo. It was always yours. Now it\'s *proven*.'],
+        ['UNC','DENISE'],function(){ STORY.sayFor=null; s5Finish(); }); }))S5.closingFired=true; }
+    return; }
+}
+function s5Skip(){ if(STORY.activeId!=='M19')return false; var st=null; try{ st=cbSt(); }catch(e){}
+  if(S5.stage==='cs7'){ S5.t=99; return true; }
+  if(S5.stage==='sneak'){ var pp=s5PlantCarPos(); P.x=pp.x+1.5; P.z=pp.z+1.5; return true; }
+  if(S5.stage==='wheel'){ if(st&&S5.plantUid){ try{ cbTrunkTake(st,S5.plantCarUid,S5.plantUid); }catch(e){} cbAddCarried(st,S5.plantUid); cbEquip(st,S5.plantUid); } return true; }
+  if(S5.stage==='clear'||S5.stage==='laststand'){ var a=S5.areas[S5.areaIdx];
+    if(a)a.set.forEach(function(n){ n.__hp=0; n.__down=false; n.__dead=true; }); return true; }
+  return false; }
+/* ---------- wrappers: chain AFTER the Chapter 1 module (zero Ch.1 lines edited) ---------- */
+var _s5StoryStart=storyStart;
+storyStart=function(id){ var r=_s5StoryStart(id); if(r&&id==='M19')s5Start(); return r; };
+var _s5StoryComplete=storyComplete;
+storyComplete=function(id){ var r=_s5StoryComplete(id);
+  if(id==='M19'){ var S=s5Save(); SAVE.storyComplete=true; S.ch5Done=true;
+    try{persistSave('auto');}catch(e){}
+    setTimeout(function(){ var f=$('fadeBlack'); if(f){ f.style.opacity=1; setTimeout(function(){ f.style.opacity=0; },1500); }
+      misCardShow('CS-8 · CUTSCENE PLACEHOLDER','THE CAMARO — approval package pending',4200);
+      subLine('CS-8 · THE CAMARO — placeholder beat. A black Camaro. Tinted windows. He never gets out. The full cutscene ships only with owner approval.',4200); },3900); }
+  return r; };
+function s5OfferFor(n){ if(mission||dlg.open||!n)return null;
+  if(n.name==='Denise'&&storyState('M19')==='offered')return {tpl:'story',storyId:'M19',title:'WOODLAWN TAKEOVER',giver:n};
+  return null; }
+var _s5GHO=giverHasOffer; giverHasOffer=function(n){ if(s5OfferFor(n))return true; return _s5GHO(n); };
+var _s5OF=offerFor; offerFor=function(n){ var so=s5OfferFor(n); if(so)return so; return _s5OF(n); };
+var _s5MisTick=misTick;
+misTick=function(dt){ _s5MisTick(dt); try{ s5Tick(dt); }catch(e){ try{ console.warn('STORY5 tick',e); }catch(_){} } };
+/* ---------- test API: extend the shipped __MISSIONS with M19 (same always-on precedent) ---------- */
+(function(){ var prev=window.__MISSIONS; if(!prev)return;
+  window.__MISSIONS={ state:function(){ var s=prev.state(); s.missions.M19=storyState('M19');
+      s.ch5={active:S5.active,stage:S5.stage,areaIdx:S5.areaIdx,
+        areas:S5.areas.map(function(a){ return {key:a.def.key,left:s5HoldoutCount(S5.areas.indexOf(a)),cleared:a.cleared}; }),
+        plantUid:S5.plantUid,plantCarUid:S5.plantCarUid,senderBeat:S5.senderBeat};
+      s.storyComplete=!!SAVE.storyComplete; s.onlineUnlocked=(typeof isOnlineUnlocked==='function')?isOnlineUnlocked():null;
+      return s; },
+    start:prev.start, complete:prev.complete, fail:prev.fail, tp:prev.tp,
+    skip:function(){ if(STORY.activeId==='M19')return s5Skip(); return prev.skip(); } };
+})();
+/* ===================== end MISSIONS — STORY CHAPTER 5 · THE FINALE ===================== */
+
+
+
 
 applyEnv(); frame();
 },30);
