@@ -4217,6 +4217,181 @@ window.__NORTH_ROAD=[[-38,-100],[62,-100]];
   })();
   window.__LAYOUT={northRoad:1,corral2:1,paths:PATH_SEGS.length}; window.__PATH_SEGS=PATH_SEGS; if(window.__buildKitBenches)window.__buildKitBenches(); /* PLACEMENT F31: benches anchor to these paths */
 })();
+/* === GAS STATION BUILD 2026-12-15 — closes Online residual #1 (Gas Run's
+   missing destination). Brand: "OAK FUEL" is a NEUTRAL PLACEHOLDER — no fuel
+   brand is named in EXPANSION-DESIGN / FULL-SCOPE / TORLINA-MASTER-SCOPE;
+   the owner renames it (textures are canvas-drawn, one-line changes).
+   SITE: the stand-in stop (89,30) sits on the Lafontaine centreline. Its east
+   verge is a 7 m grass strip falling ~6 m to the x=110 arterial — unbuildable;
+   its west verge at that z is 22-24 Torlina's footprint. The nearest workable
+   parcel on the same road is the open grass strip 15 m west of the road,
+   x 70..86 / z -9..17 (0 footprint cells, surveyed in-engine 2026-12-15):
+   the lot's east edge meets the road plane, so the LIFE_NAV graph drives in
+   (lot cells classify asphalt/drive 14, the 1 m seam bridges like every
+   other lot in the world). Inserted BEFORE carveGroundUnderRoads() so the
+   ground carve and the vegetation veto see the lot. Store is a world
+   building (footprint registered in __WORLD_DATA) — present in Story
+   free-roam too. Storefront only — no interior, DOORS untouched. === */
+(function(){
+  var SITE={x:83.4,z:2.6}; /* Gas Run stop point: east pump lane, between the islands */
+  var G=new THREE.Group(); G.name='OAK FUEL gas station (placeholder brand)'; world.add(G);
+  function bx(w,h,d,mat,x,y,z){ return box(w,h,d,mat,x,y,z,G); }
+  function tex(w,h,draw){ var cv=document.createElement('canvas'); cv.width=w; cv.height=h; var g=cv.getContext('2d'); draw(g,w,h);
+    var t=new THREE.CanvasTexture(cv); if(THREE.SRGBColorSpace!==undefined)t.colorSpace=THREE.SRGBColorSpace; if(typeof qualityTexture==='function')qualityTexture(t); return t; }
+  var GREEN=0x0b6e3f, GREEN_D=0x084f2d;
+  var matGreen=new THREE.MeshStandardMaterial({color:GREEN,roughness:0.55,metalness:0.15});
+  var matGreenD=new THREE.MeshStandardMaterial({color:GREEN_D,roughness:0.6,metalness:0.1});
+  var matWhite=new THREE.MeshStandardMaterial({color:0xe9e7e1,roughness:0.5,metalness:0.08});
+  var matDark=new THREE.MeshStandardMaterial({color:0x24272a,roughness:0.7,metalness:0.3});
+  var matPumpBody=new THREE.MeshStandardMaterial({color:0xd8d5cc,roughness:0.42,metalness:0.35});
+  var matGlass=new THREE.MeshStandardMaterial({map:WD_GLASS_TEX,color:0xbcc6cc,roughness:0.08,metalness:0.25,envMapIntensity:1.7});
+  var matYellow=new THREE.MeshStandardMaterial({color:0xf2b705,roughness:0.55,metalness:0.1});
+  var matRoof=new THREE.MeshStandardMaterial({color:0x33363a,roughness:0.9});
+
+  /* ---- surface registration (nav, surfY, vegetation veto, carve) ---- */
+  SURF_PLANES.push([78,4,16,26,0.035,1,1.8]);
+  BACKDROP_ASPHALT.push([78,4,16,26]);
+  window.__WORLD_DATA.buildings.push({i:90,osm:0,label:'OAK FUEL — GAS STATION (placeholder brand)',addr:null,isHome:false,kind:'gas-station',x:74.3,z:4,rotY:0,L:6.6,W:12.4,front:[1,0],faceCentre:[77.6,4],frontSource:'gasbuild',entrances:[0],alignShiftPx:[0,0],alignScore:1,src:'gas-station-build-2026-12-15'});
+
+  /* ---- lot apron (conforming asphalt, clipped out of the store footprint) ---- */
+  roadPlane(16,26,78,4,lotMat,function(x,z){return inFootprint(x,z,0.25);},0.035);
+
+  /* ---- convenience store (storefront only) ---- */
+  var SX=74.3, SZ=4, SW=6.6, SD=12.4; /* centre, x-depth, z-length */
+  var sc=[surfY(SX-SW/2,SZ-SD/2),surfY(SX+SW/2,SZ-SD/2),surfY(SX-SW/2,SZ+SD/2),surfY(SX+SW/2,SZ+SD/2)];
+  var sOh=Math.max.apply(null,sc), sOl=Math.min.apply(null,sc), sOb=sOh-0.05, sFh=sOb-sOl+0.9, sBase=sOb+0.1;
+  var sf=bx(SW+0.5,sFh,SD+0.5,foundMat,SX,sOb+0.1-sFh/2,SZ); uvScaleBoxGeo(sf.geometry,SW+0.5,sFh,SD+0.5,foundMat.userData.uvTile);
+  var wallH=4.3, wallTop=sBase+wallH;
+  var bw=bx(0.25,wallH,SD,sidingMat,SX-SW/2+0.12,sBase+wallH/2,SZ); uvScaleBoxGeo(bw.geometry,0.25,wallH,SD,sidingMat.userData.uvTile);
+  [-1,1].forEach(function(sg){ var zw=bx(SW,wallH,0.25,sidingMat,SX,sBase+wallH/2,SZ+sg*(SD/2-0.12)); uvScaleBoxGeo(zw.geometry,SW,wallH,0.25,sidingMat.userData.uvTile); });
+  bx(0.25,1.15,SD,sidingMat,SX+SW/2-0.12,sBase+wallH-0.575,SZ); /* front header above the glass */
+  bx(0.25,0.35,SD,matDark,SX+SW/2-0.12,sBase+0.175,SZ); /* front sill rail */
+  /* interior: dark box + lit shelf plane behind the glass */
+  bx(5.9,3.4,11.6,new THREE.MeshStandardMaterial({color:0x14161a,roughness:1}),SX-0.2,sBase+1.8,SZ);
+  var interiorTex=tex(512,256,function(g){ g.fillStyle='#20242a'; g.fillRect(0,0,512,256);
+    for(var r=0;r<3;r++){ var y=52+r*62; g.fillStyle='#0c0e11'; g.fillRect(18,y+34,476,8);
+      for(var i=0;i<26;i++){ g.fillStyle=['#c8452c','#2c6ec8','#e8b62a','#3fae5a','#d8d5cc','#8a4fc8'][(i*7+r*3)%6]; g.fillRect(24+i*18,y+8+((i*13+r)%7),11,26); } }
+    g.fillStyle='#9fd8ef'; g.fillRect(404,26,88,120); g.fillStyle='rgba(255,255,255,0.25)'; g.fillRect(404,26,88,10);
+    g.fillStyle='#f2ead8'; g.fillRect(30,26,120,54); g.fillStyle='#7a2020'; g.font='bold 26px Arial'; g.textAlign='center'; g.fillText('DELI',90,62); });
+  var interiorMat=new THREE.MeshBasicMaterial({map:interiorTex,color:0x8a8a8a});
+  var interior=new THREE.Mesh(new THREE.PlaneGeometry(11.4,3.1),interiorMat); interior.position.set(SX+SW/2-0.55,sBase+1.75,SZ); interior.rotation.y=Math.PI/2; G.add(interior);
+  /* glass panes + mullions + double door on the east face (absolute z) */
+  var FX=SX+SW/2;
+  [-1.05,1.45,6.55,9.05].forEach(function(pz){ bx(0.08,2.9,2.3,matGlass,FX,sBase+1.8,pz); });
+  [-2.2,0.3,2.75,5.2,7.7,10.2].forEach(function(mz){ bx(0.14,3.05,0.14,matDark,FX,sBase+1.8,mz); });
+  bx(0.14,0.14,SD,matDark,FX,sBase+3.28,SZ); bx(0.14,0.14,SD,matDark,FX,sBase+0.32,SZ);
+  [3.45,4.55].forEach(function(dz){ var d=bx(0.09,2.62,1.02,matGlass,FX,sBase+1.52,dz); bx(0.05,0.05,0.5,matDark,FX+0.06,sBase+1.45,dz+(dz<4?-0.28:0.28)); });
+  /* roof + parapet */
+  bx(SW+0.7,0.22,SD+0.7,matRoof,SX,wallTop+0.11,SZ);
+  bx(SW+0.7,0.5,0.18,foundMat,SX,wallTop+0.36,SZ-SD/2-0.26); bx(SW+0.7,0.5,0.18,foundMat,SX,wallTop+0.36,SZ+SD/2+0.26);
+  bx(0.18,0.5,SD+0.7,foundMat,SX-SW/2-0.26,wallTop+0.36,SZ); bx(0.18,0.5,SD+0.7,foundMat,SX+SW/2+0.26,wallTop+0.36,SZ);
+  /* store sign band (brand texture on the road face) */
+  var storeSignTex=tex(1024,128,function(g){ g.fillStyle='#084f2d'; g.fillRect(0,0,1024,128); g.fillStyle='#ffffff'; g.font='900 74px Arial'; g.textAlign='center'; g.fillText('OAK FUEL',512,72);
+    g.fillStyle='#ffd23e'; g.font='bold 30px Arial'; g.fillText('F O O D   M A R T',512,112); });
+  var signMats=[new THREE.MeshBasicMaterial({map:storeSignTex}),matGreenD,matGreenD,matGreenD,matGreenD,matGreenD];
+  var signBand=new THREE.Mesh(new THREE.BoxGeometry(0.3,1.05,SD),signMats); signBand.position.set(FX+0.1,sBase+3.85,SZ); signBand.castShadow=true; G.add(signBand);
+  addCollider(SX,SZ,SW+0.4,SD+0.4);
+
+  /* ---- pump islands + canopy ---- */
+  var pumpFaceTex=tex(256,256,function(g){ g.fillStyle='#e8e5dd'; g.fillRect(0,0,256,256); g.fillStyle='#084f2d'; g.fillRect(0,0,256,44);
+    g.fillStyle='#fff'; g.font='900 27px Arial'; g.textAlign='center'; g.fillText('OAK FUEL',128,32);
+    g.fillStyle='#10151c'; g.fillRect(56,62,144,64); g.fillStyle='#9fd8ef'; g.font='bold 34px Arial'; g.fillText('3.49',128,106);
+    g.fillStyle='#333'; g.font='bold 21px Arial'; g.fillText('REGULAR  87',128,156); g.fillText('PRESS TO START',128,186);
+    g.fillStyle='#c22f2f'; g.fillRect(88,204,80,30); g.fillStyle='#fff'; g.font='bold 17px Arial'; g.fillText('HELP',128,225); });
+  var pumpSideMat=new THREE.MeshStandardMaterial({color:0xb9b5aa,roughness:0.5,metalness:0.3});
+  var pumpFaceMat=new THREE.MeshStandardMaterial({map:pumpFaceTex,roughness:0.35,metalness:0.1});
+  var hoseMat=new THREE.MeshStandardMaterial({color:0x17181a,roughness:0.85});
+  var postTops=[];
+  function island(iz){
+    var py=surfY(81.4,iz);
+    bx(1.7,0.16,4.6,concMat,81.4,py+0.08,iz);
+    [-1.15,1.15].forEach(function(off){
+      var pz=iz+off, pyy=py+0.16;
+      var pump=new THREE.Mesh(new THREE.BoxGeometry(0.42,1.45,0.58),[pumpFaceMat,pumpFaceMat,pumpSideMat,pumpSideMat,pumpSideMat,pumpSideMat]);
+      pump.position.set(81.4,pyy+0.725,pz); pump.castShadow=true; G.add(pump);
+      bx(0.5,0.09,0.66,matGreen,81.4,pyy+1.5,pz);
+      var hose=new THREE.Mesh(new THREE.TorusGeometry(0.27,0.032,8,20,Math.PI),hoseMat);
+      hose.position.set(81.4+0.24,pyy+0.78,pz); hose.rotation.z=Math.PI; hose.rotation.y=Math.PI/2; G.add(hose);
+      bx(0.07,0.3,0.11,matDark,81.4+0.26,pyy+0.42,pz);
+    });
+    [-2.05,2.05].forEach(function(off){ var b=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,0.95,10),matYellow);
+      b.position.set(81.4,py+0.16+0.475,iz+off); b.castShadow=true; G.add(b); });
+    addCollider(81.4,iz,1.9,4.8);
+  }
+  island(-0.5); island(8.5);
+  [[81.4,-2.2],[81.4,1.2],[81.4,6.8],[81.4,10.2]].forEach(function(pp){ postTops.push(surfY(pp[0],pp[1])); });
+  var roofY=Math.max.apply(null,postTops)+5.15;
+  [[81.4,-2.2],[81.4,1.2],[81.4,6.8],[81.4,10.2]].forEach(function(pp){ var py=surfY(pp[0],pp[1]);
+    var post=new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.14,roofY-py+0.2,12),poleMat);
+    post.position.set(pp[0],(py+roofY)/2,pp[1]); post.castShadow=true; G.add(post); });
+  var slab=bx(7.4,0.3,15.2,matWhite,81.9,roofY,4);
+  var fasciaTex=tex(1024,64,function(g){ g.fillStyle='#0b6e3f'; g.fillRect(0,0,1024,64); g.fillStyle='#fff'; g.font='900 40px Arial'; g.textAlign='center';
+    g.fillText('OAK FUEL',170,45); g.fillText('OAK FUEL',512,45); g.fillText('OAK FUEL',854,45); });
+  var fasciaSide=new THREE.MeshBasicMaterial({map:fasciaTex});
+  var fascia=new THREE.Mesh(new THREE.BoxGeometry(7.55,0.55,15.35),[fasciaSide,fasciaSide,matGreen,matGreen,matGreen,matGreen]);
+  fascia.position.set(81.9,roofY-0.12,4); fascia.castShadow=true; G.add(fascia);
+  var panelMat=new THREE.MeshBasicMaterial({color:0x565a5e});
+  [[83.3,-0.5],[83.3,8.5],[79.5,-0.5],[79.5,8.5]].forEach(function(pp){ var p=bx(2.3,0.06,1.2,panelMat,pp[0],roofY-0.19,pp[1]); p.castShadow=false; });
+  var canopyLights=[];
+  [[82.5,-0.5],[82.5,8.5]].forEach(function(pp){ var pl=new THREE.PointLight(0xffd9a8,0,16); pl.position.set(pp[0],roofY-0.5,pp[1]); G.add(pl); canopyLights.push(pl);
+    var gs=new THREE.Sprite(LAMP_GLOW_MAT); gs.position.set(pp[0],roofY-0.45,pp[1]); gs.scale.set(3.4,3.4,1); G.add(gs); });
+
+  /* ---- price pylon at the road corner ---- */
+  var pylonBase=surfY(84.8,-6.8);
+  [-0.75,0.75].forEach(function(off){ var post=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,3.1,10),poleMat);
+    post.position.set(84.8,pylonBase+1.55,-6.8+off); post.castShadow=true; G.add(post); });
+  var priceTex=tex(512,512,function(g){ g.fillStyle='#f4f2ec'; g.fillRect(0,0,512,512); g.fillStyle='#084f2d'; g.fillRect(0,0,512,104);
+    g.fillStyle='#fff'; g.font='900 62px Arial'; g.textAlign='center'; g.fillText('OAK FUEL',256,72);
+    var rows=[['REGULAR','3.49'],['PLUS','3.79'],['PREMIUM','4.09'],['DIESEL','3.89']];
+    rows.forEach(function(r,i){ var y=140+i*92; g.fillStyle='#22252a'; g.font='bold 30px Arial'; g.textAlign='left'; g.fillText(r[0],28,y+38);
+      g.fillStyle='#10151c'; g.fillRect(238,y,246,64); g.fillStyle='#ffd23e'; g.font='900 52px Arial'; g.textAlign='center'; g.fillText(r[1],348,y+50);
+      g.fillStyle='#ffd23e'; g.font='bold 20px Arial'; g.fillText('9/10',452,y+50); });
+    g.fillStyle='#084f2d'; g.font='bold 26px Arial'; g.textAlign='center'; g.fillText('FOOD MART · OPEN 24 HRS',256,494); });
+  var priceFace=new THREE.MeshBasicMaterial({map:priceTex});
+  var pylonCab=new THREE.Mesh(new THREE.BoxGeometry(0.45,2.9,2.3),[priceFace,priceFace,matGreenD,matGreenD,matGreenD,matGreenD]);
+  pylonCab.position.set(84.8,pylonBase+3.1+1.45,-6.8); pylonCab.castShadow=true; G.add(pylonCab);
+  bx(0.55,0.42,2.4,matGreen,84.8,pylonBase+3.1+2.9+0.21,-6.8);
+  addCollider(84.8,-6.8,1.0,2.5);
+
+  /* ---- garnish: ice chest, air/vac tower, dumpster ---- */
+  var iceY=surfY(78.35,8.6); bx(1.7,1.05,0.75,matWhite,78.35,iceY+0.525,8.6); bx(1.74,0.14,0.79,new THREE.MeshStandardMaterial({color:0x2c6ec8,roughness:0.5}),78.35,iceY+1.1,8.6);
+  addCollider(78.35,8.6,1.9,0.95);
+  var airY=surfY(79.0,12.9); bx(0.72,1.5,0.5,matPumpBody,79.0,airY+0.75,12.9); bx(0.4,0.4,0.04,matDark,79.0,airY+1.05,13.16);
+  addCollider(79.0,12.9,0.9,0.7);
+  var dumpY=surfY(74.3,-4.9);
+  bx(2.3,1.3,1.2,new THREE.MeshStandardMaterial({color:0x2e4a34,roughness:0.8,metalness:0.25}),74.3,dumpY+0.65,-4.9);
+  var lid=bx(2.34,0.09,1.24,matDark,74.3,dumpY+1.34,-4.9); lid.rotation.z=0.03;
+  addCollider(74.3,-4.9,2.5,1.4);
+
+  /* ---- night driver (own lights; NOT streetLights — the lamp-GLB loader
+     would plant posts on any entry it finds there) ---- */
+  var storeLight=new THREE.PointLight(0xffc37a,0,13); storeLight.position.set(78.6,sBase+3.1,4); G.add(storeLight);
+  var dayPanel=new THREE.Color(0x565a5e), nightPanel=new THREE.Color(0xffd9a0), tmpC=new THREE.Color();
+  setInterval(function(){ try{
+    var dk=(clockMin<390||clockMin>1130)?1:((clockMin<470||clockMin>1080)?0.5:0);
+    canopyLights.forEach(function(pl){ pl.intensity=30*dk; pl.visible=dk>0; });
+    storeLight.intensity=20*dk; storeLight.visible=dk>0;
+    panelMat.color.copy(tmpC.copy(dayPanel).lerp(nightPanel,dk));
+    interiorMat.color.setScalar(0.54+0.46*dk);
+  }catch(e){} },700);
+
+  /* ---- minimap location marker (chained radar hook; a blip, never a route line) ---- */
+  (function(){ var prev=window.__GTJ_RADAR;
+    window.__GTJ_RADAR=function(mm,fx,fz,ph,R,k){ if(prev){ try{ prev(mm,fx,fz,ph,R,k); }catch(e){} }
+      try{ if(!mm.canvas||mm.canvas.id!=='minimap')return;
+        var cx=R+(SITE.x-fx)*k, cy=R+(SITE.z-fz)*k;
+        if(Math.abs(cx-R)>R-4||Math.abs(cy-R)>R-4)return;
+        mm.save(); mm.beginPath(); mm.arc(cx,cy,4,0,7); mm.fillStyle='#ff8c1a'; mm.fill();
+        mm.lineWidth=1.5; mm.strokeStyle='rgba(0,0,0,.75)'; mm.stroke();
+        mm.fillStyle='#ffb35c'; mm.font='bold 8px Arial'; mm.textAlign='center'; mm.fillText('GAS',cx,cy-6.5); mm.restore();
+      }catch(e){} };
+  })();
+
+  var drawCount=0; G.traverse(function(o){ if(o.isMesh)drawCount++; });
+  window.__GAS={site:SITE,group:G,draws:drawCount,roofY:roofY,storeBase:sBase};
+  console.log('GAS STATION: OAK FUEL built at Lafontaine west verge — lot 16x26, stop ('+SITE.x+','+SITE.z+'), '+drawCount+' meshes');
+})();
+
 /* GEOGRAPHY FIX 2026-12-15: the ground carve runs HERE — after the road/walk build above has
    registered every surface (RIBBON_PTS set, __CONC_STRIPS complete, lot planes built), so no
    grass facet can crest a road. (The patch defined carveGroundUnderRoads() but never called it.) */
@@ -24530,13 +24705,12 @@ function exitOnline(){
 /* ---------------- GAS RUN — first Online mission ----------------
    Owner's beat (2026-12-15): the player gets in Josiah's car and
    JOSIAH drives them to the gas station.
-   GAS STATION TRUTH: no gas station exists in the built world
-   (Job 09's own audit names it unbuilt) and no design names a fuel
-   location. The drive therefore routes to ONL_GAS_SITE — a roadside
-   stop on the Lafayette road (x=89) — as a STAND-IN SITE ONLY,
-   pending the real gas station build (residual #1). Nothing in the
-   world is dressed up or labelled as a gas station. */
-var ONL_GAS_SITE={x:89, z:30, label:'the gas stop on the Lafayette road'};
+   GAS STATION: BUILT 2026-12-15 (gas-station branch) — the OAK FUEL
+   station (placeholder brand) on the Lafontaine west verge, x 70..86 /
+   z -9..17. ONL_GAS_SITE is its east pump lane; the LIFE_NAV graph
+   drives in over the lot (see GAS STATION BUILD block in the world
+   script). The old stand-in roadside stop at (89,30) is retired. */
+var ONL_GAS_SITE={x:83.4, z:2.6, label:'the Oak Fuel station on Lafontaine'};
 var ONL_GAS_REWARD=50;
 function setupGasRun(){
   var J=josiah(), c=josiahCar(), M=ONL.mission;
