@@ -6991,9 +6991,9 @@ var PH=(function(){
   var order=['CONTACTS','MESSAGES','INTERNET','SNAPMATIC','QUICK SAVE','SETTINGS','MUSIC','MAP','WEATHER'];
   var PS={ring:0,vib:true,wall:0}; try{var _p=JSON.parse(localStorage.getItem('torlina-phone-v1')||'null'); if(_p){PS.ring=(_p.ring|0)%3; PS.vib=_p.vib!==false; PS.wall=(_p.wall|0)%3;}}catch(e){}
   function savePS(){try{localStorage.setItem('torlina-phone-v1',JSON.stringify(PS));}catch(e){}}
-  var WALLS=[{name:'iFruit Night',css:'url(assets/ui/phone/wallpaper.webp)'},{name:'Torlina Blue',css:'linear-gradient(170deg,#1d3a5c,#0b1420 55%,#05080c)'},{name:'Copper Dusk',css:'linear-gradient(165deg,#5a2e1a,#2a1a14 45%,#0a0a0c)'}];
+  var WALLS=[{name:'iFruit Night',css:'url(assets/ui/phone/wallpaper.webp)'},{name:'DMV Blue',css:'linear-gradient(170deg,#1d3a5c,#0b1420 55%,#05080c)'},{name:'Copper Dusk',css:'linear-gradient(165deg,#5a2e1a,#2a1a14 45%,#0a0a0c)'}];
   var RINGS=[{name:'iFruit Classic',notes:[[880,.12],[988,.12],[1175,.2],[0,.1],[880,.12],[988,.12],[1175,.2],[0,.2],[1319,.12],[1175,.12],[988,.3]]},
-             {name:'Torlina Bounce',notes:[[523,.1],[659,.1],[784,.1],[1047,.25],[0,.1],[784,.1],[659,.1],[523,.3]]},
+             {name:'DMV Bounce',notes:[[523,.1],[659,.1],[784,.1],[1047,.25],[0,.1],[784,.1],[659,.1],[523,.3]]},
              {name:'Old Bell',notes:[[1000,.05],[1200,.05],[1000,.05],[1200,.05],[1000,.05],[1200,.05],[0,.3],[1000,.05],[1200,.05],[1000,.05],[1200,.05]]}];
   function playRing(idx,when){ ensureAudio(); if(!AC)return 0; var r=RINGS[((idx==null?PS.ring:idx)%3+3)%3], t=when||0; r.notes.forEach(function(n){ if(n[0])beep(n[0],n[1]*0.95,'square',0.07,t); t+=n[1]; }); return t; }
   function textTone(){ ensureAudio(); if(!AC)return; beep(1318,0.08,'sine',0.09,0); beep(1760,0.12,'sine',0.09,0.1); }
