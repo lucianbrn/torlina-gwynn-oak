@@ -2254,7 +2254,7 @@ var colliders=[]; function addCollider(x,z,w,d,floor){colliders.push({x1:x-w/2,x
    circle-vs-OBB test in the rect's local frame (same convention as
    inFootprint: lx=dx*cos-dz*sin, lz=dx*sin+dz*cos). */
 function addColliderR(x,z,hx,hz,rotY,floor){var cc=Math.cos(rotY),ss=Math.sin(rotY);var ex=hx*Math.abs(cc)+hz*Math.abs(ss),ez=hx*Math.abs(ss)+hz*Math.abs(cc);colliders.push({x1:x-ex,x2:x+ex,z1:z-ez,z2:z+ez,floor:floor,rot:{cx:x,cz:z,hx:hx,hz:hz,cos:cc,sin:ss}});}
-function collide(px,pz,r){var floor=(P&&P.y>1.5)?1:0;for(var i=0;i<colliders.length;i++){var c=colliders[i];if(c.floor!==undefined&&c.floor!==floor)continue;if(px+r>c.x1&&px-r<c.x2&&pz+r>c.z1&&pz-r<c.z2){if(!c.rot)return c;var R=c.rot,dx=px-R.cx,dz=pz-R.cz;var ex=Math.max(Math.abs(dx*R.cos-dz*R.sin)-R.hx,0),ez=Math.max(Math.abs(dx*R.sin+dz*R.cos)-R.hz,0);if(ex*ex+ez*ez<r*r)return c;}}return null;}
+function collide(px,pz,r){var floor=(P&&P.y>1.5)?1:0;for(var i=0;i<colliders.length;i++){var c=colliders[i];if(c.floor!==undefined&&c.floor!==floor)continue;if(c.y1!==undefined&&typeof P!=='undefined'&&P&&(P.y<c.y0||P.y>c.y1))continue; /* GEO PHASE 5: height-banded collider (stacked surfaces) — applies only while the walker rides inside its band; untagged colliders have no y1 and are untouched */if(px+r>c.x1&&px-r<c.x2&&pz+r>c.z1&&pz-r<c.z2){if(!c.rot)return c;var R=c.rot,dx=px-R.cx,dz=pz-R.cz;var ex=Math.max(Math.abs(dx*R.cos-dz*R.sin)-R.hx,0),ez=Math.max(Math.abs(dx*R.sin+dz*R.cos)-R.hz,0);if(ex*ex+ez*ez<r*r)return c;}}return null;}
 function resolve(px,pz,r){var c=collide(px,pz,r);if(!c)return{x:px,z:pz};if(c.rot){var R=c.rot,dx=px-R.cx,dz=pz-R.cz;var lx=dx*R.cos-dz*R.sin,lz=dx*R.sin+dz*R.cos;var ox=(R.hx+r)-Math.abs(lx),oz=(R.hz+r)-Math.abs(lz);if(ox<oz)lx=(lx<0?-1:1)*(R.hx+r);else lz=(lz<0?-1:1)*(R.hz+r);return{x:R.cx+lx*R.cos+lz*R.sin,z:R.cz-lx*R.sin+lz*R.cos};}var dx1=Math.abs(px-c.x1),dx2=Math.abs(px-c.x2),dz1=Math.abs(pz-c.z1),dz2=Math.abs(pz-c.z2);var m=Math.min(dx1,dx2,dz1,dz2);if(m===dx1)px=c.x1-r;else if(m===dx2)px=c.x2+r;else if(m===dz1)pz=c.z1-r;else pz=c.z2+r;return{x:px,z:pz};}
 
 /* ================= CARCOL — VP-056 / VP-098 (2026-12-15) =================
@@ -2305,6 +2305,7 @@ var CARCOL=(function(){
     var floor=(typeof P!=='undefined'&&P&&P.y>1.5)?1:0, best=null;
     for(var i=0;i<colliders.length;i++){ var c=colliders[i];
       if(c.floor!==undefined&&c.floor!==floor)continue;
+      if(c.y1!==undefined&&b.y!==undefined&&(b.y<c.y0||b.y>c.y1))continue; /* GEO PHASE 5: height-banded collider — a car under a bridge ignores the bridge's rails, a car on the deck ignores the rails below */
       if(b.x+b.r<c.x1||b.x-b.r>c.x2||b.z+b.r<c.z1||b.z-b.r>c.z2)continue; /* broadphase reject */
       var s=sat(b,colObb(c));
       if(s&&(!best||s.pen>best.pen)){ s.c=c; best=s; }
@@ -2737,8 +2738,8 @@ function surfPlaneH(P,x,z){
   if(u+v<=1)return ha*(1-u-v)+hb*v+hd*u;
   return hb*(1-u)+hc*(u+v-1)+hd*(1-v);
 }
-function surfY(x,z){
-  var j3h=(typeof J3HEIGHT==='function')?J3HEIGHT(x,z):null; if(j3h!==null)return j3h; /* JOB 03 hook */
+function surfY(x,z,ry){
+  var j3h=(typeof J3HEIGHT==='function')?J3HEIGHT(x,z,ry):null; if(j3h!==null)return j3h; /* JOB 03 hook — ry (GEO PHASE 5) threads the rider's height through for stacked surfaces; slab/oracle paths below ignore it (the slab has no stacked surfaces) */
   var edx=x-ENCLOSURE.x, edz=z-ENCLOSURE.z, ec=Math.cos(ENCLOSURE.rot), es=Math.sin(ENCLOSURE.rot);
   var elx=edx*ec-edz*es, elz=edx*es+edz*ec;
   if(Math.abs(elx)<ENCLOSURE.padW/2&&Math.abs(elz)<ENCLOSURE.padD/2)return padTopY();
@@ -6077,7 +6078,7 @@ var MOVE={
   }
 };
 /* MOVE-MODEL-END */
-function groundH(x,z){var pl=padLift(x,z); return pl>0?demHeight(x,z)+pl:surfY(x,z);} window.groundH=groundH; /* PLACEMENT P30 / D018: feet follow the RENDERED facet mesh (surfY) on banks, not the analytic DEM — walkers used to float/sink up to 0.5 m */
+function groundH(x,z,ry){var pl=padLift(x,z); return pl>0?demHeight(x,z)+pl:surfY(x,z,ry);} window.groundH=groundH; /* PLACEMENT P30 / D018: feet follow the RENDERED facet mesh (surfY) on banks, not the analytic DEM — walkers used to float/sink up to 0.5 m */
 /* 46 Torlina interior levels (local frame: shell origin x=400,z=0). Layout per Lucian's
    hand-drawn Level 1 + Level 2 sketches (Dec 2026): stairs on the east side of Level 1
    (strip x 2.9..4.2) rising north to the Level 2 hallway at y=2.44; back deck at y=0.16
@@ -6333,7 +6334,7 @@ function updateCarLODInstances(){
    plane fit, Euler order YXZ so pitch/roll are car-local (yaw first). Used by makeCar, every re-seat and car exit. */
 function carGroundFit(c){
   var cfg=c.cfg||CAR_DEFS[c.type]||CAR_DEFS.sedan, hw=cfg.w/2-0.04, hl=cfg.l/2-0.85, ca=Math.cos(c.ang), sa=Math.sin(c.ang);
-  function hAt(lx,lz){return surfY(c.x+lx*ca+lz*sa, c.z-lx*sa+lz*ca);}
+  function hAt(lx,lz){return surfY(c.x+lx*ca+lz*sa, c.z-lx*sa+lz*ca, (c.g&&c.g.position)?c.g.position.y:undefined);} /* GEO PHASE 5: ride height threaded so a car fits to the deck it is actually on at stacked crossings */
   var fl=hAt(-hw,hl), fr=hAt(hw,hl), rl=hAt(-hw,-hl), rr=hAt(hw,-hl);
   return {y:(fl+fr+rl+rr)/4, pitch:-Math.atan2(((fl+fr)-(rl+rr))/2,2*hl), roll:Math.atan2(((fr+rr)-(fl+rl))/2,2*hw), span:Math.max(fl,fr,rl,rr)-Math.min(fl,fr,rl,rr)};
 }
@@ -9806,7 +9807,7 @@ function frame(){
         var sx0=c.x, sz0=c.z, stepLen=Math.hypot(nx-sx0,nz-sz0), nSub=Math.max(1,Math.min(3,Math.ceil(stepLen/0.6))), hit=null;
         for(var sbi=0;sbi<nSub;sbi++){
           var tx2=sx0+(nx-sx0)*(sbi+1)/nSub, tz2=sz0+(nz-sz0)*(sbi+1)/nSub;
-          var th=CARCOL.hitWorld(CARCOL.obbAt(c,tx2,tz2));
+          var __ob5=CARCOL.obbAt(c,tx2,tz2); __ob5.y=c.g.position.y; var th=CARCOL.hitWorld(__ob5); /* GEO PHASE 5: ride height for height-banded colliders */
           if(th){ hit=th; c.x=tx2+th.nx*th.pen; c.z=tz2+th.nz*th.pen; break; }
           c.x=tx2; c.z=tz2;
         }
@@ -9912,7 +9913,7 @@ function frame(){
         if((keys['Space'])&&P.onGround&&!RAG.on){P.vy=7.6;P.onGround=false;}
         /* ground level: 0 everywhere except inside 46, where the STAIRS and the upstairs
            floor (Josiah's room level) carry him — the full walk up is real geometry */
-        var gy=(inside==='46')?floor46(P.x,P.z):groundH(P.x,P.z);
+        var gy=(inside==='46')?floor46(P.x,P.z):groundH(P.x,P.z,P.y); /* GEO PHASE 5: ride height threaded (stacked surfaces) */
         var wasGround=P.onGround;
         P.vy-=22*dt; P.y+=P.vy*dt;
         if(P.y<=gy){
@@ -9924,7 +9925,7 @@ function frame(){
         /* MOVEMENT VI PASS: slope alignment — ease a body pitch toward the terrain grade along
            his facing (outdoors only; interiors keep the old flat read) */
         if(P.onGround&&!inside){ var sfA=Math.sin(P.angle), cfA=Math.cos(P.angle);
-          var slpA=Math.atan2(groundH(P.x+sfA*0.55,P.z+cfA*0.55)-groundH(P.x-sfA*0.55,P.z-cfA*0.55),1.1);
+          var slpA=Math.atan2(groundH(P.x+sfA*0.55,P.z+cfA*0.55,P.y)-groundH(P.x-sfA*0.55,P.z-cfA*0.55,P.y),1.1); /* GEO PHASE 5: slope probes ride the same deck as the walker */
           P.slopePitch=(P.slopePitch||0)+(THREE.MathUtils.clamp(slpA,-0.3,0.3)-(P.slopePitch||0))*Math.min(1,dt*8);
         } else P.slopePitch=(P.slopePitch||0)*(1-Math.min(1,dt*8));
         /* GAIT BLENDING — idle / start / walk / run / stop are separate phases:
@@ -9943,7 +9944,7 @@ function frame(){
           var lift=Math.max(0,Math.cos(ph))*liftAmp;
           var latN=mp.noise*(Math.sin(ph*0.5+t*1.37)*0.055)+mp.noise*0.02*asym;
           var fwx=P.x+(latN*pCos+fz*pSin), fwz=P.z+(-latN*pSin+fz*pCos);
-          var fy=groundH(fwx,fwz)+lift-P.y;
+          var fy=groundH(fwx,fwz,P.y)+lift-P.y; /* GEO PHASE 5: foot-IK plants on the walker's own deck */
           if(BLACKBOARD.surface==='sidewalk')fy+=0.035;
           solveLegIK(hip,kn,fz,fy,latN);
         }
@@ -16611,7 +16612,7 @@ if(!(LIFE_NAV&&LIFE_NAV.ready&&WL.keepNav))LIFE_NAV=(function(){
   };
   function classify(i){
     var ix=i%NX, iz=(i/NX)|0, x=wx(ix), z=wz(iz), w=0, d=0;
-    if(x<-182||x>182||z<-182||z>182){ if(typeof G2CLASSIFY==='function')G2CLASSIFY(N_,i,x,z); else if(typeof G1CLASSIFY==='function')G1CLASSIFY(N_,i,x,z); else { N_.walk[i]=0; N_.drive[i]=0; } return; } /* GEO PHASE 2: off-slab fast path widened to the whole build-out (was x<-182 only, GEO PHASE 1; the old grid region classifies exactly as before) */
+    if(x<-182||x>182||z<-182||z>182){ if(typeof G2CLASSIFY==='function'){ G2CLASSIFY(N_,i,x,z); if(typeof G5CLASSIFY==='function')G5CLASSIFY(N_,i,x,z); /* GEO PHASE 5: Security Blvd bridge cells */ } else if(typeof G1CLASSIFY==='function')G1CLASSIFY(N_,i,x,z); else { N_.walk[i]=0; N_.drive[i]=0; } return; } /* GEO PHASE 2: off-slab fast path widened to the whole build-out (was x<-182 only, GEO PHASE 1; the old grid region classifies exactly as before) */
     var fp=inFootprint(x,z,0.45), band=N_.band[i], s=null;
     if(!fp&&!collide(x,z,0.3)){
       s=surfaceAt(x,z);
@@ -23541,24 +23542,52 @@ function j3InitPure(){
   lineA(i95,1200,1450,1200,7150,J3DECKY);
   arcA(i95,1500,7150,300,Math.PI,Math.PI/2,J3DECKY);
   i95.push([1500,7450,J3DECKY]);
+  /* GEO PHASE 5 (G5): the I-95 S mainline no longer ends at the curve — it
+     continues south UNDER I-495 in a trench (cosine dip to -13 through the
+     crossing, max grade ~7.1%, full depth held z 7430..7470 under the beltway
+     deck) to a barriered stub, and I-495 gains a west mainline across the
+     trench to its own barriered stub. The shipped ramp arc inside i95 and the
+     i495 chain east of the junction stay byte-identical, so the measured
+     Oak -> Tysons route (which rides the ramp) does not move. */
+  function profI95S(z){ if(z<=7230||z>=7670)return J3DECKY;
+    if(z<7430){ var t1=(z-7230)/200; return J3DECKY-9*(1-Math.cos(t1*Math.PI))/2; }
+    if(z<=7470)return -13;
+    var t2=(z-7470)/200; return -13+9*(1-Math.cos(t2*Math.PI))/2; }
+  var i95s=[[1200,7150,J3DECKY]];
+  for(var pz5=7170;pz5<=7950;pz5+=20)i95s.push([1200,pz5,profI95S(pz5)]);
   var i495=[];
   lineA(i495,1500,7450,3700,7450,J3DECKY); i495.push([3700,7450,J3DECKY]);
+  var i495w=[];
+  lineA(i495w,1500,7450,950,7450,J3DECKY); i495w.push([950,7450,J3DECKY]);
   var connTop=tysonsRaw(1540,1150); /* the VA-123 flat target — the connector lands on it */
   J3CONNPROF=[[1960,J3DECKY],[1810,-3.6],[1660,-1],[1560,2.2],[1490,3.5],[1450,connTop]];
   var conn=J3CONNPROF.map(function(p){ return [1540+J3TYOFF.dx,p[0]+J3TYOFF.dz,p[1]]; });
   var stub=[[110,1600,-4],[110,1660,-4.2],[110,1702,-4.6]];
-  J3CHAINS={causeway:causeway,ring:ring,i95:i95,i495:i495,conn:conn,stub:stub};
+  J3CHAINS={causeway:causeway,ring:ring,i95:i95,i495:i495,conn:conn,stub:stub,i95s:i95s,i495w:i495w};
   var S=[];
   function chain(pts,hw){ for(var i=0;i<pts.length-1;i++)S.push([pts[i][0],pts[i][1],pts[i][2],pts[i+1][0],pts[i+1][1],pts[i+1][2],hw]); }
-  chain(causeway,9.4); chain(ring,9.4); chain(i95,9.4); chain(i495,9.4); chain(conn,7.6); chain(stub,7.6);
+  chain(causeway,9.4); chain(ring,9.4); chain(i95,9.4); chain(i95s,9.4); chain(i495,9.4); chain(i495w,9.4); chain(conn,7.6); chain(stub,7.6);
   J3SEG=S;
   for(var fi=0;fi<J3TYFLATS.length;fi++)J3TYFLATS[fi][5]=tysonsRaw(J3TYFLATS[fi][0],J3TYFLATS[fi][1]);
-  J3NET={nodes:{oak:[110,150],jct:[110,700],ne1:[490,700],neA1:[550,716.1],neA2:[593.9,760],ne2:[610,820],spurJ:[610,1150],se1:[610,1480],seA1:[593.9,1540],seA2:[550,1583.9],se2:[490,1600],stubJ:[110,1600],stubEnd:[110,1690],sw1:[-270,1600],swA1:[-330,1583.9],swA2:[-373.9,1540],sw2:[-390,1480],nw1:[-390,820],nwA1:[-373.9,760],nwA2:[-330,716.1],nw2:[-270,700],i95a:[1200,1450],i95b:[1200,7150],i495j:[1500,7450],connJ:[3400,7450],tySpawn:[3400,6940],tyCross:[3400,6640],belt:[3605,6640],mall:[3420,6658],tyN:[3400,6520],galleria:[3390,6545]},
-    edges:[['oak','jct'],['jct','ne1'],['ne1','neA1'],['neA1','neA2'],['neA2','ne2'],['ne2','spurJ'],['spurJ','se1'],['se1','seA1'],['seA1','seA2'],['seA2','se2'],['se2','stubJ'],['stubJ','stubEnd'],['stubJ','sw1'],['sw1','swA1'],['swA1','swA2'],['swA2','sw2'],['sw2','nw1'],['nw1','nwA1'],['nwA1','nwA2'],['nwA2','nw2'],['nw2','jct'],['spurJ','i95a'],['i95a','i95b'],['i95b','i495j'],['i495j','connJ'],['connJ','tySpawn'],['tySpawn','tyCross'],['tyCross','belt'],['tyCross','mall'],['tyCross','tyN'],['tyN','galleria']]};
+  J3NET={nodes:{oak:[110,150],jct:[110,700],ne1:[490,700],neA1:[550,716.1],neA2:[593.9,760],ne2:[610,820],spurJ:[610,1150],se1:[610,1480],seA1:[593.9,1540],seA2:[550,1583.9],se2:[490,1600],stubJ:[110,1600],stubEnd:[110,1690],sw1:[-270,1600],swA1:[-330,1583.9],swA2:[-373.9,1540],sw2:[-390,1480],nw1:[-390,820],nwA1:[-373.9,760],nwA2:[-330,716.1],nw2:[-270,700],i95a:[1200,1450],i95b:[1200,7150],i495j:[1500,7450],connJ:[3400,7450],tySpawn:[3400,6940],tyCross:[3400,6640],belt:[3605,6640],mall:[3420,6658],tyN:[3400,6520],galleria:[3390,6545],i95sEnd:[1200,7950],i495wEnd:[950,7450]},
+    edges:[['oak','jct'],['jct','ne1'],['ne1','neA1'],['neA1','neA2'],['neA2','ne2'],['ne2','spurJ'],['spurJ','se1'],['se1','seA1'],['seA1','seA2'],['seA2','se2'],['se2','stubJ'],['stubJ','stubEnd'],['stubJ','sw1'],['sw1','swA1'],['swA1','swA2'],['swA2','sw2'],['sw2','nw1'],['nw1','nwA1'],['nwA1','nwA2'],['nwA2','nw2'],['nw2','jct'],['spurJ','i95a'],['i95a','i95b'],['i95b','i495j'],['i495j','connJ'],['connJ','tySpawn'],['tySpawn','tyCross'],['tyCross','belt'],['tyCross','mall'],['tyCross','tyN'],['tyN','galleria'],['i95b','i95sEnd'],['i495j','i495wEnd']]};
 }
-function J3DECKAT(x,z){ if(!J3SEG)return null; var best=null,bd=1e9;
-  for(var i=0;i<J3SEG.length;i++){ var s=J3SEG[i], r=j3PtSeg(x,z,[s[0],s[1]],[s[3],s[4]]); if(r.d<=s[6]&&r.d<bd){ bd=r.d; best=s[2]+(s[5]-s[2])*r.t; } }
-  return best; }
+var J3STEP=1.6; /* GEO PHASE 5 (G5): stacked-surface step tolerance (m) — a rider may step UP at most this far onto a deck; deck separations in the world are ~9 m, so this never bridges two decks. Mirrors G5STEP in the GEO5 pure block. */
+function J3DECKAT(x,z,ry){ if(!J3SEG)return null; var best=null,bd=1e9;
+  if(ry===undefined||ry===null){ /* legacy single-surface answer — byte-identical to the pre-G5 oracle; every shipped caller without a ride height gets exactly this */
+    for(var i=0;i<J3SEG.length;i++){ var s=J3SEG[i], r=j3PtSeg(x,z,[s[0],s[1]],[s[3],s[4]]); if(r.d<=s[6]&&r.d<bd){ bd=r.d; best=s[2]+(s[5]-s[2])*r.t; } }
+    return best; }
+  /* GEO PHASE 5 stacked-surface selection (SCALE-PLAN.md Phase 5): where two
+     decks share one (x,z) — I-495 over the I-95 trench, the Security Blvd
+     bridge over the causeway — the surface an entity rides is the HIGHEST
+     deck at or below its current height + J3STEP, never a deck above it, so
+     nothing is ever snapped UP onto a bridge it is driving under. If no deck
+     qualifies (entity below every deck), the lowest deck answers. */
+  var hi=null, lo=null;
+  for(var j=0;j<J3SEG.length;j++){ var s2=J3SEG[j], r2=j3PtSeg(x,z,[s2[0],s2[1]],[s2[3],s2[4]]); if(r2.d>s2[6])continue; var h2=s2[2]+(s2[5]-s2[2])*r2.t;
+    if(lo===null||h2<lo)lo=h2;
+    if(h2<=ry+J3STEP&&(hi===null||h2>hi))hi=h2; }
+  return (hi!==null)?hi:lo; }
 /* GEO PHASE 3: Tysons relocated as a unit by J3TYOFF. J3TY below is the WORLD bounds
    (runtime checks: J3HEIGHT gate, HUD, LIFE_NAV classify). Everything Tysons-internal —
    tysonsRaw / tysonsGround / tysonsSurf / J3TYFLATS / J3TYROADS and every builder literal
@@ -23594,15 +23623,16 @@ function tysonsGround(x,z){ var raw=tysonsRaw(x,z), bw=0, bt=0;
 function tysonsSurf(x,z){ var h=tysonsGround(x,z);
   for(var i=0;i<J3TYROADS.length;i++){ var R=J3TYROADS[i]; if(Math.abs(x-R[0])<=R[2]/2&&Math.abs(z-R[1])<=R[3]/2)return h+0.04; }
   return h; }
-function J3HEIGHT(x,z){
+function J3HEIGHT(x,z,ry){
   if(!J3SEG)return null;
   if(x>-182&&x<182&&z>-182&&z<182)return null; /* home slab: shipped oracles rule, unchanged */
   var g1h=(typeof G1HEIGHT==='function')?G1HEIGHT(x,z):null; if(g1h!==null)return g1h; /* GEO PHASE 1: Rolling Rd corridor land */
   var g2h=(typeof G2HEIGHT==='function')?G2HEIGHT(x,z):null; if(g2h!==null)return g2h; /* GEO PHASE 2: Oak build-out land */
   var g4h=(typeof G4HEIGHT==='function')?G4HEIGHT(x,z):null; if(g4h!==null)return g4h; /* GEO PHASE 4: Vienna island + VA-123 S corridor land */
+  var g5h=(typeof G5HEIGHT==='function')?G5HEIGHT(x,z,ry):null; if(g5h!==null)return g5h; /* GEO PHASE 5: Security Blvd bridge (stacked over the causeway) — answers only when the rider's height selects the bridge deck */
   var h=null;
   if(x>=J3TY.x0&&x<=J3TY.x1&&z>=J3TY.z0&&z<=J3TY.z1)h=tysonsSurf(x-J3TYOFF.dx,z-J3TYOFF.dz); /* G3: world->local */
-  var dk=J3DECKAT(x,z); if(dk!==null)h=(h===null)?dk:Math.max(h,dk);
+  var dk=J3DECKAT(x,z,ry); if(dk!==null)h=(h===null)?dk:Math.max(h,dk);
   if(h!==null)return h;
   return J3SEA-0.35; /* open water */
 }
@@ -23736,6 +23766,8 @@ function j3BuildFreeway(){
   buildChain(J3CHAINS.ring,18.8,true);
   buildChain(J3CHAINS.i95,18.8,false);
   buildChain(J3CHAINS.i495,18.8,false);
+  buildChain(J3CHAINS.i95s,18.8,false); /* GEO PHASE 5: I-95 S mainline trench under I-495 */
+  buildChain(J3CHAINS.i495w,18.8,false); /* GEO PHASE 5: I-495 W mainline over the trench */
   buildChain(J3CHAINS.conn,15.2,false);
   buildChain(J3CHAINS.stub,15.2,false);
   var pmg=j3Merge(pierGeos); if(pmg)j3Mesh(pmg,J3CONC);
@@ -24570,6 +24602,144 @@ window.__GEO4=(function(){
     realAnchorMin:8, heightAt:G4HEIGHT, asphaltAt:G4ASPHALT, counts:G4};
 })();
 /* ===================== end GEO PHASE 4 ===================== */
+
+
+/* ===================== GEO PHASE 5 — GRADE SEPARATION (SCALE-PLAN.md Phase 5 / G5) =====================
+   The final geography phase closes the two items G2/G3 had to carry: stacked
+   decks exceed the J3 single-surface oracle, so both crossings shipped as
+   compromises — (a) the I-495 junction at the end of the I-95 S leg was a
+   sweeping at-grade curve (the ramp arc), and (b) Security Blvd was split at
+   the freeway causeway into two facing bulbs ~84 m apart. G5 is the model
+   work the plan orders for them: the surface oracle becomes STACK-AWARE
+   without changing any existing surface's behaviour.
+   THE MODEL (all in the shipped guard pattern):
+   - J3DECKAT / J3HEIGHT take an optional ride height `ry`. With ry absent,
+     the answer is byte-identical to the pre-G5 oracle (every shipped caller).
+     With ry present, the HIGHEST deck at or below ry + J3STEP (1.6 m) answers
+     — a rider is never snapped UP onto a deck above it. surfY / groundH
+     thread ry; the only callers that pass it are the ones that move: the
+     walking player (ground fit, slope probes, foot-IK) and carGroundFit.
+   - Colliders gain optional y0/y1 height bands (checked in collide() for the
+     walker and CARCOL.hitWorld for cars, whose OBB now carries its ride
+     height). Untagged colliders have no y1 and behave exactly as before.
+   THE GEOMETRY:
+   - I-95 S mainline (new chain i95s): continues south from the gore UNDER
+     I-495 — cosine dip to -13 held through the crossing (deck separation
+     9 m) — to a barriered UNDER CONSTRUCTION stub at z 7958. I-495 gains a
+     west mainline (i495w) across the trench to its own stub at x 942. The
+     shipped ramp arc and the east beltway chain are byte-identical, so the
+     measured Oak -> Tysons route does not move; both stubs are dead ends in
+     J3NET, so no route length changes anywhere.
+   - Security Blvd bridge: a deck at the two bulbs' own heights (+0.03,
+     blending west 2.25 -> east 1.60) spans the causeway trench x 42..166 at
+     z 452, rails + piers + girders, oracle via G5HEIGHT (answers only when
+     the rider's height selects the bridge), nav via G5CLASSIFY.
+   Anchors byte-stable: ONL_GAS_SITE, the CCTV gas zone, Tysons and Vienna
+   bounds are untouched; car speeds untouched (deriveSpec 0.215); DOORS still
+   exactly 5. QA: qa/geography/geo-phase5-2026-12-16.md. Probe: window.__GEO5. */
+
+/*GEO5-PURE-BEGIN*/
+var G5STEP=1.6; /* stacked-surface step tolerance (m); mirrors J3STEP in the JOB03 pure block */
+var G5BR={x0:42,x1:166,z:452,hw:4.7}; /* Security Blvd bridge strip: bulb disc edge to bulb disc edge (bulbs at x 52 / 156, r 10) */
+function G5BRIDGEH(x,hW,hE){ /* bridge deck TOP height at x: smoothstep blend of the two bulb deck heights */
+  var t=Math.max(0,Math.min(1,(x-52)/104)), u=t*t*(3-2*t);
+  return hW+(hE-hW)*u; }
+function G5SELECT(cands,ry){ /* the stacked-surface rule, pure form: highest deck at or below ry + step; else the lowest deck */
+  var hi=null, lo=null;
+  for(var i=0;i<cands.length;i++){ var h=cands[i];
+    if(lo===null||h<lo)lo=h;
+    if(h<=ry+G5STEP&&(hi===null||h>hi))hi=h; }
+  return (hi!==null)?hi:lo; }
+/*GEO5-PURE-END*/
+
+var G5_HW=null, G5_HE=null; /* bridge deck-top heights at the west / east bulbs; set by the module init below from the shipped G2 data */
+function G5HEIGHT(x,z,ry){ /* surface oracle for the Security Blvd bridge — consulted by J3HEIGHT */
+  if(typeof G5BR==='undefined')return null; /* hoisted fn, data not yet initialized on early build calls (G4 pattern — j3BuildFreeway's signs call J3HEIGHT before this module's data exists) */
+  if(G5_HW===null||G5_HE===null)return null; /* pre-init: legacy answers stand */
+  if(x<G5BR.x0||x>G5BR.x1||Math.abs(z-G5BR.z)>G5BR.hw+0.4)return null;
+  if(ry===undefined||ry===null)return null; /* legacy (build / seating) queries keep the pre-G5 answer: the causeway below */
+  var bh=G5BRIDGEH(x,G5_HW,G5_HE);
+  return (bh<=ry+G5STEP)?bh:null; /* rider at/above bridge level -> the bridge; rider below -> null, and J3DECKAT answers the causeway */
+}
+function G5CLASSIFY(nav,i,x,z){ /* LIFE_NAV hook (called from the classify dispatch right after G2CLASSIFY) */
+  if(typeof G5BR==='undefined'||G5_HW===null)return; /* hoisted fn guard (G4 pattern) */
+  if(x<G5BR.x0||x>G5BR.x1||Math.abs(z-G5BR.z)>3.4)return; /* drivable core only; the rail lines at |dz| ~4.35 stay unclassified */
+  if(typeof inFootprint==='function'&&inFootprint(x,z,1.2))return;
+  /* Deliberately NOT gated on collide(): collide() is rider-height-sensitive
+     by design (floor + G5 bands), so nav classification must not depend on
+     where the player happens to stand while the grid builds. */
+  if(nav.drive[i]<10)nav.drive[i]=10;
+  if(nav.walk[i]<30)nav.walk[i]=30;
+}
+
+var G5={err:[],tagged:0,rects:0,meshes:0};
+window.__GEO5G=G5;
+(function(){
+  try{
+    if(typeof G2BULBS!=='undefined'&&G2BULBS.length>=2&&typeof G2BULBS[0].h==='number'&&typeof G2BULBS[1].h==='number'){ G5_HW=G2BULBS[0].h+0.03; G5_HE=G2BULBS[1].h+0.03; }
+    else { G5_HW=2.25; G5_HE=1.60; G5.err.push('G2 bulb heights unavailable at init — fallback bridge profile used'); }
+    if(typeof J3RECTS!=='undefined'&&J3RECTS){ J3RECTS.push([1184,1216,7434,7970]); J3RECTS.push([934,1500,7434,7466]); G5.rects=2; } /* J3CLAMP: the two new stub decks are drivable ground */
+    /* Height-band tags on the shipped rail colliders at the two crossings.
+       Orientation disambiguates: freeway rails run E-W (wide in x), the
+       trench / causeway rails run N-S (long in z); only thin rail steps tag. */
+    function tag(cx0,cx1,cz0,cz1,y0,y1,axis){ var n=0;
+      for(var i=0;i<colliders.length;i++){ var c=colliders[i]; if(c.y1!==undefined)continue;
+        var w=c.x2-c.x1, d=c.z2-c.z1; if(Math.min(w,d)>1.2)continue;
+        if(axis==='x'&&!(w>d))continue; if(axis==='z'&&!(d>w))continue;
+        var mx=(c.x1+c.x2)/2, mz=(c.z1+c.z2)/2;
+        if(mx>=cx0&&mx<=cx1&&mz>=cz0&&mz<=cz1){ c.y0=y0; c.y1=y1; n++; } }
+      return n; }
+    G5.tagged+=tag(96,124,436,468,-1e9,0,'z');         /* causeway rails pass UNDER the Security bridge: collide only for riders at/below y=0 */
+    G5.tagged+=tag(1180,1220,7430,7470,-8.5,1e9,'x');  /* I-495 rails pass OVER the trench: collide only for riders at/above y=-8.5 */
+    G5.tagged+=tag(1186,1214,7300,7600,-1e9,-8.5,'z'); /* trench rails along the dip: collide only for riders at/below y=-8.5 */
+    /* ---- the Security Blvd bridge over the causeway ---- */
+    var G5G=new THREE.Group(); G5G.name='GEO PHASE 5 — grade separation'; world.add(G5G);
+    var pts=[], bx;
+    for(bx=42;bx<=166;bx+=8)pts.push([bx,452,G5BRIDGEH(bx,G5_HW,G5_HE)-0.02]);
+    if(pts[pts.length-1][0]!==166)pts.push([166,452,G5BRIDGEH(166,G5_HW,G5_HE)-0.02]);
+    var deck=j3Mesh(j3Ribbon(pts,9.4,0.02,false),roadMat,G5G); deck.receiveShadow=true; G5.meshes++;
+    j3Mesh(j3Ribbon(pts,3.2,0.06,false),J3CONC,G5G); G5.meshes++; /* centre median strip, freeway pattern */
+    j3Mesh(j3RailRibbon(pts,4.7-0.35,false),J3RAILMAT,G5G);
+    j3Mesh(j3RailRibbon(pts,-(4.7-0.35),false),J3RAILMAT,G5G); G5.meshes+=2;
+    for(var s5=0;s5<pts.length-1;s5++){ var a5=pts[s5], b5=pts[s5+1], mx5=(a5[0]+b5[0])/2, ln5=Math.hypot(b5[0]-a5[0],b5[1]-a5[1]);
+      [-4.2,4.2].forEach(function(off){ var gd=new THREE.Mesh(new THREE.BoxGeometry(ln5+0.3,0.55,0.5),J3CONC); /* edge girders: the deck reads as a slab from the causeway below */
+        gd.position.set(mx5,(a5[2]+b5[2])/2-0.32,452+off); gd.rotation.z=Math.atan2(b5[2]-a5[2],b5[0]-a5[0]); gd.userData.noStaticBatch=true; G5G.add(gd); G5.meshes++; });
+      [-4.35,4.35].forEach(function(off){ addCollider(mx5,452+off,ln5+0.55,0.55); var cc=colliders[colliders.length-1]; cc.y0=0; cc.y1=1e9; }); /* bridge rails: collide only for riders on the deck */
+    }
+    [97,123].forEach(function(px){ var top=G5BRIDGEH(px,G5_HW,G5_HE)-0.34, H=top-(-22); /* piers down into the trench water */
+      var pier=new THREE.Mesh(new THREE.BoxGeometry(2.4,H,3.6),J3CONC); pier.position.set(px,-22+H/2,452); pier.userData.noStaticBatch=true; G5G.add(pier); G5.meshes++; });
+    /* ---- stub-end barriers + signs (mirror the shipped I-495 E pattern) ---- */
+    var bmat5=new THREE.MeshStandardMaterial({color:0xd8542e,roughness:0.7});
+    function stubBarrier(x,z,alongX){ [-6.2,0,6.2].forEach(function(o){ var px=alongX?x:x+o, pz=alongX?z+o:z, bh=J3HEIGHT(px,pz);
+        var bm=new THREE.Mesh(alongX?new THREE.BoxGeometry(0.5,1.05,5.6):new THREE.BoxGeometry(5.6,1.05,0.5),bmat5);
+        bm.position.set(px,(bh===null?-4:bh)+0.55,pz); bm.userData.noStaticBatch=true; G5G.add(bm);
+        var st=new THREE.Mesh(alongX?new THREE.BoxGeometry(0.54,0.22,5.6):new THREE.BoxGeometry(5.6,0.22,0.54),J3RAILMAT);
+        st.position.copy(bm.position); st.position.y+=0.2; st.userData.noStaticBatch=true; G5G.add(st); }); }
+    stubBarrier(1200,7958,false); addCollider(1200,7958,19,1.4); /* I-95 S mainline stub end */
+    stubBarrier(942,7450,true); addCollider(942,7450,1.4,19);    /* I-495 W mainline stub end */
+    j3Sign(['EXIT — I-495 EAST','Tysons Corner'],1208,6950,Math.PI);
+    j3Sign(['I-95 SOUTH','UNDER CONSTRUCTION'],1208,7900,Math.PI);
+    j3Sign(['I-495 WEST','UNDER CONSTRUCTION'],958,7450,Math.PI/2);
+    j3Sign(['I-95 NORTH','Gwynn Oak'],1900,7450,Math.PI/2);
+    /* minimap: chained radar hook (G4 pattern) draws the new mainlines + the bridge */
+    (function(){ var prev=window.__GTJ_RADAR;
+      window.__GTJ_RADAR=function(mm,fx,fz,ph,R,k){ if(prev){ try{ prev(mm,fx,fz,ph,R,k); }catch(e){} }
+        try{ if(typeof J3CHAINS==='undefined'||!J3CHAINS||!J3CHAINS.i95s)return;
+          mm.save(); mm.strokeStyle='rgba(210,220,230,0.85)'; mm.lineWidth=Math.max(1.5,3*k); mm.beginPath();
+          [J3CHAINS.i95s,J3CHAINS.i495w].forEach(function(ch){ if(!ch)return;
+            for(var i=0;i<ch.length;i++){ var wx=ch[i][0], wz=ch[i][1]; if(i===0)mm.moveTo(R+(wx-fx)*k,R+(wz-fz)*k); else mm.lineTo(R+(wx-fx)*k,R+(wz-fz)*k); } });
+          mm.moveTo(R+(42-fx)*k,R+(452-fz)*k); mm.lineTo(R+(166-fx)*k,R+(452-fz)*k);
+          mm.stroke(); mm.restore();
+        }catch(e){} };
+    })();
+  }catch(e){ G5.err.push(String(e&&e.message||e)); }
+})();
+window.__GEO5={hw:function(){return G5_HW;},he:function(){return G5_HE;},
+  bridgeH:function(x){ return (G5_HW===null)?null:G5BRIDGEH(x,G5_HW,G5_HE); },
+  heightAt:function(x,z,ry){ return (typeof J3HEIGHT==='function')?J3HEIGHT(x,z,ry):null; },
+  deckAt:function(x,z,ry){ return (typeof J3DECKAT==='function')?J3DECKAT(x,z,ry):null; },
+  select:G5SELECT, tagged:G5.tagged, rects:G5.rects, meshes:G5.meshes, err:G5.err};
+/* ===================== end GEO PHASE 5 ===================== */
 
 
 /* ===================== MISSIONS — STORY FRAMEWORK + CHAPTER 1 (2026-12-15) =====================
