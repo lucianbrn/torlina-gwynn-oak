@@ -23060,6 +23060,342 @@ window.__MISSIONS={
   skip:function(){ return storySkip(); }
 };
 /* ===================== end MISSIONS — STORY FRAMEWORK + CHAPTER 1 ===================== */
+/* ===================== MISSIONS — CHAPTER 3 · SMOKE CARTEL (2026-12-15) =====================
+   Registry: 04-103 Smoke Cartel business arc · 04-053 story-gated world state · 04-131 minimap law.
+   Canon: story/STORY-SCRIPT.md Draft 1, CHAPTER 3 — SMOKE CARTEL (owner-approved 2026-12-15).
+   Dialogue uses the script's draft lines VERBATIM where the script quotes them (Denise's
+   "Say it like a business…", Josiah's "Smoke Cartel. Huh…", Brandi's rule one, Kam/Josiah
+   "We really doing this? / We BEEN doing this…", the Woodlawn kid's "did NOTHING with it",
+   Denise's "Kids don't organize themselves…", Tee's "Left — LEFT…", Josiah's "It do.
+   Everything do." and "They knew the route, T.…"). All other lines are short bridging lines
+   adapted from the script's own flow text — flagged in qa/missions/ch3-2026-12-15.md.
+   ARCHITECTURE: a self-contained layer ON TOP of the Chapter 1 framework (the Job 02/09
+   wrapper precedent). storyStart / storyState / storyComplete / storyFail / storySkip /
+   offerFor / giverHasOffer / misTick are chain-wrapped: M11–M14 route here, M1–M5 fall
+   through to Chapter 1 untouched, and ZERO shipped or Chapter-1 lines are edited. Story
+   progress persists in SAVE.story (shared with Ch.1); the Cartel book is SAVE.story.bizCash,
+   kept strictly separate from SAVE.cash (errand cash) per the script's M11 unlock.
+   Gating reads SAVE.story.done only — M11 gates on M10 (Chapter 2) by mission ID, so this
+   module has no code dependency on the Chapter 2 build. Internal order M11→M12→M13→M14.
+   MINIMAP LAW: story missions NEVER set mission.tx/tz (same construction as Ch.1) — the
+   GPS route line stays exclusive to Mission 1's shipped in-car segment; the active
+   objective blip rides STORY.objPt through Ch.1's chained radar hook.
+   CUTSCENE LAW: CS-4 (M12) fires a placeholder beat only (fade + subtitle card naming the
+   cutscene ID) and is owed to the owner as an approval package. THE SENDER is never named:
+   M13's pointing hand stays an unnamed implication in dialogue, exactly as the script has it.
+   ============================================================================================ */
+var STORY3={kid:null,kidFake:false,t:0,timer:0,decided:false,delivered:false,paid:false,stopped:false,warned:false,warnT:0,quiet:false,shoveT:0,downT:0,objT:0,snapIdx:0};
+var STORY3_TITLES={M11:'SAY IT LIKE A BUSINESS',M12:'OPEN FOR BUSINESS',M13:'COMPETITION',M14:'PAPER UP'};
+var STORY3_GATES={M11:['M10'],M12:['M11'],M13:['M12'],M14:['M13']};
+var STORY3_SUP={x:10,z:-70};        /* supplier — south edge of the complex */
+var STORY3_C1={x:-2,z:-30};         /* Woodlawn corner one */
+var STORY3_C2={x:-6,z:-74};         /* Woodlawn corner two */
+var STORY3_STOP={x:16,z:-34};       /* M14 — where the "random" stop makes the run */
+var STORY3_FRONT={x:27.5,z:26.5};   /* court front — the stranger's spot (Ch.1 pickup point) */
+var STORY3_BRANDI={name:'Brandi',voice:6,seed:21,talkCount:0,curX:7.82,curZ:11.09};
+var STORY3_STRANGER={name:'Stranger',voice:4,seed:31,talkCount:0,curX:STORY3_FRONT.x,curZ:STORY3_FRONT.z};
+var STORY3_KIDFACE={name:'Woodlawn Kid',voice:8,seed:41,talkCount:0,curX:-2,curZ:-30};
+var STORY3_KIDDEF={name:'Woodlawn Kid',trait:'young',face:0.6,beh:'loiter',top:0x8a2a2a,pants:0x22242a,skin:0x7a4e2e,hair:0x0e0a06,hairStyle:'durag',shoes:0xf2f2f2,voice:8,when:'most'};
+function story3Save(){ var S=storySave();
+  if(S.bizCash==null)S.bizCash=0; if(S.m11Decision===undefined)S.m11Decision=null;
+  if(S.cartelJobs===undefined)S.cartelJobs=false; if(S.strangerMet===undefined)S.strangerMet=false;
+  if(S.cartelHeat===undefined)S.cartelHeat=false; if(S.woodlawnNamed===undefined)S.woodlawnNamed=false;
+  if(S.ch3Done===undefined)S.ch3Done=false; return S; }
+function story3State(id){ var S=story3Save(); if(S.done[id])return 'done'; if(STORY.activeId===id)return 'active';
+  var g=STORY3_GATES[id]||[]; for(var i=0;i<g.length;i++) if(!S.done[g[i]])return 'locked'; return 'offered'; }
+function story3Stage(s){ STORY.stage=s; STORY3.t=0; }
+function story3BizAdd(n){ var S=story3Save(); S.bizCash+=n; try{persistSave('story');}catch(e){}
+  toast('📒 Cartel book +$'+n+' — $'+S.bizCash+' in the book. (Denise keeps the book.)'); }
+function story3Cleanup(){ if(STORY3.kid){ var k=STORY3.kid; try{ scene.remove(k.g); }catch(e){}
+    var i=npcs.indexOf(k); if(i>=0)npcs.splice(i,1); STORY3.kid=null; }
+  if(STORY.pkg){ try{ world.remove(STORY.pkg); }catch(e){} STORY.pkg=null; } }
+function story3SpawnKid(x,z){ story3Cleanup(); var d={}; for(var k in STORY3_KIDDEF)d[k]=STORY3_KIDDEF[k]; d.x=x; d.z=z;
+  var r=null; try{ r=buildNPC(d); }catch(e){ STORY3.kidFake=true; return null; }
+  var n=Object.assign({},d,r); n.idx=npcs.length; n.seed=777; n.talkCount=0; n.lastKey=''; n.phase=1;
+  n.homeX=x; n.homeZ=z; n.curX=x; n.curZ=z; n.startleT=0; n.talkTurn=true; n.passenger=false; n.lifeManaged=false;
+  try{ n.g.position.set(x,groundH(x,z),z); n.g.rotation.y=d.face; }catch(e){}
+  npcs.push(n); STORY3.kid=n; return n; }
+/* M14's scripted "random stop that isn't": a report filed straight into Job 09's real
+   wnFileReport — reckless(1) + hitandrun(2) prices out at exactly 2 stars, County rolls
+   the shipped response (2 units), and the shipped search rules govern the escape. */
+function story3ScriptedStop(){ try{
+  if(!WN.incident)WN.incident={crimes:[],kills:0,t0:WN.now};
+  WN.incident.crimes.push('reckless'); WN.incident.crimes.push('hitandrun');
+  var ev={type:'hitandrun',x:wnPX(),z:wnPZ(),noise:0,weaponDef:null,weaponVisible:false,vehicleCar:curCar||null,at:WN.now};
+  var perc={seen:true,heardOnly:false,sawFace:true,sawOutfit:true,sawWeapon:false,sawVehicle:!!curCar,dist:6};
+  wnFileReport({ev:ev,perc:perc,npc:null});
+}catch(e){} }
+/* ---------- chain wrappers: M11–M14 route here, everything else falls through ---------- */
+var _s3Start=storyStart;
+storyStart=function(id){ if(STORY3_TITLES[id])return story3Start(id); return _s3Start(id); };
+var _s3State=storyState;
+storyState=function(id){ if(STORY3_TITLES[id])return story3State(id); return _s3State(id); };
+var _s3Complete=storyComplete;
+storyComplete=function(id){ if(STORY3_TITLES[id])return story3Complete(id); return _s3Complete(id); };
+var _s3Fail=storyFail;
+storyFail=function(id,why){ if(STORY3_TITLES[id])story3Cleanup(); return _s3Fail(id,why); };
+var _s3Skip=storySkip;
+storySkip=function(){ if(STORY.activeId&&STORY3_TITLES[STORY.activeId])return story3Skip(); return _s3Skip(); };
+function story3OfferFor(n){ if(mission||dlg.open||!n)return null;
+  if(n.name==='Denise'){ var ids=['M11','M12','M13','M14'];
+    for(var i=0;i<ids.length;i++){ if(story3State(ids[i])==='offered')
+      return {tpl:'story',storyId:ids[i],title:STORY3_TITLES[ids[i]],giver:n}; } }
+  return null; }
+var _s3OF=offerFor; offerFor=function(n){ var so=story3OfferFor(n); if(so)return so; return _s3OF(n); };
+var _s3GHO=giverHasOffer; giverHasOffer=function(n){ if(story3OfferFor(n))return true; return _s3GHO(n); };
+/* ---------- framework core (Chapter 3) ---------- */
+function story3Start(id){ var S=story3Save(); if(S.done[id]||STORY.activeId)return false;
+  STORY.activeId=id; STORY.stage='start'; STORY.t=0; STORY.talkSpec=null; STORY.talkWatch=null; STORY.decisionKey=null; STORY.sayFor=null;
+  STORY3.t=0; STORY3.decided=false; STORY3.delivered=false; STORY3.paid=false; STORY3.stopped=false; STORY3.warned=false; STORY3.warnT=0; STORY3.quiet=false; STORY3.downT=0; STORY3.kidFake=false;
+  STORY.checkpoint={x:P.x,z:P.z}; S.active=id;
+  mission={tpl:'story',title:STORY3_TITLES[id],storyId:id,stage:'start',giver:null};
+  misCardShow('Mission',STORY3_TITLES[id]);
+  if(id==='M11')story3M11Start(); else if(id==='M12')story3M12Start(); else if(id==='M13')story3M13Start(); else if(id==='M14')story3M14Start();
+  try{persistSave('story');}catch(e){} return true; }
+function story3Complete(id){ var S=story3Save();
+  if(!S.done[id]){ S.done[id]=true; if(SAVE.missionsDone.indexOf(STORY3_TITLES[id])<0)SAVE.missionsDone.push(STORY3_TITLES[id]); }
+  if(STORY.activeId===id){ STORY.activeId=null; STORY.stage=null; }
+  if(S.active===id)S.active=null;
+  story3Cleanup(); storyUnpin(); STORY.talkSpec=null; STORY.talkWatch=null; STORY.objPt=null; STORY.sayFor=null;
+  if(mission&&mission.tpl==='story')mission=null;
+  misBeam.visible=false; objClear(); storyJingle();
+  misCardShow('MISSION COMPLETE',STORY3_TITLES[id]);
+  if(id==='M14'&&!S.ch3Done){ S.ch3Done=true;
+    setTimeout(function(){ misCardShow('CHAPTER 3 COMPLETE','SMOKE CARTEL — the book is open. So are everybody\'s eyes.',4200); },3900); }
+  try{persistSave('auto');}catch(e){} }
+function story3Skip(){ var id=STORY.activeId, st=STORY.stage;
+  if(id==='M12'&&st==='snap'){ STORY3.t=99; return true; }
+  if(id==='M11'&&(st==='cust1'||st==='cust2')){ return false; }
+  return false; }
+/* ---------- M11 · SAY IT LIKE A BUSINESS ---------- */
+function story3M11Start(){ story3Stage('denise'); var d=storyNpc('Denise'); if(d)storyPin(d);
+  storyObj('Talk to Denise — the book opens today',d?d.homeX:23.5,d?d.homeZ:17.5); }
+function story3M11Supplier(){ story3Stage('supplier');
+  try{ STORY.pkg=box(0.42,0.32,0.42,new THREE.MeshStandardMaterial({color:0x2a4a2e,roughness:0.6}),STORY3_SUP.x,surfY(STORY3_SUP.x,STORY3_SUP.z)+0.16,STORY3_SUP.z); }catch(e){ STORY.pkg=null; }
+  storyObj('Pick up the product — supplier, south edge of the complex',STORY3_SUP.x,STORY3_SUP.z); }
+function story3TickM11(dt){ var d=storyNpc('Denise');
+  if(STORY.stage==='denise'){ if(d)misBeamAt(d.curX,d.curZ);
+    if(d&&!inside&&storyDist(d.curX,d.curZ)<3.2){ storyFire('m11open',function(){ storySay(d,[
+      'Aight. No more errands — today we start the real thing. Product at the south edge, three customers in the Oak, and every dollar goes in the book.',
+      'Your book.',
+      'Say it like a business, Jo, because it is one. Cartel\'s a name — act like it.'],
+      ['DENISE','JOSIAH','DENISE'],function(){ STORY.sayFor=null; story3M11Supplier(); }); }); } return; }
+  if(STORY.stage==='supplier'){ if(storyDist(STORY3_SUP.x,STORY3_SUP.z)<3){
+      if(STORY.pkg){ try{ world.remove(STORY.pkg); }catch(e){} STORY.pkg=null; }
+      toast('📦 Product in hand — three customers, all in the Oak.'); story3Stage('cust1');
+      var k=storyNpc('Keisha'); if(k)storyPin(k); storyObj('Deliver to Keisha',k?k.homeX:-14.1,k?k.homeZ:-20); } return; }
+  if(STORY.stage==='cust1'){ var k2=storyNpc('Keisha'); if(k2)misBeamAt(k2.curX,k2.curZ);
+    if(k2&&storyDist(k2.curX,k2.curZ)<2.8){ storyFire('m11k',function(){ storySay(k2,[
+      'Denise\'s new runner comes with a whole speech now?',
+      'No speech. Just the book. Twenty.',
+      'Twenty. And tell her the block noticed — that\'s worth money too.'],
+      ['KEISHA','JOSIAH','KEISHA'],function(){ STORY.sayFor=null; story3BizAdd(20);
+        story3Stage('cust2'); var r=storyNpc('Rob'); if(r)storyPin(r); storyObj('Deliver to Rob — east side',r?r.homeX:46.27,r?r.homeZ:-11.16); }); }); } return; }
+  if(STORY.stage==='cust2'){ var r2=storyNpc('Rob'); if(r2)misBeamAt(r2.curX,r2.curZ);
+    if(r2&&storyDist(r2.curX,r2.curZ)<2.8){ storyFire('m11r',function(){ storySay(r2,[
+      'Cartel delivery. Man, even the bag looks official.',
+      'That\'s the point. Twenty.',
+      'Twenty. Business hours and everything. The Oak\'s growing up.'],
+      ['ROB','JOSIAH','ROB'],function(){ STORY.sayFor=null; story3BizAdd(20);
+        story3Stage('cust3'); var de=storyNpc('Dee'); if(de)storyPin(de); storyObj('Deliver to Dee — last stop',de?de.homeX:-6.2,de?de.homeZ:-44); }); }); } return; }
+  if(STORY.stage==='cust3'){ var de2=storyNpc('Dee'); if(de2)misBeamAt(de2.curX,de2.curZ);
+    if(de2&&storyDist(de2.curX,de2.curZ)<2.8){ story3Stage('shortscan');
+      storyFire('m11short',function(){ dlg.free=false;
+        dlg.decision={at:1,done:false,opts:[{label:'Front it — "Pay me Friday."',key:'money'},{label:'Walk — "Come back when it\'s right."',key:'listen'}]};
+        dlgShowN(de2,[
+          'Jo. Tell Denise I\'m short today — just today. Front me and I\'m good Friday, I swear it on the court.',
+          '…',
+          'You gon\' decide, or you gon\' stare?'],
+          ['DEE','JOSIAH','DEE'],function(){ dlg.decision=null; STORY.sayFor=null;
+            var S=story3Save(); if(!S.m11Decision)S.m11Decision='walked';
+            story3Stage('report'); if(d)storyPin(d); storyObj('Report back to Denise — the book closes the day',d?d.homeX:23.5,d?d.homeZ:17.5); }); }); } return; }
+  if(STORY.stage==='shortscan'){ if(!dlg.open&&!dlg.decision&&!STORY3.decided){ STORY.stage='cust3'; return; }
+    if(dlg.decision&&dlg.decision.done&&!STORY3.decided){
+      var key=null; for(var li=0;li<dlg.lines.length;li++){ for(var kk in LECTURE_REACT){ if(LECTURE_REACT[kk]===dlg.lines[li])key=kk; } }
+      if(key){ STORY3.decided=true; var S2=story3Save(); S2.m11Decision=(key==='money')?'fronted':'walked';
+        toast(S2.m11Decision==='fronted'?'You fronted Dee — affinity now, risk later. (The book remembers.)':'You walked on Dee — principle now, reputation later. (The book remembers.)');
+        try{persistSave('story');}catch(e){} } } return; }
+  if(STORY.stage==='report'){ if(d)misBeamAt(d.curX,d.curZ);
+    if(d&&storyDist(d.curX,d.curZ)<3){ storyFire('m11close',function(){ storySay(d,[
+      'First day\'s money, a book with your name on the cover, and the whole Oak watching you work. That\'s a business, baby.',
+      'Smoke Cartel. Huh. It do sound like money.',
+      'Then let\'s go make some. The delivery board\'s open — and 46\'s about to become the office.'],
+      ['DENISE','JOSIAH','DENISE'],function(){ STORY.sayFor=null; var S3=story3Save(); S3.cartelJobs=true;
+        toast('🔓 Cartel delivery jobs unlocked — the book (business cash) stays separate from your errand cash.');
+        story3Complete('M11'); }); }); } return; }
+}
+/* ---------- M12 · OPEN FOR BUSINESS ---------- */
+function story3M12Start(){ story3Stage('larry'); var l=storyNpc('Larry'); if(l)storyPin(l);
+  storyObj('See Larry — the run car gets checked end to end',l?l.homeX:15.81,l?l.homeZ:9.85); }
+function story3TickM12(dt){ var l=storyNpc('Larry');
+  if(STORY.stage==='larry'){ if(l)misBeamAt(l.curX,l.curZ);
+    if(l&&!inside&&storyDist(l.curX,l.curZ)<3){ storyFire('m12larry',function(){ storySay(l,[
+      'Told you back when — any car of yours, any hour. Today it\'s official: I check the run car end to end, and nobody rolls on a maybe.',
+      'She\'s all yours, Larry.',
+      'Fluids, belts, tires, spare. A business don\'t break down on the clock, Jo. Not on my watch.'],
+      ['LARRY','JOSIAH','LARRY'],function(){ STORY.sayFor=null; story3Stage('tee');
+        var t=storyNpc('Tee'); if(t)storyPin(t); storyObj('Roles — see Tee at the court',t?t.homeX:3.9,t?t.homeZ:35.6); }); }); } return; }
+  if(STORY.stage==='tee'){ var t2=storyNpc('Tee'); if(t2)misBeamAt(t2.curX,t2.curZ);
+    if(t2&&!inside&&storyDist(t2.curX,t2.curZ)<2.8){ storyFire('m12tee',function(){ storySay(t2,[
+      'So I\'m the wheel\'s second pair of eyes now? Routes, turns, all that?',
+      'Eyes and mouth, T. Mostly mouth.',
+      'Ha! Aight — Kam\'s on the phone tree, I\'m on the road. The Cartel got departments now.'],
+      ['TEE','JOSIAH','TEE'],function(){ STORY.sayFor=null;
+        subLine('📱 Kam (text): "Phone tree\'s live. Somebody sneezes on the Oak, I hear it twice."',3600);
+        story3Stage('brandi'); storyUnpin(); storyObj('Inside 46 — Brandi\'s house rules',DOORS[0].out[0],DOORS[0].out[1]); }); }); } return; }
+  if(STORY.stage==='brandi'){ if(inside==='46'&&P.y<1.2){
+      storyFire('m12brandi',function(){ storySay(STORY3_BRANDI,[
+      'Sit. You want to run a business out of my son\'s homecoming, we do it by my rules.',
+      'Business in my house follows my rules. Rule one: my house is not your business.',
+      'Money sleeps somewhere else, product sleeps somewhere else, and nobody — NOBODY — brings a stranger to my door. We clear?',
+      'Clear, Brandi.'],
+      ['BRANDI','BRANDI','BRANDI','JOSIAH'],function(){ STORY.sayFor=null; story3Stage('cs4'); STORY3.t=0;
+        storyObj('Back outside — the crew\'s gathering at the steps',DOORS[0].out[0],DOORS[0].out[1]); }); }); } return; }
+  if(STORY.stage==='cs4'){ if(!inside){ STORY3.t+=dt;
+      if(STORY3.t>1&&!STORY3.warned){ STORY3.warned=true; var f=$('fadeBlack'); if(f){ f.style.opacity=1; setTimeout(function(){ f.style.opacity=0; },1400); }
+        misCardShow('CS-4 · CUTSCENE PLACEHOLDER','THE CARTEL\'S FIRST NIGHT — approval package pending',4200);
+        subLine('CS-4 · THE CARTEL\'S FIRST NIGHT — placeholder beat. The full cutscene ships only with owner approval.',4200); }
+      if(STORY3.t>3.4){ storyFire('m12cs4',function(){ storySay(STORY_KAM,[
+        'We really doing this?',
+        'We BEEN doing this. Now it\'s got a name.'],
+        ['KAM','JOSIAH'],function(){ STORY.sayFor=null; story3Stage('snap'); STORY3.t=0; STORY3.snapIdx=0;
+          storyObj('The Oak hears it by dinner — check the posts',null,null); }); }); } } return; }
+  if(STORY.stage==='snap'){ STORY3.t+=dt;
+    var posts=['📸 Snapmatic — Ms. Pearl: "46 got a line out the door and it ain\'t even dinner."',
+               '📸 Snapmatic — Dee: "CARTEL hours posted. The Oak is a BUSINESS now. Act accordingly."',
+               '📸 Snapmatic — Marquis: "Day one. Remember where you was."'];
+    if(STORY3.snapIdx<posts.length&&STORY3.t>STORY3.snapIdx*2.6+0.5){ subLine(posts[STORY3.snapIdx],3400); STORY3.snapIdx++; }
+    if(STORY3.t>posts.length*2.6+1){ story3Stage('stranger'); storyObj('Somebody\'s waiting at the court front — a new face',STORY3_FRONT.x,STORY3_FRONT.z); } return; }
+  if(STORY.stage==='stranger'){ if(!inside&&storyDist(STORY3_FRONT.x,STORY3_FRONT.z)<3.2){
+      storyFire('m12stranger',function(){ storySay(STORY3_STRANGER,[
+      'Evening. Heard the Oak\'s open for business now.',
+      'We open every day. Who\'s asking?',
+      'Somebody who pays on time and minds his business. …One thing, though — who do I talk to about real weight? Asking for a friend.',
+      'You talk to me. And I say: enjoy your evening.'],
+      ['STRANGER','JOSIAH','STRANGER','JOSIAH'],function(){ STORY.sayFor=null; var S=story3Save(); S.strangerMet=true;
+        try{persistSave('story');}catch(e){} story3Complete('M12'); }); }); } return; }
+}
+/* ---------- M13 · COMPETITION ---------- */
+function story3M13Start(){ story3Stage('brief'); var d=storyNpc('Denise'); if(d)storyPin(d);
+  storyObj('See Denise — somebody\'s selling on the Oak',d?d.homeX:23.5,d?d.homeZ:17.5); }
+function story3TickM13(dt){ var d=storyNpc('Denise'), kid=STORY3.kid;
+  if(STORY.stage==='brief'){ if(d)misBeamAt(d.curX,d.curZ);
+    if(d&&!inside&&storyDist(d.curX,d.curZ)<3.2){ storyFire('m13brief',function(){ storySay(d,[
+      'Woodlawn youngins ain\'t driving through no more, Jo — they\'re SELLING through. Two corners of my complex, prices under ours, product I never seen.',
+      'Corners got names?',
+      'One by Lil Tone\'s lean. One up by Ms. Pearl\'s end. Words first, baby. Then whatever words don\'t fix.'],
+      ['DENISE','JOSIAH','DENISE'],function(){ STORY.sayFor=null; story3SpawnKid(STORY3_C1.x,STORY3_C1.z);
+        story3Stage('corner1'); storyUnpin(); storyObj('Corner one — confront the Woodlawn kid (words first)',STORY3_C1.x,STORY3_C1.z); }); }); } return; }
+  if(STORY.stage==='corner1'){ if(kid)misBeamAt(kid.curX,kid.curZ);
+    if(!curCar&&storyDist(STORY3_C1.x,STORY3_C1.z)<3.2&&(kid||STORY3.kidFake)){ storyFire('m13talk',function(){ storySay(kid||STORY3_KIDFACE,[
+      'Y\'all had this whole place and did NOTHING with it. We just… moved in.',
+      'Moved in? This ain\'t a vacancy, lil man. This is the Oak.',
+      'Was the Oak. Corners don\'t care about history.',
+      'Then I\'m about to teach history. Hands — no straps. House rules.'],
+      ['WOODLAWN KID','JOSIAH','WOODLAWN KID','JOSIAH'],function(){ STORY.sayFor=null;
+        if(STORY3.kid){ story3Stage('fight'); STORY3.shoveT=0; STORY3.downT=0;
+          storyObj('Run him off — hands only (X to swing). No straps.',STORY3_C1.x,STORY3_C1.z); }
+        else { subLine('He backs off — corner one is the Oak\'s again. (Kid body failed to spawn; fight beat skipped.)',3200);
+          story3Stage('corner2'); storyObj('Corner two — Ms. Pearl\'s end',STORY3_C2.x,STORY3_C2.z); } }); }); } return; }
+  if(STORY.stage==='fight'){ if(!kid){ story3Stage('corner2'); storyObj('Corner two — Ms. Pearl\'s end',STORY3_C2.x,STORY3_C2.z); return; }
+    if(kid.__dead){ storyFail('M13','It went too far — that was never the lesson. Hands only.'); return; }
+    if(kid.__down||kid.__hp<=30){ STORY3.downT+=dt;
+      if(STORY3.downT>1.2){ subLine('He\'s done — and running. Corner one is the Oak\'s again.',3200);
+        story3Cleanup(); story3Stage('corner2'); storyObj('Corner two — Ms. Pearl\'s end',STORY3_C2.x,STORY3_C2.z); } return; }
+    STORY3.warnT+=dt;
+    try{ var st=cbSt(), def=st.instances[st.inHand]?CB_DEF_BY_ID[st.instances[st.inHand].def]:null;
+      if(def&&(def.cls==='handgun'||def.cls==='longarm'||def.cls==='smg')&&STORY3.warnT>5){ STORY3.warnT=0;
+        subLine('Holster it — hands only, Jo. House rules.',2200); } }catch(e){}
+    STORY3.shoveT+=dt;
+    if(STORY3.shoveT>2.2&&storyDist(kid.curX,kid.curZ)<2){ STORY3.shoveT=0;
+      var dx=P.x-kid.curX, dz=P.z-kid.curZ, dd=Math.max(0.6,Math.hypot(dx,dz));
+      P.vx+=dx/dd*3.2; P.vz+=dz/dd*3.2; try{ P.startleT=0.4; }catch(e){}
+      subLine('The kid shoves back — small, ugly, and over fast. Keep swinging.',2000); }
+    return; }
+  if(STORY.stage==='corner2'){ if(storyDist(STORY3_C2.x,STORY3_C2.z)<3.2){ var S=story3Save(); S.woodlawnNamed=true;
+      try{ STORY.pkg=box(0.16,0.03,0.09,new THREE.MeshStandardMaterial({color:0x14161c,roughness:0.4}),STORY3_C2.x,surfY(STORY3_C2.x,STORY3_C2.z)+0.05,STORY3_C2.z); }catch(e){ STORY.pkg=null; }
+      subLine('They rolled out before you got here — but somebody left a phone behind.',3600);
+      story3Stage('phone'); storyObj('Pick up the phone they left behind',STORY3_C2.x,STORY3_C2.z); } return; }
+  if(STORY.stage==='phone'){ if(storyDist(STORY3_C2.x,STORY3_C2.z)<2){
+      if(STORY.pkg){ try{ world.remove(STORY.pkg); }catch(e){} STORY.pkg=null; }
+      toast('📱 Got the phone — get it to Denise.'); story3Stage('denise');
+      if(d)storyPin(d); storyObj('Take the phone to Denise',d?d.homeX:23.5,d?d.homeZ:17.5); } return; }
+  if(STORY.stage==='denise'){ if(d)misBeamAt(d.curX,d.curZ);
+    if(d&&storyDist(d.curX,d.curZ)<3){ storyFire('m13close',function(){ var S2=story3Save();
+      var payoff=(S2.m11Decision==='fronted')
+        ? 'And that boy you fronted? Dee\'s people know people — word is the corners been asking about YOU by name. Your mercy bought us a warning, Jo.'
+        : 'And that boy you walked on? Went straight to them with everything he knew. Principle\'s expensive, Jo — now we know the price.';
+      storySay(d,[
+      'This phone\'s got routes, times, a whole little army in it. These ain\'t freelancers.',
+      payoff,
+      'Kids don\'t organize themselves, Jo. Somebody\'s driving that car you keep seeing.'],
+      ['DENISE','DENISE','DENISE'],function(){ STORY.sayFor=null; story3Complete('M13'); }); }); } return; }
+}
+/* ---------- M14 · PAPER UP ---------- */
+function story3M14Start(){ story3Stage('getcar');
+  storyObj('Get in a car — the book\'s whole week rides with you',null,null); }
+function story3CarDist(x,z){ var px=curCar?curCar.x:P.x, pz=curCar?curCar.z:P.z; return Math.hypot(px-x,pz-z); }
+function story3Deliver(){ if(STORY3.delivered)return; STORY3.delivered=true; story3BizAdd(140);
+  subLine('Tee: "That\'s the drop. Whole week, safe. Now just get us home—"',3000); }
+function story3DoStop(){ if(STORY3.stopped)return; STORY3.stopped=true; var S=story3Save(); S.cartelHeat=true;
+  try{persistSave('story');}catch(e){}
+  story3ScriptedStop();
+  subLine('County unit — a "random" stop that isn\'t. Two stars. They KNEW the route.',3800);
+  setTimeout(function(){ subLine('Tee: "Left — LEFT — you drive like the car owes you money!"',3200); },3900);
+  setTimeout(function(){ subLine('Josiah: "It do. Everything do."',2800); },7400);
+  story3Stage('escape'); storyObj('Lose County, deliver the money (south edge), then get home to 46',STORY3_SUP.x,STORY3_SUP.z); }
+function story3TickM14(dt){
+  if(STORY.stage==='getcar'){ if(curCar){ story3Stage('run'); STORY3.timer=150; STORY3.objT=0;
+      subLine('Tee (riding shotgun): "Whole week in the car, Jo. I\'m calling turns — LEFT means left."',3800);
+      storyObj('Deliver the week\'s money — supplier, south edge',STORY3_SUP.x,STORY3_SUP.z); } return; }
+  if(STORY.stage==='run'){ if(curCar){ STORY3.timer-=dt; STORY3.objT+=dt;
+      if(STORY3.objT>0.5){ STORY3.objT=0; storyObj('Deliver the week\'s money — '+Math.max(0,Math.ceil(STORY3.timer))+'s',STORY3_SUP.x,STORY3_SUP.z); }
+      if(STORY3.timer<=0){ storyFail('M14','Too slow — the run went cold.'); return; }
+      if(story3CarDist(STORY3_SUP.x,STORY3_SUP.z)<7){ story3Deliver(); story3DoStop(); return; }
+      if(story3CarDist(STORY3_STOP.x,STORY3_STOP.z)<16)story3DoStop(); }
+    return; }
+  if(STORY.stage==='escape'){ if(curCar&&story3CarDist(STORY3_SUP.x,STORY3_SUP.z)<7)story3Deliver();
+    var lost=false; try{ lost=(typeof WN!=='undefined'&&WN.stars===0&&WN.pursuers.length===0); }catch(e){}
+    if(STORY3.delivered&&lost&&!STORY3.quiet&&story3CarDist(DOORS[0].out[0],DOORS[0].out[1])<16){
+      STORY3.quiet=true; subLine('Josiah: "They knew the route, T. Routes live in this complex. So does the leak."',4400);
+      setTimeout(function(){ if(STORY.activeId==='M14')story3Complete('M14'); },4600); }
+    return; }
+}
+/* ---------- Chapter 3 tick (chained onto the framework's misTick) ---------- */
+function story3Tick(dt){ var S=story3Save();
+  /* offered-giver pin: keep Denise findable while a Chapter 3 offer is live (Ch.1 pattern) */
+  if(!STORY.activeId&&!mission&&!dlg.open){
+    var offered=false; var ids=['M11','M12','M13','M14'];
+    for(var i=0;i<ids.length;i++){ if(story3State(ids[i])==='offered'){ offered=true; break; } }
+    var dn=storyNpc('Denise');
+    if(offered&&dn){ if(storyDist(dn.homeX,dn.homeZ)<60)storyPin(dn); else if(STORY.pinned===dn)storyUnpin(); } }
+  if(STORY.activeId==='M11')story3TickM11(dt);
+  else if(STORY.activeId==='M12')story3TickM12(dt);
+  else if(STORY.activeId==='M13')story3TickM13(dt);
+  else if(STORY.activeId==='M14')story3TickM14(dt);
+}
+var _s3MisTick=misTick;
+misTick=function(dt){ _s3MisTick(dt); try{ story3Tick(dt); }catch(e){ try{ console.warn('STORY3 tick',e); }catch(_){} } };
+/* ---------- init ---------- */
+(function(){ story3Save(); })();
+/* ---------- test API (same always-on precedent as __MISSIONS) ---------- */
+window.__MISSIONS3={
+  state:function(){ var S=story3Save(); var m={}; ['M11','M12','M13','M14'].forEach(function(id){ m[id]=story3State(id); });
+    return {active:STORY.activeId,stage:STORY.stage,missions:m,bizCash:S.bizCash,m11Decision:S.m11Decision,
+      cartelJobs:S.cartelJobs,strangerMet:S.strangerMet,woodlawnNamed:S.woodlawnNamed,cartelHeat:S.cartelHeat,ch3Done:S.ch3Done,
+      kid:STORY3.kid?{hp:STORY3.kid.__hp,down:!!STORY3.kid.__down,dead:!!STORY3.kid.__dead}:null,
+      timer:STORY.activeId==='M14'?Math.round(STORY3.timer):null,delivered:STORY3.delivered,stopped:STORY3.stopped}; },
+  start:function(id){ if(story3State(id)!=='offered')return false; return story3Start(id); },
+  complete:function(id){ if(STORY.activeId===id||story3State(id)==='offered'){ story3Complete(id); return true; } return false; },
+  fail:function(why){ if(!STORY.activeId||!STORY3_TITLES[STORY.activeId])return false; return storyFail(STORY.activeId,why||'failed (API)'); },
+  kid:function(){ return STORY3.kid; }
+};
+if(window.__MISSIONS&&window.__MISSIONS.state){ var _s3MS=window.__MISSIONS.state;
+  window.__MISSIONS.state=function(){ var r=_s3MS(); var S=story3Save();
+    ['M11','M12','M13','M14'].forEach(function(id){ r.missions[id]=story3State(id); });
+    r.ch3={bizCash:S.bizCash,m11Decision:S.m11Decision,cartelJobs:S.cartelJobs,cartelHeat:S.cartelHeat,ch3Done:S.ch3Done}; return r; }; }
+/* ===================== end MISSIONS — CHAPTER 3 · SMOKE CARTEL ===================== */
+
 
 
 
