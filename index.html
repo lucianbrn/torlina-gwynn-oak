@@ -2708,7 +2708,7 @@ window.demHeight=demHeight; window.demGrid=demGrid;
    disc) falling back to meshHeight. Scatter, parked cars and props seat on
    surfY so they sit on what the player actually sees. === */
 function meshHeight(x,z){
-  if(x<-180||x>180||z<-180||z>180)return demHeight(x,z);
+  if(x<-180||x>180||z<-180||z>180){ var g1t=(typeof G1TERRAIN==='function')?G1TERRAIN(x,z):null; return (g1t!==null)?g1t:demHeight(x,z); } /* GEO PHASE 1: corridor terrain west of the slab */
   var S=2.8125, fi=(x+180)/S, fj=(180-z)/S;
   var i=Math.min(127,Math.floor(fi)), j=Math.min(127,Math.floor(fj));
   var u=fi-i, v=fj-j;
@@ -4217,23 +4217,88 @@ window.__NORTH_ROAD=[[-38,-100],[62,-100]];
   })();
   window.__LAYOUT={northRoad:1,corral2:1,paths:PATH_SEGS.length}; window.__PATH_SEGS=PATH_SEGS; if(window.__buildKitBenches)window.__buildKitBenches(); /* PLACEMENT F31: benches anchor to these paths */
 })();
+/* GEO PHASE 1 math lives ABOVE the station block on purpose: the station's
+   own roadPlane() calls reach meshHeight's off-slab fallback (G1TERRAIN)
+   while it builds, so these definitions must already exist. */
+var G1ROAD=[[62,-100],[-38,-100],[-180,-100],[-400,-103],[-620,-110],[-870,-121],[-1090,-133],[-1270,-144],[-1365,-130],[-1412,-95],[-1416,-18]];
+var G1LOT=[-1425,-95,16,26]; /* cx,cz,w,d — identical to the station's pushed SURF/BACKDROP lot rects */
+var G1BULB={x:-1416,z:-18,r:11};
+var G1CUM=[0];
+for(var g1ci=1;g1ci<G1ROAD.length;g1ci++)G1CUM.push(G1CUM[g1ci-1]+Math.hypot(G1ROAD[g1ci][0]-G1ROAD[g1ci-1][0],G1ROAD[g1ci][1]-G1ROAD[g1ci-1][1]));
+var G1LEN=G1CUM[G1CUM.length-1];
+var G1_H0=demHeight(-180,-100); /* slab-edge height at the corridor mouth — the profile anchors to the shipped terrain */
+function g1Smooth(t){ t=Math.max(0,Math.min(1,t)); return t*t*(3-2*t); }
+function G1PROJ(x,z){ /* nearest point on the corridor centreline -> {d, s} */
+  var bd=1e18, bs=0;
+  for(var i=0;i<G1ROAD.length-1;i++){ var ax=G1ROAD[i][0], az=G1ROAD[i][1], bx=G1ROAD[i+1][0], bz=G1ROAD[i+1][1];
+    var dx=bx-ax, dz=bz-az, q=dx*dx+dz*dz, t=q?Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/q)):0;
+    var px=ax+dx*t, pz=az+dz*t, dd=(x-px)*(x-px)+(z-pz)*(z-pz);
+    if(dd<bd){ bd=dd; bs=G1CUM[i]+Math.sqrt(q)*t; } }
+  return {d:Math.sqrt(bd), s:bs};
+}
+function G1PROFH(s){ /* centreline terrain profile: settle from the slab edge (s=242, where h == demHeight by construction) to a gentle arterial grade */
+  var u=Math.max(0,s-242);
+  var h=G1_H0+(2.0-G1_H0)*g1Smooth(u/140);
+  h+=0.5*Math.sin(u*0.004+0.6)*g1Smooth(u/320);
+  return h;
+}
+var G1_LOTH=G1PROFH(G1PROJ(G1LOT[0],G1LOT[1]).s);
+function G1TERRAIN(x,z){ /* raw corridor terrain (no surface lift); null = not corridor land */
+  if(x>-178)return null;
+  var pr=G1PROJ(x,z); if(pr.d>36)return null;
+  var h=G1PROFH(pr.s);
+  var ldx=Math.max(Math.abs(x-G1LOT[0])-G1LOT[2]/2,0), ldz=Math.max(Math.abs(z-G1LOT[1])-G1LOT[3]/2,0), ld=Math.max(ldx,ldz);
+  if(ld<8)h+=(G1_LOTH-h)*g1Smooth(1-ld/8); /* station lot graded level, FLATS-style blend */
+  if(pr.d>24)h+=(-21.5-h)*g1Smooth((pr.d-24)/10); /* land strip falls to the sea at its edges */
+  return h;
+}
+function G1ASPHALT(x,z,m){ m=m||0; if(x>-180)return false;
+  var pr=G1PROJ(x,z); if(pr.d<=4.8+m)return true;
+  if(Math.hypot(x-G1BULB.x,z-G1BULB.z)<=G1BULB.r+1+m)return true;
+  if(Math.abs(x-G1LOT[0])<=G1LOT[2]/2+m&&Math.abs(z-G1LOT[1])<=G1LOT[3]/2+m)return true;
+  return false;
+}
+function G1HEIGHT(x,z){ /* surface oracle (what surfY should answer on corridor land) */
+  if(x>-178)return null;
+  var t=G1TERRAIN(x,z); if(t===null)return null;
+  if(Math.abs(x-G1LOT[0])<=G1LOT[2]/2&&Math.abs(z-G1LOT[1])<=G1LOT[3]/2)return t+0.035; /* lot apron top */
+  if(G1ASPHALT(x,z,0))return t+0.03; /* road ribbon / terminus bulb top */
+  return t;
+}
+function G1CLASSIFY(nav,i,x,z){ /* LIFE_NAV fast path for off-slab cells: G1 oracles only */
+  var w=0, d=0, band=nav.band[i];
+  var pr=G1PROJ(x,z);
+  var inLot=Math.abs(x-G1LOT[0])<=G1LOT[2]/2+1&&Math.abs(z-G1LOT[1])<=G1LOT[3]/2+1;
+  if((pr.d<=34||inLot)&&!inFootprint(x,z,0.45)&&!collide(x,z,0.3))w=band?30:(inLot?15:17);
+  if((band||inLot)&&!inFootprint(x,z,1.2)&&!collide(x,z,1.0))d=band?10:14;
+  nav.walk[i]=w; nav.drive[i]=d;
+}
+function G1POINT(s){ /* centreline point + tangent at arc length s */
+  s=Math.max(0,Math.min(G1LEN,s));
+  var i=1; while(i<G1CUM.length-1&&G1CUM[i]<s)i++;
+  var a=G1ROAD[i-1], b=G1ROAD[i], seg=G1CUM[i]-G1CUM[i-1], t=seg?(s-G1CUM[i-1])/seg:0;
+  var dx=b[0]-a[0], dz=b[1]-a[1], L=Math.hypot(dx,dz)||1;
+  return {x:a[0]+dx*t, z:a[1]+dz*t, tx:dx/L, tz:dz/L};
+}
 /* === GAS STATION BUILD 2026-12-15 — closes Online residual #1 (Gas Run's
    missing destination). Brand: "OAK FUEL" is a NEUTRAL PLACEHOLDER — no fuel
    brand is named in EXPANSION-DESIGN / FULL-SCOPE / TORLINA-MASTER-SCOPE;
    the owner renames it (textures are canvas-drawn, one-line changes).
-   SITE: the stand-in stop (89,30) sits on the Lafontaine centreline. Its east
-   verge is a 7 m grass strip falling ~6 m to the x=110 arterial — unbuildable;
-   its west verge at that z is 22-24 Torlina's footprint. The nearest workable
-   parcel on the same road is the open grass strip 15 m west of the road,
-   x 70..86 / z -9..17 (0 footprint cells, surveyed in-engine 2026-12-15):
-   the lot's east edge meets the road plane, so the LIFE_NAV graph drives in
-   (lot cells classify asphalt/drive 14, the 1 m seam bridges like every
-   other lot in the world). Inserted BEFORE carveGroundUnderRoads() so the
-   ground carve and the vegetation veto see the lot. Store is a world
-   building (footprint registered in __WORLD_DATA) — present in Story
-   free-roam too. Storefront only — no interior, DOORS untouched. === */
+   SITE (GEO PHASE 1 RELOCATION 2026-12-15): the station was built on the
+   Lafontaine west verge (x 70..86 / z -9..17) and is RELOCATED by this build
+   to the terminus of the new Rolling Rd corridor (see GEO PHASE 1 block
+   below): lot x -1433..-1417 / z -228..-202 beside the corridor's final
+   north-south leg, stop (east pump lane) at (-1419.6,-96.4). The whole IIFE
+   was translated by (DX,DZ)=(-1503,-99); layout, materials (asphalt lot via
+   lotMat) and construction are byte-identical otherwise. The lot's east edge
+   meets the corridor road ribbon, so the LIFE_NAV graph drives in (lot
+   cells classify asphalt/drive 14 via the G1 oracles). Inserted BEFORE
+   carveGroundUnderRoads() so the ground carve and the vegetation veto see
+   the on-slab registrations. Store is a world building (footprint registered
+   in __WORLD_DATA) — present in Story free-roam too. Storefront only — no
+   interior, DOORS untouched. === */
 (function(){
-  var SITE={x:83.4,z:2.6}; /* Gas Run stop point: east pump lane, between the islands */
+  var SITE={x:-1419.6,z:-96.4}; /* Gas Run stop point: east pump lane, between the islands */
   var G=new THREE.Group(); G.name='OAK FUEL gas station (placeholder brand)'; world.add(G);
   function bx(w,h,d,mat,x,y,z){ return box(w,h,d,mat,x,y,z,G); }
   function tex(w,h,draw){ var cv=document.createElement('canvas'); cv.width=w; cv.height=h; var g=cv.getContext('2d'); draw(g,w,h);
@@ -4249,15 +4314,15 @@ window.__NORTH_ROAD=[[-38,-100],[62,-100]];
   var matRoof=new THREE.MeshStandardMaterial({color:0x33363a,roughness:0.9});
 
   /* ---- surface registration (nav, surfY, vegetation veto, carve) ---- */
-  SURF_PLANES.push([78,4,16,26,0.035,1,1.8]);
-  BACKDROP_ASPHALT.push([78,4,16,26]);
-  window.__WORLD_DATA.buildings.push({i:90,osm:0,label:'OAK FUEL — GAS STATION (placeholder brand)',addr:null,isHome:false,kind:'gas-station',x:74.3,z:4,rotY:0,L:6.6,W:12.4,front:[1,0],faceCentre:[77.6,4],frontSource:'gasbuild',entrances:[0],alignShiftPx:[0,0],alignScore:1,src:'gas-station-build-2026-12-15'});
+  SURF_PLANES.push([-1425,-95,16,26,0.035,1,1.8]);
+  BACKDROP_ASPHALT.push([-1425,-95,16,26]);
+  window.__WORLD_DATA.buildings.push({i:90,osm:0,label:'OAK FUEL — GAS STATION (placeholder brand)',addr:null,isHome:false,kind:'gas-station',x:-1428.7,z:-95,rotY:0,L:6.6,W:12.4,front:[1,0],faceCentre:[-1425.4,-95],frontSource:'gasbuild',entrances:[0],alignShiftPx:[0,0],alignScore:1,src:'gas-station-build-2026-12-15'});
 
   /* ---- lot apron (conforming asphalt, clipped out of the store footprint) ---- */
-  roadPlane(16,26,78,4,lotMat,function(x,z){return inFootprint(x,z,0.25);},0.035);
+  roadPlane(16,26,-1425,-95,lotMat,function(x,z){return inFootprint(x,z,0.25);},0.035);
 
   /* ---- convenience store (storefront only) ---- */
-  var SX=74.3, SZ=4, SW=6.6, SD=12.4; /* centre, x-depth, z-length */
+  var SX=-1428.7, SZ=-95, SW=6.6, SD=12.4; /* centre, x-depth, z-length */
   var sc=[surfY(SX-SW/2,SZ-SD/2),surfY(SX+SW/2,SZ-SD/2),surfY(SX-SW/2,SZ+SD/2),surfY(SX+SW/2,SZ+SD/2)];
   var sOh=Math.max.apply(null,sc), sOl=Math.min.apply(null,sc), sOb=sOh-0.05, sFh=sOb-sOl+0.9, sBase=sOb+0.1;
   var sf=bx(SW+0.5,sFh,SD+0.5,foundMat,SX,sOb+0.1-sFh/2,SZ); uvScaleBoxGeo(sf.geometry,SW+0.5,sFh,SD+0.5,foundMat.userData.uvTile);
@@ -4277,10 +4342,10 @@ window.__NORTH_ROAD=[[-38,-100],[62,-100]];
   var interior=new THREE.Mesh(new THREE.PlaneGeometry(11.4,3.1),interiorMat); interior.position.set(SX+SW/2-0.55,sBase+1.75,SZ); interior.rotation.y=Math.PI/2; G.add(interior);
   /* glass panes + mullions + double door on the east face (absolute z) */
   var FX=SX+SW/2;
-  [-1.05,1.45,6.55,9.05].forEach(function(pz){ bx(0.08,2.9,2.3,matGlass,FX,sBase+1.8,pz); });
-  [-2.2,0.3,2.75,5.2,7.7,10.2].forEach(function(mz){ bx(0.14,3.05,0.14,matDark,FX,sBase+1.8,mz); });
+  [-100.05,-97.55,-92.45,-89.95].forEach(function(pz){ bx(0.08,2.9,2.3,matGlass,FX,sBase+1.8,pz); });
+  [-101.2,-98.7,-96.25,-93.8,-91.3,-88.8].forEach(function(mz){ bx(0.14,3.05,0.14,matDark,FX,sBase+1.8,mz); });
   bx(0.14,0.14,SD,matDark,FX,sBase+3.28,SZ); bx(0.14,0.14,SD,matDark,FX,sBase+0.32,SZ);
-  [3.45,4.55].forEach(function(dz){ var d=bx(0.09,2.62,1.02,matGlass,FX,sBase+1.52,dz); bx(0.05,0.05,0.5,matDark,FX+0.06,sBase+1.45,dz+(dz<4?-0.28:0.28)); });
+  [-95.55,-94.45].forEach(function(dz){ var d=bx(0.09,2.62,1.02,matGlass,FX,sBase+1.52,dz); bx(0.05,0.05,0.5,matDark,FX+0.06,sBase+1.45,dz+(dz<-95?-0.28:0.28)); });
   /* roof + parapet */
   bx(SW+0.7,0.22,SD+0.7,matRoof,SX,wallTop+0.11,SZ);
   bx(SW+0.7,0.5,0.18,foundMat,SX,wallTop+0.36,SZ-SD/2-0.26); bx(SW+0.7,0.5,0.18,foundMat,SX,wallTop+0.36,SZ+SD/2+0.26);
@@ -4303,43 +4368,43 @@ window.__NORTH_ROAD=[[-38,-100],[62,-100]];
   var hoseMat=new THREE.MeshStandardMaterial({color:0x17181a,roughness:0.85});
   var postTops=[];
   function island(iz){
-    var py=surfY(81.4,iz);
-    bx(1.7,0.16,4.6,concMat,81.4,py+0.08,iz);
+    var py=surfY(-1421.6,iz);
+    bx(1.7,0.16,4.6,concMat,-1421.6,py+0.08,iz);
     [-1.15,1.15].forEach(function(off){
       var pz=iz+off, pyy=py+0.16;
       var pump=new THREE.Mesh(new THREE.BoxGeometry(0.42,1.45,0.58),[pumpFaceMat,pumpFaceMat,pumpSideMat,pumpSideMat,pumpSideMat,pumpSideMat]);
-      pump.position.set(81.4,pyy+0.725,pz); pump.castShadow=true; G.add(pump);
-      bx(0.5,0.09,0.66,matGreen,81.4,pyy+1.5,pz);
+      pump.position.set(-1421.6,pyy+0.725,pz); pump.castShadow=true; G.add(pump);
+      bx(0.5,0.09,0.66,matGreen,-1421.6,pyy+1.5,pz);
       var hose=new THREE.Mesh(new THREE.TorusGeometry(0.27,0.032,8,20,Math.PI),hoseMat);
-      hose.position.set(81.4+0.24,pyy+0.78,pz); hose.rotation.z=Math.PI; hose.rotation.y=Math.PI/2; G.add(hose);
-      bx(0.07,0.3,0.11,matDark,81.4+0.26,pyy+0.42,pz);
+      hose.position.set(-1421.6+0.24,pyy+0.78,pz); hose.rotation.z=Math.PI; hose.rotation.y=Math.PI/2; G.add(hose);
+      bx(0.07,0.3,0.11,matDark,-1421.6+0.26,pyy+0.42,pz);
     });
     [-2.05,2.05].forEach(function(off){ var b=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,0.95,10),matYellow);
-      b.position.set(81.4,py+0.16+0.475,iz+off); b.castShadow=true; G.add(b); });
-    addCollider(81.4,iz,1.9,4.8);
+      b.position.set(-1421.6,py+0.16+0.475,iz+off); b.castShadow=true; G.add(b); });
+    addCollider(-1421.6,iz,1.9,4.8);
   }
-  island(-0.5); island(8.5);
-  [[81.4,-2.2],[81.4,1.2],[81.4,6.8],[81.4,10.2]].forEach(function(pp){ postTops.push(surfY(pp[0],pp[1])); });
+  island(-99.5); island(-90.5);
+  [[-1421.6,-101.2],[-1421.6,-97.8],[-1421.6,-92.2],[-1421.6,-88.8]].forEach(function(pp){ postTops.push(surfY(pp[0],pp[1])); });
   var roofY=Math.max.apply(null,postTops)+5.15;
-  [[81.4,-2.2],[81.4,1.2],[81.4,6.8],[81.4,10.2]].forEach(function(pp){ var py=surfY(pp[0],pp[1]);
+  [[-1421.6,-101.2],[-1421.6,-97.8],[-1421.6,-92.2],[-1421.6,-88.8]].forEach(function(pp){ var py=surfY(pp[0],pp[1]);
     var post=new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.14,roofY-py+0.2,12),poleMat);
     post.position.set(pp[0],(py+roofY)/2,pp[1]); post.castShadow=true; G.add(post); });
-  var slab=bx(7.4,0.3,15.2,matWhite,81.9,roofY,4);
+  var slab=bx(7.4,0.3,15.2,matWhite,-1421.1,roofY,-95);
   var fasciaTex=tex(1024,64,function(g){ g.fillStyle='#0b6e3f'; g.fillRect(0,0,1024,64); g.fillStyle='#fff'; g.font='900 40px Arial'; g.textAlign='center';
     g.fillText('OAK FUEL',170,45); g.fillText('OAK FUEL',512,45); g.fillText('OAK FUEL',854,45); });
   var fasciaSide=new THREE.MeshBasicMaterial({map:fasciaTex});
   var fascia=new THREE.Mesh(new THREE.BoxGeometry(7.55,0.55,15.35),[fasciaSide,fasciaSide,matGreen,matGreen,matGreen,matGreen]);
-  fascia.position.set(81.9,roofY-0.12,4); fascia.castShadow=true; G.add(fascia);
+  fascia.position.set(-1421.1,roofY-0.12,-95); fascia.castShadow=true; G.add(fascia);
   var panelMat=new THREE.MeshBasicMaterial({color:0x565a5e});
-  [[83.3,-0.5],[83.3,8.5],[79.5,-0.5],[79.5,8.5]].forEach(function(pp){ var p=bx(2.3,0.06,1.2,panelMat,pp[0],roofY-0.19,pp[1]); p.castShadow=false; });
+  [[-1419.7,-99.5],[-1419.7,-90.5],[-1423.5,-99.5],[-1423.5,-90.5]].forEach(function(pp){ var p=bx(2.3,0.06,1.2,panelMat,pp[0],roofY-0.19,pp[1]); p.castShadow=false; });
   var canopyLights=[];
-  [[82.5,-0.5],[82.5,8.5]].forEach(function(pp){ var pl=new THREE.PointLight(0xffd9a8,0,16); pl.position.set(pp[0],roofY-0.5,pp[1]); G.add(pl); canopyLights.push(pl);
+  [[-1420.5,-99.5],[-1420.5,-90.5]].forEach(function(pp){ var pl=new THREE.PointLight(0xffd9a8,0,16); pl.position.set(pp[0],roofY-0.5,pp[1]); G.add(pl); canopyLights.push(pl);
     var gs=new THREE.Sprite(LAMP_GLOW_MAT); gs.position.set(pp[0],roofY-0.45,pp[1]); gs.scale.set(3.4,3.4,1); G.add(gs); });
 
   /* ---- price pylon at the road corner ---- */
-  var pylonBase=surfY(84.8,-6.8);
+  var pylonBase=surfY(-1418.2,-105.8);
   [-0.75,0.75].forEach(function(off){ var post=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,3.1,10),poleMat);
-    post.position.set(84.8,pylonBase+1.55,-6.8+off); post.castShadow=true; G.add(post); });
+    post.position.set(-1418.2,pylonBase+1.55,-105.8+off); post.castShadow=true; G.add(post); });
   var priceTex=tex(512,512,function(g){ g.fillStyle='#f4f2ec'; g.fillRect(0,0,512,512); g.fillStyle='#084f2d'; g.fillRect(0,0,512,104);
     g.fillStyle='#fff'; g.font='900 62px Arial'; g.textAlign='center'; g.fillText('OAK FUEL',256,72);
     var rows=[['REGULAR','3.49'],['PLUS','3.79'],['PREMIUM','4.09'],['DIESEL','3.89']];
@@ -4349,23 +4414,23 @@ window.__NORTH_ROAD=[[-38,-100],[62,-100]];
     g.fillStyle='#084f2d'; g.font='bold 26px Arial'; g.textAlign='center'; g.fillText('FOOD MART · OPEN 24 HRS',256,494); });
   var priceFace=new THREE.MeshBasicMaterial({map:priceTex});
   var pylonCab=new THREE.Mesh(new THREE.BoxGeometry(0.45,2.9,2.3),[priceFace,priceFace,matGreenD,matGreenD,matGreenD,matGreenD]);
-  pylonCab.position.set(84.8,pylonBase+3.1+1.45,-6.8); pylonCab.castShadow=true; G.add(pylonCab);
-  bx(0.55,0.42,2.4,matGreen,84.8,pylonBase+3.1+2.9+0.21,-6.8);
-  addCollider(84.8,-6.8,1.0,2.5);
+  pylonCab.position.set(-1418.2,pylonBase+3.1+1.45,-105.8); pylonCab.castShadow=true; G.add(pylonCab);
+  bx(0.55,0.42,2.4,matGreen,-1418.2,pylonBase+3.1+2.9+0.21,-105.8);
+  addCollider(-1418.2,-105.8,1.0,2.5);
 
   /* ---- garnish: ice chest, air/vac tower, dumpster ---- */
-  var iceY=surfY(78.35,8.6); bx(1.7,1.05,0.75,matWhite,78.35,iceY+0.525,8.6); bx(1.74,0.14,0.79,new THREE.MeshStandardMaterial({color:0x2c6ec8,roughness:0.5}),78.35,iceY+1.1,8.6);
-  addCollider(78.35,8.6,1.9,0.95);
-  var airY=surfY(79.0,12.9); bx(0.72,1.5,0.5,matPumpBody,79.0,airY+0.75,12.9); bx(0.4,0.4,0.04,matDark,79.0,airY+1.05,13.16);
-  addCollider(79.0,12.9,0.9,0.7);
-  var dumpY=surfY(74.3,-4.9);
-  bx(2.3,1.3,1.2,new THREE.MeshStandardMaterial({color:0x2e4a34,roughness:0.8,metalness:0.25}),74.3,dumpY+0.65,-4.9);
-  var lid=bx(2.34,0.09,1.24,matDark,74.3,dumpY+1.34,-4.9); lid.rotation.z=0.03;
-  addCollider(74.3,-4.9,2.5,1.4);
+  var iceY=surfY(-1424.65,-90.4); bx(1.7,1.05,0.75,matWhite,-1424.65,iceY+0.525,-90.4); bx(1.74,0.14,0.79,new THREE.MeshStandardMaterial({color:0x2c6ec8,roughness:0.5}),-1424.65,iceY+1.1,-90.4);
+  addCollider(-1424.65,-90.4,1.9,0.95);
+  var airY=surfY(-1424,-86.1); bx(0.72,1.5,0.5,matPumpBody,-1424,airY+0.75,-86.1); bx(0.4,0.4,0.04,matDark,-1424,airY+1.05,-85.84);
+  addCollider(-1424,-86.1,0.9,0.7);
+  var dumpY=surfY(-1428.7,-103.9);
+  bx(2.3,1.3,1.2,new THREE.MeshStandardMaterial({color:0x2e4a34,roughness:0.8,metalness:0.25}),-1428.7,dumpY+0.65,-103.9);
+  var lid=bx(2.34,0.09,1.24,matDark,-1428.7,dumpY+1.34,-103.9); lid.rotation.z=0.03;
+  addCollider(-1428.7,-103.9,2.5,1.4);
 
   /* ---- night driver (own lights; NOT streetLights — the lamp-GLB loader
      would plant posts on any entry it finds there) ---- */
-  var storeLight=new THREE.PointLight(0xffc37a,0,13); storeLight.position.set(78.6,sBase+3.1,4); G.add(storeLight);
+  var storeLight=new THREE.PointLight(0xffc37a,0,13); storeLight.position.set(-1424.4,sBase+3.1,-95); G.add(storeLight);
   var dayPanel=new THREE.Color(0x565a5e), nightPanel=new THREE.Color(0xffd9a0), tmpC=new THREE.Color();
   setInterval(function(){ try{
     var dk=(clockMin<390||clockMin>1130)?1:((clockMin<470||clockMin>1080)?0.5:0);
@@ -4389,7 +4454,127 @@ window.__NORTH_ROAD=[[-38,-100],[62,-100]];
 
   var drawCount=0; G.traverse(function(o){ if(o.isMesh)drawCount++; });
   window.__GAS={site:SITE,group:G,draws:drawCount,roofY:roofY,storeBase:sBase};
-  console.log('GAS STATION: OAK FUEL built at Lafontaine west verge — lot 16x26, stop ('+SITE.x+','+SITE.z+'), '+drawCount+' meshes');
+  console.log('GAS STATION: OAK FUEL built at the Rolling Rd corridor terminus (GEO PHASE 1 relocation) — lot 16x26, stop ('+SITE.x+','+SITE.z+'), '+drawCount+' meshes');
+})();
+
+/* === GEO PHASE 1 2026-12-15 — LOCAL TIME-PARITY (SCALE-PLAN.md Phase 1).
+   The owner's test: 46 -> the gas station must take the same TIME as the
+   real Gwynn Oak -> Royal Farms (Rolling Rd) trip: 1.20 km road, ~2.5 min.
+   The shipped world had it at ~90 m / ~9 s. This block builds the Rolling Rd
+   corridor west from Mount Vernon (the real station sits west, on the
+   arterial at the neighbourhood edge) so the ROAD distance 46 -> OAK FUEL
+   lands at ~1.6 km — longer than the real 1.2 km because in-game local
+   driving averages ~40 km/h vs the real trip's 28.8 km/h; TIME parity is
+   the invariant. Distance only: deriveSpec's 0.215 speed conversion is
+   untouched (Fix02 handling is tuned around it).
+   Integration follows the codebase's own hook pattern: G1HEIGHT/G1TERRAIN/
+   G1ASPHALT are consulted by J3HEIGHT / meshHeight / J3ASPHALT (one-line
+   hooks, slab behaviour unchanged), surfaceAt + rendAsphaltAt pick the
+   corridor up through the extended window.__NORTH_ROAD polyline, and
+   LIFE_NAV gets a grid extension + corridor bands + a fast-path classify
+   for off-slab cells (see the LIFE_NAV edits). The road is ASPHALT:
+   roadMat, the same PBR asphalt as every shipped road; the station lot
+   apron is the station's own lotMat asphalt. === */
+(function(){
+  /* the shipped oracles read this polyline at call time (surfaceAt /
+     rendAsphaltAt / vegetation veto) — extend it down the corridor */
+  window.__NORTH_ROAD=G1ROAD.slice();
+  /* on-slab Mount Vernon extension (x -186..-38): a shipped-style SURF plane
+     + backdrop rect + conforming roadPlane, so the shipped carve (which runs
+     right after this block) and every slab oracle treat it as road */
+  SURF_PLANES.push([-112,-100,148,9,0.03,1,1.8]);
+  BACKDROP_ASPHALT.push([-112,-100,148,9]);
+  roadPlane(148,9,-112,-100,roadMat,function(x,z){return inFootprint(x,z,0.25);},0.03);
+  var G1G=new THREE.Group(); G1G.name='GEO PHASE 1 — Rolling Rd corridor'; world.add(G1G);
+  function g1QuadStrip(samples,mat,yFn){ /* samples: [{x,z,tx,tz,off}] -> ribbon mesh through per-sample cross offsets */
+    var pos=[], uv=[], idx=[];
+    samples.forEach(function(sm,k){
+      var lx=sm.x-sm.tz*sm.off, lz=sm.z+sm.tx*sm.off, rx=sm.x+sm.tz*sm.off, rz=sm.z-sm.tx*sm.off;
+      pos.push(lx,yFn(lx,lz),lz, rx,yFn(rx,rz),rz); uv.push(sm.s/9,0, sm.s/9,1);
+      if(k>0){ var a=(k-1)*2; idx.push(a,a+1,a+2, a+1,a+3,a+2); } });
+    var g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    g.setIndex(idx); g.computeVertexNormals();
+    var m=new THREE.Mesh(g,mat); m.receiveShadow=true; m.userData.noStaticBatch=true; G1G.add(m); return m;
+  }
+  function g1Samples(s0,step,off){ var out=[]; for(var s=s0;s<=G1LEN;s+=step){ var p=G1POINT(s); out.push({x:p.x,z:p.z,tx:p.tx,tz:p.tz,off:off,s:s}); } var pe=G1POINT(G1LEN); out.push({x:pe.x,z:pe.z,tx:pe.tx,tz:pe.tz,off:off,s:G1LEN}); return out; }
+  /* land strip (grass) — cross-sectioned so the edges fall to the sea */
+  (function(){
+    var offs=[-34,-25,-13,-5,0,5,13,25,34], pos=[], uv=[], idx=[], rows=[];
+    for(var s=242;s<=G1LEN;s+=8){ var p=G1POINT(s); rows.push(p);
+      var ch=G1TERRAIN(p.x,p.z); if(ch===null)ch=G1PROFH(s);
+      offs.forEach(function(o){ var vx=p.x-p.tz*o, vz=p.z+p.tx*o, vy=G1TERRAIN(vx,vz); pos.push(vx,(vy===null?ch:vy),vz); uv.push(s/9,o/9); }); }
+    for(var r=1;r<rows.length;r++)for(var c=1;c<offs.length;c++){ var a=(r-1)*offs.length+(c-1), b=a+offs.length; idx.push(a,b,a+1, b,b+1,a+1); }
+    var g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    g.setIndex(idx); g.computeVertexNormals();
+    var m=new THREE.Mesh(g,grassMat); m.receiveShadow=true; m.userData.noStaticBatch=true; G1G.add(m);
+  })();
+  /* the road itself: ASPHALT (roadMat — the shipped roads' own PBR asphalt) */
+  g1QuadStrip(g1Samples(244,5,4.7),roadMat,function(x,z){ var t=G1TERRAIN(x,z); return (t===null?G1PROFH(G1PROJ(x,z).s):t)+0.03; });
+  /* terminus bulb disc (asphalt) */
+  (function(){ var bg=new THREE.CircleGeometry(G1BULB.r+0.6,28); bg.rotateX(-Math.PI/2);
+    var bm=new THREE.Mesh(bg,roadMat); var bt=G1TERRAIN(G1BULB.x,G1BULB.z);
+    bm.position.set(G1BULB.x,(bt===null?0:bt)+0.03,G1BULB.z); bm.receiveShadow=true; bm.userData.noStaticBatch=true; G1G.add(bm); })();
+  /* centre dashes (one merged geometry) */
+  (function(){
+    var pos=[], idx=[], n=0;
+    for(var s=286;s<G1LEN-6;s+=12){ var p=G1POINT(s+1.75), cx=p.x, cz=p.z;
+      var corners=[[-1.75,-0.09],[1.75,-0.09],[1.75,0.09],[-1.75,0.09]];
+      corners.forEach(function(c){ var vx=cx+p.tx*c[0]-p.tz*c[1], vz=cz+p.tz*c[0]+p.tx*c[1]; var vy=G1TERRAIN(vx,vz); pos.push(vx,(vy===null?G1PROFH(s+1.75):vy)+0.045,vz); });
+      idx.push(n,n+1,n+2, n,n+2,n+3); n+=4; }
+    var g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setIndex(idx); g.computeVertexNormals();
+    var m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xd9d5c9,roughness:0.85})); m.userData.noStaticBatch=true; G1G.add(m);
+  })();
+  /* streetlights: poles + emissive heads + glow sprites, night-driven like the station's */
+  var g1HeadMat=new THREE.MeshStandardMaterial({color:0x3a3f45,roughness:0.6,metalness:0.3,emissive:0xffd9a0,emissiveIntensity:0});
+  var g1Glows=[];
+  for(var ls=330;ls<G1LEN-30;ls+=70){ var lp=G1POINT(ls), side=(Math.round(ls/70)%2)?1:-1;
+    var lx=lp.x-lp.tz*6.4*side, lz=lp.z+lp.tx*6.4*side, ly=G1TERRAIN(lx,lz); if(ly===null)continue;
+    var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.11,6.4,10),poleMat);
+    pole.position.set(lx,ly+3.2,lz); pole.castShadow=true; G1G.add(pole);
+    var arm=new THREE.Mesh(new THREE.BoxGeometry(0.08,0.08,1.7),poleMat);
+    arm.position.set(lx+lp.tz*0.8*side,ly+6.35,lz-lp.tx*0.8*side); arm.rotation.y=Math.atan2(lp.tx,lp.tz)+Math.PI/2; G1G.add(arm);
+    var head=new THREE.Mesh(new THREE.BoxGeometry(0.24,0.09,0.6),g1HeadMat);
+    head.position.set(lx+lp.tz*1.55*side,ly+6.32,lz-lp.tx*1.55*side); head.rotation.y=Math.atan2(lp.tx,lp.tz)+Math.PI/2; G1G.add(head);
+    var gs=new THREE.Sprite(LAMP_GLOW_MAT); gs.position.set(lx+lp.tz*1.55*side,ly+6.2,lz-lp.tx*1.55*side); gs.scale.set(2.8,2.8,1); gs.visible=false; G1G.add(gs); g1Glows.push(gs);
+  }
+  setInterval(function(){ try{
+    var dk=(clockMin<390||clockMin>1130)?1:((clockMin<470||clockMin>1080)?0.5:0);
+    g1HeadMat.emissiveIntensity=2.4*dk;
+    g1Glows.forEach(function(g){ g.visible=dk>0; });
+  }catch(e){} },700);
+  /* road signs (canvas faces, station tex() pattern) */
+  function g1Sign(lines,s,side){
+    var p=G1POINT(s), lx=p.x-p.tz*6.6*side, lz=p.z+p.tx*6.6*side, ly=G1TERRAIN(lx,lz); if(ly===null)return;
+    var cv=document.createElement('canvas'); cv.width=512; cv.height=256; var g=cv.getContext('2d');
+    g.fillStyle='#0b4d2e'; g.fillRect(0,0,512,256); g.strokeStyle='#e8e8e2'; g.lineWidth=10; g.strokeRect(10,10,492,236);
+    g.fillStyle='#f2f2ec'; g.textAlign='center'; g.font='900 64px Arial';
+    lines.forEach(function(t,i){ g.fillText(t,256,108+i*78); });
+    var tx=new THREE.CanvasTexture(cv); if(THREE.SRGBColorSpace!==undefined)tx.colorSpace=THREE.SRGBColorSpace; if(typeof qualityTexture==='function')qualityTexture(tx);
+    var fm=new THREE.MeshBasicMaterial({map:tx});
+    var panel=new THREE.Mesh(new THREE.BoxGeometry(2.6,1.3,0.08),[fm,fm,new THREE.MeshStandardMaterial({color:0x24402e,roughness:0.7}),new THREE.MeshStandardMaterial({color:0x24402e,roughness:0.7}),new THREE.MeshStandardMaterial({color:0x24402e,roughness:0.7}),new THREE.MeshStandardMaterial({color:0x24402e,roughness:0.7})]);
+    var post=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,2.6,8),poleMat);
+    post.position.set(lx,ly+1.3,lz); post.castShadow=true; G1G.add(post);
+    panel.position.set(lx,ly+2.9,lz); panel.rotation.y=Math.atan2(p.tx,p.tz)+Math.PI/2; panel.castShadow=true; G1G.add(panel);
+  }
+  g1Sign(['ROLLING RD'],300,-1);
+  g1Sign(['OAK FUEL','1 MILE'],760,-1);
+  g1Sign(['OAK FUEL','FOOD MART'],1330,1);
+  /* minimap: corridor road line via the chained radar hook (a road, never a route line) */
+  (function(){ var prev=window.__GTJ_RADAR;
+    window.__GTJ_RADAR=function(mm,fx,fz,ph,R,k){ if(prev){ try{ prev(mm,fx,fz,ph,R,k); }catch(e){} }
+      try{ if(!mm.canvas||mm.canvas.id!=='minimap')return;
+        mm.save(); mm.strokeStyle='rgba(208,212,208,0.92)'; mm.lineWidth=7.5*k; mm.lineJoin='round'; mm.beginPath();
+        G1ROAD.forEach(function(p,i){ var cx=R+(p[0]-fx)*k, cy=R+(p[1]-fz)*k; if(i===0)mm.moveTo(cx,cy); else mm.lineTo(cx,cy); });
+        mm.stroke(); mm.restore();
+      }catch(e){} };
+  })();
+  window.__GEO1={road:G1ROAD,len:G1LEN,site:{x:-1419.6,z:-96.4},heightAt:G1HEIGHT,terrain:G1TERRAIN,asphaltAt:G1ASPHALT,lot:G1LOT,bulb:G1BULB};
+  console.log('GEO PHASE 1: Rolling Rd corridor built — centreline '+Math.round(G1LEN)+' m from Mount Vernon, OAK FUEL relocated to ('+G1LOT[0]+','+G1LOT[1]+')');
 })();
 
 /* GEOGRAPHY FIX 2026-12-15: the ground carve runs HERE — after the road/walk build above has
@@ -16130,7 +16315,7 @@ function playerPos(){ return curCar?{x:curCar.x,z:curCar.z}:{x:P.x,z:P.z}; }
    walk: concrete 10, lot 15, grass 17, road band 30 (crossing allowed, never walked along by choice).
    drive: road band 10, lot 14, within 2.4 m of a stall centre 90 (aisles stay cheap; the target stall is reached by a Hermite maneuver, not A*). */
 if(!(LIFE_NAV&&LIFE_NAV.ready&&WL.keepNav))LIFE_NAV=(function(){
-  var X0=-102,Z0=-166,NX=230,NZ=330,N=NX*NZ;
+  var X0=-1480,Z0=-166,NX=1608,NZ=330,N=NX*NZ; /* GEO PHASE 1: grid extended west for the Rolling Rd corridor (was X0=-102, NX=230); off-slab cells take the G1 fast path in classify() */
   var N_={X0:X0,Z0:Z0,NX:NX,NZ:NZ,walk:new Uint8Array(N),drive:new Uint8Array(N),band:new Uint8Array(N),stall:new Uint8Array(N),built:0,ready:false,t0:0,ms:0,searches:0,cache:{},cacheN:0,fails:0};
   function idx(ix,iz){return iz*NX+ix;}
   function cx(x){return Math.floor(x-X0);} function cz(z){return Math.floor(z-Z0);}
@@ -16147,6 +16332,7 @@ if(!(LIFE_NAV&&LIFE_NAV.ready&&WL.keepNav))LIFE_NAV=(function(){
     markSeg(70,-79,118,-79,3.1,B,4);      /* NE street */
     var LX=(typeof LAFONTAINE_X!=='undefined')?LAFONTAINE_X:89; markSeg(LX,-166,LX,90,3.6,B,5); /* Lafontaine */
     markSeg(110,-166,110,164,3.6,B,6);    /* x=110 N-S street */
+    if(typeof G1ROAD!=='undefined'){ for(var g1i=1;g1i<G1ROAD.length-1;g1i++)markSeg(G1ROAD[g1i][0],G1ROAD[g1i][1],G1ROAD[g1i+1][0],G1ROAD[g1i+1][1],3.9,B,6); markDisc(-1416,-18,11,B,6); } /* GEO PHASE 1: Rolling Rd corridor + terminus bulb */
     var S=window.__STALLS||[]; N_.stall.fill(0); for(var k=0;k<S.length;k++)markDisc(S[k].x,S[k].z,2.4,N_.stall,1);
   };
   N_.bandAt=function(x,z){var c=N_.cell(x,z); return c<0?0:N_.band[c];};
@@ -16163,6 +16349,7 @@ if(!(LIFE_NAV&&LIFE_NAV.ready&&WL.keepNav))LIFE_NAV=(function(){
   };
   function classify(i){
     var ix=i%NX, iz=(i/NX)|0, x=wx(ix), z=wz(iz), w=0, d=0;
+    if(x<-182){ if(typeof G1CLASSIFY==='function')G1CLASSIFY(N_,i,x,z); else { N_.walk[i]=0; N_.drive[i]=0; } return; } /* GEO PHASE 1: off-slab fast path (slab oracles know nothing west of x=-182 and are per-cell expensive) */
     var fp=inFootprint(x,z,0.45), band=N_.band[i], s=null;
     if(!fp&&!collide(x,z,0.3)){
       s=surfaceAt(x,z);
@@ -16231,7 +16418,7 @@ if(!(LIFE_NAV&&LIFE_NAV.ready&&WL.keepNav))LIFE_NAV=(function(){
     var key=kind+s+'>'+g; if(N_.cache[key]==='fail')return null; if(N_.cache[key])return N_.cache[key].map(function(p){return p.slice();});
     if(N_.frameSearches>=N_.maxPerFrame&&!opt.force)return undefined; /* try again next frame */
     N_.frameSearches++; N_.searches++;
-    var cells=astar(grid,s,g,opt.maxExp||60000); if(!cells){N_.fails++; N_.cache[key]='fail'; N_.cacheN++; return null;}
+    var cells=astar(grid,s,g,opt.maxExp||260000); if(!cells){N_.fails++; N_.cache[key]='fail'; N_.cacheN++; return null;} /* GEO PHASE 1: expansion cap raised for the ~1.6 km corridor searches (was 60000) */
     var pts=pull(grid,cells,kind==='drive'?14:22);
     pts[0]=[ax,az]; if(hyp(pts[pts.length-1][0],pts[pts.length-1][1],bx,bz)<3)pts[pts.length-1]=[bx,bz]; else pts.push([bx,bz]);
     if(N_.cacheN>600){N_.cache={}; N_.cacheN=0;} N_.cache[key]=pts; N_.cacheN++;
@@ -23119,13 +23306,14 @@ function tysonsSurf(x,z){ var h=tysonsGround(x,z);
 function J3HEIGHT(x,z){
   if(!J3SEG)return null;
   if(x>-182&&x<182&&z>-182&&z<182)return null; /* home slab: shipped oracles rule, unchanged */
+  var g1h=(typeof G1HEIGHT==='function')?G1HEIGHT(x,z):null; if(g1h!==null)return g1h; /* GEO PHASE 1: Rolling Rd corridor land */
   var h=null;
   if(x>=J3TY.x0&&x<=J3TY.x1&&z>=J3TY.z0&&z<=J3TY.z1)h=tysonsSurf(x,z);
   var dk=J3DECKAT(x,z); if(dk!==null)h=(h===null)?dk:Math.max(h,dk);
   if(h!==null)return h;
   return J3SEA-0.35; /* open water */
 }
-function J3ASPHALT(x,z,m){ m=m||0; if(!J3SEG)return false;
+function J3ASPHALT(x,z,m){ m=m||0; if(typeof G1ASPHALT==='function'&&G1ASPHALT(x,z,m))return true; /* GEO PHASE 1 hook */ if(!J3SEG)return false;
   for(var i=0;i<J3SEG.length;i++){ var s=J3SEG[i]; if(j3PtSeg(x,z,[s[0],s[1]],[s[3],s[4]]).d<=s[6]+m)return true; }
   for(var j=0;j<J3TYROADS.length;j++){ var R=J3TYROADS[j]; if(Math.abs(x-R[0])<=R[2]/2+m&&Math.abs(z-R[1])<=R[3]/2+m)return true; }
   return false; }
@@ -25840,11 +26028,14 @@ function exitOnline(){
    Owner's beat (2026-12-15): the player gets in Josiah's car and
    JOSIAH drives them to the gas station.
    GAS STATION: BUILT 2026-12-15 (gas-station branch) — the OAK FUEL
-   station (placeholder brand) on the Lafontaine west verge, x 70..86 /
-   z -9..17. ONL_GAS_SITE is its east pump lane; the LIFE_NAV graph
-   drives in over the lot (see GAS STATION BUILD block in the world
-   script). The old stand-in roadside stop at (89,30) is retired. */
-var ONL_GAS_SITE={x:83.4, z:2.6, label:'the Oak Fuel station on Lafontaine'};
+   station (placeholder brand). GEO PHASE 1 (2026-12-15): RELOCATED to
+   the Rolling Rd corridor terminus, lot x -1433..-1417 / z -228..-202,
+   ~1.6 km of road from 46 (time-parity with the real Gwynn Oak ->
+   Royal Farms trip, SCALE-PLAN.md). ONL_GAS_SITE is its east pump
+   lane; the LIFE_NAV graph drives in over the lot (see GAS STATION
+   BUILD + GEO PHASE 1 blocks in the world script). The old stand-in
+   roadside stop at (89,30) and the Lafontaine-verge site are retired. */
+var ONL_GAS_SITE={x:-1419.6, z:-96.4, label:'the Oak Fuel station on Rolling Rd'};
 var ONL_GAS_REWARD=50;
 function setupGasRun(){
   var J=josiah(), c=josiahCar(), M=ONL.mission;
@@ -26521,7 +26712,7 @@ function xFindNpc(name){ var ns=gNpcs();
 /* ---------------- 3. COURIER — FIRST RUN (V6) ---------------- */
 var X1_ANCHORS={
   oak:{x:14, z:16, label:'The Oak — 46 Torlina Ct'},
-  gas:{x:83.4, z:2.6, label:'the Oak Fuel station'},
+  gas:{x:-1419.6, z:-96.4, label:'the Oak Fuel station'},
   precinct:{x:54, z:2, label:'the precinct lot'}
 };
 var X1_LEGS=[['oak','gas'],['oak','precinct'],['gas','oak'],['precinct','oak'],['gas','precinct'],['precinct','gas']];
