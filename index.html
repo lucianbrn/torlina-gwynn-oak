@@ -24449,6 +24449,239 @@ misTick=function(dt){ _s5MisTick(dt); try{ s5Tick(dt); }catch(e){ try{ console.w
 })();
 /* ===================== end MISSIONS — STORY CHAPTER 5 · THE FINALE ===================== */
 
+/* ================================================================
+   NPC RETURN FIRE — hostile NPCs shoot back (Muse build 2026-12-15,
+   branch npc-fire; owner order "finish every other part of the game").
+   Until now hostiles (incl. the M19 finale's 15 holdouts) took Job 02
+   damage but never fired — no NPC-fire system existed. This layer arms
+   flagged hostiles with shipped Job 02 roster weapons and runs a fair
+   GTA-style fire discipline per shooter: aim/wind-up before the first
+   burst, bursts with pauses, magazine + reload, accuracy that rewards
+   cover / range / movement and punishes standing exposed. NPC gunfire
+   feeds Job 09 EXACTLY like player gunfire: every shot replaces
+   COMBAT.lastShot (the single channel wnDetect polls) and startles
+   nearby NPCs inside noise*6. Player damage lands on the shipped
+   health global (the ragHit / car-hit convention — no parallel
+   health system); a player in a car is protected by his own car under
+   the shipped glass rule (first hit shatters, then the driver can be
+   reached). Pure fire logic lives between the NF_CORE markers so it
+   can be extracted and unit-tested headlessly (CB_CORE precedent).
+   Zero shipped lines edited; zero mission logic touched — the finale
+   only gets dangerous because its existing holdouts now shoot.
+   ================================================================ */
+/*__NF_CORE_START__*/
+var NF_DMG_SCALE=0.55; /* NPC rounds land softer than the player's own aim — 15 holdouts share one health bar */
+/* Deterministic per-post loadouts. Areas escalate west -> last stand.
+   [areaIdx][postIdx] against S5_AREA_DEFS (5 areas x 3 posts). */
+var NF_LOADOUTS=[
+ ['glock19','g2c','pf940c'],
+ ['glock19','moss500','g2c'],
+ ['pf940c','glock19','draco'],
+ ['glock17','draco','glock19'],
+ ['ar15std','glock19','switchg']
+];
+var NF_GENERIC=['glock19','pf940c','g2c','glock17','shield','p365'];
+function nfPickWeapon(area,post,seed){
+  if(area>=0&&area<NF_LOADOUTS.length){ var row=NF_LOADOUTS[area]; return row[Math.abs(post||0)%row.length]; }
+  return NF_GENERIC[Math.abs(seed||0)%NF_GENERIC.length];
+}
+function nfFalloff(def,dist){ /* mirrors the player's own damage falloff in cbTryFire */
+  if(dist<=def.rng)return 1;
+  return Math.max(0.25,1-(dist-def.rng)/(def.rng*1.6)*0.75);
+}
+function nfHitChance(def,dist,pSpeed,pInCar,pStill,npcMoving){
+  var p=0.52-dist*0.0105;
+  p*=1/(1+def.spread*6);                    /* wide-spread guns (shotguns, the switch) connect less per round */
+  if(dist>def.rng)p*=Math.max(0.35,1-(dist-def.rng)/(def.rng*1.6)*0.65);
+  if(pInCar)p*=1-Math.min(0.6,Math.abs(pSpeed)*0.03);
+  else p*=1-Math.min(0.55,Math.abs(pSpeed)*0.09);
+  if(pStill&&!pInCar)p*=1.25;               /* standing exposed in the open is how you get hit */
+  if(npcMoving)p*=0.6;
+  if(p<0.03)p=0.03; if(p>0.72)p=0.72;
+  return p;
+}
+function nfZone(r){ return r<0.08?{zone:'head',mult:2.2}:(r<0.70?{zone:'torso',mult:1}:{zone:'legs',mult:0.55}); }
+function nfBurstCount(def,rng){ return def.auto?3+Math.floor(rng()*3):2+Math.floor(rng()*3); }
+function nfShotInterval(def){ return def.auto?def.rof:Math.max(def.rof*1.7,0.26); } /* NPC hands are slower than the player's on a semi */
+function nfNewFire(defId,seed){
+  return {def:defId,phase:'idle',t:0,shotT:0,shotsLeft:0,mag:0,warm:false,
+    hpSeen:null,engageT:-99,los:true,losT:0,losBlockedT:0,nudged:0,postX:null,postZ:null,poseUp:null,mesh:null};
+}
+/* Advance one shooter's fire discipline. ctx: {engaged,dist,los,pSpeed,pInCar,pStill,npcMoving,rng,now}.
+   Fills `out` (array, reused) with shot events {hit,zone,mult,dmg,p}. No DOM, no globals — harness-pure. */
+function nfStep(st,def,dt,ctx,out){
+  out.length=0;
+  var rng=ctx.rng||Math.random;
+  if(!ctx.engaged){ st.phase='idle'; st.warm=false; st.shotsLeft=0; return out; }
+  if(st.phase==='idle'){ st.phase='windup'; st.t=0.7+rng()*0.6; st.warm=false; return out; } /* aim/wind-up before the first shot */
+  if(st.phase==='windup'){ st.t-=dt; if(st.t<=0){ st.phase='burst'; st.shotsLeft=nfBurstCount(def,rng); st.shotT=0; } return out; }
+  if(st.phase==='reload'){ st.t-=dt; if(st.t<=0){ st.mag=def.mag; st.phase='pause'; st.t=0.35; } return out; }
+  if(st.phase==='pause'){ st.t-=dt;
+    if(st.t<=0){ if(ctx.dist<=def.rng*2.2){ st.phase='burst'; st.shotsLeft=nfBurstCount(def,rng); st.shotT=0; } else st.t=0.3; }
+    return out; }
+  /* burst */
+  if(st.mag<=0){ st.phase='reload'; st.t=def.reload; return out; }
+  st.shotT-=dt;
+  var guard=0;
+  while(st.phase==='burst'&&st.shotT<=0&&st.shotsLeft>0&&guard++<8){
+    if(!ctx.los||ctx.dist>def.rng*2.2){ st.phase='pause'; st.t=0.5+rng()*0.5; st.shotsLeft=0; break; } /* no firing blind through cover / out of range */
+    st.mag--; st.shotsLeft--;
+    var p=nfHitChance(def,ctx.dist,ctx.pSpeed,ctx.pInCar,ctx.pStill,ctx.npcMoving);
+    if(!st.warm)p*=0.55;                    /* first burst of an engagement snaps on — it does not start accurate */
+    var hit=rng()<p, zone=null, mult=1, dmg=0;
+    if(hit){ var z=nfZone(rng()); zone=z.zone; mult=z.mult;
+      dmg=def.dmg*mult*nfFalloff(def,ctx.dist); if(def.pellets)dmg*=def.pellets*0.5; }
+    out.push({hit:hit,zone:zone,mult:mult,dmg:dmg,p:p});
+    if(st.shotsLeft<=0){ st.phase='pause'; st.t=0.9+rng()*0.9; st.warm=true; }
+    else if(st.mag<=0){ st.phase='reload'; st.t=def.reload; }
+    st.shotT+=nfShotInterval(def);
+  }
+  return out;
+}
+/*__NF_CORE_END__*/
+
+/* ================= NPC RETURN FIRE — game layer ================= */
+var NF={lastT:performance.now(),scanT:0,glassT:0,rumbleT:0,areaHurt:{},lastPlayerShot:null};
+var NFV1=new THREE.Vector3(), NFV2=new THREE.Vector3(), NFOUT=[];
+function nfArm(n,defId){
+  if(!n||n.__nf)return false;
+  var def=CB_DEF_BY_ID[defId]; if(!def||def.mag<=0||def.cls==='melee')return false;
+  var st=nfNewFire(defId,n.seed||0); st.mag=def.mag; st.hpSeen=(n.__hp==null?100:n.__hp);
+  st.postX=n.homeX; st.postZ=n.homeZ;
+  try{ var gm=cbGunGeo(def); gm.position.set(0.34,0.98,0.12); n.g.add(gm); st.mesh=gm; }catch(e){}
+  n.__nf=st; return true;
+}
+function nfDisarm(n){
+  if(!n||!n.__nf)return;
+  if(n.__nf.mesh){ try{ n.g.remove(n.__nf.mesh); }catch(e){} }
+  if(n.__nf.postX!=null&&!n.__dead){ n.homeX=n.__nf.postX; n.homeZ=n.__nf.postZ; }
+  n.__nf=null;
+}
+function nfAutoArm(){
+  var perArea={};
+  for(var i=0;i<npcs.length;i++){ var n=npcs[i]; if(n.__nf)continue;
+    if(n.__s5Holdout){ var ai=n.__s5Area||0, pi=perArea[ai]||0; perArea[ai]=pi+1;
+      nfArm(n,nfPickWeapon(ai,pi,n.seed)); }
+    else if(n.__hostile){ nfArm(n,nfPickWeapon(-1,0,n.seed)); }
+  }
+}
+function nfPlayerPos(){ return curCar?{x:curCar.x,z:curCar.z}:{x:P.x,z:P.z}; }
+function nfLosClear(n,pp){
+  var face=(n.__nf&&n.__nf.engagedFace!=null)?n.__nf.engagedFace:n.face;
+  NFV1.set(n.g.position.x+Math.sin(face)*0.45,n.g.position.y+1.38,n.g.position.z+Math.cos(face)*0.45);
+  if(curCar)NFV2.set(curCar.x,(curCar.g?curCar.g.position.y:0)+0.85,curCar.z);
+  else NFV2.set(P.x,(P.y||0)+1.05,P.z);
+  var dx=NFV2.x-NFV1.x, dy=NFV2.y-NFV1.y, dz=NFV2.z-NFV1.z, dist=Math.sqrt(dx*dx+dy*dy+dz*dz);
+  if(dist<0.5)return true;
+  NFV2.x=dx/dist; NFV2.y=dy/dist; NFV2.z=dz/dist;
+  var tw=cbRayWall(NFV1,NFV2,dist); if(tw<dist-0.35)return false;
+  var hc=cbRayCar(NFV1,NFV2,dist,curCar||null); if(hc&&hc.t<dist-0.6)return false;
+  return true;
+}
+function nfHitFeedback(){
+  shake=Math.min(0.5,(shake||0)+0.14);
+  var now=performance.now();
+  if(now>NF.rumbleT){ NF.rumbleT=now+300; try{ padRumble(0.45,0.65,110); }catch(e){} }
+}
+function nfApplyShot(n,def,ev,dist){
+  var st=n.__nf;
+  NFV1.set(n.g.position.x+Math.sin(n.face)*0.45,n.g.position.y+1.38,n.g.position.z+Math.cos(n.face)*0.45);
+  try{ cbFlash(NFV1); }catch(e){}
+  if(dist<70){ try{ cbShotSound(def); }catch(e){} }
+  /* THE witness feed: identical channel + shape to a player shot (wnDetect polls COMBAT.lastShot) */
+  COMBAT.lastShot={def:def.id,noise:def.noise,x:n.curX,z:n.curZ,at:Date.now(),
+    visibleCarry:{level:'inHand',cls:def.cls,def:def.id},npc:true};
+  for(var i=0;i<npcs.length;i++){ var o=npcs[i];
+    if(o!==n&&!o.__dead&&o.g.visible&&Math.hypot(o.curX-n.curX,o.curZ-n.curZ)<def.noise*6)
+      o.startleT=Math.max(o.startleT||0,0.9); }
+  if(!ev.hit)return;
+  if(curCar){
+    if(!curCar.windowDown&&!curCar.__glassBroken){ curCar.__glassBroken=true;
+      try{ damageCar(curCar,Math.max(2,ev.dmg*0.3)); }catch(e){}
+      var now2=performance.now();
+      if(now2>NF.glassT){ NF.glassT=now2+4000; try{ subLine('The window shatters.',1800); }catch(e){} }
+      return; }
+    if(Math.random()<0.55){ try{ damageCar(curCar,Math.max(2,ev.dmg*0.3)); }catch(e){} return; }
+    health=Math.max(0,health-Math.max(1,Math.round(ev.dmg*NF_DMG_SCALE*0.7))); nfHitFeedback(); return;
+  }
+  health=Math.max(0,health-Math.max(1,Math.round(ev.dmg*NF_DMG_SCALE))); nfHitFeedback();
+}
+function nfTick(){
+  requestAnimationFrame(nfTick);
+  var now=performance.now(), dt=Math.min(0.05,(now-NF.lastT)/1000); NF.lastT=now;
+  if(!started||paused)return;
+  NF.scanT-=dt; if(NF.scanT<=0){ NF.scanT=0.5; try{ nfAutoArm(); }catch(e){} }
+  var playerAlive=health>0&&!(typeof deadT!=='undefined'&&deadT>0);
+  var pp=nfPlayerPos();
+  var pSpeed=curCar?Math.abs(curCar.speed||0):Math.hypot(P.vx||0,P.vz||0);
+  var pStill=!curCar&&pSpeed<0.5;
+  var visCarry='none';
+  try{ visCarry=cbVisibleCarry(cbSt()).level; }catch(e){}
+  /* player-shot trigger: a fresh PLAYER shot nearby (NPC shots carry the npc tag and never self-trigger) */
+  var shotNear=false;
+  if(typeof COMBAT!=='undefined'&&COMBAT.lastShot&&COMBAT.lastShot!==NF.lastPlayerShot){
+    NF.lastPlayerShot=COMBAT.lastShot;
+    if(!COMBAT.lastShot.npc)shotNear=true;
+  }
+  var dlgOpen=false; try{ dlgOpen=!!(typeof dlg!=='undefined'&&dlg.open); }catch(e){}
+  for(var i=0;i<npcs.length;i++){
+    var n=npcs[i], st=n.__nf; if(!st)continue;
+    var def=CB_DEF_BY_ID[st.def]; if(!def){ n.__nf=null; continue; }
+    if(n.__dead||n.__down||n.passenger){ if(st.phase!=='idle'){ st.phase='idle'; st.warm=false; } continue; }
+    /* aggro bookkeeping: damage taken (self or area-mate) is remembered */
+    var hp=(n.__hp==null?100:n.__hp);
+    if(hp<st.hpSeen){ st.engageT=now/1000;
+      if(n.__s5Area!=null)NF.areaHurt[n.__s5Area]=now/1000; }
+    st.hpSeen=hp;
+    var dx=pp.x-n.curX, dz=pp.z-n.curZ, dist=Math.hypot(dx,dz);
+    var triggered=false;
+    if(playerAlive&&!inside&&dist<=62){
+      if(now/1000-st.engageT<0.001)triggered=true;                       /* just took damage (set above) */
+      if(n.__s5Area!=null&&NF.areaHurt[n.__s5Area]&&now/1000-NF.areaHurt[n.__s5Area]<8)triggered=true;
+      if(shotNear&&COMBAT.lastShot&&Math.hypot(COMBAT.lastShot.x-n.curX,COMBAT.lastShot.z-n.curZ)<48)triggered=true;
+      if(dist<16&&visCarry==='inHand')triggered=true;
+    }
+    if(triggered)st.engageT=now/1000;
+    var engaged=playerAlive&&!inside&&!dlgOpen&&dist<=80&&(now/1000-st.engageT)<6;
+    if(!engaged){
+      if(st.phase!=='idle'||st.nudged){ /* stand down: walk the post home, fresh mag */
+        if(st.nudged&&st.postX!=null){ n.homeX=st.postX; n.homeZ=st.postZ; st.nudged=0; }
+        st.phase='idle'; st.warm=false; st.mag=def.mag; st.losBlockedT=0;
+      }
+      if(st.poseUp){ st.poseUp=false; if(st.mesh)st.mesh.position.set(0.34,0.98,0.12); }
+      continue;
+    }
+    /* engaged: face the player (npcTick turns a loiter body to n.face) */
+    n.face=Math.atan2(dx,dz); st.engagedFace=n.face;
+    if(!st.poseUp){ st.poseUp=true; if(st.mesh)st.mesh.position.set(0.30,1.34,0.34); }
+    /* line of sight, throttled — cover is checked, never assumed */
+    st.losT-=dt;
+    if(st.losT<=0){ st.losT=0.35; try{ st.los=nfLosClear(n,pp); }catch(e){ st.los=true; } }
+    if(!st.los){ st.losBlockedT+=dt;
+      if(st.losBlockedT>2.5&&st.nudged<2&&st.postX!=null){ /* shift sideways off the post to find a line — bounded, restored on stand-down */
+        var side=(st.nudged===0)?((n.seed||0)%2?1:-1):((n.seed||0)%2?-1:1);
+        var fx=Math.sin(n.face), fz=Math.cos(n.face);
+        n.homeX=st.postX+fz*2.5*side; n.homeZ=st.postZ-fx*2.5*side;
+        st.nudged++; st.losBlockedT=0; }
+    } else st.losBlockedT=0;
+    nfStep(st,def,dt,{engaged:true,dist:dist,los:st.los,pSpeed:pSpeed,
+      pInCar:!!curCar,pStill:pStill,npcMoving:!!n.moving,rng:Math.random,now:now/1000},NFOUT);
+    for(var s=0;s<NFOUT.length;s++)nfApplyShot(n,def,NFOUT[s],dist);
+  }
+}
+requestAnimationFrame(nfTick);
+window.__NPCFIRE={
+  arm:function(n,defId){ return nfArm(n,defId); },
+  disarm:function(n){ nfDisarm(n); },
+  isArmed:function(n){ return !!(n&&n.__nf); },
+  state:function(){ var o=[];
+    for(var i=0;i<npcs.length;i++){ var n=npcs[i]; if(!n.__nf)continue;
+      o.push({idx:n.idx,name:n.name||null,area:(n.__s5Area!=null?n.__s5Area:null),def:n.__nf.def,
+        phase:n.__nf.phase,mag:n.__nf.mag,warm:n.__nf.warm,los:n.__nf.los}); }
+    return o; }
+};
+/* ===================== end NPC RETURN FIRE ===================== */
+
 
 
 
