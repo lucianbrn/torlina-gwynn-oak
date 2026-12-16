@@ -23081,7 +23081,7 @@ var WN2_ZONES=[
   {id:'station',label:'County Precinct',x:50,z:13,r:34,terminal:[51.5,7.2],cams:[[57.5,5.5],[42.5,20.5]]},
   {id:'core',label:'The Oak',x:0,z:-8,r:88,terminal:[7.6,-22.8],cams:[[24,-30],[-30,20],[12,44]]},
   {id:'gas',label:'OAK FUEL',x:-1425,z:-95,r:34,terminal:[-1424.7,-90.4],cams:[[-1418.5,-104]]},
-  {id:'tysons',label:'Tysons Corner',x:1500,z:1150,r:210,terminal:[1264,1144],cams:[[1262,1142],[1542,1082],[1702,1162]]}];
+  {id:'tysons',label:'Tysons Corner',x:3360,z:6640,r:210,terminal:[3124,6634],cams:[[3122,6632],[3402,6572],[3562,6652]]}]; /* GEO PHASE 3: zone + cams + terminal moved with the island (+1860,+5490) */
 function wn2Dist(x1,z1,x2,z2){ return Math.hypot(x1-x2,z1-z2); }
 function wn2SaveImpound(){ try{ if(!SAVE.impound)SAVE.impound={}; persistSave('impound'); }catch(e){} }
 
@@ -23500,11 +23500,15 @@ requestAnimationFrame(wn2Tick);
    J3CLAMP (union of map rects; the legacy rect is rect #0 and nearest-rect fallback preserves
    the old behaviour at home). Traffic: THRU.lanes gains freeway lanes at runtime (no edit).
    Minimap: roads drawn through the chained window.__GTJ_RADAR hook (Job 09 precedent) —
-   roads only, NO route line (minimap law stands). */
+   roads only, NO route line (minimap law stands).
+   GEO PHASE 3 (2026-12-15, SCALE-PLAN G3): Exit 1's spur is replaced by the I-95 S
+   long-haul (ring junction -> south -> I-495 E -> VA-123 connector, ~10.75 km route,
+   ~7.9 min at freeway cruise — the Tier F 8:1 budget) and Tysons is relocated as a unit
+   to the end of it (J3TYOFF +1860/+5490; island internals stay local — see J3TY note). */
 
 /*JOB03-PURE-BEGIN*/
 var J3SEA=-19.5, J3DECKY=-4;
-var J3RECTS=[[-118,118,-132,122],[96,124,110,716],[-404,624,684,716],[594,626,684,1616],[-404,624,1584,1616],[-406,-374,684,1616],[470,626,684,840],[470,626,1460,1616],[-406,-250,1460,1616],[-406,-250,684,840],[594,1210,1134,1166],[96,124,1584,1702],[1140,1840,870,1430]];
+var J3RECTS=[[-118,118,-132,122],[96,124,110,716],[-404,624,684,716],[594,626,684,1616],[-404,624,1584,1616],[-406,-374,684,1616],[470,626,684,840],[470,626,1460,1616],[-406,-250,1460,1616],[-406,-250,684,840],[96,124,1584,1702],[594,1216,1134,1166],[884,1216,1134,1466],[1184,1216,1434,7166],[1184,1516,7134,7466],[1484,3716,7434,7466],[3384,3416,6924,7466],[2960,3760,6300,6980]]; /* GEO PHASE 3: spur+Tysons rects replaced — I-95 S / I-495 / VA-123 connector / relocated Tysons */
 function J3CLAMP(x,z){
   if(typeof J3RECTS==='undefined'||!J3RECTS)return [Math.max(-118,Math.min(118,x)),Math.max(-132,Math.min(122,z))]; /* pre-init: legacy bounds */
   var i,R;
@@ -23525,21 +23529,45 @@ function j3InitPure(){
   line(110,700,490,700); arc(490,820,120,-Math.PI/2,0); line(610,820,610,1480); arc(490,1480,120,0,Math.PI/2);
   line(490,1600,-270,1600); arc(-270,1480,120,Math.PI/2,Math.PI); line(-390,1480,-390,820); arc(-270,820,120,Math.PI,Math.PI*1.5);
   line(-270,700,110,700); ring.push(ring[0].slice());
-  var spur=[[610,1150,-4],[800,1150,-4],[1000,1150,-3.6],[1090,1150,-1],[1175,1150,2.2],[1230,1150,3.5],[1300,1150,3.84]];
+  /* GEO PHASE 3 (SCALE-PLAN G3): Exit 1 reworked — the short spur is gone. I-95 S runs
+     east off the ring junction, sweeps south ~5.7 km, then east as I-495 to the VA-123
+     connector that climbs into the relocated Tysons. Deck −4 throughout (ring precedent);
+     the connector climbs to the VA-123 flat height exactly as the old spur climbed to VA-7. */
+  function lineA(arr,x1,z1,x2,z2,y){ var n=Math.max(1,Math.round(Math.hypot(x2-x1,z2-z1)/20)); for(var i=0;i<n;i++)arr.push([x1+(x2-x1)*i/n,z1+(z2-z1)*i/n,y]); }
+  function arcA(arr,cx,cz,r,a0,a1,y){ var n=Math.max(2,Math.round(Math.abs(a1-a0)*r/15)); for(var i=0;i<n;i++){ var a=a0+(a1-a0)*i/n; arr.push([cx+Math.cos(a)*r,cz+Math.sin(a)*r,y]); } }
+  var i95=[];
+  lineA(i95,610,1150,900,1150,J3DECKY);
+  arcA(i95,900,1450,300,-Math.PI/2,0,J3DECKY);
+  lineA(i95,1200,1450,1200,7150,J3DECKY);
+  arcA(i95,1500,7150,300,Math.PI,Math.PI/2,J3DECKY);
+  i95.push([1500,7450,J3DECKY]);
+  var i495=[];
+  lineA(i495,1500,7450,3700,7450,J3DECKY); i495.push([3700,7450,J3DECKY]);
+  var connTop=tysonsRaw(1540,1150); /* the VA-123 flat target — the connector lands on it */
+  J3CONNPROF=[[1960,J3DECKY],[1810,-3.6],[1660,-1],[1560,2.2],[1490,3.5],[1450,connTop]];
+  var conn=J3CONNPROF.map(function(p){ return [1540+J3TYOFF.dx,p[0]+J3TYOFF.dz,p[1]]; });
   var stub=[[110,1600,-4],[110,1660,-4.2],[110,1702,-4.6]];
-  J3CHAINS={causeway:causeway,ring:ring,spur:spur,stub:stub};
+  J3CHAINS={causeway:causeway,ring:ring,i95:i95,i495:i495,conn:conn,stub:stub};
   var S=[];
   function chain(pts,hw){ for(var i=0;i<pts.length-1;i++)S.push([pts[i][0],pts[i][1],pts[i][2],pts[i+1][0],pts[i+1][1],pts[i+1][2],hw]); }
-  chain(causeway,9.4); chain(ring,9.4); chain(spur,7.6); chain(stub,7.6);
+  chain(causeway,9.4); chain(ring,9.4); chain(i95,9.4); chain(i495,9.4); chain(conn,7.6); chain(stub,7.6);
   J3SEG=S;
   for(var fi=0;fi<J3TYFLATS.length;fi++)J3TYFLATS[fi][5]=tysonsRaw(J3TYFLATS[fi][0],J3TYFLATS[fi][1]);
-  J3NET={nodes:{oak:[110,150],jct:[110,700],ne1:[490,700],neA1:[550,716.1],neA2:[593.9,760],ne2:[610,820],spurJ:[610,1150],se1:[610,1480],seA1:[593.9,1540],seA2:[550,1583.9],se2:[490,1600],stubJ:[110,1600],stubEnd:[110,1690],sw1:[-270,1600],swA1:[-330,1583.9],swA2:[-373.9,1540],sw2:[-390,1480],nw1:[-390,820],nwA1:[-373.9,760],nwA2:[-330,716.1],nw2:[-270,700],shore:[1175,1150],tySpawn:[1230,1150],tyCross:[1540,1150],belt:[1745,1150],mall:[1560,1168],tyN:[1540,1030],galleria:[1530,1055]},
-    edges:[['oak','jct'],['jct','ne1'],['ne1','neA1'],['neA1','neA2'],['neA2','ne2'],['ne2','spurJ'],['spurJ','se1'],['se1','seA1'],['seA1','seA2'],['seA2','se2'],['se2','stubJ'],['stubJ','stubEnd'],['stubJ','sw1'],['sw1','swA1'],['swA1','swA2'],['swA2','sw2'],['sw2','nw1'],['nw1','nwA1'],['nwA1','nwA2'],['nwA2','nw2'],['nw2','jct'],['spurJ','shore'],['shore','tySpawn'],['tySpawn','tyCross'],['tyCross','belt'],['tyCross','mall'],['tyCross','tyN'],['tyN','galleria']]};
+  J3NET={nodes:{oak:[110,150],jct:[110,700],ne1:[490,700],neA1:[550,716.1],neA2:[593.9,760],ne2:[610,820],spurJ:[610,1150],se1:[610,1480],seA1:[593.9,1540],seA2:[550,1583.9],se2:[490,1600],stubJ:[110,1600],stubEnd:[110,1690],sw1:[-270,1600],swA1:[-330,1583.9],swA2:[-373.9,1540],sw2:[-390,1480],nw1:[-390,820],nwA1:[-373.9,760],nwA2:[-330,716.1],nw2:[-270,700],i95a:[1200,1450],i95b:[1200,7150],i495j:[1500,7450],connJ:[3400,7450],tySpawn:[3400,6940],tyCross:[3400,6640],belt:[3605,6640],mall:[3420,6658],tyN:[3400,6520],galleria:[3390,6545]},
+    edges:[['oak','jct'],['jct','ne1'],['ne1','neA1'],['neA1','neA2'],['neA2','ne2'],['ne2','spurJ'],['spurJ','se1'],['se1','seA1'],['seA1','seA2'],['seA2','se2'],['se2','stubJ'],['stubJ','stubEnd'],['stubJ','sw1'],['sw1','swA1'],['swA1','swA2'],['swA2','sw2'],['sw2','nw1'],['nw1','nwA1'],['nwA1','nwA2'],['nwA2','nw2'],['nw2','jct'],['spurJ','i95a'],['i95a','i95b'],['i95b','i495j'],['i495j','connJ'],['connJ','tySpawn'],['tySpawn','tyCross'],['tyCross','belt'],['tyCross','mall'],['tyCross','tyN'],['tyN','galleria']]};
 }
 function J3DECKAT(x,z){ if(!J3SEG)return null; var best=null,bd=1e9;
   for(var i=0;i<J3SEG.length;i++){ var s=J3SEG[i], r=j3PtSeg(x,z,[s[0],s[1]],[s[3],s[4]]); if(r.d<=s[6]&&r.d<bd){ bd=r.d; best=s[2]+(s[5]-s[2])*r.t; } }
   return best; }
-var J3TY={x0:1130,x1:1870,z0:840,z1:1460};
+/* GEO PHASE 3: Tysons relocated as a unit by J3TYOFF. J3TY below is the WORLD bounds
+   (runtime checks: J3HEIGHT gate, HUD, LIFE_NAV classify). Everything Tysons-internal —
+   tysonsRaw / tysonsGround / tysonsSurf / J3TYFLATS / J3TYROADS and every builder literal
+   in j3BuildTysons + TYNF dressing — stays in LOCAL (pre-G3) coordinates; the world
+   boundary converts (J3HEIGHT / J3ASPHALT / J3SURFACE / j3GroundEst) and the island's
+   render group J3G.tysons is offset by the same vector, so the island moves rigidly. */
+var J3TYOFF={dx:1860,dz:5490};
+var J3CONNPROF=null; /* [localZ, deckY] profile of the VA-123 connector, filled by j3InitPure */
+var J3TY={x0:2990,x1:3730,z0:6330,z1:6950};
 function tysonsRaw(x,z){
   var h=2.6+1.6*Math.sin(x*0.010+1.7)*Math.cos(z*0.0125)+1.1*Math.sin(x*0.021+0.4)*Math.sin(z*0.017+0.6)+0.5*Math.sin(x*0.043)*Math.cos(z*0.037+2.1);
   var dx=Math.max(1240-x,0,x-1760), dz=Math.max(950-z,0,z-1350), d=Math.sqrt(dx*dx+dz*dz), t=Math.min(1,d/115), s=t*t*(3-2*t);
@@ -23551,16 +23579,17 @@ var J3TYFLATS=[ /* cx,cz,halfW,halfD,margin,target(filled at init) */
 var J3TYROADS=[ /* cx,cz,w,d */
   [1500,1150,680,15],[1540,1150,13,600],[1745,1150,19,560],[1400,1150,9,430],[1500,1030,560,9],[1500,1300,560,9],
   [1560,1168,380,7],[1560,1342,380,7],[1465,1255,7,180],[1655,1255,7,180]];
-function j3SpurH(x){ if(!J3CHAINS)return null; var C=J3CHAINS.spur;
-  if(x<=C[0][0])return C[0][2]; if(x>=C[C.length-1][0])return C[C.length-1][2];
-  for(var i=0;i<C.length-1;i++){ if(x>=C[i][0]&&x<=C[i+1][0]){ var t=(x-C[i][0])/((C[i+1][0]-C[i][0])||1); return C[i][2]+(C[i+1][2]-C[i][2])*t; } }
+function j3ConnH(lz){ if(!J3CONNPROF)return null; var C=J3CONNPROF; /* [localZ desc, deckY] */
+  if(lz>=C[0][0])return C[0][1]; if(lz<=C[C.length-1][0])return C[C.length-1][1];
+  for(var i=0;i<C.length-1;i++){ if(lz<=C[i][0]&&lz>=C[i+1][0]){ var t=(C[i][0]-lz)/((C[i][0]-C[i+1][0])||1); return C[i][1]+(C[i+1][1]-C[i][1])*t; } }
   return null; }
 function tysonsGround(x,z){ var raw=tysonsRaw(x,z), bw=0, bt=0;
   for(var i=0;i<J3TYFLATS.length;i++){ var F=J3TYFLATS[i], dx=Math.max(Math.abs(x-F[0])-F[2],0), dz=Math.max(Math.abs(z-F[1])-F[3],0), d=Math.max(dx,dz); if(d>=F[4])continue; var w=1-(d/F[4]); w=w*w*(3-2*w); if(w>bw){ bw=w; bt=F[5]; } }
   var h=bw>0? raw+(bt-raw)*bw : raw;
-  /* landfall road cut: along the spur corridor the terrain is capped at the spur profile,
-     so the shore hill can never poke through the deck (mesh and oracle agree) */
-  if(J3CHAINS&&Math.abs(z-1150)<26&&x<1310){ var ph=j3SpurH(x); if(ph!==null&&h>ph)h=ph; }
+  /* landfall road cut: along the VA-123 connector corridor (local x=1540, entering the
+     island's south edge) the terrain is capped at the connector profile, so the shore
+     hill can never poke through the deck (mesh and oracle agree) */
+  if(J3CONNPROF&&Math.abs(x-1540)<26&&z>1440){ var ph=j3ConnH(z); if(ph!==null&&h>ph)h=ph; }
   return h; }
 function tysonsSurf(x,z){ var h=tysonsGround(x,z);
   for(var i=0;i<J3TYROADS.length;i++){ var R=J3TYROADS[i]; if(Math.abs(x-R[0])<=R[2]/2&&Math.abs(z-R[1])<=R[3]/2)return h+0.04; }
@@ -23571,19 +23600,20 @@ function J3HEIGHT(x,z){
   var g1h=(typeof G1HEIGHT==='function')?G1HEIGHT(x,z):null; if(g1h!==null)return g1h; /* GEO PHASE 1: Rolling Rd corridor land */
   var g2h=(typeof G2HEIGHT==='function')?G2HEIGHT(x,z):null; if(g2h!==null)return g2h; /* GEO PHASE 2: Oak build-out land */
   var h=null;
-  if(x>=J3TY.x0&&x<=J3TY.x1&&z>=J3TY.z0&&z<=J3TY.z1)h=tysonsSurf(x,z);
+  if(x>=J3TY.x0&&x<=J3TY.x1&&z>=J3TY.z0&&z<=J3TY.z1)h=tysonsSurf(x-J3TYOFF.dx,z-J3TYOFF.dz); /* G3: world->local */
   var dk=J3DECKAT(x,z); if(dk!==null)h=(h===null)?dk:Math.max(h,dk);
   if(h!==null)return h;
   return J3SEA-0.35; /* open water */
 }
 function J3ASPHALT(x,z,m){ m=m||0; if(typeof G1ASPHALT==='function'&&G1ASPHALT(x,z,m))return true; /* GEO PHASE 1 hook */ if(typeof G2ASPHALT==='function'&&G2ASPHALT(x,z,m))return true; /* GEO PHASE 2 hook */ if(!J3SEG)return false;
   for(var i=0;i<J3SEG.length;i++){ var s=J3SEG[i]; if(j3PtSeg(x,z,[s[0],s[1]],[s[3],s[4]]).d<=s[6]+m)return true; }
-  for(var j=0;j<J3TYROADS.length;j++){ var R=J3TYROADS[j]; if(Math.abs(x-R[0])<=R[2]/2+m&&Math.abs(z-R[1])<=R[3]/2+m)return true; }
+  var lx=x-J3TYOFF.dx, lz=z-J3TYOFF.dz; /* G3: Tysons roads are local */
+  for(var j=0;j<J3TYROADS.length;j++){ var R=J3TYROADS[j]; if(Math.abs(lx-R[0])<=R[2]/2+m&&Math.abs(lz-R[1])<=R[3]/2+m)return true; }
   return false; }
 function J3SURFACE(x,z){
   if(!J3SEG)return null; /* pre-init (world build calls surfaceAt long before this module executes) */
   if(J3ASPHALT(x,z,0))return 'asphalt';
-  if(Math.abs(x-1560)<=200&&Math.abs(z-1255)<=100)return 'asphalt'; /* mall pad */
+  if(Math.abs(x-(1560+J3TYOFF.dx))<=200&&Math.abs(z-(1255+J3TYOFF.dz))<=100)return 'asphalt'; /* mall pad (G3: world) */
   if(x>=J3TY.x0&&x<=J3TY.x1&&z>=J3TY.z0&&z<=J3TY.z1)return 'grass';
   return null;
 }
@@ -23593,6 +23623,7 @@ j3InitPure();
 var J3G={freeway:new THREE.Group(),tysons:new THREE.Group()};
 J3G.freeway.name='job03-freeway'; J3G.tysons.name='job03-tysons';
 world.add(J3G.freeway); world.add(J3G.tysons);
+J3G.tysons.position.set(J3TYOFF.dx,0,J3TYOFF.dz); /* GEO PHASE 3: every Tysons-internal mesh is built in local coords — the group carries the relocation */
 var J3RAILMAT=new THREE.MeshStandardMaterial({color:0x9aa0a4,roughness:0.42,metalness:0.65,side:THREE.DoubleSide});
 var J3WATERMAT=new THREE.MeshStandardMaterial({color:0x275d78,roughness:0.14,metalness:0.05,transparent:true,opacity:0.94,envMapIntensity:1.3});
 var J3CONC=concMat.clone(); J3CONC.side=THREE.DoubleSide;
@@ -23630,7 +23661,7 @@ function j3RailRibbon(pts,off,closed){
   g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
   g.setIndex(idx); g.computeVertexNormals(); return g;
 }
-function j3GroundEst(x,z){ if(x>=J3TY.x0&&x<=J3TY.x1&&z>=J3TY.z0&&z<=J3TY.z1)return tysonsGround(x,z); if(x>-182&&x<182&&z>-182&&z<182)return demHeight(x,z); return J3SEA-2.5; }
+function j3GroundEst(x,z){ if(x>=J3TY.x0&&x<=J3TY.x1&&z>=J3TY.z0&&z<=J3TY.z1)return tysonsGround(x-J3TYOFF.dx,z-J3TYOFF.dz); if(x>-182&&x<182&&z>-182&&z<182)return demHeight(x,z); return J3SEA-2.5; }
 function j3Sign(lines,x,z,ry,parent){
   var cv=document.createElement('canvas'); cv.width=512; cv.height=256;
   var g=cv.getContext('2d'); g.fillStyle='#0a6c2f'; g.fillRect(0,0,512,256);
@@ -23643,13 +23674,14 @@ function j3Sign(lines,x,z,ry,parent){
   panel.position.y=4.6; panel.userData.noStaticBatch=true; grp.add(panel);
   var back=new THREE.Mesh(new THREE.BoxGeometry(6.6,3.3,0.12),J3RAILMAT); back.position.set(0,4.6,-0.09); back.userData.noStaticBatch=true; grp.add(back);
   [-2.6,2.6].forEach(function(px){ var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,4.8,8),J3RAILMAT); pole.position.set(px,2.4,-0.09); pole.userData.noStaticBatch=true; grp.add(pole); });
-  var gy=J3HEIGHT(x,z); grp.position.set(x,(gy===null?0:gy),z); grp.rotation.y=ry;
+  var gy=(parent===J3G.tysons)?tysonsGround(x,z):J3HEIGHT(x,z); /* G3: Tysons-parented signs get local ground; the group offset places them */
+  grp.position.set(x,(gy===null?0:gy),z); grp.rotation.y=ry;
   (parent||J3G.freeway).add(grp); return grp;
 }
 function j3BuildFreeway(){
   /* water: one plane under everything outside the home slab's own ground (the slab hides it at home) */
-  var wgeo=new THREE.PlaneGeometry(6400,4600); wgeo.rotateX(-Math.PI/2);
-  var wm=j3Mesh(wgeo,J3WATERMAT); wm.position.set(750,J3SEA,1000);
+  var wgeo=new THREE.PlaneGeometry(7000,10000); wgeo.rotateX(-Math.PI/2);
+  var wm=j3Mesh(wgeo,J3WATERMAT); wm.position.set(800,J3SEA,3400); /* G3: sea extended south to cover the I-95 leg + relocated Tysons (x −2700..4300, z −1600..8400) */
   /* Gwynn Oak shoreline skirt: slab edge (sampled demHeight) down under the sea — the island retrofit */
   var per=[],step=15,i;
   for(i=-178.5;i<178.5;i+=step)per.push([i,-178.5]);
@@ -23700,7 +23732,9 @@ function j3BuildFreeway(){
   }
   buildChain(J3CHAINS.causeway,18.8,false);
   buildChain(J3CHAINS.ring,18.8,true);
-  buildChain(J3CHAINS.spur,15.2,false);
+  buildChain(J3CHAINS.i95,18.8,false);
+  buildChain(J3CHAINS.i495,18.8,false);
+  buildChain(J3CHAINS.conn,15.2,false);
   buildChain(J3CHAINS.stub,15.2,false);
   var pmg=j3Merge(pierGeos); if(pmg)j3Mesh(pmg,J3CONC);
   var plg=j3Merge(poleGeos); if(plg)j3Mesh(plg,J3RAILMAT);
@@ -23709,7 +23743,10 @@ function j3BuildFreeway(){
   j3Sign(['GRAND THEFT DMV FREEWAY','Tysons Corner  EXIT 1','Vienna  EXIT 2'],118,330,Math.PI);
   j3Sign(['EXIT 0','Gwynn Oak — The Oak'],118,270,0);
   j3Sign(['EXIT 1','Tysons Corner'],618,1020,Math.PI);
-  j3Sign(['Tysons Corner','Leesburg Pike · Chain Bridge Rd'],800,1150,-Math.PI/2);
+  j3Sign(['I-95 SOUTH','Tysons Corner · I-495'],800,1150,-Math.PI/2);
+  j3Sign(['I-95 SOUTH','Tysons Corner  7 KM'],1214,3200,Math.PI);
+  j3Sign(['I-495 EAST','Tysons Corner EXIT'],2600,7450,-Math.PI/2);
+  j3Sign(['EXIT — TYSONS CORNER','VA-123 · Chain Bridge Rd'],3414,7300,0);
   j3Sign(['EXIT 2','Vienna','UNDER CONSTRUCTION'],232,1608,Math.PI/2);
   /* Vienna stub: construction barriers across the deck (visible wall, collider-backed) */
   var bGeos=[];
@@ -23719,14 +23756,29 @@ function j3BuildFreeway(){
   var bmg=j3Merge(bGeos); if(bmg)j3Mesh(bmg,bmat); else { var bb=j3Mesh(new THREE.BoxGeometry(18,1.05,0.5),bmat); bb.position.set(110,J3DECKY+0.55,1692); }
   addCollider(110,1692,19,1.4);
   j3Sign(['EXIT 2 — VIENNA','UNDER CONSTRUCTION'],110,1684,Math.PI);
+  /* GEO PHASE 3: I-495 east end — the mainline continues past the Tysons exit but is not
+     built out (Vienna rides Exit 2 / G4); same barrier language as the Vienna stub */
+  var b2Geos=[];
+  [-6.2,0,6.2].forEach(function(bz){ var bg3=new THREE.BoxGeometry(0.5,1.05,5.6); bg3.translate(3692,J3DECKY+0.55,7450+bz); b2Geos.push(bg3);
+    var st3=new THREE.BoxGeometry(0.54,0.28,5.6); st3.translate(3692,J3DECKY+0.72,7450+bz); b2Geos.push(st3); });
+  var b2mg=j3Merge(b2Geos); if(b2mg)j3Mesh(b2mg,bmat); else { var bb2=j3Mesh(new THREE.BoxGeometry(0.5,1.05,18),bmat); bb2.position.set(3692,J3DECKY+0.55,7450); }
+  addCollider(3692,7450,1.4,19);
+  j3Sign(['I-495 EAST','UNDER CONSTRUCTION'],3684,7450,-Math.PI/2);
   /* THRU traffic on the freeway straights (spawn stays proximity-gated inside THRU) */
   try{ if(typeof THRU!=='undefined'&&THRU&&THRU.lanes){
     THRU.lanes.push({n:'HWY SB',a:[104.5,180],b:[104.5,640]},{n:'HWY NB',a:[115.5,640],b:[115.5,180]},
       {n:'RING EB',a:[-250,705.5],b:[470,705.5]},{n:'RING WB',a:[470,694.5],b:[-250,694.5]},
       {n:'RING SB',a:[604.5,840],b:[604.5,1460]},{n:'RING NB',a:[615.5,1460],b:[615.5,840]},
-      {n:'SPUR EB',a:[640,1155.5],b:[1250,1155.5]},{n:'SPUR WB',a:[1250,1144.5],b:[640,1144.5]},
-      {n:'VA7 EB',a:[1250,1155.5],b:[1760,1155.5]},{n:'VA7 WB',a:[1760,1144.5],b:[1250,1144.5]},
-      {n:'VA123 NB',a:[1545.5,1400],b:[1545.5,900]},{n:'VA123 SB',a:[1534.5,900],b:[1534.5,1400]});
+      {n:'I95E EB',a:[640,1155.5],b:[880,1155.5]},{n:'I95T1 SB1',a:[900,1155.5],b:[1108,1242]},
+      {n:'I95T1 SB2',a:[1108,1242],b:[1194.5,1450]},{n:'I95 SB',a:[1194.5,1450],b:[1194.5,7150]},
+      {n:'I95T2 EB1',a:[1194.5,7150],b:[1284,7366]},{n:'I95T2 EB2',a:[1284,7366],b:[1500,7455.5]},
+      {n:'I495 EB',a:[1500,7455.5],b:[3380,7455.5]},{n:'CONN NB',a:[3405.5,7450],b:[3405.5,6960]},
+      {n:'CONN SB',a:[3394.5,6960],b:[3394.5,7450]},{n:'I495 WB',a:[3380,7444.5],b:[1500,7444.5]},
+      {n:'I95T2 WB1',a:[1500,7444.5],b:[1292,7358]},{n:'I95T2 WB2',a:[1292,7358],b:[1205.5,7150]},
+      {n:'I95 NB',a:[1205.5,7150],b:[1205.5,1450]},{n:'I95T1 NB1',a:[1205.5,1450],b:[1116,1234]},
+      {n:'I95T1 NB2',a:[1116,1234],b:[900,1144.5]},{n:'I95E WB',a:[880,1144.5],b:[640,1144.5]},
+      {n:'VA7 EB',a:[3110,6645.5],b:[3620,6645.5]},{n:'VA7 WB',a:[3620,6634.5],b:[3110,6634.5]},
+      {n:'VA123 NB',a:[3405.5,6890],b:[3405.5,6595]},{n:'VA123 SB',a:[3394.5,6495],b:[3394.5,6390]});
   } }catch(e){}
 }
 function j3Bldg(x,z,w,d,h,mat,glassBand){
@@ -23799,7 +23851,7 @@ function j3BuildTysons(){
   var trunkGeos=[], canGeos=[];
   for(var ti=0;ti<260&&canGeos.length<52;ti++){
     var tx=1160+rnd()*680, tz=870+rnd()*560;
-    if(J3ASPHALT(tx,tz,3)||tysonsGround(tx,tz)<0.5)continue;
+    if(J3ASPHALT(tx+J3TYOFF.dx,tz+J3TYOFF.dz,3)||tysonsGround(tx,tz)<0.5)continue; /* G3: J3ASPHALT is world — trees scatter is local */
     if(Math.abs(tx-1560)<215&&Math.abs(tz-1255)<115)continue;
     var gy2=tysonsGround(tx,tz), th=2.6+rnd()*1.6;
     var tg2=new THREE.CylinderGeometry(0.14,0.2,th,5); tg2.translate(tx,gy2+th/2,tz); trunkGeos.push(tg2);
@@ -23819,11 +23871,23 @@ try{ j3BuildTysons(); }catch(e){ window.__J3ERR='tysons: '+(e&&e.message); conso
 window.__MAPS={ order:['gwynn-oak','tysons','vienna'],
   list:{
     'gwynn-oak':{name:'Gwynn Oak — The Oak',exit:0,status:'live',shoreline:'slab retrofit: sea + shoreline skirt, streets/interiors unchanged',connections:[{via:'x=110 arterial south -> causeway',to:'freeway'}],spawn:[0,14],build:null,npcSet:'shipped resident cast'},
-    'tysons':{name:'Tysons Corner',exit:1,status:'live',shoreline:'plateau island — Scotts Run E / Wolftrap Creek S design cut (maps/tysons/GEOGRAPHY.md)',connections:[{via:'EXIT 1 spur bridge',to:'freeway'}],spawn:[1230,1150],build:'j3BuildTysons',npcSet:[{name:'ambient',spawnPoints:[[1260,1140],[1540,1080],[1470,1178],[1700,1160]]}]},
+    'tysons':{name:'Tysons Corner',exit:1,status:'live',shoreline:'plateau island — Scotts Run E / Wolftrap Creek S design cut (maps/tysons/GEOGRAPHY.md)',connections:[{via:'EXIT 1 — I-95 S → I-495 E → VA-123 connector',to:'freeway'}],spawn:[3400,6940],build:'j3BuildTysons',npcSet:[{name:'ambient',spawnPoints:[[3120,6630],[3400,6570],[3330,6668],[3560,6650]]}]},
     'vienna':{name:'Vienna',exit:2,status:'under-construction',shoreline:'design cut pending its build (Wolftrap Creek S per Tysons pack)',connections:[{via:'EXIT 2 stub (barriered)',to:'freeway'}],spawn:null,build:null,npcSet:null}
   },
   exits:J3EXITS };
-window.__J3={heightAt:J3HEIGHT,asphaltAt:J3ASPHALT,surfaceAt:J3SURFACE,deckAt:J3DECKAT,clamp:J3CLAMP,net:J3NET,chains:J3CHAINS,version:'job03-2026-12-15'};
+window.__J3={heightAt:J3HEIGHT,asphaltAt:J3ASPHALT,surfaceAt:J3SURFACE,deckAt:J3DECKAT,clamp:J3CLAMP,net:J3NET,chains:J3CHAINS,version:'job03+geo3-2026-12-15'};
+/* GEO PHASE 3 probe: measured route Oak -> Tysons over the shipped chains (causeway +
+   ring east side + I-95 S + I-495 E + VA-123 connector), the SCALE-PLAN G3 anchor. */
+window.__GEO3=(function(){ function plen(pts,a,b){ var s=0; for(var i=a;i<b;i++)s+=Math.hypot(pts[i+1][0]-pts[i][0],pts[i+1][1]-pts[i][1]); return s; }
+  var R=J3CHAINS.ring, bi=0, bd=1e18, i;
+  for(i=0;i<R.length;i++){ var d=Math.hypot(R[i][0]-610,R[i][1]-1150); if(d<bd){ bd=d; bi=i; } }
+  var F=J3CHAINS.i495, fi=F.length-1;
+  for(i=0;i<F.length;i++){ if(F[i][0]>=3400){ fi=i; break; } }
+  var route=plen(J3CHAINS.causeway,0,J3CHAINS.causeway.length-1)+plen(R,0,bi)+plen(J3CHAINS.i95,0,J3CHAINS.i95.length-1)+plen(F,0,fi)+plen(J3CHAINS.conn,0,J3CHAINS.conn.length-1);
+  return {off:{dx:J3TYOFF.dx,dz:J3TYOFF.dz},tysons:{x0:J3TY.x0,x1:J3TY.x1,z0:J3TY.z0,z1:J3TY.z1},
+    len:{i95:Math.round(plen(J3CHAINS.i95,0,J3CHAINS.i95.length-1)),i495:Math.round(plen(J3CHAINS.i495,0,J3CHAINS.i495.length-1)),conn:Math.round(plen(J3CHAINS.conn,0,J3CHAINS.conn.length-1))},
+    routeOakTysons:Math.round(route),routeMinAtCruise:Math.round(route/22.8/60*100)/100};
+})();
 /* minimap: draw the Job 03 road network through the chained radar hook (roads only — no route line) */
 (function(){ var prev=window.__GTJ_RADAR;
   window.__GTJ_RADAR=function(mm,fx,fz,ph,R,k){ if(prev){ try{ prev(mm,fx,fz,ph,R,k); }catch(e){} }
@@ -23834,10 +23898,11 @@ window.__J3={heightAt:J3HEIGHT,asphaltAt:J3ASPHALT,surfaceAt:J3SURFACE,deckAt:J3
           if(Math.abs(px-R)>R*1.8||Math.abs(py-R)>R*1.8){ on=false; continue; }
           if(!on){ mm.moveTo(px,py); on=true; } else mm.lineTo(px,py); }
         mm.stroke(); }
-      draw(J3CHAINS.causeway,17); draw(J3CHAINS.ring,17); draw(J3CHAINS.spur,14); draw(J3CHAINS.stub,14);
-      J3TYROADS.forEach(function(Rd){ mm.lineWidth=Math.max(1.2,Math.min(Rd[2],Rd[3])*k); mm.beginPath();
-        if(Rd[2]>=Rd[3]){ mm.moveTo(R+(Rd[0]-Rd[2]/2-fx)*k,R+(Rd[1]-fz)*k); mm.lineTo(R+(Rd[0]+Rd[2]/2-fx)*k,R+(Rd[1]-fz)*k); }
-        else { mm.moveTo(R+(Rd[0]-fx)*k,R+(Rd[1]-Rd[3]/2-fz)*k); mm.lineTo(R+(Rd[0]-fx)*k,R+(Rd[1]+Rd[3]/2-fz)*k); }
+      draw(J3CHAINS.causeway,17); draw(J3CHAINS.ring,17); draw(J3CHAINS.i95,17); draw(J3CHAINS.i495,17); draw(J3CHAINS.conn,14); draw(J3CHAINS.stub,14);
+      J3TYROADS.forEach(function(Rd){ var wx=Rd[0]+J3TYOFF.dx, wz=Rd[1]+J3TYOFF.dz; /* G3: roads are local, minimap is world */
+        mm.lineWidth=Math.max(1.2,Math.min(Rd[2],Rd[3])*k); mm.beginPath();
+        if(Rd[2]>=Rd[3]){ mm.moveTo(R+(wx-Rd[2]/2-fx)*k,R+(wz-fz)*k); mm.lineTo(R+(wx+Rd[2]/2-fx)*k,R+(wz-fz)*k); }
+        else { mm.moveTo(R+(wx-fx)*k,R+(wz-Rd[3]/2-fz)*k); mm.lineTo(R+(wx-fx)*k,R+(wz+Rd[3]/2-fz)*k); }
         mm.stroke(); });
       mm.restore();
     }catch(e){} };
@@ -23857,16 +23922,16 @@ setInterval(function(){ try{
     txt='FREEWAY'+(be?(' — NEXT EXIT '+be.exit+' · '+be.label.toUpperCase()+' · '+Math.round(bd)+' M'+(be.status?' · UNDER CONSTRUCTION':'')):'');
   } else if(px>=J3TY.x0&&px<=J3TY.x1&&pz>=J3TY.z0&&pz<=J3TY.z1){ zone='tysons';
     txt='TYSONS CORNER';
-    if(Math.abs(pz-1150)<22)txt+=' — VA-7 · LEESBURG PIKE';
-    else if(Math.abs(px-1540)<22)txt+=' — VA-123 · CHAIN BRIDGE RD';
-    else if(Math.abs(px-1745)<24)txt+=' — I-495 · CAPITAL BELTWAY';
+    if(Math.abs(pz-(1150+J3TYOFF.dz))<22)txt+=' — VA-7 · LEESBURG PIKE';
+    else if(Math.abs(px-(1540+J3TYOFF.dx))<22)txt+=' — VA-123 · CHAIN BRIDGE RD';
+    else if(Math.abs(px-(1745+J3TYOFF.dx))<24)txt+=' — I-495 · CAPITAL BELTWAY';
   }
   if(zone!==J3ZONE){ J3ZONE=zone;
     if(zone==='tysons')toast('TYSONS CORNER — EXIT 1');
     if(zone==='freeway')toast('GRAND THEFT DMV FREEWAY — take your exit, or loop around');
   }
   if(txt){ J3HUD.textContent=txt; J3HUD.style.display='block'; } else J3HUD.style.display='none';
-  J3G.tysons.visible=(Math.hypot(px-1500,pz-1150)<1050)||zone==='tysons'||zone==='freeway';
+  J3G.tysons.visible=(Math.hypot(px-(J3TY.x0+J3TY.x1)/2,pz-(J3TY.z0+J3TY.z1)/2)<1050)||zone==='tysons'||zone==='freeway'; /* G3: gate follows the relocated island */
 }catch(e){} },250);
 /* ===================== end JOB 03 ===================== */
 
@@ -23895,7 +23960,9 @@ window.__TYNF=TYNF;
   /* ---- 1) moving traffic through the shipped THRU system. THRU is WL_install-local (see the
          window.__THRU integration line at its IIFE), so Job 03's own lane push at file scope
          silently no-oped and NO freeway/Tysons THRU lane was ever live. This block pushes Job
-         03's exact lane data (HWY / RING / SPUR / VA-7, copied verbatim from j3BuildFreeway)
+         03's exact lane data (HWY / RING / VA-7, copied verbatim from j3BuildFreeway;
+         GEO PHASE 3 replaced the SPUR lanes with the I-95 S / I-495 / connector set and
+         translated every Tysons lane by J3TYOFF)
          plus TYNF's new lanes (I-495, International Dr, mall ring) through window.__THRU.
          VA-123 is pushed as two segments that stop at the Galleria faces: Job 03 drew the
          VA-123 line through the Galleria footprint (x 1455-1605, z 1015-1095), and traffic
@@ -23910,20 +23977,34 @@ window.__TYNF=TYNF;
       {n:'RING WB',a:[470,694.5],b:[-250,694.5]},
       {n:'RING SB',a:[604.5,840],b:[604.5,1460]},
       {n:'RING NB',a:[615.5,1460],b:[615.5,840]},
-      {n:'SPUR EB',a:[640,1155.5],b:[1250,1155.5]},
-      {n:'SPUR WB',a:[1250,1144.5],b:[640,1144.5]},
-      {n:'VA7 EB',a:[1250,1155.5],b:[1760,1155.5]},
-      {n:'VA7 WB',a:[1760,1144.5],b:[1250,1144.5]},
-      {n:'VA123 NB',a:[1545.5,1400],b:[1545.5,1105]},
-      {n:'VA123 SB',a:[1534.5,1005],b:[1534.5,900]},
-      {n:'I495 NB',a:[1749.5,890],b:[1749.5,1410]},
-      {n:'I495 SB',a:[1740.5,1410],b:[1740.5,890]},
-      {n:'INTL NB',a:[1401.6,1340],b:[1401.6,960]},
-      {n:'INTL SB',a:[1398.4,960],b:[1398.4,1340]},
-      {n:'TYRING E',a:[1380,1169.9],b:[1740,1169.9]},
-      {n:'TYRING W',a:[1740,1166.1],b:[1380,1166.1]},
-      {n:'TYRING2 E',a:[1475,1343.9],b:[1645,1343.9]},
-      {n:'TYRING2 W',a:[1645,1338.1],b:[1475,1338.1]}
+      {n:'I95E EB',a:[640,1155.5],b:[880,1155.5]},
+      {n:'I95T1 SB1',a:[900,1155.5],b:[1108,1242]},
+      {n:'I95T1 SB2',a:[1108,1242],b:[1194.5,1450]},
+      {n:'I95 SB',a:[1194.5,1450],b:[1194.5,7150]},
+      {n:'I95T2 EB1',a:[1194.5,7150],b:[1284,7366]},
+      {n:'I95T2 EB2',a:[1284,7366],b:[1500,7455.5]},
+      {n:'I495 EB',a:[1500,7455.5],b:[3380,7455.5]},
+      {n:'CONN NB',a:[3405.5,7450],b:[3405.5,6960]},
+      {n:'CONN SB',a:[3394.5,6960],b:[3394.5,7450]},
+      {n:'I495 WB',a:[3380,7444.5],b:[1500,7444.5]},
+      {n:'I95T2 WB1',a:[1500,7444.5],b:[1292,7358]},
+      {n:'I95T2 WB2',a:[1292,7358],b:[1205.5,7150]},
+      {n:'I95 NB',a:[1205.5,7150],b:[1205.5,1450]},
+      {n:'I95T1 NB1',a:[1205.5,1450],b:[1116,1234]},
+      {n:'I95T1 NB2',a:[1116,1234],b:[900,1144.5]},
+      {n:'I95E WB',a:[880,1144.5],b:[640,1144.5]},
+      {n:'VA7 EB',a:[3110,6645.5],b:[3620,6645.5]},
+      {n:'VA7 WB',a:[3620,6634.5],b:[3110,6634.5]},
+      {n:'VA123 NB',a:[3405.5,6890],b:[3405.5,6595]},
+      {n:'VA123 SB',a:[3394.5,6495],b:[3394.5,6390]},
+      {n:'I495 NB',a:[3609.5,6380],b:[3609.5,6900]},
+      {n:'I495 SB',a:[3600.5,6900],b:[3600.5,6380]},
+      {n:'INTL NB',a:[3261.6,6830],b:[3261.6,6450]},
+      {n:'INTL SB',a:[3258.4,6450],b:[3258.4,6830]},
+      {n:'TYRING E',a:[3240,6659.9],b:[3600,6659.9]},
+      {n:'TYRING W',a:[3600,6656.1],b:[3240,6656.1]},
+      {n:'TYRING2 E',a:[3335,6833.9],b:[3505,6833.9]},
+      {n:'TYRING2 W',a:[3505,6828.1],b:[3335,6828.1]}
     ].forEach(function(L){ TT.lanes.push(L); TYNF.lanes++; });
   } else { TYNF.err.push('lanes: window.__THRU unavailable'); } }catch(e){ TYNF.err.push('lanes: '+(e&&e.message)); }
 
@@ -23932,6 +24013,7 @@ window.__TYNF=TYNF;
   function parkAt(x,z,ang){ try{ var c=makeCar(TYPES[TI++%TYPES.length],'Parked — Tysons',CAR_PALETTE[(rnd()*CAR_PALETTE.length)|0],x,z,ang);
     if(c){ c.locked=(rnd()<0.55); TYNF.parked++; } }catch(e){} }
   function parkRow(x0,x1,z,ang,skipP){ for(var x=x0;x<=x1;x+=5.6){ if(rnd()<skipP)continue; parkAt(x,z,ang); } }
+  var _parkRowG3=parkRow; parkRow=function(x0,x1,z,ang,s){ _parkRowG3(x0+J3TYOFF.dx,x1+J3TYOFF.dx,z+J3TYOFF.dz,ang,s); }; /* GEO PHASE 3: parked fill is placed in world coords — it follows the island */
   parkRow(1480,1640,1183,Math.PI,0.25);   /* Center north lot, two nose rows + aisle */
   parkRow(1480,1640,1194,0,0.35);
   parkRow(1468,1522,1109,0,0.30);         /* Galleria south lot (west of VA-123) */
@@ -23959,6 +24041,7 @@ window.__TYNF=TYNF;
     g.position.set(p.x,groundH(p.x,p.z),p.z);
     peds.push(p); TYNF.peds++;
   }
+  for(var ri=0;ri<ROUTES.length;ri++){ ROUTES[ri]=[ROUTES[ri][0]+J3TYOFF.dx,ROUTES[ri][1]+J3TYOFF.dz,ROUTES[ri][2]+J3TYOFF.dx,ROUTES[ri][3]+J3TYOFF.dz]; } /* GEO PHASE 3: walker routes follow the island */
   ROUTES.forEach(function(r,i){ makePed(r,i); if(i%3===0)makePed(r,i+5); });
 
   /* ---- 4) standing cast: buildNPC (the Ch.5 holdout pattern), mall staff + shoppers ---- */
@@ -23972,6 +24055,7 @@ window.__TYNF=TYNF;
     {name:'Office Worker',x:1300,z:1031,face:Math.PI,top:0x3a4a5e,pants:0x3a3f2f,skin:0xb98a64,hair:0x4a3a28,hairStyle:'cap',shoes:0x2a1f14,voice:2,trait:'carguy'},
     {name:'Office Worker',x:1698,z:1112,face:-1.2,top:0x4a4238,pants:0x2a2d33,skin:0x7a4e2e,hair:0x8a8a86,hairStyle:'bald',shoes:0x2a1f14,voice:2,trait:'oldtimer'}
   ];
+  STAND.forEach(function(c){ c.x+=J3TYOFF.dx; c.z+=J3TYOFF.dz; }); /* GEO PHASE 3: standing cast follows the island */
   STAND.forEach(function(cfg,i){ try{ cfg.beh='loiter'; cfg.when='most';
       var r=buildNPC(cfg); var n=Object.assign({},cfg,r); n.idx=npcs.length; n.seed=7100+i*149;
       n.talkCount=0; n.lastKey=''; n.phase=i*1.31; n.homeX=cfg.x; n.homeZ=cfg.z; n.curX=cfg.x; n.curZ=cfg.z;
@@ -24012,7 +24096,7 @@ window.__TYNF=TYNF;
   /* deck P signs */
   signPlane(['P'],2.6,2.6,1380,tysonsGround(1380,1200)+8.2,1177.3,Math.PI);
   signPlane(['P'],2.6,2.6,1740,tysonsGround(1740,1310)+8.2,1287.3,Math.PI);
-  /* monument sign at the spur landfall */
+  /* monument sign on VA-7 near the island's west end (was the spur landfall pre-G3) */
   j3Sign(['TYSONS CORNER','Center · Galleria · I-495'],1242,1163,-Math.PI/2,J3G.tysons);
   /* stall lines (merged): Center north lot, Galleria lot, slab lot */
   var sx;
@@ -24049,7 +24133,7 @@ window.__TYNF=TYNF;
           c.position.set(p[0]-cx,tysonsGround(p[0],p[1])-b2.min.y,p[1]-cz);
           c.traverse(function(o){ if(o.isMesh){ o.castShadow=true; o.userData.noStaticBatch=true; } });
           J3G.tysons.add(c); TYNF.props++; TYNF.propKinds[def.f]=(TYNF.propKinds[def.f]||0)+1; });
-        if(def.col)def.at.forEach(function(p){ addCollider(p[0],p[1],def.col,def.col); });
+        if(def.col)def.at.forEach(function(p){ addCollider(p[0]+J3TYOFF.dx,p[1]+J3TYOFF.dz,def.col,def.col); }); /* G3: colliders are world; prop meshes ride the group offset */
       }catch(e){ TYNF.err.push(def.f+': place '+(e&&e.message)); } },
       undefined,function(err){ TYNF.err.push(def.f+': load failed'); });
   }
@@ -24057,7 +24141,7 @@ window.__TYNF=TYNF;
 
   /* ---- 7) registry: the npcSet is live now, say so in the map data ---- */
   try{ if(window.__MAPS&&window.__MAPS.list&&window.__MAPS.list.tysons){
-    window.__MAPS.list.tysons.npcSet=[{name:'ambient-live',spawnPoints:[[1472,1175],[1560,1198],[1490,1099],[1300,1031]],note:'TYNF live: peds walkers + buildNPC standing cast + makeCar parked fill + THRU traffic'}];
+    window.__MAPS.list.tysons.npcSet=[{name:'ambient-live',spawnPoints:[[3332,6665],[3420,6688],[3350,6589],[3160,6521]],note:'TYNF live: peds walkers + buildNPC standing cast + makeCar parked fill + THRU traffic'}];
     window.__MAPS.list.tysons.dressing='TYNF: Northern Front props (assets/models/nf/) + storefront signage + stall lines + planters';
   } }catch(e){}
 })();
