@@ -514,9 +514,7 @@
    "bus": "ui",
    "group": 2,
    "files": [
-    "sfx/ui/cash_spend_01.mp3",
-    "sfx/ui/cash_spend_02.mp3",
-    "sfx/ui/cash_spend_03.mp3"
+    "sfx/ui/cash.ogg"
    ],
    "gain": 0.8
   },
@@ -541,9 +539,7 @@
    "bus": "sting",
    "group": 2,
    "files": [
-    "sfx/ui/mission_complete.ogg",
-    "sfx/ui/mission_passed_01.mp3",
-    "sfx/ui/mission_passed_02.mp3"
+    "sfx/ui/mission_complete.ogg"
    ],
    "alt": {
     "sfx/ui/mission_complete.ogg": "sfx/ui/mission_complete.mp3"
@@ -559,8 +555,7 @@
    "bus": "sting",
    "group": 2,
    "files": [
-    "sfx/ui/mission_failed_01.mp3",
-    "sfx/ui/mission_failed_02.mp3"
+    "sfx/ui/error.ogg"
    ],
    "proc": "U4",
    "gain": 0.9,
@@ -573,7 +568,7 @@
    "bus": "sting",
    "group": 3,
    "files": [
-    "sfx/ui/arc_stage_01.mp3"
+    "sfx/ui/mission_start.ogg"
    ],
    "gain": 0.9
   },
@@ -604,7 +599,7 @@
    "bus": "ui",
    "group": 2,
    "files": [
-    "sfx/ui/save_01.mp3"
+    "sfx/ui/menu_confirm.ogg"
    ],
    "gain": 0.8
   },
@@ -625,7 +620,8 @@
    "bus": "ui",
    "group": 2,
    "files": [
-    "sfx/ui/camera_mode_01.mp3"
+    "sfx/phone/shutter_01.ogg",
+    "sfx/phone/shutter_02.ogg"
    ],
    "gain": 0.5
   },
@@ -832,9 +828,7 @@
    "bus": "ui",
    "group": 2,
    "files": [
-    "sfx/phone/keytap_01.mp3",
-    "sfx/phone/keytap_02.mp3",
-    "sfx/phone/keytap_03.mp3"
+    "sfx/ui/menu_move.ogg"
    ],
    "gain": 0.4
   },
@@ -1166,13 +1160,7 @@
    "bus": "player",
    "group": 2,
    "files": [
-    "sfx/footsteps/gravel/step_01.ogg",
-    "sfx/footsteps/gravel/step_new_01.mp3",
-    "sfx/footsteps/gravel/step_new_02.mp3",
-    "sfx/footsteps/gravel/step_new_03.mp3",
-    "sfx/footsteps/gravel/step_new_04.mp3",
-    "sfx/footsteps/gravel/step_new_05.mp3",
-    "sfx/footsteps/gravel/step_new_06.mp3"
+    "sfx/footsteps/gravel/step_01.ogg"
    ],
    "alt": {
     "sfx/footsteps/gravel/step_01.ogg": "sfx/footsteps/gravel/step_01.mp3"
@@ -1187,12 +1175,7 @@
    "group": 2,
    "files": [
     "sfx/footsteps/leaves/step_01.ogg",
-    "sfx/footsteps/leaves/step_02.ogg",
-    "sfx/footsteps/leaves/step_new_01.mp3",
-    "sfx/footsteps/leaves/step_new_02.mp3",
-    "sfx/footsteps/leaves/step_new_03.mp3",
-    "sfx/footsteps/leaves/step_new_04.mp3",
-    "sfx/footsteps/leaves/step_new_05.mp3"
+    "sfx/footsteps/leaves/step_02.ogg"
    ],
    "alt": {
     "sfx/footsteps/leaves/step_01.ogg": "sfx/footsteps/leaves/step_01.mp3",
@@ -1247,8 +1230,8 @@
    "bus": "player",
    "group": 2,
    "files": [
-    "sfx/foot/jump_01.mp3",
-    "sfx/foot/jump_02.mp3"
+    "sfx/world/cloth_rustle_01.ogg",
+    "sfx/world/cloth_rustle_02.ogg"
    ],
    "gain": 0.5,
    "refDist": 2,
@@ -1261,9 +1244,7 @@
    "bus": "player",
    "group": 2,
    "files": [
-    "sfx/foot/land_01.mp3",
-    "sfx/foot/land_02.mp3",
-    "sfx/foot/land_03.mp3"
+    "sfx/car/bump_01.ogg"
    ],
    "gain": 0.6,
    "refDist": 2,
@@ -1276,9 +1257,8 @@
    "bus": "world",
    "group": 2,
    "files": [
-    "sfx/foot/bodyfall_01.mp3",
-    "sfx/foot/bodyfall_02.mp3",
-    "sfx/foot/bodyfall_03.mp3"
+    "sfx/car/bump_02.ogg",
+    "sfx/car/bump_03.ogg"
    ],
    "gain": 0.8,
    "refDist": 3,
@@ -1345,9 +1325,8 @@
    "bus": "world",
    "group": 2,
    "files": [
-    "sfx/foot/knock_door_01.mp3",
-    "sfx/foot/knock_door_02.mp3",
-    "sfx/foot/knock_door_03.mp3"
+    "sfx/impact/knock_01.ogg",
+    "sfx/impact/knock_02.ogg"
    ],
    "gain": 0.8,
    "refDist": 2,
@@ -1360,9 +1339,7 @@
    "bus": "world",
    "group": 2,
    "files": [
-    "sfx/foot/knock_glass_01.mp3",
-    "sfx/foot/knock_glass_02.mp3",
-    "sfx/foot/knock_glass_03.mp3"
+    "sfx/impact/glass_02.ogg"
    ],
    "gain": 0.7,
    "refDist": 2,
@@ -1376,10 +1353,8 @@
    "bus": "world",
    "group": 2,
    "files": [
-    "sfx/act/keys_01.mp3",
-    "sfx/act/keys_02.mp3",
-    "sfx/act/keys_03.mp3",
-    "sfx/act/keys_04.mp3"
+    "sfx/world/latch_01.ogg",
+    "sfx/world/latch_02.ogg"
    ],
    "gain": 0.6,
    "refDist": 1.5,
@@ -1392,7 +1367,7 @@
    "bus": "world",
    "group": 2,
    "files": [
-    "sfx/act/keys_lock_01.mp3"
+    "sfx/car/lock_chirp.ogg"
    ],
    "gain": 0.6,
    "refDist": 1.5,
@@ -1448,9 +1423,7 @@
    "bus": "player",
    "group": 2,
    "files": [
-    "sfx/act/pickup_01.mp3",
-    "sfx/act/pickup_02.mp3",
-    "sfx/act/pickup_03.mp3"
+    "sfx/world/cloth_rustle_01.ogg"
    ],
    "gain": 0.6
   },
@@ -1461,9 +1434,7 @@
    "bus": "world",
    "group": 2,
    "files": [
-    "sfx/act/stash_01.mp3",
-    "sfx/act/stash_02.mp3",
-    "sfx/act/stash_03.mp3"
+    "sfx/world/cloth_rustle_02.ogg"
    ],
    "gain": 0.7,
    "refDist": 2,
@@ -1569,11 +1540,7 @@
    "bus": "traffic",
    "group": 2,
    "files": [
-    "sfx/car/door_open_heavy_01.mp3",
-    "sfx/car/door_open_heavy_02.mp3",
-    "sfx/car/door_open_heavy_03.mp3",
-    "sfx/car/door_open_heavy_04.mp3",
-    "sfx/car/door_open_heavy_05.mp3"
+    "sfx/car/door_open.ogg"
    ],
    "gain": 0.8,
    "refDist": 3,
@@ -1587,12 +1554,7 @@
    "bus": "traffic",
    "group": 2,
    "files": [
-    "sfx/car/door_close_heavy_01.mp3",
-    "sfx/car/door_close_heavy_02.mp3",
-    "sfx/car/door_close_heavy_03.mp3",
-    "sfx/car/door_close_heavy_04.mp3",
-    "sfx/car/door_close_heavy_05.mp3",
-    "sfx/car/door_close_heavy_06.mp3"
+    "sfx/car/door_close.ogg"
    ],
    "gain": 0.9,
    "refDist": 3,
@@ -1650,9 +1612,7 @@
    "files": [
     "sfx/car/ignition_01.ogg",
     "sfx/car/ignition_02.ogg",
-    "sfx/car/ignition_03.ogg",
-    "sfx/car/ignition_cold_01.mp3",
-    "sfx/car/ignition_cold_02.mp3"
+    "sfx/car/ignition_03.ogg"
    ],
    "alt": {
     "sfx/car/ignition_01.ogg": "sfx/car/ignition_01.mp3",
@@ -1670,7 +1630,7 @@
    "bus": "traffic",
    "group": 2,
    "files": [
-    "sfx/car/ignition_diesel_01.mp3"
+    "sfx/car/ignition_02.ogg"
    ],
    "gain": 0.85,
    "refDist": 4,
@@ -1683,9 +1643,7 @@
    "bus": "traffic",
    "group": 2,
    "files": [
-    "sfx/car/crank_fail_01.mp3",
-    "sfx/car/crank_fail_02.mp3",
-    "sfx/car/crank_fail_03.mp3"
+    "sfx/car/ignition_03.ogg"
    ],
    "gain": 0.85,
    "refDist": 4,
@@ -1698,9 +1656,7 @@
    "bus": "traffic",
    "group": 2,
    "files": [
-    "sfx/car/engine_loop_a.ogg",
-    "sfx/car/engine_loop_b.ogg",
-    "sfx/car/engine/compact_idle.ogg"
+    "sfx/car/engine_loop_a.ogg"
    ],
    "alt": {
     "sfx/car/engine_loop_a.ogg": "sfx/car/engine_loop_a.mp3",
@@ -1728,9 +1684,7 @@
    "bus": "traffic",
    "group": 2,
    "files": [
-    "sfx/car/engine/sedan_idle.ogg",
-    "sfx/car/engine/sedan_mid.ogg",
-    "sfx/car/engine/sedan_idle_b.ogg"
+    "sfx/car/engine_loop_a.ogg"
    ],
    "alt": {
     "sfx/car/engine/sedan_idle.ogg": "sfx/car/engine/sedan_idle.mp3",
@@ -1758,9 +1712,7 @@
    "bus": "traffic",
    "group": 2,
    "files": [
-    "sfx/car/engine/v8_idle.ogg",
-    "sfx/car/engine/v8_mid.ogg",
-    "sfx/car/engine/v8_high.ogg"
+    "sfx/car/engine_loop_b.ogg"
    ],
    "alt": {
     "sfx/car/engine/v8_idle.ogg": "sfx/car/engine/v8_idle.mp3",
@@ -1788,7 +1740,7 @@
    "bus": "traffic",
    "group": 2,
    "files": [
-    "sfx/car/engine/suv_idle.ogg"
+    "sfx/car/engine_loop_a.ogg"
    ],
    "alt": {
     "sfx/car/engine/suv_idle.ogg": "sfx/car/engine/suv_idle.mp3"
@@ -1810,8 +1762,7 @@
    "bus": "traffic",
    "group": 2,
    "files": [
-    "sfx/car/engine/diesel_van_idle.ogg",
-    "sfx/car/engine/diesel_van_mid.ogg"
+    "sfx/car/engine_loop_b.ogg"
    ],
    "alt": {
     "sfx/car/engine/diesel_van_idle.ogg": "sfx/car/engine/diesel_van_idle.mp3",
@@ -1836,8 +1787,7 @@
    "bus": "traffic",
    "group": 2,
    "files": [
-    "sfx/car/engine/diesel_truck_idle.ogg",
-    "sfx/car/engine/diesel_truck_idle_b.ogg"
+    "sfx/car/engine_loop_b.ogg"
    ],
    "alt": {
     "sfx/car/engine/diesel_truck_idle.ogg": "sfx/car/engine/diesel_truck_idle.mp3",
@@ -1924,7 +1874,7 @@
    "bus": "traffic",
    "group": 2,
    "files": [
-    "sfx/car/horn_sedan_hold.ogg"
+    "sfx/car/horn_01.ogg"
    ],
    "alt": {
     "sfx/car/horn_sedan_hold.ogg": "sfx/car/horn_sedan_hold.mp3"
@@ -1944,9 +1894,7 @@
    "bus": "traffic",
    "group": 2,
    "files": [
-    "sfx/car/horn_01.ogg",
-    "sfx/car/horn_compact_01.mp3",
-    "sfx/car/horn_compact_02.mp3"
+    "sfx/car/horn_01.ogg"
    ],
    "alt": {
     "sfx/car/horn_01.ogg": "sfx/car/horn_01.mp3"
@@ -1963,7 +1911,7 @@
    "bus": "traffic",
    "group": 2,
    "files": [
-    "sfx/car/horn_truck_01.mp3"
+    "sfx/car/horn_01.ogg"
    ],
    "proc": "V4",
    "gain": 0.95,
@@ -1991,9 +1939,7 @@
    "bus": "traffic",
    "group": 2,
    "files": [
-    "sfx/car/trunk_open.ogg",
-    "sfx/car/trunk_open_01.mp3",
-    "sfx/car/trunk_open_02.mp3"
+    "sfx/car/trunk_open.ogg"
    ],
    "alt": {
     "sfx/car/trunk_open.ogg": "sfx/car/trunk_open.mp3"
@@ -2009,8 +1955,7 @@
    "bus": "traffic",
    "group": 2,
    "files": [
-    "sfx/car/trunk_close_01.mp3",
-    "sfx/car/trunk_close_02.mp3"
+    "sfx/car/hood_close.ogg"
    ],
    "gain": 0.85,
    "refDist": 3,
@@ -2079,8 +2024,7 @@
    "bus": "traffic",
    "group": 2,
    "files": [
-    "sfx/car/skid_loop.ogg",
-    "sfx/car/skid_loop_b.ogg"
+    "sfx/impact/skid_01.ogg"
    ],
    "alt": {
     "sfx/car/skid_loop.ogg": "sfx/car/skid_loop.mp3",
@@ -2102,10 +2046,7 @@
    "bus": "traffic",
    "group": 2,
    "files": [
-    "sfx/car/skid_short_01.mp3",
-    "sfx/car/skid_short_02.mp3",
-    "sfx/car/skid_short_03.mp3",
-    "sfx/car/skid_short_04.mp3"
+    "sfx/impact/skid_01.ogg"
    ],
    "gain": 0.8,
    "refDist": 5,
@@ -2144,9 +2085,7 @@
    "bus": "traffic",
    "group": 2,
    "files": [
-    "sfx/car/crash_light_01.mp3",
-    "sfx/car/crash_light_02.mp3",
-    "sfx/car/crash_light_03.mp3"
+    "sfx/impact/crash_light.ogg"
    ],
    "gain": 0.85,
    "refDist": 5,
@@ -2159,9 +2098,7 @@
    "bus": "traffic",
    "group": 2,
    "files": [
-    "sfx/car/crash_medium_01.mp3",
-    "sfx/car/crash_medium_02.mp3",
-    "sfx/car/crash_medium_03.mp3"
+    "sfx/impact/crash_medium.ogg"
    ],
    "gain": 0.9,
    "refDist": 5,
@@ -2174,9 +2111,7 @@
    "bus": "traffic",
    "group": 2,
    "files": [
-    "sfx/car/crash_heavy_01.mp3",
-    "sfx/car/crash_heavy_02.mp3",
-    "sfx/car/crash_heavy_03.mp3"
+    "sfx/impact/crash_heavy.ogg"
    ],
    "gain": 1.0,
    "refDist": 6,
@@ -2189,10 +2124,8 @@
    "bus": "traffic",
    "group": 2,
    "files": [
-    "sfx/car/glass_shatter_01.mp3",
-    "sfx/car/glass_shatter_02.mp3",
-    "sfx/car/glass_shatter_03.mp3",
-    "sfx/car/glass_shatter_04.mp3"
+    "sfx/impact/glass_01.ogg",
+    "sfx/impact/glass_02.ogg"
    ],
    "gain": 0.9,
    "refDist": 4,
@@ -2272,7 +2205,7 @@
    "bus": "traffic",
    "group": 2,
    "files": [
-    "sfx/car/rain_roof_loop.ogg"
+    "sfx/ambience/amb_rain_a.ogg"
    ],
    "alt": {
     "sfx/car/rain_roof_loop.ogg": "sfx/car/rain_roof_loop.mp3"
@@ -2353,9 +2286,7 @@
    "bus": "traffic",
    "group": 2,
    "files": [
-    "sfx/car/engine/sedan_idle.ogg",
-    "sfx/car/engine/sedan_mid.ogg",
-    "sfx/car/engine/sedan_idle_b.ogg"
+    "sfx/car/engine_loop_a.ogg"
    ],
    "alt": {
     "sfx/car/engine/sedan_idle.ogg": "sfx/car/engine/sedan_idle.mp3",
@@ -2483,8 +2414,7 @@
    "bus": "traffic",
    "group": 2,
    "files": [
-    "sfx/bus/bus_idle.ogg",
-    "sfx/bus/bus_drive.ogg"
+    "sfx/car/engine_loop_b.ogg"
    ],
    "alt": {
     "sfx/bus/bus_idle.ogg": "sfx/bus/bus_idle.mp3",
@@ -2552,7 +2482,8 @@
    "bus": "traffic",
    "group": 2,
    "files": [
-    "sfx/bus/doors_01.mp3"
+    "sfx/car/door_open.ogg",
+    "sfx/car/door_close.ogg"
    ],
    "proc": "A1",
    "gain": 0.85,
@@ -2616,7 +2547,7 @@
    "bus": "traffic",
    "group": 2,
    "files": [
-    "sfx/bus/schoolbus_idle.ogg"
+    "sfx/car/engine_loop_b.ogg"
    ],
    "alt": {
     "sfx/bus/schoolbus_idle.ogg": "sfx/bus/schoolbus_idle.mp3"
@@ -2693,11 +2624,8 @@
    "bus": "traffic",
    "group": 2,
    "files": [
-    "sfx/service/van_slide_open_01.mp3",
-    "sfx/service/van_slide_close_01.mp3",
-    "sfx/service/van_slide_close_02.mp3",
-    "sfx/service/van_slide_01.mp3",
-    "sfx/service/van_slide_02.mp3"
+    "sfx/car/door_open.ogg",
+    "sfx/car/door_close.ogg"
    ],
    "gain": 0.85,
    "refDist": 4,
@@ -2724,7 +2652,7 @@
    "bus": "traffic",
    "group": 2,
    "files": [
-    "sfx/car/engine/compact_idle.ogg"
+    "sfx/car/engine_loop_a.ogg"
    ],
    "alt": {
     "sfx/car/engine/compact_idle.ogg": "sfx/car/engine/compact_idle.mp3"
@@ -2748,12 +2676,8 @@
    "bus": "world",
    "group": 2,
    "files": [
-    "sfx/service/box_drop_01.mp3",
-    "sfx/service/box_drop_02.mp3",
-    "sfx/service/box_drop_03.mp3",
-    "sfx/service/box_drop_04.mp3",
-    "sfx/service/box_drop_05.mp3",
-    "sfx/service/box_drop_06.mp3"
+    "sfx/car/bump_01.ogg",
+    "sfx/car/bump_02.ogg"
    ],
    "gain": 0.8,
    "refDist": 3,
@@ -2781,7 +2705,7 @@
    "bus": "traffic",
    "group": 2,
    "files": [
-    "sfx/service/trash_truck_idle.ogg"
+    "sfx/car/engine_loop_b.ogg"
    ],
    "alt": {
     "sfx/service/trash_truck_idle.ogg": "sfx/service/trash_truck_idle.mp3"
@@ -2856,9 +2780,8 @@
    "bus": "traffic",
    "group": 2,
    "files": [
-    "sfx/service/recycling_glass_01.mp3",
-    "sfx/service/recycling_glass_02.mp3",
-    "sfx/service/recycling_glass_03.mp3"
+    "sfx/impact/glass_01.ogg",
+    "sfx/impact/glass_02.ogg"
    ],
    "gain": 0.9,
    "refDist": 6,
@@ -2890,8 +2813,7 @@
    "bus": "traffic",
    "group": 3,
    "files": [
-    "sfx/car/engine/diesel_truck_idle.ogg",
-    "sfx/car/engine/diesel_truck_idle_b.ogg"
+    "sfx/car/engine_loop_b.ogg"
    ],
    "alt": {
     "sfx/car/engine/diesel_truck_idle.ogg": "sfx/car/engine/diesel_truck_idle.mp3",
@@ -3052,10 +2974,7 @@
    "bus": "traffic",
    "group": 2,
    "files": [
-    "sfx/car/engine/suv_idle.ogg",
-    "sfx/car/engine/v8_idle.ogg",
-    "sfx/car/engine/v8_mid.ogg",
-    "sfx/car/engine/v8_high.ogg"
+    "sfx/car/engine_loop_b.ogg"
    ],
    "alt": {
     "sfx/car/engine/suv_idle.ogg": "sfx/car/engine/suv_idle.mp3",
@@ -3497,9 +3416,7 @@
    "bus": "traffic",
    "group": 3,
    "files": [
-    "sfx/car/crash_light_01.mp3",
-    "sfx/car/crash_light_02.mp3",
-    "sfx/car/crash_light_03.mp3"
+    "sfx/impact/crash_light.ogg"
    ],
    "proc": "V-flat-flap",
    "gain": 0.6,
@@ -3513,8 +3430,7 @@
    "bus": "traffic",
    "group": 3,
    "files": [
-    "sfx/car/engine/diesel_truck_idle.ogg",
-    "sfx/car/engine/diesel_truck_idle_b.ogg"
+    "sfx/car/engine_loop_b.ogg"
    ],
    "alt": {
     "sfx/car/engine/diesel_truck_idle.ogg": "sfx/car/engine/diesel_truck_idle.mp3",
@@ -3553,10 +3469,8 @@
    "bus": "traffic",
    "group": 3,
    "files": [
-    "sfx/car/glass_shatter_01.mp3",
-    "sfx/car/glass_shatter_02.mp3",
-    "sfx/car/glass_shatter_03.mp3",
-    "sfx/car/glass_shatter_04.mp3"
+    "sfx/impact/glass_01.ogg",
+    "sfx/impact/glass_02.ogg"
    ],
    "gain": 0.9,
    "refDist": 5,
@@ -3573,10 +3487,7 @@
    "bus": "player",
    "group": 3,
    "files": [
-    "sfx/car/glass_shatter_01.mp3",
-    "sfx/car/glass_shatter_02.mp3",
-    "sfx/car/glass_shatter_03.mp3",
-    "sfx/car/glass_shatter_04.mp3"
+    "sfx/impact/glass_02.ogg"
    ],
    "gain": 0.15,
    "rate": 1.6,
@@ -3765,11 +3676,8 @@
    "bus": "world",
    "group": 2,
    "files": [
-    "sfx/people/bags_rustle_01.mp3",
-    "sfx/people/bags_rustle_02.mp3",
-    "sfx/people/bags_rustle_03.mp3",
-    "sfx/people/bags_rustle_04.mp3",
-    "sfx/people/bags_down_01.mp3"
+    "sfx/world/cloth_rustle_01.ogg",
+    "sfx/world/cloth_rustle_02.ogg"
    ],
    "gain": 0.7,
    "refDist": 2,
@@ -3803,18 +3711,7 @@
    "group": 2,
    "files": [
     "sfx/world/door_open_01.ogg",
-    "sfx/world/door_open_02.ogg",
-    "sfx/world/door_close_01.ogg",
-    "sfx/world/door_close_02.ogg",
-    "sfx/world/door_close_03.ogg",
-    "sfx/world/door_close_04.ogg",
-    "sfx/world/latch_01.ogg",
-    "sfx/world/latch_02.ogg",
-    "sfx/people/front_door_key_01.mp3",
-    "sfx/people/door_slam_01.mp3",
-    "sfx/people/door_slam_02.mp3",
-    "sfx/people/door_slam_03.mp3",
-    "sfx/people/door_slam_04.mp3"
+    "sfx/world/door_close_01.ogg"
    ],
    "alt": {
     "sfx/world/door_open_01.ogg": "sfx/world/door_open_01.mp3",
@@ -3837,9 +3734,8 @@
    "bus": "world",
    "group": 2,
    "files": [
-    "sfx/people/stair_door_01.mp3",
-    "sfx/people/stair_door_02.mp3",
-    "sfx/people/stair_door_03.mp3"
+    "sfx/world/door_close_02.ogg",
+    "sfx/world/door_close_03.ogg"
    ],
    "gain": 0.85,
    "refDist": 3,
@@ -4084,13 +3980,8 @@
    "bus": "world",
    "group": 2,
    "files": [
-    "sfx/animals/dog_small_01.mp3",
-    "sfx/animals/dog_small_02.mp3",
-    "sfx/animals/dog_small_03.mp3",
-    "sfx/animals/dog_small_04.mp3",
-    "sfx/animals/dog_small_05.mp3",
-    "sfx/animals/dog_small_06.mp3",
-    "sfx/animals/dog_small_07.mp3"
+    "sfx/life/dog_bark_04.ogg",
+    "sfx/life/dog_bark_05.ogg"
    ],
    "gain": 0.7,
    "refDist": 4,
@@ -4103,12 +3994,9 @@
    "bus": "world",
    "group": 2,
    "files": [
-    "sfx/animals/dog_big_01.mp3",
-    "sfx/animals/dog_big_02.mp3",
-    "sfx/animals/dog_big_03.mp3",
-    "sfx/animals/dog_big_04.mp3",
-    "sfx/animals/dog_big_05.mp3",
-    "sfx/animals/dog_big_06.mp3"
+    "sfx/life/dog_bark_01.ogg",
+    "sfx/life/dog_bark_02.ogg",
+    "sfx/life/dog_bark_03.ogg"
    ],
    "gain": 0.8,
    "refDist": 5,
@@ -4121,12 +4009,7 @@
    "bus": "world",
    "group": 2,
    "files": [
-    "sfx/animals/crow_01.mp3",
-    "sfx/animals/crow_02.mp3",
-    "sfx/animals/crow_03.mp3",
-    "sfx/animals/crow_04.mp3",
-    "sfx/animals/crow_05.mp3",
-    "sfx/animals/crow_06.mp3"
+    "sfx/life/birds_amb_01.ogg"
    ],
    "gain": 0.6,
    "refDist": 10,
@@ -4139,11 +4022,7 @@
    "bus": "world",
    "group": 2,
    "files": [
-    "sfx/animals/pigeon_coo_01.mp3",
-    "sfx/animals/pigeon_coo_02.mp3",
-    "sfx/animals/pigeon_coo_03.mp3",
-    "sfx/animals/pigeon_coo_04.mp3",
-    "sfx/animals/pigeon_flap_01.mp3"
+    "sfx/life/birds_amb_02.ogg"
    ],
    "gain": 0.6,
    "refDist": 3,
@@ -4156,9 +4035,7 @@
    "bus": "world",
    "group": 2,
    "files": [
-    "sfx/animals/sparrow_01.mp3",
-    "sfx/animals/sparrow_02.mp3",
-    "sfx/animals/sparrow_03.mp3"
+    "sfx/life/birds_amb_01.ogg"
    ],
    "gain": 0.5,
    "refDist": 4,
@@ -4171,7 +4048,7 @@
    "bus": "world",
    "group": 2,
    "files": [
-    "sfx/animals/sparrows_bed.ogg"
+    "sfx/life/birds_amb_02.ogg"
    ],
    "alt": {
     "sfx/animals/sparrows_bed.ogg": "sfx/animals/sparrows_bed.mp3"
@@ -4204,15 +4081,7 @@
    "bus": "world",
    "group": 2,
    "files": [
-    "sfx/world/door_open_01.ogg",
-    "sfx/world/door_open_02.ogg",
-    "sfx/world/door_close_01.ogg",
-    "sfx/world/door_close_02.ogg",
-    "sfx/world/door_close_03.ogg",
-    "sfx/world/door_close_04.ogg",
-    "sfx/world/latch_01.ogg",
-    "sfx/world/latch_02.ogg",
-    "sfx/act/keys_lock_01.mp3"
+    "sfx/car/lock_chirp.ogg"
    ],
    "alt": {
     "sfx/world/door_open_01.ogg": "sfx/world/door_open_01.mp3",
@@ -4324,7 +4193,7 @@
    "bus": "world",
    "group": 2,
    "files": [
-    "sfx/interior/fridge_hum_loop.ogg"
+    "sfx/world/ac_hum_loop.ogg"
    ],
    "alt": {
     "sfx/interior/fridge_hum_loop.ogg": "sfx/interior/fridge_hum_loop.mp3"
@@ -4573,11 +4442,7 @@
    "bus": "world",
    "group": 3,
    "files": [
-    "sfx/world/door_close_03.ogg",
-    "sfx/world/door_close_04.ogg",
-    "sfx/people/stair_door_01.mp3",
-    "sfx/people/stair_door_02.mp3",
-    "sfx/people/stair_door_03.mp3"
+    "sfx/world/door_close_04.ogg"
    ],
    "alt": {
     "sfx/world/door_close_03.ogg": "sfx/world/door_close_03.mp3",
@@ -4644,7 +4509,7 @@
    "bus": "ambience",
    "group": 2,
    "files": [
-    "sfx/ambience/amb_night_winter.ogg"
+    "sfx/ambience/amb_night.ogg"
    ],
    "alt": {
     "sfx/ambience/amb_night_winter.ogg": "sfx/ambience/amb_night_winter.mp3"
@@ -4810,9 +4675,7 @@
    "bus": "ambience",
    "group": 2,
    "files": [
-    "sfx/ambience/thunder_near_01.mp3",
-    "sfx/ambience/thunder_near_02.mp3",
-    "sfx/ambience/thunder_near_03.mp3"
+    "sfx/weather/thunder_near.ogg"
    ],
    "proc": "W1",
    "gain": 0.9,
@@ -4825,9 +4688,7 @@
    "bus": "ambience",
    "group": 2,
    "files": [
-    "sfx/ambience/thunder_far_01.mp3",
-    "sfx/ambience/thunder_far_02.mp3",
-    "sfx/ambience/thunder_far_03.mp3"
+    "sfx/weather/thunder_far.ogg"
    ],
    "proc": "W1",
    "gain": 0.8,
