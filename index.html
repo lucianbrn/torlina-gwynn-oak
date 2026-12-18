@@ -27692,6 +27692,11 @@ function xSetDuty(on){
   var o=xSave(); if(!o)return {ok:false, why:'no-save'};
   var P=o.x1.police;
   if(P.status!=='REGISTERED')return {ok:false, why:'unregistered'};
+  /* Phase 5 (onlinep5) FLAGGED EDIT: duty-rules gate (switch
+     cooldown / wanted block / mid-incident) consulted before the
+     flip — fail-open when onlinep5 is absent or errors. */
+  try{ if(typeof window.__ONL_DUTY_CHECK==='function'){
+    var g5=window.__ONL_DUTY_CHECK(!!on); if(g5&&g5.ok===false)return g5; } }catch(e){}
   P.duty=on?'ON_DUTY':'OFF_DUTY';
   gameSave();
   return {ok:true, duty:P.duty};
@@ -30915,6 +30920,1177 @@ window.__ONLINE_P4={
 })();
 
 </script>
+<script id="onlinep5">
+/* =====================================================================
+   GTA DMV ONLINE — PHASE 5: OFFICER DUTY + PROFILE (G14–G18)
+   Muse build 2026-12-18, branch online-phase5, on top of main
+   c6f4245 (Phases 1–4 live). Design sources: ONLINE-FINISH-PLAN.md
+   Phase 5; EXPANSION-DESIGN.md POLICE OFFICER MODE (owner, 2026-12-14);
+   research/ONLINE-POLICE-OFFICER-CHATGPT-V7.md (duty / stops / arrest /
+   booking / jail / dispatch / departments / officer economy);
+   research/ONLINE-CRIMINAL-PROFILE-CHATGPT-V8.md (offence→star table,
+   Criminal Profile, descriptor model);
+   research/ONLINE-PROPERTY-BREAKINS-CHATGPT-V9.md (NPC-crew break-ins).
+   Muse steering headers on V7/V8/V9 win conflicts. EVERY number in
+   this block is PROPOSED (isolated in the P5_* constants) pending
+   Lucian's sign-off — the offence→star table especially (V8 Concern
+   #10 / finish plan §5).
+
+   WHAT SHIPS HERE
+   1. LIVE OFFICER DUTY (G14) — the shipped academy's duty string
+      becomes real work. While ON_DUTY (registered officers only):
+      patrol stops of NPCs (question → warn / cite / arrest, with
+      V7's validation law: a citation or arrest needs a validated
+      basis — a dispatch incident, a BOLO match, or an offence the
+      officer's own ambient layer observed; no basis, no action, and
+      a baseless arrest attempt is logged as an invalid attempt —
+      3 in 15 min raises a review flag), dispatch calls (P1–P4 by
+      the V8 star table) with 90-second reservation on acceptance,
+      BOLO hunts built from a witness-report flow (timed call →
+      descriptor snapshot of a REAL spawned suspect NPC → search
+      area; decoys share the outfit line so a stop has to be earned
+      by checking, never by following a marker), restraint (3 s
+      compliant / 6 s resisting, V7), escort-or-transport booking at
+      the precinct, and a playable JAIL for the player: when Job 09's
+      own bust flow lands an Online player at the precinct, the
+      sentence clock (V7 table) runs in the precinct yard — bail
+      from the Online purse, weights work cuts up to 25%.
+      Duty pay is V7 §8.7 exactly: patrol salary $1,000 per 15-min
+      block, salary cap $4,000/hr, action-reward cap $8,000/hr,
+      combined cap $12,000/hr, all rolling-hour, all through
+      window.__ONL_EARN (bank). Fines are NEVER officer income.
+      RP routes ONLY through Phase 1's awardRP (__ONLINE_P1.awardRP).
+   2. POLICE UI RESKIN (G15) — entering duty adds body.onl-duty:
+      the Online panels re-skin to department blue and a duty chip
+      (department, duty clock, active incident) appears. Leaving
+      duty removes both — the reskin fully reverses. The phone gains
+      DISPATCH (duty controls, call queue, BOLO board, transfers)
+      and PROFILE apps. The minimap gains NOTHING but search-area
+      circles (BOLO / accepted call), chained on __GTJ_RADAR like
+      every other layer: no suspect blips, no markers, ever.
+   3. DUTY RULES + TRANSFERS (G16) — 60-second duty-switch
+      cooldown, no duty while wanted, a 10-minute post-wanted duty
+      block after the last descriptor clears, no going off duty
+      mid-incident, department transfers at 24-hour cooldown that
+      keep registration and duty history. The rules gate EVERY duty
+      toggle, including the shipped academy panel's button, through
+      the fail-open window.__ONL_DUTY_CHECK hook (flagged edit in
+      onlinex1's xSetDuty; absent onlinep5 = shipped behaviour).
+   4. PROFILE LAYER (G17, V8) — the Criminal Profile: a persistent
+      −100…+100 score with the five V8 bands, shown on the PROFILE
+      phone app (band first, score in the details view — this app).
+      Only validated FREE-ROAM excess moves it: a Job 09 report
+      filed against the player at 2+ stars (mission / courier /
+      sale-run context is excluded, per V8 §6.3 — the differ checks
+      the shipped activity flags), mapped through the V8 table.
+      Positive movement is validated nonviolent resolutions only,
+      capped +3 per real day. It never creates wanted status, never
+      reveals police information, and is never client-settable.
+      The same app carries the officer record (department, status,
+      duty statistics, incident records) — identity, stats, and
+      department standing in one place, as designed.
+   5. NPC-CREW BREAK-INS (G18, V9) — SAME-SESSION ONLY. A crew of
+      two can move on an owned property while the owner is in the
+      session: entry time and breach chance run through Phase 3's
+      shipped security multiplier (locks ×0.75 / cameras ×0.45 /
+      reinforced ×0.20 / guarded ×0.10 — p3SecMult, read live);
+      cameras phone the owner an alert and open the 30-second
+      counterplay window before loot can move; the Guarded tier's
+      guard can spook the crew off; the crew takes ONE loot
+      category per incident inside the V9 caps (safe ≤ $5,000,
+      business stock ≤ 10% of units / ≤ $10,000 value, interior
+      ≤ $2,500, never ownership / development / security / bank).
+      The owner can confront the crew and recover the take.
+      Onboarding protection: no break-ins until the intro chain is
+      complete. 30-minute per-property cooldown after any resolved
+      incident. Every incident is logged. OFFLINE ROBBERY IS OFF —
+      permanently, per the owner ruling: nothing is touched while
+      the owner is out of the session, and the UI copy says so.
+      Safe contents are real now: with the Phase 3 Safe upgrade,
+      the owner can store physical valuables in a property safe
+      (≤ $10,000, PROPOSED) from the Online purse and withdraw them
+      back; the Locker upgrade takes interior items off the crew's
+      list entirely (PROPOSED reconciliation — Phase 3 shipped the
+      locker as storage; V9 lists interior items as a loot class).
+
+   HARD LAWS HELD: middleware.js / FUMA untouched; DOORS untouched
+   (jail is the precinct yard, break-ins use the shipped property
+   anchors — no new doors, no interiors entered); wanted law
+   unchanged (witness-gated, descriptors clear only by suspect
+   action, NO cop blips — the officer side gets descriptions and
+   search areas only); minimap law; dev overlays off; story purse
+   untouched (all money is the Online purse via Phase 1 hooks);
+   session labelled local-single-session; THE SENDER never named;
+   no new named characters (crews and suspects are unnamed ambient
+   NPCs; protected cast is never a suspect, crew, or decoy).
+   ===================================================================== */
+(function(){
+'use strict';
+/* ---------------- sanctioned game access (all lazy, all nullable) ---------------- */
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function T(){ return window.__TORLINA__||null; }
+function gSAVE(){ var t=T(); if(!t)return null; try{ return t.save(); }catch(e){ return null; } }
+function gP(){ var t=T(); return t?t.P:null; }
+function gNpcs(){ var t=T(); if(!t)return []; try{ return t.npcs()||[]; }catch(e){ return []; } }
+function gameSave(){ try{ if(window.__LOOP&&window.__LOOP.save)return window.__LOOP.save(); }catch(e){} return false; }
+function onlActive(){ var A=window.__ONLINE; if(!A||!A.state)return false; try{ return !!A.state().active; }catch(e){ return false; } }
+function hyp(x1,z1,x2,z2){ var dx=x1-x2, dz=z1-z2; return Math.sqrt(dx*dx+dz*dz); }
+function gToast(t){ try{ var el=$('toast'); if(el){ el.textContent=t; el.style.display='block';
+  clearTimeout(gToast._t); gToast._t=setTimeout(function(){ el.style.display='none'; },2800); } }catch(e){} }
+var subTimer=null;
+function gSub(t,ms){ try{ var el=$('subLine'); if(!el)return; el.textContent=t; el.style.display='block';
+  clearTimeout(subTimer); subTimer=setTimeout(function(){ el.style.display='none'; },ms||3400); }catch(e){} }
+function p5Earn(n,why){
+  try{ if(typeof window.__ONL_EARN==='function')return !!window.__ONL_EARN(n,why); }catch(e){}
+  try{ var X=window.__ONLINE_X1; if(X&&X.purse&&X.purse.credit)return !!X.purse.credit(n); }catch(e){}
+  return false;
+}
+function p5Spend(n){
+  try{ if(typeof window.__ONL_SPEND==='function'){ var r=window.__ONL_SPEND(n); if(r)return r; } }catch(e){}
+  try{ var X=window.__ONLINE_X1; if(X&&X.purse&&X.purse.debit)return X.purse.debit(n)?{ok:true,fallback:true}:{ok:false, why:'funds'}; }catch(e){}
+  return {ok:false, why:'no-spend-hook'};
+}
+function p5AwardRP(n,why){
+  if(!(n>0))return;
+  try{ if(window.__ONLINE_P1&&typeof window.__ONLINE_P1.awardRP==='function')
+    window.__ONLINE_P1.awardRP(n,why); }catch(e){}
+}
+function p5Wanted(){ try{ if(window.__WANTED&&window.__WANTED.state)return window.__WANTED.state(); }catch(e){} return null; }
+function p5Arm(n,def){ try{ if(window.__NPCFIRE&&window.__NPCFIRE.arm)window.__NPCFIRE.arm(n,def); }catch(e){} }
+function p5Disarm(n){ try{ if(window.__NPCFIRE&&window.__NPCFIRE.disarm)window.__NPCFIRE.disarm(n); }catch(e){} }
+function p5PlayerArmed(){ try{ var C=window.__COMBAT; if(C&&C.state){ var s=C.state(); return !!(s&&s.loadout&&s.loadout.length); } }catch(e){} return false; }
+
+/* ---------------- PROPOSED numbers (isolated constants) ---------------- */
+var P5_PAY={ salaryBlockMs:900000, salaryBlock:1000, salaryCapHr:4000,  /* V7 §8.7 */
+  actionCapHr:8000, combinedCapHr:12000,
+  cite:150, arrest:400, callResolve:250, boloArrest:600 };              /* action rewards — PROPOSED */
+var P5_RP={ cite:50, arrest:150, call:100, bolo:250 };                  /* PROPOSED */
+var P5_SWITCH_CD_MS=60000;          /* V7 §3.2 duty-switch cooldown — PROPOSED */
+var P5_POST_WANTED_BLOCK_MS=600000; /* V7 §3.4 post-wanted duty block — PROPOSED */
+var P5_RESERVE_MS=90000;            /* V7 §6.4 call reservation — PROPOSED */
+var P5_RESTRAINT={ compliant:3000, resisting:6000 };  /* V7 §5.2 — PROPOSED */
+var P5_TRANSPORT_MS=[60000,120000];                   /* V7 §5.3 — PROPOSED */
+var P5_TRANSFER_CD_MS=86400000;                       /* V7 §7.3 — PROPOSED */
+var P5_COMPLY={ flee:0.25, hostile:0.15 };            /* NPC compliance rolls — PROPOSED */
+/* V7 §5.4/§5.5 sentence + bail by stars at bust — PROPOSED */
+function p5JailFor(stars){ stars=Math.max(1,Math.min(6,stars|0));
+  if(stars<=2)return {min:2, bail:1000}; if(stars<=4)return {min:4, bail:2500};
+  if(stars===5)return {min:6, bail:5000}; return {min:8, bail:8000}; }
+var P5_JAIL_CUT_MAX=0.25, P5_JAIL_CUT_STEP=0.05;      /* V7 §5.5 — PROPOSED */
+/* V8 §2.1 offence→star table — PROPOSED (owner sign-off pending).
+   Ranges in V8 resolve to the value the steering note directs:
+   severity as observed; the pick is flagged per row. */
+var P5_STAR_TABLE={
+  traffic:{label:'Minor traffic violation', stars:1},
+  reckless:{label:'Reckless driving', stars:2},              /* V8: 1–2 */
+  fleeing:{label:'Fleeing a valid traffic stop', stars:2},
+  vehicletheft:{label:'Vehicle theft', stars:2},
+  propdmg:{label:'Property damage', stars:2},               /* V8: 1–2 */
+  burglary:{label:'Burglary / property crime', stars:2},
+  disturbance:{label:'Disturbance', stars:1},
+  discharge:{label:'Weapons discharge', stars:3},            /* V8: 2–3 */
+  assault:{label:'Assault', stars:3},                        /* V8: 2–3 */
+  robbery:{label:'Armed robbery', stars:4},                  /* V8: 3–4 */
+  copassault:{label:'Assault on an officer', stars:4},
+  murder:{label:'Murder', stars:5},
+  copkill:{label:'Killing an officer', stars:6} };
+function p5PrioForStars(s){ return s>=5?'P1':(s>=3?'P2':(s===2?'P3':'P4')); } /* V8 §2.4 */
+/* dispatch offence pool (ambient, NPC suspects) — PROPOSED mix */
+var P5_CALL_OFFENCES=['disturbance','reckless','propdmg','vehicletheft','burglary','assault'];
+var P5_ANCHORS=[ /* patrol incident anchors, Oak street grid — PROPOSED */
+  {x:30,z:60},{x:-60,z:20},{x:90,z:-30},{x:-120,z:80},
+  {x:150,z:120},{x:20,z:-70},{x:-40,z:-110},{x:200,z:40}];
+var P5_PRECINCT={x:54, z:2};        /* shipped Job 09 P2 station apron */
+var P5_WEIGHTS={x:60, z:10};        /* jail-yard weights spot by the station — PROPOSED */
+/* V8 §6 Criminal Profile — PROPOSED deltas, bands verbatim */
+var P5_PROFILE_BANDS=[ {min:60,id:'Professional'}, {min:20,id:'Established'},
+  {min:-19,id:'Neutral'}, {min:-59,id:'Notorious'}, {min:-100,id:'Irredeemable'} ];
+var P5_PROFILE_BY_STARS={ 2:{d:-1, cat:'Reported property / vehicle offence'},
+  3:{d:-2, cat:'Armed offence reported'}, 4:{d:-4, cat:'Assault on an officer reported'},
+  5:{d:-5, cat:'Murder reported'}, 6:{d:-6, cat:'Officer killed — reported'} };
+var P5_PROFILE_POS_CAP=3;           /* V8 §6.6: +3 per real day — PROPOSED */
+/* V9 break-ins — PROPOSED values; security multipliers are Phase 3's shipped table */
+var P5_BREAK={ checkMs:60000, baseChance:0.05, entrySec:{0:5, 1:10, 2:10, 3:18, 4:18},
+  warnWindowMs:30000, lootMs:10000, cooldownMs:1800000, guardAbort:0.5,
+  caps:{safe:5000, stockValue:10000, stockFrac:0.10, interior:2500, total:15000},
+  interiorLoot:{1:0, 2:1200, 3:2500}, safeCap:10000 };
+var P5_PROTECTED=['Josiah','Unc','Kam','Denise','Larry','Pearl','Andre'];
+var P5_OUTFITS=['red top','blue work shirt','grey hoodie','black jacket','green coat','tan jacket','white tee','purple top'];
+var P5_BUILDS=['average build','heavy build','slim build','tall, broad build'];
+
+/* ---------------- save shape: SAVE.online.p5 ---------------- */
+function p5Save(){
+  var S=gSAVE(); if(!S)return null;
+  if(!S.online||typeof S.online!=='object')return null; /* onlinejs owns SAVE.online */
+  var o=S.online;
+  if(!o.p5||typeof o.p5!=='object')o.p5=null;
+  if(!o.p5){
+    o.p5={ v:1,
+      duty:{ lastSwitch:0, onSince:0, dutyMs:0, blocksPaid:0, salaryLog:[], actionLog:[],
+        invalidLog:[], reviewFlags:0,
+        stats:{stops:0, warnings:0, citations:0, arrests:0, calls:0, boloArrests:0, invalid:0},
+        records:[] },
+      transfer:{ last:0 },
+      profile:{ score:0, ledger:[], day:'', dayGain:0, incidentKey:null },
+      safe:{}, breaks:{ last:{}, log:[] }, jail:{ stays:0 } };
+  }
+  var p=o.p5;
+  if(!p.duty||typeof p.duty!=='object')p.duty={lastSwitch:0,onSince:0,dutyMs:0,blocksPaid:0,salaryLog:[],actionLog:[],invalidLog:[],reviewFlags:0,stats:{stops:0,warnings:0,citations:0,arrests:0,calls:0,boloArrests:0,invalid:0},records:[]};
+  if(!p.duty.stats)p.duty.stats={stops:0,warnings:0,citations:0,arrests:0,calls:0,boloArrests:0,invalid:0};
+  if(!Array.isArray(p.duty.salaryLog))p.duty.salaryLog=[];
+  if(!Array.isArray(p.duty.actionLog))p.duty.actionLog=[];
+  if(!Array.isArray(p.duty.invalidLog))p.duty.invalidLog=[];
+  if(!Array.isArray(p.duty.records))p.duty.records=[];
+  if(!p.transfer)p.transfer={last:0};
+  if(!p.profile||typeof p.profile!=='object')p.profile={score:0,ledger:[],day:'',dayGain:0,incidentKey:null};
+  if(!Array.isArray(p.profile.ledger))p.profile.ledger=[];
+  if(!p.safe||typeof p.safe!=='object')p.safe={};
+  if(!p.breaks||typeof p.breaks!=='object')p.breaks={last:{},log:[]};
+  if(!p.breaks.last)p.breaks.last={};
+  if(!Array.isArray(p.breaks.log))p.breaks.log=[];
+  if(!p.jail)p.jail={stays:0};
+  return o;
+}
+function p5Police(o){ o=o||p5Save(); if(!o||!o.x1||!o.x1.police)return null; return o.x1.police; }
+function p5OnDuty(){ var P=p5Police(); return !!(P&&P.status==='REGISTERED'&&P.duty==='ON_DUTY'); }
+function p5Now(){ return Date.now()+(P5.clockOffset|0); }
+function p5DayStr(ts){ var d=new Date(ts); return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(); }
+
+/* ---------------- runtime state ---------------- */
+var P5={ enc:null, calls:[], callSeq:0, bolo:null, boloPending:null, lastGen:0, lastBoloGen:0,
+  jailRun:null, crew:null, lastBreakCheck:0, prevStars:0, prevBust:0,
+  promptKey:null, promptFn:null, radarWired:false, appReg:false,
+  dSel:0, dRows:[], pSel:0, pRows:[], lastRadar:[], clockOffset:0, wasDuty:false };
+
+/* ---------------- duty rules (G16) + the x1 gate hook ---------------- */
+function p5DutyPrecheck(on){
+  var o=p5Save(); if(!o)return {ok:false, why:'no-save'};
+  var P=p5Police(o); if(!P)return {ok:false, why:'unregistered'};
+  var D=o.p5.duty, now=p5Now();
+  if(P.status!=='REGISTERED')return {ok:false, why:'unregistered'};
+  if(on===!!(P.duty==='ON_DUTY'))return {ok:false, why:'already'};
+  if(now-(D.lastSwitch||0)<P5_SWITCH_CD_MS)return {ok:false, why:'cooldown', until:(D.lastSwitch||0)+P5_SWITCH_CD_MS};
+  if(on){
+    if(P5.jailRun)return {ok:false, why:'jailed'};
+    var W=p5Wanted();
+    if(W&&(W.stars|0)>0)return {ok:false, why:'wanted'};
+    if(D.lastWantedClear&&now-D.lastWantedClear<P5_POST_WANTED_BLOCK_MS)
+      return {ok:false, why:'wanted-block', until:D.lastWantedClear+P5_POST_WANTED_BLOCK_MS};
+  } else {
+    if(P5.enc)return {ok:false, why:'busy'};
+    for(var i=0;i<P5.calls.length;i++)if(P5.calls[i].status==='accepted')return {ok:false, why:'busy'};
+  }
+  return {ok:true};
+}
+/* consulted by onlinex1's xSetDuty (flagged edit) — fail-open there */
+window.__ONL_DUTY_CHECK=function(on){ try{ return p5DutyPrecheck(!!on); }catch(e){ return {ok:true}; } };
+function p5SetDuty(on){
+  var pre=p5DutyPrecheck(!!on); if(!pre.ok)return pre;
+  var X=window.__ONLINE_X1; if(!X||typeof X.setDuty!=='function')return {ok:false, why:'no-x1'};
+  var r=X.setDuty(!!on); if(!r||!r.ok)return r||{ok:false, why:'x1'};
+  var o=p5Save(); if(o){ o.p5.duty.lastSwitch=p5Now(); if(on)o.p5.duty.onSince=p5Now(); gameSave(); }
+  p5SyncReskin();
+  gToast(on?'ON DUTY — dispatch is live. Phone: DISPATCH.':'OFF DUTY');
+  return {ok:true, duty:r.duty};
+}
+function p5Transfer(deptId){
+  var o=p5Save(); if(!o)return {ok:false, why:'no-save'};
+  var P=p5Police(o); if(!P||P.status!=='REGISTERED')return {ok:false, why:'unregistered'};
+  if(P.duty==='ON_DUTY')return {ok:false, why:'on-duty'};
+  var X=window.__ONLINE_X1, found=null;
+  try{ var ds=X.depts(); for(var i=0;i<ds.length;i++)if(ds[i].id===deptId)found=ds[i]; }catch(e){}
+  if(!found)return {ok:false, why:'no-dept'};
+  if(P.department===deptId)return {ok:false, why:'same-dept'};
+  var now=p5Now();
+  if(now-(o.p5.transfer.last||0)<P5_TRANSFER_CD_MS)
+    return {ok:false, why:'cooldown', until:(o.p5.transfer.last||0)+P5_TRANSFER_CD_MS};
+  P.department=deptId; o.p5.transfer.last=now; gameSave();
+  return {ok:true, dept:deptId};
+}
+
+/* ---------------- duty pay (V7 §8.7 caps, rolling hour) ---------------- */
+function p5Prune(log, now){ var cut=now-3600000; while(log.length&&log[0].t<cut)log.shift(); }
+function p5HourSums(o, now){
+  var D=o.p5.duty; p5Prune(D.salaryLog, now); p5Prune(D.actionLog, now);
+  var s=0, a=0, i;
+  for(i=0;i<D.salaryLog.length;i++)s+=D.salaryLog[i].amt|0;
+  for(i=0;i<D.actionLog.length;i++)a+=D.actionLog[i].amt|0;
+  return {salary:s, action:a};
+}
+function p5ActionPay(o, amt, why){
+  if(!(amt>0))return {ok:true, paid:0};
+  var now=p5Now(), sums=p5HourSums(o, now);
+  if(sums.action+amt>P5_PAY.actionCapHr)return {ok:false, why:'action-cap'};
+  if(sums.salary+sums.action+amt>P5_PAY.combinedCapHr)return {ok:false, why:'combined-cap'};
+  if(!p5Earn(amt, why))return {ok:false, why:'earn-failed'};
+  o.p5.duty.actionLog.push({t:now, amt:amt});
+  return {ok:true, paid:amt};
+}
+function p5SalaryTick(o){
+  var D=o.p5.duty; if(!p5OnDuty())return;
+  D.dutyMs+=1000;
+  var due=Math.floor(D.dutyMs/P5_PAY.salaryBlockMs);
+  while((D.blocksPaid|0)<due){
+    D.blocksPaid=(D.blocksPaid|0)+1;
+    var now=p5Now(), sums=p5HourSums(o, now);
+    if(sums.salary+P5_PAY.salaryBlock<=P5_PAY.salaryCapHr &&
+       sums.salary+sums.action+P5_PAY.salaryBlock<=P5_PAY.combinedCapHr){
+      if(p5Earn(P5_PAY.salaryBlock,'duty-salary'))D.salaryLog.push({t:now, amt:P5_PAY.salaryBlock});
+    }
+  }
+}
+function p5Record(o, kind, label, outcome){
+  var P=p5Police(o);
+  o.p5.duty.records.unshift({t:p5Now(), kind:kind, label:label, outcome:outcome,
+    dept:P?P.department:null});
+  if(o.p5.duty.records.length>40)o.p5.duty.records.length=40;
+}
+
+/* ---------------- NPC helpers ---------------- */
+function p5NpcEligible(n){
+  if(!n||n.away||n.passenger||n.__dead||n.__down)return false;
+  if(n.__p5||n.__nf)return false;
+  if(P5_PROTECTED.indexOf(n.name)>=0)return false;
+  if(n.name==='Josiah')return false;
+  return true;
+}
+function p5NpcPos(n){ return {x:(typeof n.curX==='number'?n.curX:(n.homeX||0)), z:(typeof n.curZ==='number'?n.curZ:(n.homeZ||0))}; }
+function p5NpcMove(n, x, z){
+  n.curX=x; n.curZ=z;
+  try{ if(n.g&&n.g.position&&n.g.position.set)n.g.position.set(x, n.g.position.y||0, z); }catch(e){}
+}
+function p5PickNpc(near){
+  var P=gP(), list=gNpcs(), best=null, bd=1e9;
+  for(var i=0;i<list.length;i++){ var n=list[i]; if(!p5NpcEligible(n))continue;
+    var p=p5NpcPos(n), d=near?hyp(P?P.x:0,P?P.z:0,p.x,p.z):Math.random()*1000;
+    if(near){ if(d<bd){ bd=d; best=n; } } else if(Math.random()<0.3){ best=n; break; } else if(!best)best=n; }
+  return best;
+}
+function p5Traits(){ return { outfit:P5_OUTFITS[(Math.random()*P5_OUTFITS.length)|0],
+  build:P5_BUILDS[(Math.random()*P5_BUILDS.length)|0] }; }
+function p5FlagSuspect(n, offenceId, role){
+  var home=p5NpcPos(n);
+  n.__p5={ role:role||'suspect', offence:offenceId, traits:p5Traits(),
+    home:{x:home.x, z:home.z}, checked:false };
+  return n.__p5;
+}
+function p5ReleaseNpc(n){
+  if(!n)return;
+  p5Disarm(n);
+  if(n.__dead){ try{ delete n.__p5; }catch(e){ n.__p5=null; } n.__p5Halt=false; return; }
+  if(n.__p5&&n.__p5.home)p5NpcMove(n, n.__p5.home.x, n.__p5.home.z);
+  try{ delete n.__p5; }catch(e){ n.__p5=null; }
+  n.__p5Halt=false;
+}
+
+/* ---------------- stops / arrest / booking (G14) ---------------- */
+function p5StartStop(n){
+  var o=p5Save(); if(!o)return {ok:false, why:'no-save'};
+  if(!p5OnDuty())return {ok:false, why:'off-duty'};
+  if(P5.enc)return {ok:false, why:'busy'};
+  if(!n)return {ok:false, why:'no-npc'};
+  if(n.__p5&&(n.__p5.role==='crew'))return {ok:false, why:'crew'};
+  if(!n.__p5&&!p5NpcEligible(n))return {ok:false, why:'ineligible'};
+  var basis=null, callId=null, boloId=null;
+  if(n.__p5&&n.__p5.basis){ basis=n.__p5.basis; callId=n.__p5.callId||null; boloId=n.__p5.boloId||null; }
+  var offId=(n.__p5&&n.__p5.offence)||'disturbance';
+  if(!n.__p5)p5FlagSuspect(n, offId, 'stop');
+  n.__p5Halt=true;
+  var pos=p5NpcPos(n);
+  P5.enc={ kind:boloId?'bolo':(callId?'call':'stop'), npc:n, name:n.name||'Unknown',
+    basis:basis, offence:offId, stage:'stopped', sx:pos.x, sz:pos.z,
+    restraintMs:0, restraintNeed:0, transportAt:0, callId:callId, boloId:boloId, t:p5Now() };
+  o.p5.duty.stats.stops++;
+  gameSave();
+  gSub('Officer: \u201CHold up — I need a word.\u201D',2600);
+  return {ok:true, basis:basis};
+}
+function p5EncGate(action){
+  var o=p5Save(); if(!o)return {o:null, r:{ok:false, why:'no-save'}};
+  if(!p5OnDuty())return {o:o, r:{ok:false, why:'off-duty'}};
+  if(!P5.enc||P5.enc.stage!=='stopped')return {o:o, r:{ok:false, why:'no-stop'}};
+  return {o:o, r:null};
+}
+function p5InvalidAttempt(o, action){
+  var D=o.p5.duty, now=p5Now();
+  D.invalidLog.push(now);
+  D.invalidLog=D.invalidLog.filter(function(t){ return now-t<900000; });
+  D.stats.invalid++;
+  if(D.invalidLog.length>=3){ D.reviewFlags++; D.invalidLog=[];
+    gToast('DISPATCH — third baseless '+action+' attempt in 15 minutes. Review flag logged.'); }
+  else gToast('No valid basis — that '+action+' would not hold up.');
+  p5Record(o, 'invalid', action, 'rejected — no basis');
+  gameSave();
+}
+function p5Warn(){
+  var g=p5EncGate('warn'); if(g.r)return g.r;
+  var o=g.o, enc=P5.enc;
+  o.p5.duty.stats.warnings++;
+  if(enc.basis)p5ProfileApply(o, 1, 'Nonviolent resolution', 'validated');
+  p5Record(o, 'stop', P5_STAR_TABLE[enc.offence].label, 'warning');
+  gSub('Officer: \u201CConsider this your warning. Move on.\u201D',2800);
+  p5EndEnc('warned');
+  gameSave();
+  return {ok:true};
+}
+function p5Cite(){
+  var g=p5EncGate('cite'); if(g.r)return g.r;
+  var o=g.o, enc=P5.enc;
+  if(!enc.basis){ p5InvalidAttempt(o, 'citation'); return {ok:false, why:'no-basis'}; }
+  var pay=p5ActionPay(o, P5_PAY.cite, 'duty-citation');
+  o.p5.duty.stats.citations++;
+  p5AwardRP(P5_RP.cite, 'duty:cite');
+  p5ProfileApply(o, 1, 'Nonviolent resolution', 'validated');
+  p5Record(o, 'stop', P5_STAR_TABLE[enc.offence].label, 'citation'+(pay.ok?'':' (pay capped)'));
+  gSub('Citation issued — '+P5_STAR_TABLE[enc.offence].label+'. The fine is NOT yours; validated-action pay only.',3200);
+  p5EndEnc('cited');
+  gameSave();
+  return {ok:true, paid:pay.ok?pay.paid:0};
+}
+function p5Arrest(){
+  var g=p5EncGate('arrest'); if(g.r)return g.r;
+  var o=g.o, enc=P5.enc;
+  if(!enc.basis){ p5InvalidAttempt(o, 'arrest'); return {ok:false, why:'no-basis'}; }
+  var roll=Math.random();
+  enc.compliance=roll<P5_COMPLY.flee?'flee':(roll<P5_COMPLY.flee+P5_COMPLY.hostile?'hostile':'compliant');
+  if(enc.compliance==='flee'){ enc.stage='flee'; enc.npc.__p5Halt=false;
+    gSub('Suspect: \u201CNope — not today!\u201D (fleeing)',2600); return {ok:true, stage:'flee'}; }
+  if(enc.compliance==='hostile'){ p5Arm(enc.npc,'g2c'); enc.stage='restraint';
+    enc.restraintNeed=P5_RESTRAINT.resisting; enc.restraintMs=0;
+    gSub('Suspect went hostile — put them down, then restrain.',3000); return {ok:true, stage:'restraint'}; }
+  enc.stage='restraint'; enc.restraintNeed=P5_RESTRAINT.compliant; enc.restraintMs=0;
+  gSub('Restraining — stay close.',2200);
+  return {ok:true, stage:'restraint'};
+}
+function p5CallTransport(){
+  if(!P5.enc||P5.enc.stage!=='cuffed')return {ok:false, why:'not-cuffed'};
+  if(P5.enc.transportAt)return {ok:false, why:'already-called'};
+  var ms=P5_TRANSPORT_MS[0]+Math.random()*(P5_TRANSPORT_MS[1]-P5_TRANSPORT_MS[0]);
+  P5.enc.transportAt=p5Now()+ms;
+  gSub('Dispatch: \u201CTransport unit rolling — hold your prisoner.\u201D',3000);
+  return {ok:true, etaMs:Math.round(ms)};
+}
+function p5Booked(enc, via){
+  var o=p5Save(); if(!o)return;
+  var D=o.p5.duty;
+  D.stats.arrests++;
+  var amt=P5_PAY.arrest, rp=P5_RP.arrest, label=P5_STAR_TABLE[enc.offence].label;
+  if(enc.callId){ var c=p5CallById(enc.callId);
+    if(c&&c.status!=='resolved'){ c.status='resolved'; c.outcome='arrest';
+      var cp=p5ActionPay(o, P5_PAY.callResolve, 'duty-call'); amt+=0; D.stats.calls++;
+      p5AwardRP(P5_RP.call, 'duty:call'); } }
+  if(enc.boloId&&P5.bolo&&P5.bolo.id===enc.boloId&&P5.bolo.status==='open'){
+    P5.bolo.status='resolved'; D.stats.boloArrests++;
+    amt+=P5_PAY.boloArrest; rp+=P5_RP.bolo; }
+  var pay=p5ActionPay(o, amt, 'duty-arrest');
+  p5AwardRP(rp, 'duty:arrest');
+  p5Record(o, 'arrest', label, 'booked at precinct ('+via+')'+(pay.ok?'':' — pay capped'));
+  gToast('BOOKED — '+label+' · validated-action pay to bank');
+  gameSave();
+}
+function p5EndEnc(how){
+  var enc=P5.enc; if(!enc)return;
+  if(enc.callId){ var c=p5CallById(enc.callId);
+    if(c&&c.status==='accepted'){ c.status='resolved'; c.outcome=how; } }
+  if(enc.npc)p5ReleaseNpc(enc.npc);
+  P5.enc=null;
+}
+function p5CallById(id){ for(var i=0;i<P5.calls.length;i++)if(P5.calls[i].id===id)return P5.calls[i]; return null; }
+
+/* ---------------- dispatch calls (G14) ---------------- */
+function p5GenCall(){
+  if(!p5OnDuty())return null;
+  var open=0, i; for(i=0;i<P5.calls.length;i++)if(P5.calls[i].status!=='resolved')open++;
+  if(open>=3)return null;
+  var n=p5PickNpc(false); if(!n)return null;
+  var A=P5_ANCHORS[(Math.random()*P5_ANCHORS.length)|0];
+  var off=P5_CALL_OFFENCES[(Math.random()*P5_CALL_OFFENCES.length)|0];
+  p5NpcMove(n, A.x+((Math.random()*6)-3), A.z+((Math.random()*6)-3));
+  var f=p5FlagSuspect(n, off, 'call');
+  P5.callSeq++;
+  var call={ id:'C'+P5.callSeq, prio:p5PrioForStars(P5_STAR_TABLE[off].stars),
+    offence:off, stars:P5_STAR_TABLE[off].stars, x:A.x, z:A.z, r:45,
+    npcName:n.name||null, status:'open', t:p5Now(), reservedUntil:0, outcome:null };
+  f.basis='incident'; f.callId=call.id;
+  P5.calls.push(call);
+  gSub('Dispatch: \u201C'+call.prio+' — '+P5_STAR_TABLE[off].label+', grid near ('+Math.round(A.x)+', '+Math.round(A.z)+'). Check DISPATCH to accept.\u201D',4200);
+  return call;
+}
+function p5AcceptCall(id){
+  if(!p5OnDuty())return {ok:false, why:'off-duty'};
+  var c=p5CallById(id); if(!c)return {ok:false, why:'no-call'};
+  if(c.status==='resolved')return {ok:false, why:'resolved'};
+  if(c.status==='accepted'&&c.reservedUntil>p5Now())return {ok:false, why:'reserved'};
+  c.status='accepted'; c.reservedUntil=p5Now()+P5_RESERVE_MS;
+  gSub('Dispatch: \u201CCopy — the call is yours. Suspect description is on the card; no marker, work the area.\u201D',3600);
+  return {ok:true, call:c};
+}
+
+/* ---------------- BOLO (witness report → descriptors + search area) ---------------- */
+function p5ReportBolo(){
+  if(!p5OnDuty())return {ok:false, why:'off-duty'};
+  if(P5.bolo&&P5.bolo.status==='open')return {ok:false, why:'bolo-open'};
+  if(P5.boloPending)return {ok:false, why:'report-pending'};
+  P5.boloPending={ at:p5Now()+6000 }; /* the witness call takes its time — report-gated, like Job 09 */
+  gSub('Dispatch: \u201CA witness is on the line — report coming together\u2026\u201D',3000);
+  return {ok:true, etaMs:6000};
+}
+function p5PostBolo(){
+  var n=p5PickNpc(false); if(!n)return null;
+  var A=P5_ANCHORS[(Math.random()*P5_ANCHORS.length)|0];
+  var off=['vehicletheft','burglary','assault'][(Math.random()*3)|0];
+  var sx=A.x+((Math.random()*80)-40), sz=A.z+((Math.random()*80)-40);
+  p5NpcMove(n, sx, sz);
+  var f=p5FlagSuspect(n, off, 'bolo');
+  var id='B'+((Math.random()*9000+1000)|0);
+  f.boloId=id; /* basis granted only after a positive check (p5CheckSuspect) */
+  P5.bolo={ id:id, offence:off, stars:P5_STAR_TABLE[off].stars,
+    prio:p5PrioForStars(P5_STAR_TABLE[off].stars),
+    area:{x:A.x, z:A.z, r:110}, desc:{ outfit:f.traits.outfit, build:f.traits.build,
+      vehicle:'On foot — no vehicle reported', weapon:'None reported' },
+    status:'open', t:p5Now(), suspectName:n.name||null };
+  /* decoys: same outfit line, different build — a stop has to be earned */
+  var list=gNpcs(), placed=0;
+  for(var i=0;i<list.length&&placed<2;i++){ var d=list[i];
+    if(!p5NpcEligible(d))continue;
+    p5NpcMove(d, A.x+((Math.random()*160)-80), A.z+((Math.random()*160)-80));
+    var df=p5FlagSuspect(d, off, 'decoy'); df.traits.outfit=f.traits.outfit; df.boloId=id; placed++; }
+  gSub('Dispatch BOLO '+id+': '+P5_STAR_TABLE[off].label+'. Suspect: '+f.traits.outfit+', '+f.traits.build+
+    '. Search area only — no marker. Check suspects inside the circle.',5200);
+  return P5.bolo;
+}
+function p5CheckSuspect(n){
+  if(!p5OnDuty())return {ok:false, why:'off-duty'};
+  if(!P5.bolo||P5.bolo.status!=='open')return {ok:false, why:'no-bolo'};
+  if(!n||!n.__p5||n.__p5.boloId!==P5.bolo.id)return {ok:false, why:'not-in-bolo'};
+  var f=n.__p5, d=P5.bolo.desc;
+  if(n.name===P5.bolo.suspectName){ f.basis='bolo'; f.checked=true;
+    gSub('That is the suspect — description matches on every line. You have a basis to stop and arrest.',3600);
+    return {ok:true, match:'full'}; }
+  if(f.traits.outfit===d.outfit){ f.checked=true;
+    gSub('Outfit matches, build does not. Not your suspect — no basis here.',3200);
+    return {ok:true, match:'partial'}; }
+  gSub('No match on the description. Not your suspect.',2600);
+  return {ok:true, match:'none'};
+}
+
+/* ---------------- encounter tick (250 ms) ---------------- */
+function p5EncTick(dt){
+  var enc=P5.enc; if(!enc)return;
+  var P=gP(), n=enc.npc;
+  if(!n||n.__dead){ if(n){ var oD=p5Save(); if(oD)p5Record(oD,'arrest',P5_STAR_TABLE[enc.offence].label,'suspect down — no booking'); } p5EndEnc('down'); return; }
+  var np=p5NpcPos(n);
+  if(enc.stage==='stopped'||enc.stage==='restraint'){
+    p5NpcMove(n, enc.sx, enc.sz); /* held at the stop */
+    if(enc.stage==='restraint'){
+      if(enc.compliance==='hostile'){
+        if(n.__down){ enc.stage='cuffed'; p5Disarm(n); gSub('Suspect down and restrained. Escort them in, or call transport (E).',3200); }
+        else if(n.__dead){ p5Record(p5Save(),'arrest',P5_STAR_TABLE[enc.offence].label,'suspect killed — no booking, no pay'); p5EndEnc('down'); }
+      } else if(P&&hyp(P.x,P.z,np.x,np.z)<=5){
+        enc.restraintMs+=dt*1000;
+        if(enc.restraintMs>=enc.restraintNeed){ enc.stage='cuffed';
+          gSub('Cuffed. Escort them to the precinct lot, or call transport (E).',3200); }
+      }
+    }
+  }
+  else if(enc.stage==='flee'){
+    if(P){ var dx=np.x-P.x, dz=np.z-P.z, L=Math.sqrt(dx*dx+dz*dz)||1;
+      p5NpcMove(n, np.x+dx/L*3.2*dt*4, np.z+dz/L*3.2*dt*4);
+      np=p5NpcPos(n);
+      if(hyp(P.x,P.z,np.x,np.z)>55){ var o=p5Save();
+        if(o)p5Record(o,'stop',P5_STAR_TABLE[enc.offence].label,'suspect escaped');
+        gSub('Suspect got away. Incident logged.',2800); p5EndEnc('escaped'); } }
+  }
+  else if(enc.stage==='cuffed'){
+    if(P){ var d=hyp(P.x,P.z,np.x,np.z);
+      if(d>2.4){ var s=Math.min(d-2.2, 3.6*dt*4); p5NpcMove(n, np.x+(P.x-np.x)/d*s, np.z+(P.z-np.z)/d*s); np=p5NpcPos(n); }
+      if(hyp(P.x,P.z,P5_PRECINCT.x,P5_PRECINCT.z)<=14&&hyp(P.x,P.z,np.x,np.z)<=9){
+        p5Booked(enc,'escort'); p5EndEnc('booked'); return; }
+    }
+    if(enc.transportAt&&p5Now()>=enc.transportAt){ p5Booked(enc,'transport'); p5EndEnc('booked'); return; }
+  }
+}
+
+/* ---------------- playable jail (player side, V7 §5.4/§5.5) ---------------- */
+function p5StartJail(stars){
+  var J=p5JailFor(stars), o=p5Save();
+  P5.jailRun={ stars:stars, totalMs:J.min*60000, endsAt:p5Now()+J.min*60000,
+    bail:J.bail, cutMs:0, t:p5Now() };
+  if(o){ o.p5.jail.stays++; gameSave(); }
+  gToast('BOOKED — sentence '+J.min+' min. Serve it in the yard, work the weights to cut up to 25%, or pay bail $'+J.bail.toLocaleString('en-US')+' from the DISPATCH app.');
+}
+function p5JailWeights(){
+  var j=P5.jailRun; if(!j)return {ok:false, why:'not-jailed'};
+  var P=gP(); if(!P||hyp(P.x,P.z,P5_WEIGHTS.x,P5_WEIGHTS.z)>4)return {ok:false, why:'not-at-weights'};
+  var maxCut=j.totalMs*P5_JAIL_CUT_MAX;
+  if(j.cutMs>=maxCut)return {ok:false, why:'max-cut'};
+  var step=Math.min(j.totalMs*P5_JAIL_CUT_STEP, maxCut-j.cutMs);
+  j.cutMs+=step; j.endsAt-=step;
+  return {ok:true, cutPct:Math.round(j.cutMs/j.totalMs*100)};
+}
+function p5PayBail(){
+  var j=P5.jailRun; if(!j)return {ok:false, why:'not-jailed'};
+  var r=p5Spend(j.bail); if(!r||!r.ok)return {ok:false, why:(r&&r.why)||'funds'};
+  gToast('BAIL PAID — $'+j.bail.toLocaleString('en-US')+' from your Online purse. Released.');
+  P5.jailRun=null;
+  return {ok:true};
+}
+function p5JailTick(){
+  var j=P5.jailRun; if(!j)return;
+  var P=gP(), now=p5Now();
+  if(now>=j.endsAt){ P5.jailRun=null; gToast('SENTENCE SERVED — released at the precinct.'); return; }
+  if(P&&hyp(P.x,P.z,P5_PRECINCT.x,P5_PRECINCT.z)>70){ P5.jailRun=null;
+    gToast('You walked out of the yard — stay logged as absconded, no bail refund path.'); }
+}
+
+/* ---------------- Criminal Profile (V8 §6, G17) ---------------- */
+function p5ProfileBand(score){
+  for(var i=0;i<P5_PROFILE_BANDS.length;i++)if(score>=P5_PROFILE_BANDS[i].min)return P5_PROFILE_BANDS[i].id;
+  return 'Irredeemable';
+}
+function p5ProfileApply(o, delta, cat, ctx){
+  if(!o||!delta)return 0;
+  var pr=o.p5.profile, now=p5Now();
+  if(delta>0){ /* validated positives only, +3/day cap (V8 §6.6) */
+    if(ctx!=='validated')return 0;
+    var day=p5DayStr(now);
+    if(pr.day!==day){ pr.day=day; pr.dayGain=0; }
+    if(pr.dayGain>=P5_PROFILE_POS_CAP)return 0;
+    delta=Math.min(delta, P5_PROFILE_POS_CAP-pr.dayGain);
+    pr.dayGain+=delta;
+  } else if(ctx!=='freeroam')return 0;
+  pr.score=Math.max(-100, Math.min(100, (pr.score|0)+delta));
+  pr.ledger.unshift({t:now, d:delta, cat:cat});
+  if(pr.ledger.length>12)pr.ledger.length=12;
+  gameSave();
+  return delta;
+}
+function p5FreeRoamCtx(){
+  /* mission context = an activity actually underway (V8 §6.3): a
+     chain mission accepted, the Gas Run running, a courier leg
+     picked up, or a sale run loaded. Mere offers do not count. */
+  try{ var p2=window.__ONLINE_P2; if(p2&&p2.state){ var s=p2.state(); if(s&&s.cur)return false; } }catch(e){}
+  try{ var on=window.__ONLINE; if(on&&on.state){ var so=on.state();
+    if(so&&(so.missionStage==='boarding'||so.missionStage==='driving'))return false; } }catch(e){} /* Gas Run underway — onlinep2's own arbitration set */
+  try{ var x1=window.__ONLINE_X1; if(x1&&x1.state){ var sx=x1.state(); if(sx&&sx.firstrun&&sx.firstrun.active)return false; } }catch(e){}
+  try{ var p4=window.__ONLINE_P4; if(p4&&p4.state){ var s4=p4.state(); if(s4&&s4.sale)return false; } }catch(e){}
+  return true;
+}
+
+/* ---------------- NPC-crew break-ins (G18, V9) ---------------- */
+function p5SecMultOf(rec){
+  var t=rec&&rec.upgrades?(rec.upgrades.security|0):0;
+  try{ var st=window.__ONLINE_P3&&window.__ONLINE_P3.state(); 
+    if(st&&st.sec&&t>0&&st.sec[t-1])return st.sec[t-1].mult; }catch(e){}
+  return t>0?[0.75,0.45,0.20,0.10][Math.min(t,4)-1]:1.00; /* Phase 3 shipped table */
+}
+function p5ChainComplete(){
+  try{ var p2=window.__ONLINE_P2; if(p2&&p2.state){ var s=p2.state(); return !!(s&&s.complete); } }catch(e){}
+  return false;
+}
+function p5BizStock(o){
+  if(!o||!o.p4||!o.p4.biz)return null;
+  var b=o.p4.biz, total=0, value=0, prods=[];
+  try{ var st=window.__ONLINE_P4&&window.__ONLINE_P4.state();
+    if(st&&st.constants&&st.constants.products)prods=st.constants.products; }catch(e){}
+  for(var i=0;i<prods.length;i++){ var u=b.stock[prods[i].id]|0; total+=u; value+=u*(prods[i].sell|0); }
+  return { biz:b, total:total, value:value, prods:prods };
+}
+function p5LootFor(o, rec){
+  var loot={};
+  var safe=o.p5.safe[rec.id]|0;
+  if(safe>0)loot.safe=Math.min(safe, P5_BREAK.caps.safe);
+  if(rec.id==='biz-kingtusk'){ var bs=p5BizStock(o);
+    if(bs&&bs.total>0){ var units=Math.min(Math.floor(bs.total*P5_BREAK.caps.stockFrac),
+        Math.floor(P5_BREAK.caps.stockValue/Math.max(1, Math.round(bs.value/Math.max(1,bs.total)))));
+      if(units>0)loot.stockUnits=units; } }
+  var itier=rec.upgrades?(rec.upgrades.interior|0):1;
+  var locker=!!(rec.upgrades&&rec.upgrades.functional&&rec.upgrades.functional.locker);
+  if(itier>=2&&!locker)loot.interior=P5_BREAK.interiorLoot[Math.min(3,itier)]||0;
+  return loot;
+}
+function p5BreakEligible(o, rec){
+  if(!rec||!o)return {ok:false, why:'no-rec'};
+  if(!p5ChainComplete())return {ok:false, why:'onboarding'}; /* V9 §7.3 */
+  if(P5.crew)return {ok:false, why:'crew-active'};
+  var last=o.p5.breaks.last[rec.id]||0;
+  if(last&&p5Now()-last<P5_BREAK.cooldownMs)return {ok:false, why:'cooldown'};
+  var loot=p5LootFor(o, rec);
+  if(!loot.safe&&!loot.stockUnits&&!loot.interior)return {ok:false, why:'no-loot'};
+  return {ok:true, loot:loot};
+}
+function p5ListingOf(id){
+  try{ var X=window.__ONLINE_X1; if(X&&X.listings){ var L=X.listings();
+    for(var i=0;i<L.length;i++)if(L[i].id===id)return L[i]; } }catch(e){}
+  return null;
+}
+function p5OwnedRec(o, id){
+  if(!o||!o.x1||!Array.isArray(o.x1.properties))return null;
+  for(var i=0;i<o.x1.properties.length;i++)if(o.x1.properties[i].id===id)return o.x1.properties[i];
+  return null;
+}
+function p5StartBreakIn(rec, rolls){
+  var o=p5Save(); if(!o)return {ok:false, why:'no-save'};
+  var el=p5BreakEligible(o, rec); if(!el.ok)return el;
+  var L=p5ListingOf(rec.id); if(!L)return {ok:false, why:'no-listing'};
+  var tier=rec.upgrades?(rec.upgrades.security|0):0;
+  /* Guarded tier: the guard challenges on approach — crew may spook */
+  if(tier>=4){ var gr=(rolls&&typeof rolls.guard==='number')?rolls.guard:Math.random();
+    if(gr<P5_BREAK.guardAbort){ p5BreakResolve(rec, tier, 'aborted', null, 0);
+      gToast('Your guard at '+L.name+' just turned a crew away.'); return {ok:true, outcome:'aborted'}; } }
+  var members=[], list=gNpcs();
+  for(var i=0;i<list.length&&members.length<2;i++){ var n=list[i];
+    if(!p5NpcEligible(n))continue;
+    var home0=p5NpcPos(n);
+    p5NpcMove(n, L.x+3+(members.length*2.5), L.z+2-(members.length*1.5));
+    n.__p5={ role:'crew', prop:rec.id, home:home0 };
+    members.push(n); }
+  if(members.length<1)return {ok:false, why:'no-crew'};
+  P5.crew={ prop:rec.id, name:L.name, x:L.x, z:L.z, tier:tier, stage:'entry',
+    tStage:0, entryMs:P5_BREAK.entrySec[Math.min(tier,4)]*1000,
+    lootAt:0, loot:null, taken:null, members:members,
+    breachRoll:(rolls&&typeof rolls.breach==='number')?rolls.breach:null };
+  if(tier>=1)gSub('Something is moving at '+L.name+'\u2026',3000);
+  return {ok:true, stage:'entry', tier:tier};
+}
+function p5BreakTake(o, crew){
+  var rec=p5OwnedRec(o, crew.prop); if(!rec)return null;
+  var loot=p5LootFor(o, rec);
+  if(loot.safe){ o.p5.safe[crew.prop]=(o.p5.safe[crew.prop]|0)-loot.safe;
+    return {cat:'safe', amt:loot.safe}; }
+  if(loot.stockUnits){ var bs=p5BizStock(o); if(bs){ var left=loot.stockUnits, val=0;
+      var sorted=bs.prods.slice().sort(function(a,b){ return b.sell-a.sell; });
+      for(var i=0;i<sorted.length&&left>0;i++){ var have=bs.biz.stock[sorted[i].id]|0;
+        var take=Math.min(have, left); if(take>0){ bs.biz.stock[sorted[i].id]=have-take; val+=take*(sorted[i].sell|0); left-=take; } }
+      return {cat:'stock', amt:val, units:loot.stockUnits-left}; } }
+  if(loot.interior)return {cat:'interior', amt:loot.interior};
+  return null;
+}
+function p5BreakUndo(o, crew){
+  var t=crew.taken; if(!t)return;
+  if(t.cat==='safe')o.p5.safe[crew.prop]=(o.p5.safe[crew.prop]|0)+t.amt;
+  if(t.cat==='stock'&&t.units){ var bs=p5BizStock(o);
+    if(bs&&bs.prods.length)bs.biz.stock[bs.prods[0].id]=(bs.biz.stock[bs.prods[0].id]|0)+t.units; }
+  crew.taken=null;
+}
+function p5BreakResolve(rec, tier, outcome, taken, cat){
+  var o=p5Save(); if(!o)return;
+  o.p5.breaks.last[rec.id]=p5Now();
+  o.p5.breaks.log.unshift({ t:p5Now(), prop:rec.id, outcome:outcome,
+    category:cat||null, taken:taken||0, cctv:tier>=2 });
+  if(o.p5.breaks.log.length>20)o.p5.breaks.log.length=20;
+  gameSave();
+}
+function p5CrewCleanup(crew){
+  for(var i=0;i<crew.members.length;i++){ var n=crew.members[i];
+    if(n.__dead){ try{ delete n.__p5; }catch(e){ n.__p5=null; } continue; }
+    p5ReleaseNpc(n); }
+}
+function p5ConfrontCrew(){
+  var crew=P5.crew; if(!crew)return {ok:false, why:'no-crew'};
+  var P=gP(); if(!P||hyp(P.x,P.z,crew.x,crew.z)>20)return {ok:false, why:'too-far'};
+  var o=p5Save();
+  if(crew.stage==='escape'){ var cat0=crew.taken?crew.taken.cat:null;
+    if(crew.taken)p5BreakUndo(o, crew);
+    p5BreakResolve(p5OwnedRec(o, crew.prop), crew.tier, 'recovered', 0, cat0);
+    gToast('Crew driven off — the take is recovered.'); }
+  else { p5BreakResolve(p5OwnedRec(o, crew.prop), crew.tier, 'interrupted', 0, null);
+    if(o)p5ProfileApply(o, 1, 'Property defended', 'validated');
+    gToast('You broke up the break-in at '+crew.name+'.'); }
+  p5CrewCleanup(crew); P5.crew=null;
+  return {ok:true};
+}
+function p5BreakTick(dt){
+  var crew=P5.crew; if(!crew)return;
+  var o=p5Save(); if(!o){ P5.crew=null; return; }
+  var rec=p5OwnedRec(o, crew.prop); if(!rec){ p5CrewCleanup(crew); P5.crew=null; return; }
+  var P=gP(), i, dead=false;
+  for(i=0;i<crew.members.length;i++)if(crew.members[i].__dead)dead=true;
+  if(dead&&(crew.stage==='entry'||crew.stage==='inside'||crew.stage==='loot')){
+    p5BreakResolve(rec, crew.tier, 'interrupted', 0, null);
+    gToast('The crew at '+crew.name+' is down — break-in over.');
+    p5CrewCleanup(crew); P5.crew=null; return; }
+  if(crew.stage==='entry'){
+    crew.tStage+=dt*1000;
+    if(P&&hyp(P.x,P.z,crew.x,crew.z)<12&&p5PlayerArmed()){ p5ConfrontCrew(); return; }
+    if(crew.tStage>=crew.entryMs){
+      var mult=p5SecMultOf(rec);
+      var roll=(crew.breachRoll!=null)?crew.breachRoll:Math.random();
+      if(roll<mult){ crew.stage='inside';
+        crew.lootAt=p5Now()+(crew.tier>=2?P5_BREAK.warnWindowMs:0);
+        if(crew.tier>=2){ gToast('ALERT — break-in at '+crew.name+'. Cameras have it; the crew needs a moment inside. Get there.');
+          try{ var PH=window.__PHONE; if(PH&&PH.notify)PH.notify('Property alert: '+crew.name); }catch(e){} }
+        else if(crew.tier>=1&&P&&hyp(P.x,P.z,crew.x,crew.z)<=60)gSub('You hear a door giving way at '+crew.name+'\u2026',3000);
+        for(i=0;i<crew.members.length;i++)p5Arm(crew.members[i],'g2c');
+      } else { p5BreakResolve(rec, crew.tier, 'foiled', 0, null);
+        gToast('A crew tried '+crew.name+' and got spooked off by the security.');
+        p5CrewCleanup(crew); P5.crew=null; return; } }
+  }
+  else if(crew.stage==='inside'){
+    if(p5Now()>=crew.lootAt){ crew.stage='loot'; crew.tStage=0; }
+  }
+  else if(crew.stage==='loot'){
+    crew.tStage+=dt*1000;
+    if(crew.tStage>=P5_BREAK.lootMs){
+      crew.taken=p5BreakTake(o, crew);
+      crew.stage='escape';
+      if(crew.taken)gSub('The crew is coming out of '+crew.name+' with your '+(crew.taken.cat==='safe'?'safe contents':(crew.taken.cat==='stock'?'stock':'valuables'))+' — cut them off!',3600);
+      else { p5BreakResolve(rec, crew.tier, 'nothing-taken', 0, null); p5CrewCleanup(crew); P5.crew=null; return; } }
+  }
+  else if(crew.stage==='escape'){
+    var fled=true;
+    for(i=0;i<crew.members.length;i++){ var n=crew.members[i]; if(n.__dead)continue;
+      var np=p5NpcPos(n), dx=np.x-crew.x, dz=np.z-crew.z, L=Math.sqrt(dx*dx+dz*dz)||1;
+      p5NpcMove(n, np.x+dx/L*3.4*dt*4, np.z+dz/L*3.4*dt*4);
+      if(hyp(np.x,np.z,crew.x,crew.z)<45)fled=false; }
+    if(P&&hyp(P.x,P.z,crew.x,crew.z)<15){ p5ConfrontCrew(); return; }
+    if(fled){ var t=crew.taken;
+      p5BreakResolve(rec, crew.tier, 'escaped', t?t.amt:0, t?t.cat:null);
+      gToast('The crew got away from '+crew.name+' — loss logged'+(t?': $'+t.amt.toLocaleString('en-US')+' in '+(t.cat==='stock'?'stock value':t.cat):'')+'.');
+      p5CrewCleanup(crew); P5.crew=null; return; } }
+}
+function p5TryBreakIn(propId, chanceRoll, breachRoll, guardRoll){
+  var o=p5Save(); if(!o)return {ok:false, why:'no-save'};
+  var rec=p5OwnedRec(o, propId); if(!rec)return {ok:false, why:'not-owned'};
+  var el=p5BreakEligible(o, rec); if(!el.ok)return el;
+  if(typeof chanceRoll==='number'&&chanceRoll>=P5_BREAK.baseChance*p5SecMultOf(rec))
+    return {ok:false, why:'roll-missed'};
+  return p5StartBreakIn(rec, {breach:breachRoll, guard:guardRoll});
+}
+function p5SafeDeposit(propId, amt){
+  var o=p5Save(); if(!o)return {ok:false, why:'no-save'};
+  var rec=p5OwnedRec(o, propId); if(!rec)return {ok:false, why:'not-owned'};
+  if(!(rec.upgrades&&rec.upgrades.functional&&rec.upgrades.functional.safe))
+    return {ok:false, why:'no-safe-upgrade'};
+  amt=Math.max(0, Math.floor(amt||0)); if(!(amt>0))return {ok:false, why:'amount'};
+  var cur=o.p5.safe[propId]|0;
+  if(cur+amt>P5_BREAK.safeCap)return {ok:false, why:'safe-full', cap:P5_BREAK.safeCap};
+  var r=p5Spend(amt); if(!r||!r.ok)return {ok:false, why:(r&&r.why)||'funds'};
+  o.p5.safe[propId]=cur+amt; gameSave();
+  return {ok:true, stored:o.p5.safe[propId]};
+}
+function p5SafeWithdraw(propId){
+  var o=p5Save(); if(!o)return {ok:false, why:'no-save'};
+  var rec=p5OwnedRec(o, propId); if(!rec)return {ok:false, why:'not-owned'};
+  var cur=o.p5.safe[propId]|0; if(!(cur>0))return {ok:false, why:'empty'};
+  if(!p5Earn(cur,'safe-withdraw'))return {ok:false, why:'earn-failed'};
+  o.p5.safe[propId]=0; gameSave();
+  return {ok:true, withdrew:cur};
+}
+
+/* ---------------- police UI reskin (G15) + prompts ---------------- */
+function p5InjectDOM(){
+  if($('onlp5Style'))return;
+  var st=document.createElement('style'); st.id='onlp5Style';
+  st.textContent=
+    'body.onl-duty .onlxCard{border-color:rgba(127,178,255,.8)!important;box-shadow:0 0 0 1px rgba(127,178,255,.35),0 18px 50px rgba(0,0,0,.55)!important}'+
+    'body.onl-duty .onlxBtn.primary{background:#2b5ea7!important;border-color:#7fb2ff!important}'+
+    'body.onl-duty .onlxRadio.sel{border-color:#7fb2ff!important;background:rgba(43,94,167,.35)!important}'+
+    '#onlp5Chip{position:fixed;top:calc(64px + env(safe-area-inset-top));left:14px;z-index:60;display:none;background:rgba(10,18,32,.88);color:#cfe4ff;border:1px solid rgba(127,178,255,.7);border-radius:8px;padding:6px 10px;font:700 12px Archivo,system-ui,sans-serif;letter-spacing:.04em;pointer-events:none}'+
+    '#onlp5Chip b{color:#fff}'+
+    '#onlp5Jail{position:fixed;left:50%;top:16%;transform:translateX(-50%);z-index:61;display:none;background:rgba(32,10,10,.88);color:#ffd9d4;border:1px solid rgba(255,110,90,.7);border-radius:8px;padding:7px 14px;font:700 12.5px Archivo,system-ui,sans-serif;pointer-events:none;text-align:center}'+
+    '#onlp5Prompt{position:fixed;left:50%;bottom:26%;transform:translateX(-50%);z-index:130;display:none;background:rgba(10,18,32,.88);color:#fff;border:1px solid rgba(127,178,255,.55);border-radius:10px;padding:9px 16px;font:600 13.5px Archivo,system-ui,sans-serif}'+
+    '#onlp5Prompt b{color:#7fb2ff;border:1px solid #7fb2ff;border-radius:5px;padding:0 6px;margin-right:8px}';
+  document.head.appendChild(st);
+  var chip=document.createElement('div'); chip.id='onlp5Chip'; document.body.appendChild(chip);
+  var jail=document.createElement('div'); jail.id='onlp5Jail'; document.body.appendChild(jail);
+  var pr=document.createElement('div'); pr.id='onlp5Prompt'; document.body.appendChild(pr);
+}
+function p5DeptShort(o){
+  var P=p5Police(o); if(!P||!P.department)return '';
+  try{ var X=window.__ONLINE_X1, ds=X.depts();
+    for(var i=0;i<ds.length;i++)if(ds[i].id===P.department)return ds[i].short; }catch(e){}
+  return P.department;
+}
+function p5SyncReskin(){
+  try{ p5InjectDOM();
+    var on=p5OnDuty();
+    if(document.body&&document.body.classList)document.body.classList.toggle('onl-duty', on);
+    var chip=$('onlp5Chip');
+    if(chip){ chip.style.display=on?'block':'none';
+      if(on){ var o=p5Save(), D=o?o.p5.duty:null;
+        var dutySec=D?Math.floor((p5Now()-(D.onSince||0))/1000):0;
+        var mm=String(Math.floor(dutySec/60)), ss=String(dutySec%60); if(ss.length<2)ss='0'+ss;
+        var inc=P5.enc?('INCIDENT: '+P5.enc.stage.toUpperCase()):(P5.bolo&&P5.bolo.status==='open'?('BOLO '+P5.bolo.id):'PATROL');
+        chip.innerHTML='\u25CF ON DUTY — <b>'+esc(p5DeptShort(o))+'</b> · '+mm+':'+ss+' · '+esc(inc); } }
+    var jel=$('onlp5Jail');
+    if(jel){ if(P5.jailRun){ var left=Math.max(0, P5.jailRun.endsAt-p5Now());
+        var jm=String(Math.floor(left/60000)), js=String(Math.floor(left%60000/1000)); if(js.length<2)js='0'+js;
+        jel.style.display='block';
+        jel.textContent='IN CUSTODY — '+jm+':'+js+' left · bail $'+P5.jailRun.bail.toLocaleString('en-US')+' (DISPATCH app) · weights cut time'; }
+      else jel.style.display='none'; }
+  }catch(e){}
+}
+function elShown(id){ var el=$(id); return !!(el&&el.style&&el.style.display&&el.style.display!=='none'); }
+function p5OthersOwnE(){ return elShown('onlPrompt')||elShown('onlxPrompt')||elShown('onlp2Prompt')||elShown('onlp3Prompt'); }
+function p5SetPrompt(key, text, fn){
+  var el=$('onlp5Prompt'); if(!el)return;
+  if(key&&text){ el.innerHTML='<b>E</b>'+esc(text); el.style.display='block'; P5.promptKey=key; P5.promptFn=fn||null; }
+  else { el.style.display='none'; P5.promptKey=null; P5.promptFn=null; }
+}
+function p5PromptTick(){
+  if(!onlActive()){ if(P5.promptKey)p5SetPrompt(null); return; }
+  if(p5OthersOwnE()){ if(P5.promptKey)p5SetPrompt(null); return; }
+  var P=gP(); if(!P){ if(P5.promptKey)p5SetPrompt(null); return; }
+  if(P5.jailRun&&hyp(P.x,P.z,P5_WEIGHTS.x,P5_WEIGHTS.z)<=4)
+    return p5SetPrompt('weights','Work the weights — cut your sentence (max 25%)',function(){
+      var r=p5JailWeights(); gToast(r.ok?('Set done — sentence cut now '+r.cutPct+'%'):('Weights: '+r.why)); });
+  var crew=P5.crew;
+  if(crew&&hyp(P.x,P.z,crew.x,crew.z)<=20)
+    return p5SetPrompt('crew','Confront the crew at '+crew.name,function(){ p5ConfrontCrew(); });
+  var enc=P5.enc;
+  if(enc){
+    var np=p5NpcPos(enc.npc);
+    if(enc.stage==='cuffed'&&hyp(P.x,P.z,np.x,np.z)<=4)
+      return p5SetPrompt('transport','Call a transport unit (or walk them to the precinct)',function(){
+        var r=p5CallTransport(); if(!r.ok)gToast('Transport: '+r.why); });
+    if(enc.stage==='stopped'&&hyp(P.x,P.z,np.x,np.z)<=5)
+      return p5SetPrompt('encmenu','Stop: [R] Warn · [T] Cite'+(enc.basis?'':' (no basis — warn only)')+' · [F] Arrest'+(enc.basis?'':' (no basis)'),null);
+    if(enc.stage==='restraint')
+      return p5SetPrompt('encrestr',enc.compliance==='hostile'?'Put them down, then restrain':'Restraining — stay close',null);
+    if(P5.promptKey)p5SetPrompt(null); return;
+  }
+  if(p5OnDuty()){
+    var list=gNpcs(), best=null, bd=3.2;
+    for(var i=0;i<list.length;i++){ var n=list[i];
+      if(n.__p5&&n.__p5.role==='crew')continue;
+      var pp=p5NpcPos(n), d=hyp(P.x,P.z,pp.x,pp.z); if(d>bd)continue;
+      if(P5.bolo&&P5.bolo.status==='open'&&n.__p5&&n.__p5.boloId===P5.bolo.id&&!n.__p5.checked){ best={n:n, kind:'check'}; bd=d; }
+      else if(p5NpcEligible(n)||(n.__p5&&n.__p5.basis)){ if(!best){ best={n:n, kind:'stop'}; bd=d; } } }
+    if(best){ var bn=best.n;
+      if(best.kind==='check')return p5SetPrompt('check','Check suspect against BOLO '+P5.bolo.id,function(){ p5CheckSuspect(bn); });
+      return p5SetPrompt('stop','Stop & question',function(){ var r=p5StartStop(bn);
+        if(!r.ok)gToast('Stop: '+r.why);
+        else if(!r.basis)gSub('No incident ties this person to anything. Warn and move on — cite or arrest would not hold up.',3400); });
+    }
+  }
+  if(P5.promptKey)p5SetPrompt(null);
+}
+document.addEventListener('keydown',function(e){
+  if(!onlActive())return;
+  if(e.code==='KeyE'&&P5.promptFn){ var f=P5.promptFn; P5.promptFn=null; p5SetPrompt(null); f(); }
+  else if(P5.enc&&P5.enc.stage==='stopped'){
+    if(e.code==='KeyR')p5Warn(); else if(e.code==='KeyT')p5Cite(); else if(e.code==='KeyF')p5Arrest();
+  }
+});
+
+/* ---------------- radar: search-area circles only. NO blips. ---------------- */
+function p5WireRadar(){
+  if(P5.radarWired)return;
+  var prev=window.__GTJ_RADAR;
+  if(typeof prev!=='function')return;
+  P5.radarWired=true;
+  window.__GTJ_RADAR=function(mm,fx,fz,ph,R,k){
+    if(prev){ try{ prev(mm,fx,fz,ph,R,k); }catch(e){} }
+    P5.lastRadar=[];
+    try{
+      if(!onlActive()||!mm.canvas||mm.canvas.id!=='minimap')return;
+      function circle(x,z,r,color){ var cx=R+(x-fx)*k, cy=R+(z-fz)*k;
+        mm.save(); mm.beginPath(); mm.arc(cx,cy,Math.max(6,r*k),0,7);
+        mm.strokeStyle=color; mm.lineWidth=2; mm.stroke(); mm.restore();
+        P5.lastRadar.push({x:x, z:z, r:r, kind:'search-area'}); }
+      if(P5.bolo&&P5.bolo.status==='open')circle(P5.bolo.area.x, P5.bolo.area.z, P5.bolo.area.r, 'rgba(127,178,255,.9)');
+      for(var i=0;i<P5.calls.length;i++){ var c=P5.calls[i];
+        if(c.status==='accepted')circle(c.x, c.z, c.r, 'rgba(255,200,90,.85)'); }
+    }catch(e){}
+  };
+}
+
+/* ---------------- phone apps: DISPATCH + PROFILE ---------------- */
+function p5RowMach(P, prefix){
+  return {
+    render:function(b){ if(!b)return;
+      var rows=P[prefix+'Rows'], sel=P[prefix+'Sel'];
+      if(sel>=rows.length)P[prefix+'Sel']=Math.max(0, rows.length-1);
+      var h='';
+      rows.forEach(function(r,i){ h+='<div style="padding:7px 9px;border-radius:8px;'+(i===P[prefix+'Sel']?'background:rgba(127,178,255,.25);':'')+'"><div style="font-weight:700">'+esc(r.label)+'</div>'+(r.sub?'<div style="opacity:.75;font-size:11.5px">'+esc(r.sub)+'</div>':'')+'</div>'; });
+      b.innerHTML=h||'<div style="padding:9px">Nothing here.</div>'; },
+    key:function(P2, prefix2){ return function(e){
+      var rows=P2[prefix2+'Rows'];
+      if(e.code==='ArrowDown'){ if(P2[prefix2+'Sel']<rows.length-1)P2[prefix2+'Sel']++; return true; }
+      if(e.code==='ArrowUp'){ if(P2[prefix2+'Sel']>0)P2[prefix2+'Sel']--; return true; }
+      if(e.code==='Enter'){ var r=rows[P2[prefix2+'Sel']]; if(r&&r.action)r.action(); return true; }
+      return false; }; }
+  };
+}
+function p5DispatchRowsBuild(){
+  var rows=[]; function row(l,s,a){ rows.push({label:l, sub:s||null, action:a||null}); }
+  var o=p5Save(), P=o?p5Police(o):null;
+  if(!o||!P){ row('No Online save','',null); return rows; }
+  if(P.status!=='REGISTERED'){ row('Not a registered officer','Complete the academy at the precinct to unlock duty.',null); return rows; }
+  var on=P.duty==='ON_DUTY';
+  row(on?'Go OFF duty':'Go ON duty', on?'Ends your shift (blocked mid-incident)':'Starts your shift — '+p5DeptShort(o),
+    function(){ var r=p5SetDuty(!on); if(!r.ok)gToast('Duty: '+r.why); p5RefreshPhone(); });
+  if(P5.jailRun)row('Pay bail — $'+P5.jailRun.bail.toLocaleString('en-US'),'Ends your sentence now, from your Online purse',
+    function(){ var r=p5PayBail(); if(!r.ok)gToast('Bail: '+r.why); p5RefreshPhone(); });
+  try{ var X=window.__ONLINE_X1, ds=X.depts();
+    for(var i=0;i<ds.length;i++){ if(ds[i].id===P.department)continue;
+      row('Transfer: '+ds[i].short,'24-hour cooldown · keeps registration + history',
+        (function(id){ return function(){ var r=p5Transfer(id); gToast(r.ok?('Transferred — '+id):('Transfer: '+r.why)); p5RefreshPhone(); }; })(ds[i].id)); }
+  }catch(e){}
+  row('— DISPATCH QUEUE —', P5.calls.filter(function(c){ return c.status!=='resolved'; }).length+' open',null);
+  P5.calls.forEach(function(c){ if(c.status==='resolved')return;
+    row(c.prio+' · '+P5_STAR_TABLE[c.offence].label, 'Near ('+Math.round(c.x)+', '+Math.round(c.z)+') · '+c.status+(c.status==='accepted'?' — suspect is in the area, no marker':''),
+      c.status==='open'?function(){ var r=p5AcceptCall(c.id); if(!r.ok)gToast('Call: '+r.why); p5RefreshPhone(); }:null); });
+  if(P5.bolo&&P5.bolo.status==='open'){ var B=P5.bolo;
+    row('BOLO '+B.id+' — '+P5_STAR_TABLE[B.offence].label, B.prio+' · search area r'+B.area.r+' — description only, no marker',null);
+    row('Suspect description','Outfit: '+B.desc.outfit+' · '+B.desc.build+' · '+B.desc.vehicle+' · Weapon: '+B.desc.weapon,null);
+  } else row('Request a BOLO from dispatch traffic','Witness reports post here with a description + search area',
+    function(){ var r=p5ReportBolo(); if(!r.ok)gToast('BOLO: '+r.why); p5RefreshPhone(); });
+  var D=o.p5.duty, sums=p5HourSums(o, p5Now());
+  row('Shift record','Stops '+D.stats.stops+' · Citations '+D.stats.citations+' · Arrests '+D.stats.arrests+' · Calls '+D.stats.calls+' · BOLO arrests '+D.stats.boloArrests,null);
+  row('Pay this hour','Salary $'+sums.salary.toLocaleString('en-US')+' / $4,000 · Actions $'+sums.action.toLocaleString('en-US')+' / $8,000 (caps, V7)',null);
+  return rows;
+}
+function p5ProfileRowsBuild(){
+  var rows=[]; function row(l,s,a){ rows.push({label:l, sub:s||null, action:a||null}); }
+  var o=p5Save(); if(!o){ row('No Online save','',null); return rows; }
+  var ch=null; try{ var st=window.__ONLINE.state(); ch=st?st.character:null; }catch(e){}
+  row('Character', ((ch&&(ch.name||ch.lane))||'—')+' · session local-single-session',null);
+  try{ var p1=window.__ONLINE_P1.state();
+    if(p1)row('Online Rank '+p1.rank, p1.rp+' RP · Bank $'+(p1.bank|0).toLocaleString('en-US'),null); }catch(e){}
+  var pr=o.p5.profile;
+  row('Criminal Profile — '+p5ProfileBand(pr.score),
+    'Score '+pr.score+' (details view) · Moves only on validated free-roam excess; mission work never counts; +3/day recovery cap',null);
+  for(var i=0;i<Math.min(4, pr.ledger.length);i++){ var L=pr.ledger[i];
+    row((L.d>0?'+':'')+L.d+' — '+L.cat, new Date(L.t).toLocaleString('en-US'),null); }
+  var P=p5Police(o);
+  if(P){ row('Officer record — '+(P.department?p5DeptShort(o):'no department'),
+    'Status '+P.status+' · Duty '+P.duty+' · Review flags '+(o.p5.duty.reviewFlags|0),null);
+    for(var j=0;j<Math.min(3, o.p5.duty.records.length);j++){ var R=o.p5.duty.records[j];
+      row(R.kind+': '+R.label, R.outcome,null); } }
+  if(o.x1&&Array.isArray(o.x1.properties))for(var k=0;k<o.x1.properties.length;k++){ var rec=o.x1.properties[k];
+    if(rec.upgrades&&rec.upgrades.functional&&rec.upgrades.functional.safe){
+      var L2=p5ListingOf(rec.id);
+      row('Safe — '+(L2?L2.name:rec.id), 'Stored $'+(o.p5.safe[rec.id]|0).toLocaleString('en-US')+' of $10,000 · crews can take at most $5,000',
+        null);
+      row('Deposit $1,000 in the safe','From your Online purse',
+        (function(id){ return function(){ var r=p5SafeDeposit(id,1000); gToast(r.ok?('Safe: $'+r.stored.toLocaleString('en-US')+' stored'):('Safe: '+r.why)); p5RefreshPhone(); }; })(rec.id));
+      row('Withdraw safe contents','Back to your bank',
+        (function(id){ return function(){ var r=p5SafeWithdraw(id); gToast(r.ok?('Withdrew $'+r.withdrew.toLocaleString('en-US')):('Safe: '+r.why)); p5RefreshPhone(); }; })(rec.id));
+    } }
+  row('Property security','Break-ins can only happen while you are in this session, after the intro chain, one crew at a time. Offline robbery is OFF — nothing is touched while you are away.',null);
+  for(var m=0;m<Math.min(3, o.p5.breaks.log.length);m++){ var B=o.p5.breaks.log[m];
+    row('Break-in log: '+B.outcome, (p5ListingOf(B.prop)?p5ListingOf(B.prop).name:B.prop)+(B.taken?' · lost $'+B.taken.toLocaleString('en-US')+' ('+B.category+')':'')+(B.cctv?' · CCTV line filed':''),null); }
+  return rows;
+}
+function p5RefreshPhone(){ try{ var PH=window.__PHONE; if(PH&&PH.refresh)PH.refresh(); }catch(e){} }
+function p5RegisterApps(){
+  if(P5.appReg)return;
+  var PH=window.__PHONE; if(!PH||typeof PH.registerApp!=='function')return;
+  P5.appReg=true;
+  var mach=p5RowMach(P5,'d');
+  PH.registerApp('DISPATCH',{ title:'Dispatch', soft:'\u23CE Select',
+    render:function(b){ P5.dRows=p5DispatchRowsBuild(); mach.render(b); },
+    onOpen:function(){ P5.dSel=0; },
+    onKey:mach.key(P5,'d') });
+  var mach2=p5RowMach(P5,'p');
+  PH.registerApp('PROFILE',{ title:'Profile', soft:'\u23CE Select',
+    render:function(b){ P5.pRows=p5ProfileRowsBuild(); mach2.render(b); },
+    onOpen:function(){ P5.pSel=0; },
+    onKey:mach2.key(P5,'p') });
+}
+
+/* ---------------- slow tick (1 s): salary, differs, generators ---------------- */
+function p5SlowTick(){
+  p5WireRadar(); p5RegisterApps();
+  var active=onlActive();
+  if(!active){ if(P5.wasDuty)p5SyncReskin(); P5.wasDuty=false; return; }
+  var o=p5Save(); if(!o)return;
+  var now=p5Now();
+  /* wanted differ: profile (validated reports only) + jail detect + duty block stamp */
+  var W=p5Wanted();
+  if(W){ var st=W.stars|0;
+    if(st>0){ P5.prevBust=Math.max(P5.prevBust, W.bustT||0);
+      if(st>=2&&!o.p5.profile.incidentKey&&p5FreeRoamCtx()){
+        var m=P5_PROFILE_BY_STARS[Math.min(6,Math.max(2,st))];
+        if(m){ p5ProfileApply(o, m.d, m.cat, 'freeroam'); o.p5.profile.incidentKey='inc'; gameSave(); } } }
+    else { if(o.p5.profile.incidentKey){ o.p5.profile.incidentKey=null; gameSave(); }
+      if(P5.prevStars>0){ o.p5.duty.lastWantedClear=now; gameSave(); }
+      if(P5.prevStars>0&&P5.prevBust>0.4&&!P5.jailRun){ var P=gP();
+        if(P&&hyp(P.x,P.z,P5_PRECINCT.x,P5_PRECINCT.z)<=12)p5StartJail(P5.prevStars); }
+      P5.prevBust=0; }
+    P5.prevStars=st; }
+  /* salary */
+  if(p5OnDuty())p5SalaryTick(o);
+  /* reservation expiry: an accepted call whose suspect was never engaged returns to the queue */
+  for(var i=0;i<P5.calls.length;i++){ var c=P5.calls[i];
+    if(c.status==='accepted'&&c.reservedUntil&&now>c.reservedUntil+240000&&!(P5.enc&&P5.enc.callId===c.id))c.status='open'; }
+  /* dispatch generator */
+  if(p5OnDuty()){
+    if(now-P5.lastGen>75000){ P5.lastGen=now; p5GenCall(); }
+    if(!P5.bolo&&!P5.boloPending&&now-P5.lastBoloGen>240000){ P5.lastBoloGen=now; p5ReportBolo(); }
+  }
+  if(P5.boloPending&&now>=P5.boloPending.at){ P5.boloPending=null; p5PostBolo(); }
+  /* break-in scheduler: one roll a minute across owned properties */
+  if(now-P5.lastBreakCheck>=P5_BREAK.checkMs){ P5.lastBreakCheck=now;
+    if(!P5.crew&&o.x1&&Array.isArray(o.x1.properties)){
+      for(var j=0;j<o.x1.properties.length;j++){ var rec=o.x1.properties[j];
+        var el=p5BreakEligible(o, rec);
+        if(el.ok&&Math.random()<P5_BREAK.baseChance*p5SecMultOf(rec)){ p5StartBreakIn(rec, null); break; } } } }
+  p5JailTick();
+  p5SyncReskin();
+  /* stamp observed duty transitions too, so a toggle made from the
+     shipped academy panel is governed by the same switch cooldown */
+  var onNow=p5OnDuty();
+  if(onNow!==P5.wasDuty){ o.p5.duty.lastSwitch=now; if(onNow)o.p5.duty.onSince=now; gameSave(); }
+  P5.wasDuty=onNow;
+}
+setInterval(function(){ try{ p5SlowTick(); }catch(e){} }, 1000);
+setInterval(function(){ try{
+  if(onlActive()){ p5EncTick(0.25); p5BreakTick(0.25); }
+  p5PromptTick();
+}catch(e){} }, 250);
+
+/* ---------------- public API ---------------- */
+window.__ONLINE_P5={
+  state:function(){ var o=p5Save(); if(!o)return null;
+    var P=p5Police(o), D=o.p5.duty, sums=p5HourSums(o, p5Now());
+    var bolo=null;
+    if(P5.bolo)bolo={ id:P5.bolo.id, offence:P5.bolo.offence, stars:P5.bolo.stars, prio:P5.bolo.prio,
+      area:{x:P5.bolo.area.x, z:P5.bolo.area.z, r:P5.bolo.area.r},
+      desc:JSON.parse(JSON.stringify(P5.bolo.desc)), status:P5.bolo.status, marker:null };
+    return { duty:{ on:p5OnDuty(), status:P?P.status:null, dept:P?P.department:null,
+        stats:JSON.parse(JSON.stringify(D.stats)), reviewFlags:D.reviewFlags|0,
+        records:JSON.parse(JSON.stringify(D.records)), dutyMs:D.dutyMs|0,
+        hourSums:sums, caps:{salary:P5_PAY.salaryCapHr, action:P5_PAY.actionCapHr, combined:P5_PAY.combinedCapHr} },
+      calls:P5.calls.map(function(c){ return {id:c.id, prio:c.prio, offence:c.offence, stars:c.stars,
+        x:c.x, z:c.z, r:c.r, status:c.status, outcome:c.outcome}; }),
+      bolo:bolo,
+      enc:P5.enc?{kind:P5.enc.kind, stage:P5.enc.stage, basis:P5.enc.basis, offence:P5.enc.offence,
+        compliance:P5.enc.compliance||null}:null,
+      jail:P5.jailRun?{stars:P5.jailRun.stars, bail:P5.jailRun.bail,
+        leftMs:Math.max(0, P5.jailRun.endsAt-p5Now()), cutMs:P5.jailRun.cutMs}:null,
+      jailStays:o.p5.jail.stays|0,
+      profile:{ score:o.p5.profile.score|0, band:p5ProfileBand(o.p5.profile.score|0),
+        ledger:JSON.parse(JSON.stringify(o.p5.profile.ledger)) },
+      safe:JSON.parse(JSON.stringify(o.p5.safe)),
+      breaks:{ log:JSON.parse(JSON.stringify(o.p5.breaks.log)),
+        crew:P5.crew?{prop:P5.crew.prop, stage:P5.crew.stage, tier:P5.crew.tier}:null },
+      radar:P5.lastRadar.slice(),
+      constants:{ pay:P5_PAY, rp:P5_RP, starTable:P5_STAR_TABLE, break:P5_BREAK,
+        switchCdMs:P5_SWITCH_CD_MS, postWantedBlockMs:P5_POST_WANTED_BLOCK_MS,
+        reserveMs:P5_RESERVE_MS, transferCdMs:P5_TRANSFER_CD_MS } };
+  },
+  setDuty:p5SetDuty, precheck:p5DutyPrecheck, transfer:p5Transfer,
+  startStop:p5StartStop, warn:p5Warn, cite:p5Cite, arrest:p5Arrest, callTransport:p5CallTransport,
+  genCall:p5GenCall, acceptCall:p5AcceptCall,
+  reportBolo:p5ReportBolo, checkSuspect:p5CheckSuspect,
+  payBail:p5PayBail, jailWeights:p5JailWeights,
+  safeDeposit:p5SafeDeposit, safeWithdraw:p5SafeWithdraw,
+  breakEligible:function(id){ var o=p5Save(); if(!o)return {ok:false, why:'no-save'};
+    var rec=p5OwnedRec(o, id); return rec?p5BreakEligible(o, rec):{ok:false, why:'not-owned'}; },
+  tryBreakIn:p5TryBreakIn, confrontCrew:p5ConfrontCrew,
+  profileApply:function(d, cat, ctx){ var o=p5Save(); return o?p5ProfileApply(o, d, cat, ctx):0; },
+  debug:{ advance:function(ms){ P5.clockOffset=(P5.clockOffset|0)+(ms|0); },
+    now:p5Now, encRef:function(){ return P5.enc; }, crewRef:function(){ return P5.crew; },
+    boloRef:function(){ return P5.bolo; }, callsRef:function(){ return P5.calls; } }
+};
+try{ p5InjectDOM(); }catch(e){}
+})();
+</script>
+
 
 </body></body>
 </html>
