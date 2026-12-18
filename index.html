@@ -29513,6 +29513,16 @@ try{ injectDOM(); }catch(e){}
    Business operations (Smoke Shop stock/revenue) are Phase 4;
    the flagship is a deed + garage + upgrades in this phase, and
    its living interior defers with them (garage instance only).
+
+   PHASE 4 (onlinep4) FLAGGED EDITS in this block, each marked in
+   place: (1) P3_APPRAISAL gains the V3 development rate (0.80) and
+   p3Appraisal derives it from invest.development; (2) records gain
+   invest.development (default 0 — every pre-Phase-4 appraisal is
+   unchanged); (3) p3GarageCap adds the development-tier bonus via
+   window.__ONL_DEV_CAP_BONUS (absent = 0, shipped rule identical);
+   (4) a fourth template, 'shop', joins P3_TPL and the interior
+   build, and p3KindFor routes businesses to it — the flagship's
+   living interior. DOORS is still never touched.
    ================================================================ */
 (function(){
 'use strict';
@@ -29570,13 +29580,17 @@ var P3_FUNC={
   garagePlus:{name:'Expanded Garage (+2 cars)', price:25000, gate:10, blurb:'Real capacity: this property\u2019s garage holds 2 more cars.'},
   office:{name:'Office', price:30000, gate:15, blurb:'A working office in the interior — job and business interfaces land here in later phases.'},
   planning:{name:'Planning Board', price:45000, gate:20, blurb:'The heist-planning board. The plans themselves are a later phase.'}};
-var P3_APPRAISAL={purchase:1.00, security:0.50, interior:0.40, functional:0.60}; /* V3 recovery rates; development 0.80 is Phase 4 */
+var P3_APPRAISAL={purchase:1.00, development:0.80, security:0.50, interior:0.40, functional:0.60}; /* V3 recovery rates. Phase 4 (onlinep4) FLAGGED EDIT: development 0.80 activated — the onlinep4 block owns development spend; the rate lives here so appraisal stays one derived function. */
 
 /* ---------------- interior templates (band extension) ---------------- */
 var P3_TPL={
   apartment:{ox:660, oz:0, w:14, d:11, entry:{x:660, z:3.4}, exit:{x:660, z:4.3}, gdoor:{x:654.6, z:-4.0}},
   house:{ox:790, oz:0, w:20, d:13, entry:{x:790, z:4.6}, exit:{x:790, z:5.5}, gdoor:{x:781.6, z:-5.0}},
-  garage:{ox:930, oz:0, w:30, d:14, entry:{x:930, z:5.2}, exit:{x:930, z:6.1}, gdoor:null}};
+  garage:{ox:930, oz:0, w:30, d:14, entry:{x:930, z:5.2}, exit:{x:930, z:6.1}, gdoor:null},
+  /* Phase 4 (onlinep4) FLAGGED EDIT: the KING TUSK shop template —
+     same instanced band, east of the garage; businesses load here
+     instead of the garage instance (see p3KindFor). */
+  shop:{ox:1080, oz:0, w:16, d:12, entry:{x:1080, z:4.2}, exit:{x:1080, z:5.1}, gdoor:{x:1073.4, z:-4.6}}};
 var P3_BAYS=18; /* two rows of 9 in the garage template */
 function p3BayPos(i){ var G=P3_TPL.garage, row=i>=9?1:0, col=i%9;
   return {x:G.ox-12.8+col*3.2, z:row?3.6:-3.6, ang:row?Math.PI:0, y:0}; }
@@ -29595,6 +29609,7 @@ function p3AugmentRec(rec){
   if(!rec.upgrades.functional||typeof rec.upgrades.functional!=='object')rec.upgrades.functional={};
   if(!rec.invest||typeof rec.invest!=='object')
     rec.invest={purchase:rec.price|0, security:0, interior:0, functional:0};
+  if(typeof rec.invest.development!=='number')rec.invest.development=0; /* Phase 4 (onlinep4) FLAGGED EDIT: development ledger line (V3) */
   if(!rec.readiness||typeof rec.readiness!=='object')
     rec.readiness={breakInEligible:false, cameras:false, caps:[]};
   rec.readiness.breakInEligible=false; /* V9 §9: hard false in this phase, always */
@@ -29646,11 +29661,18 @@ function p3VehByVid(o,vid){ if(!o||!o.p3)return null;
 
 /* ---------------- derived values (never stored from input) ---------------- */
 function p3Appraisal(rec){ if(!rec||!rec.invest)return 0; var v=rec.invest;
-  return Math.round(v.purchase*P3_APPRAISAL.purchase+v.security*P3_APPRAISAL.security+
+  return Math.round(v.purchase*P3_APPRAISAL.purchase+(v.development||0)*P3_APPRAISAL.development+
+    v.security*P3_APPRAISAL.security+
     v.interior*P3_APPRAISAL.interior+v.functional*P3_APPRAISAL.functional); }
+/* Phase 4 (onlinep4) FLAGGED EDIT: development-tier garage bonus is
+   owned by the onlinep4 block and read through this hook — absent
+   (every earlier phase, every regression harness) it is exactly 0
+   and capacity is byte-identical to the shipped Phase 3 rule. */
+function p3DevCapBonus(rec){ try{ if(typeof window.__ONL_DEV_CAP_BONUS==='function'){
+  var b=window.__ONL_DEV_CAP_BONUS(rec); if(typeof b==='number'&&isFinite(b))return b|0; } }catch(e){} return 0; }
 function p3GarageCap(rec){ if(!rec)return 0; var base=rec.garage|0;
   var L=p3Listing(rec.id); if(L)base=L.garage|0;
-  return base+((rec.upgrades&&rec.upgrades.functional&&rec.upgrades.functional.garagePlus)?2:0); }
+  return base+((rec.upgrades&&rec.upgrades.functional&&rec.upgrades.functional.garagePlus)?2:0)+p3DevCapBonus(rec); }
 function p3StoredList(o,propId){ var out=[]; if(!o||!o.p3)return out;
   for(var i=0;i<o.p3.vehicles.length;i++){ var v=o.p3.vehicles[i];
     if(v.home===propId&&v.state==='stored')out.push(v); } return out; }
@@ -29889,6 +29911,27 @@ function p3BuildInteriors(){
   P3.secProps.apartment=secSet('apartment',A,am,ao,az);
   P3.secProps.house=secSet('house',Hs,hm,ho,hz);
   P3.secProps.garage=secSet('garage',Gr,gm,go,gz);
+  /* Phase 4 (onlinep4) FLAGGED EDIT: KING TUSK shop interior —
+     sales counter, shelf runs, display case, stock crates. Retail
+     presentation only; the business loop (stock/staff/revenue)
+     lives in the onlinep4 block. Sign canon: KING TUSK, owned by
+     Smoke Cartel LLC (descriptor line ships with the shop's panel
+     and phone surfaces in onlinep4). */
+  var shp=p3Room('shop'), Sh=shp.G, sm=shp.mats, so=P3_TPL.shop.ox, sz=P3_TPL.shop.oz;
+  p3Box(Sh,7.0,1.05,0.8,sm.trim,so-2.5,0.53,sz+1.6);                        /* sales counter */
+  p3Box(Sh,7.0,0.08,0.95,sm.accent,so-2.5,1.09,sz+1.6);                    /* counter top */
+  for(var shx=-5;shx<=5;shx+=5){                                           /* shelf runs on the north wall */
+    p3Box(Sh,3.6,2.1,0.55,sm.accent,so+shx,1.05,sz-5.35);
+    p3Box(Sh,3.6,0.06,0.6,sm.trim,so+shx,0.75,sz-5.3);
+    p3Box(Sh,3.6,0.06,0.6,sm.trim,so+shx,1.45,sz-5.3);
+  }
+  p3Box(Sh,2.2,1.0,0.7,sm.trim,so+5.6,0.5,sz+1.6);                         /* display case */
+  p3Box(Sh,2.2,0.06,0.75,sm.accent,so+5.6,1.03,sz+1.6);
+  p3Box(Sh,1.0,1.0,1.0,sm.soft,so+6.6,0.5,sz-4.6);                         /* stock crates */
+  p3Box(Sh,0.8,0.8,0.8,sm.soft,so+6.6,1.4,sz-4.6);
+  p3Box(Sh,0.9,0.9,0.9,sm.soft,so+5.5,0.45,sz-4.7);
+  P3.props.shop=propSet('shop',Sh,sm,so,sz);
+  P3.secProps.shop=secSet('shop',Sh,sm,so,sz);
   P3.built=true;
   return true;
 }
@@ -29912,7 +29955,8 @@ function p3KindFor(rec){
   if(!rec)return null;
   if(rec.type==='apartment')return 'apartment';
   if(rec.type==='house')return 'house';
-  return 'garage'; /* standalone garages + businesses: garage instance (business interiors are Phase 4) */
+  if(rec.type==='business')return 'shop'; /* Phase 4 (onlinep4) FLAGGED EDIT: businesses load the shop template */
+  return 'garage'; /* standalone garages: garage instance */
 }
 function p3Enter(propId){
   var o=p3Save(); if(!o)return {ok:false, why:'no-save'};
@@ -30216,5 +30260,661 @@ try{ p3InjectDOM(); }catch(e){}
 })();
 
 </script>
+<script id="onlinep4">
+/* ================================================================
+   GTA DMV ONLINE — PHASE 4: TYCOON + BUSINESSES (2026-12-18)
+   Add-on block appended after onlinep3, on Lucian's standing order
+   "Never stop unless online is completely finished" (finish plan
+   Phase 4: gap G9 tycoon layer + G13 Smoke Shop flagship). Same
+   sanctioned surface as the other Online blocks (__TORLINA__ /
+   __LOOP / __ONLINE / __ONLINE_X1 / __ONLINE_P1 / __ONLINE_P3 /
+   __J3 / __PHONE / DOM). Session stays local-single-session:
+   nothing here claims networking exists.
+
+   FLAGGED EDITS inside onlinep3 (small, marked in place there):
+   (1) the V3 development recovery rate (0.80) is activated in
+   P3_APPRAISAL and p3Appraisal derives from invest.development, so
+   appraisal stays ONE derived function; (2) records gain
+   invest.development (default 0 — pre-Phase-4 appraisals are
+   unchanged); (3) p3GarageCap reads the development-tier capacity
+   bonus through window.__ONL_DEV_CAP_BONUS (this block; absent =
+   0, the shipped Phase 3 rule byte-identical); (4) a fourth
+   interior template, 'shop', joins P3_TPL / the interior build,
+   and p3KindFor routes businesses to it.
+
+   WHAT SHIPS:
+   1. TRADE-IN (G9, V3 §3): sell any owned property for 50% of its
+      CURRENT appraised value — appraisal derived from the Phase 3
+      investment ledger (purchase 100% · development 80% ·
+      security 50% · interior 40% · functional 60%), never client
+      input. Credit lands in the BANK through __ONL_EARN. Trade
+      TOWARD a new purchase applies the credit in the same
+      transaction: every check xBuy makes (listing, ownership,
+      rank gate, slots after the freed slot, funds incl. credit)
+      is validated BEFORE anything mutates, then the deed swaps
+      and xBuy settles the price. Stored vehicles are NEVER
+      deleted: on a trade toward a property with room they move
+      their home to the new property (still stored); otherwise
+      they are delivered out front of the traded property (record
+      kept, state 'out', home cleared). A spawn preference left
+      pointing at a traded-away last apartment falls back to the
+      return-spawn. The V3 worked example reproduces exactly:
+      $200K buy + $200K dev + $30K sec + $40K func = $399K
+      appraised -> $199.5K credit.
+   2. DEVELOPMENT TIERS (G9, V3 §2/§5): every property develops
+      T1 As-Bought -> T2 Renovated (Rank 5) -> T3 Expanded
+      (Rank 15) -> T4 Premium Build-Out (Rank 25). Costs vary by
+      category (V3 bands; the Smoke Shop uses its own §6 curve:
+      $100K / $250K / $500K). Spend is bank-first through
+      __ONL_SPEND and feeds invest.development in the same step
+      (the atomic-ledger rule: development + appraisal move
+      together). Tier effects: appraisal (80% recovery), garage
+      capacity per the V3 table (Small 2/2/4/6 · business 4/4/6/8 ·
+      Medium 6/6/8/10 · Large 10/10/14/16 across the tiers), and
+      the business ceilings below. The Phase 3 upgrade tracks keep
+      their shipped rank gates — development does not retro-gate
+      them (flagged reconciliation, Phase 3 shipped first).
+   3. SMOKE SHOP FLAGSHIP (G13): KING TUSK — Smoke Cartel LLC
+      (sign canon; menu category "Smoke Shop"). The deed ships in
+      the Phase 3 catalog ($1.2M, Rank 20); this block gives it the
+      loop (V3 §4/§6 + V6 §1.4 + the GTA brief's Nightclub
+      pattern): STOCK five retail products (each with cost, shelf
+      price, demand weight) bought through __ONL_SPEND and recorded
+      in the business ledger; capacity 100/200/400/650 by
+      development tier. SALES accrue passively while you play and
+      for a capped window while away (4 h PROPOSED), settled on
+      this block's tick: units move at a throughput set by
+      development tier x staff multiplier, wages are deducted as
+      operating costs, and NET passive income is hard-capped at
+      $12,000 per real hour per character (V6 anchor). STAFF tiers
+      (hire cost + wages + throughput) are capped by development
+      tier. A separate BUSINESS LEDGER tracks revenue / stock cost
+      / opex / withdrawals; the till (ledger balance) reaches the
+      personal bank ONLY through an owner withdrawal via
+      __ONL_EARN. SALE RUN (active leg, brief pattern "sell = one
+      delivery drive"): load at least 20 units at the shop, drive
+      them to a buyer, and the load sells at a 1.25x bonus into
+      the till, plus a $1,500 delivery fee and 250 RP through the
+      single Phase 1 awardRP path. The shop interior is the Phase
+      3 'shop' template (flagged edit above); its garage keeps
+      working through Phase 3 storage.
+   4. BREAK-INS: readiness.breakInEligible stays HARD FALSE.
+      NPC-crew break-ins are Phase 5 (plan G18) and nothing in
+      this block can activate one.
+
+   PURSE LAW (inherited, enforced): money moves ONLY through
+   window.__ONL_EARN (to bank) and window.__ONL_SPEND (bank-first);
+   this block never touches SAVE.cash and never writes
+   SAVE.online.cash directly. RP flows ONLY through Phase 1's
+   awardRP (via __ONLINE_P1.awardRP). Purchases (development,
+   stock, staff) award no RP — they are not earners.
+   ALL NUMBERS BELOW ARE PROPOSED, isolated in constants.
+   ================================================================ */
+(function(){
+'use strict';
+function $(id){ return document.getElementById(id); }
+function hyp(ax,az,bx,bz){ var dx=ax-bx, dz=az-bz; return Math.sqrt(dx*dx+dz*dz); }
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+function money(n){ return '$'+Number(n|0).toLocaleString('en-US'); }
+
+/* ---------------- sanctioned game access (all lazy, all nullable) ---------------- */
+function T(){ return window.__TORLINA__||null; }
+function gSAVE(){ var t=T(); if(!t)return null; try{ return t.save(); }catch(e){ return null; } }
+function gP(){ var t=T(); return t?t.P:null; }
+function gCars(){ var t=T(); return (t&&t.cars)?t.cars:[]; }
+function gameSave(){ try{ if(window.__LOOP&&window.__LOOP.save)return window.__LOOP.save(); }catch(e){} return false; }
+function onlActive(){ var A=window.__ONLINE; if(!A||!A.state)return false; try{ return !!A.state().active; }catch(e){ return false; } }
+function groundHeightAt(x,z){ try{ var J=window.__J3; if(J&&typeof J.heightAt==='function')return J.heightAt(x,z); }catch(e){} return null; }
+function gToast(t){ try{ var el=$('toast'); if(el){ el.textContent=t; el.style.display='block';
+  clearTimeout(gToast._t); gToast._t=setTimeout(function(){ el.style.display='none'; },2800); } }catch(e){} }
+var subTimer=null;
+function gSub(t,ms){ try{ var el=$('subLine'); if(!el)return; el.textContent=t; el.style.display='block';
+  clearTimeout(subTimer); subTimer=setTimeout(function(){ el.style.display='none'; },ms||3400); }catch(e){} }
+function p4Rank(){ try{ var f=window.__ONL_RANK; if(typeof f==='function'){ var r=f(); if(typeof r==='number'&&isFinite(r))return r; } }catch(e){} return 999; /* fail-open, Phase 1 law */ }
+function p4Spend(n){
+  try{ if(typeof window.__ONL_SPEND==='function'){ var r=window.__ONL_SPEND(n); if(r)return r; } }catch(e){}
+  try{ var X=window.__ONLINE_X1; if(X&&X.purse&&X.purse.debit)return X.purse.debit(n)?{ok:true,fallback:true}:{ok:false, why:'funds'}; }catch(e){}
+  return {ok:false, why:'no-spend-hook'};
+}
+function p4Earn(n,why){
+  try{ if(typeof window.__ONL_EARN==='function')return !!window.__ONL_EARN(n,why); }catch(e){}
+  try{ var X=window.__ONLINE_X1; if(X&&X.purse&&X.purse.credit)return !!X.purse.credit(n); }catch(e){}
+  return false;
+}
+function p4AwardRP(n,why){
+  if(!(n>0))return;
+  try{ if(window.__ONLINE_P1&&typeof window.__ONLINE_P1.awardRP==='function')
+    window.__ONLINE_P1.awardRP(n,why); }catch(e){}
+}
+function p4Funds(){
+  try{ if(typeof window.__ONL_FUNDS==='function'){ var f=window.__ONL_FUNDS(); if(typeof f==='number'&&isFinite(f))return f; } }catch(e){}
+  try{ var st=window.__ONLINE_P1&&window.__ONLINE_P1.state(); if(st)return (st.bank|0)+(st.cash|0); }catch(e){}
+  return 0;
+}
+function p4Listing(id){ try{ var X=window.__ONLINE_X1; if(X&&X.listings){ var L=X.listings(); for(var i=0;i<L.length;i++)if(L[i].id===id)return L[i]; } }catch(e){} return null; }
+function p4X1(o){ return (o&&o.x1&&Array.isArray(o.x1.properties))?o.x1:null; }
+function p4OwnedRec(id){ var S=gSAVE(); if(!S||!S.online)return null; var x=p4X1(S.online); if(!x)return null;
+  for(var i=0;i<x.properties.length;i++)if(x.properties[i].id===id)return x.properties[i]; return null; }
+/* xGateFor replica (onlinex1's helper is not exported): per-listing
+   gate, else the shipped Phase 1 type gates. */
+function p4GateFor(L){ if(!L)return 0;
+  if(typeof L.gate==='number')return L.gate;
+  if(L.type==='garage')return 3;
+  if(L.type==='apartment')return 5;
+  return 0; }
+
+/* ---------------- PROPOSED numbers (isolated constants) ---------------- */
+var P4_TRADEIN_RATE=0.50; /* V3 §3: credit = 50% of appraised value (settled, not proposed) */
+var P4_DEV_TIERS=[ /* index = tier */
+  {tier:1, name:'As-Bought', gate:0},
+  {tier:2, name:'Renovated', gate:5},
+  {tier:3, name:'Expanded', gate:15},
+  {tier:4, name:'Premium Build-Out', gate:25}];
+var P4_DEV_COSTS={ /* cost to LEAVE tier 1/2/3, by category (V3 §2 bands; business = §6 curve) */
+  apartment:[25000,100000,300000], garage:[25000,100000,300000],
+  house:[50000,175000,450000], business:[100000,250000,500000]};
+var P4_CAP_TABLE={2:[2,2,4,6], 4:[4,4,6,8], 6:[6,6,8,10], 10:[10,10,14,16]}; /* V3 §2 garage capacity by tier, keyed by as-bought capacity */
+var P4_BIZ_ID='biz-kingtusk';
+var P4_PRODUCTS=[ /* Smoke Shop retail stock: cost / shelf price / demand weight — PROPOSED */
+  {id:'papers', name:'Papers & Wraps', cost:6, sell:19, demand:3},
+  {id:'glass', name:'Glass Pieces', cost:30, sell:85, demand:2},
+  {id:'vapes', name:'Vapes & Disposables', cost:35, sell:95, demand:3},
+  {id:'merch', name:'KING TUSK Merch', cost:25, sell:70, demand:1},
+  {id:'premium', name:'Premium Shelf', cost:120, sell:320, demand:1}];
+var P4_BIZ_CAPS=[100,200,400,650]; /* stock capacity by development tier (V3 §6 anchor) */
+var P4_BIZ_TPUT=[26,48,85,130]; /* units/hour before staff multiplier, by development tier — PROPOSED */
+var P4_STAFF=[ /* hire = one-time, wageHr = operating cost, mult = throughput */
+  {tier:0, name:'Owner only', hire:0, wageHr:0, mult:1.0},
+  {tier:1, name:'Counter help', hire:12000, wageHr:450, mult:1.35},
+  {tier:2, name:'Crew', hire:38000, wageHr:1400, mult:1.8},
+  {tier:3, name:'Full staff + manager', hire:85000, wageHr:2900, mult:2.4}];
+var P4_STAFF_MAX_BY_TIER=[1,2,3,3]; /* staff tier ceiling by development tier (V3 §6 stages) */
+var P4_PASSIVE_CAP_HR=12000; /* V6 anchor: total passive net per character per real hour */
+var P4_OFFLINE_CAP_H=4; /* capped offline accumulation window — PROPOSED */
+var P4_SALE_MIN=20, P4_SALE_UNITS=40, P4_SALE_BONUS=1.25, P4_SALE_FEE=1500, P4_SALE_RP=250;
+var P4_BUYERS=[ /* sale-run delivery points — PROPOSED */
+  {label:'a buyer in Woodlawn', x:-260, z:120},
+  {label:'a buyer off Security Blvd', x:170, z:430},
+  {label:'a buyer in Tysons', x:3348, z:6560}];
+
+/* ---------------- SAVE.online.p4 + record augmentation ---------------- */
+function p4BizDefault(now){
+  var b={v:1, stock:{}, balance:0, staff:0, operating:true, lastSettle:now||Date.now(), carry:0,
+    completions:0, ledger:{revenue:0, stockCost:0, opex:0, withdrawn:0, unitsSold:0}};
+  for(var i=0;i<P4_PRODUCTS.length;i++)b.stock[P4_PRODUCTS[i].id]=0;
+  return b;
+}
+function p4Save(){
+  var S=gSAVE(); if(!S)return null;
+  if(!S.online||typeof S.online!=='object')return null; /* onlinejs owns SAVE.online */
+  var o=S.online;
+  if(!o.p4||typeof o.p4!=='object')o.p4={v:1, biz:null, sale:null, trades:0, devSpend:0};
+  var p=o.p4;
+  if(!('biz' in p))p.biz=null;
+  if(!('sale' in p))p.sale=null;
+  if(typeof p.trades!=='number')p.trades=0;
+  if(typeof p.devSpend!=='number')p.devSpend=0;
+  var x=p4X1(o);
+  if(x)for(var i=0;i<x.properties.length;i++){ var rec=x.properties[i];
+    if(typeof rec.devTier!=='number'||rec.devTier<1)rec.devTier=1;
+    /* mirror the Phase 3 ledger default so a record bought moments
+       ago (and not yet touched by any onlinep3 call) still carries
+       a full investment ledger for this block's writes */
+    if(!rec.invest||typeof rec.invest!=='object')
+      rec.invest={purchase:rec.price|0, security:0, interior:0, functional:0, development:0};
+    if(typeof rec.invest.development!=='number')rec.invest.development=0; }
+  /* the flagship's business state is born with the deed — its
+     settlement clock starts at ownership, never before */
+  if(x&&p4OwnedRec(P4_BIZ_ID)&&!p.biz)p.biz=p4BizDefault(Date.now());
+  if(p.biz){ var b=p.biz;
+    if(!b.stock||typeof b.stock!=='object')b.stock={};
+    for(var j=0;j<P4_PRODUCTS.length;j++)if(typeof b.stock[P4_PRODUCTS[j].id]!=='number')b.stock[P4_PRODUCTS[j].id]=0;
+    if(!b.ledger||typeof b.ledger!=='object')b.ledger={revenue:0, stockCost:0, opex:0, withdrawn:0, unitsSold:0};
+    if(typeof b.balance!=='number')b.balance=0;
+    if(typeof b.staff!=='number')b.staff=0;
+    if(typeof b.lastSettle!=='number')b.lastSettle=Date.now();
+  }
+  return o;
+}
+function p4Biz(){ var o=p4Save(); if(!o||!p4OwnedRec(P4_BIZ_ID))return null;
+  if(!o.p4.biz)o.p4.biz=p4BizDefault(Date.now());
+  return o.p4.biz; }
+function p4DevTier(rec){ return Math.max(1,Math.min(4,(rec&&rec.devTier|0)||1)); }
+
+/* ---------------- derived values ---------------- */
+function p4Appraisal(rec){ if(!rec)return 0;
+  try{ var P3=window.__ONLINE_P3; if(P3&&typeof P3.appraisal==='function')return P3.appraisal(rec); }catch(e){}
+  var v=rec.invest||{purchase:rec.price|0};
+  return Math.round((v.purchase||0)+(v.development||0)*0.80+(v.security||0)*0.50+(v.interior||0)*0.40+(v.functional||0)*0.60); }
+function p4TradeValue(rec){ return Math.round(p4Appraisal(rec)*P4_TRADEIN_RATE); }
+function p4CapBonus(rec){ if(!rec)return 0;
+  var L=p4Listing(rec.id); var base=L?(L.garage|0):(rec.garage|0);
+  var tbl=P4_CAP_TABLE[base]; if(!tbl)return 0;
+  return Math.max(0, tbl[p4DevTier(rec)-1]-base); }
+window.__ONL_DEV_CAP_BONUS=function(rec){ return p4CapBonus(rec); }; /* read by onlinep3's p3GarageCap */
+function p4EffCap(propId){ var rec=p4OwnedRec(propId); if(!rec)return 0;
+  try{ var P3=window.__ONLINE_P3; if(P3&&typeof P3.garageCap==='function')return P3.garageCap(rec); }catch(e){}
+  var L=p4Listing(propId); return (L?(L.garage|0):(rec.garage|0))+p4CapBonus(rec); }
+function p4BizCap(){ var rec=p4OwnedRec(P4_BIZ_ID); if(!rec)return 0; return P4_BIZ_CAPS[p4DevTier(rec)-1]; }
+function p4BizStockTotal(b){ var n=0; if(!b)return 0;
+  for(var i=0;i<P4_PRODUCTS.length;i++)n+=b.stock[P4_PRODUCTS[i].id]|0; return n; }
+function p4Product(id){ for(var i=0;i<P4_PRODUCTS.length;i++)if(P4_PRODUCTS[i].id===id)return P4_PRODUCTS[i]; return null; }
+
+/* ---------------- vehicles on trade-in (never deleted) ---------------- */
+function p4FindCar(cuid){ var cs=gCars();
+  for(var i=0;i<cs.length;i++)if(cs[i]&&cs[i].__cuid===cuid)return cs[i]; return null; }
+function p4PlaceCarOut(car,x,z){
+  if(!car)return;
+  car.x=x; car.z=z; car.speed=0; car.engine=false;
+  try{ if(car.g&&car.g.position&&car.g.position.set)car.g.position.set(x,groundHeightAt(x,z)||0,z);
+    if(car.g&&car.g.rotation)car.g.rotation.y=car.ang; }catch(e){}
+}
+function p4ExitIfInside(propId){
+  try{ var P3=window.__ONLINE_P3; if(!P3||!P3.state||!P3.exit)return;
+    var st=P3.state(), n=0;
+    while(st&&st.inside&&st.inside.prop===propId&&n<3){ P3.exit(); st=P3.state(); n++; } }catch(e){}
+}
+function p4RelocateVehicles(o,fromId,toId){
+  var moved=0, delivered=0;
+  if(!o.p3||!Array.isArray(o.p3.vehicles))return {moved:0, delivered:0};
+  var room=0;
+  if(toId){ var stored=0;
+    try{ var P3=window.__ONLINE_P3; if(P3&&P3.storedList)stored=P3.storedList(toId).length; }catch(e){}
+    /* the target deed is bought AFTER relocation in the trade-toward
+       flow, so its capacity is the listing's as-bought capacity
+       (a fresh record is always tier 1: no development bonus yet) */
+    var L2=p4Listing(toId);
+    room=Math.max(0, (L2?(L2.garage|0):0)-stored); }
+  var Lfrom=p4Listing(fromId);
+  for(var i=0;i<o.p3.vehicles.length;i++){ var v=o.p3.vehicles[i];
+    if(v.home!==fromId)continue;
+    if(v.state==='stored'){
+      if(toId&&room>0){ v.home=toId; room--; moved++; }
+      else { v.state='out'; v.home=null; delivered++;
+        var car=p4FindCar(v.cuid);
+        if(car&&Lfrom)p4PlaceCarOut(car, Lfrom.x+3.5, Lfrom.z+2.5); }
+    } else v.home=null; /* out in the world: the car stays where it is; the dead home pointer is cleared */
+  }
+  return {moved:moved, delivered:delivered};
+}
+
+/* ---------------- trade-in ---------------- */
+function p4TradeIn(propId,towardId){
+  var o=p4Save(); if(!o)return {ok:false, why:'no-save'};
+  var x=p4X1(o); if(!x)return {ok:false, why:'no-x1'};
+  var rec=p4OwnedRec(propId); if(!rec)return {ok:false, why:'not-owned'};
+  if(towardId&&towardId===propId)return {ok:false, why:'same'};
+  var credit=p4TradeValue(rec);
+  if(towardId){
+    var L2=p4Listing(towardId); if(!L2)return {ok:false, why:'no-listing'};
+    if(p4OwnedRec(towardId))return {ok:false, why:'owned'};
+    var gate=p4GateFor(L2);
+    if(gate&&p4Rank()<gate)return {ok:false, why:'rank', need:gate};
+    if(x.properties.length-1>=8)return {ok:false, why:'slots'};
+    if(p4Funds()+credit<L2.price)return {ok:false, why:'funds', need:L2.price-credit};
+  }
+  /* every check passed — mutate. Vehicles first (records survive
+     regardless of what follows), then the deed, then the money. */
+  p4ExitIfInside(propId);
+  var rel=p4RelocateVehicles(o,propId,towardId||null);
+  for(var i=0;i<x.properties.length;i++)if(x.properties[i].id===propId){ x.properties.splice(i,1); break; }
+  if(x.spawnPref==='apartment'){
+    var hasApt=false;
+    for(var j=0;j<x.properties.length;j++)if(x.properties[j].type==='apartment')hasApt=true;
+    if(!hasApt)x.spawnPref='return'; /* spawn preference falls back safely */
+  }
+  /* trading away the flagship shelves its business state with the
+     deed (stock + till are the shop's, not the player's pockets);
+     the state itself is kept, dormant, against a re-buy. An open
+     sale run dies with the deed — its load was never deducted. */
+  if(propId===P4_BIZ_ID)o.p4.sale=null;
+  o.p4.trades=(o.p4.trades|0)+1;
+  if(!p4Earn(credit,'tradein')){ gameSave(); return {ok:false, why:'earn-failed', credit:credit}; }
+  if(towardId){
+    var rb=null;
+    try{ rb=window.__ONLINE_X1.buy(towardId); }catch(e){}
+    if(!rb||!rb.ok){ gameSave(); return {ok:false, why:'buy-failed', detail:rb||null, credit:credit}; }
+    gameSave();
+    gToast('TRADED IN — '+money(credit)+' credit toward '+L2.name);
+    return {ok:true, credit:credit, toward:towardId, moved:rel.moved, delivered:rel.delivered};
+  }
+  gameSave();
+  gToast('TRADED IN — '+money(credit)+' to your bank');
+  return {ok:true, credit:credit, moved:rel.moved, delivered:rel.delivered};
+}
+
+/* ---------------- development tiers ---------------- */
+function p4Develop(propId){
+  var o=p4Save(); if(!o)return {ok:false, why:'no-save'};
+  var rec=p4OwnedRec(propId); if(!rec)return {ok:false, why:'not-owned'};
+  var tier=p4DevTier(rec);
+  if(tier>=4)return {ok:false, why:'maxed'};
+  var next=P4_DEV_TIERS[tier];
+  var costs=P4_DEV_COSTS[rec.type]||P4_DEV_COSTS.apartment;
+  var cost=costs[tier-1];
+  if(p4Rank()<next.gate)return {ok:false, why:'rank', need:next.gate};
+  var spent=p4Spend(cost);
+  if(!spent||!spent.ok)return {ok:false, why:'funds'};
+  rec.devTier=tier+1;
+  rec.invest.development=(rec.invest.development||0)+cost; /* atomic-ledger rule: spend + appraisal move together */
+  o.p4.devSpend=(o.p4.devSpend|0)+cost;
+  gameSave();
+  gToast('DEVELOPED — '+rec.name+' is now '+next.name);
+  return {ok:true, prop:propId, tier:tier+1, name:next.name, cost:cost};
+}
+
+/* ---------------- Smoke Shop: stock / staff / till ---------------- */
+function p4BuyStock(prodId,units){
+  var o=p4Save(); if(!o)return {ok:false, why:'no-save'};
+  if(!p4OwnedRec(P4_BIZ_ID))return {ok:false, why:'not-owned'};
+  var b=p4Biz(); if(!b)return {ok:false, why:'no-biz'};
+  var pr=p4Product(prodId); if(!pr)return {ok:false, why:'no-product'};
+  units=Math.floor(units||0); if(!(units>0))return {ok:false, why:'amount'};
+  if(p4BizStockTotal(b)+units>p4BizCap())return {ok:false, why:'capacity', cap:p4BizCap()};
+  var cost=pr.cost*units;
+  var spent=p4Spend(cost);
+  if(!spent||!spent.ok)return {ok:false, why:'funds'};
+  b.stock[prodId]=(b.stock[prodId]|0)+units;
+  b.ledger.stockCost=(b.ledger.stockCost|0)+cost; /* business ledger records its own stock purchases (V6) */
+  gameSave();
+  return {ok:true, product:prodId, units:units, cost:cost};
+}
+function p4HireStaff(){
+  var o=p4Save(); if(!o)return {ok:false, why:'no-save'};
+  var rec=p4OwnedRec(P4_BIZ_ID); if(!rec)return {ok:false, why:'not-owned'};
+  var b=p4Biz(); if(!b)return {ok:false, why:'no-biz'};
+  var next=(b.staff|0)+1;
+  if(next>=P4_STAFF.length)return {ok:false, why:'maxed'};
+  var cap=P4_STAFF_MAX_BY_TIER[p4DevTier(rec)-1];
+  if(next>cap)return {ok:false, why:'dev-tier', need:p4DevTier(rec)+1};
+  var cost=P4_STAFF[next].hire;
+  var spent=p4Spend(cost);
+  if(!spent||!spent.ok)return {ok:false, why:'funds'};
+  b.staff=next;
+  gameSave();
+  gToast('STAFF — '+P4_STAFF[next].name+' on the floor');
+  return {ok:true, staff:next, name:P4_STAFF[next].name, cost:cost};
+}
+function p4Withdraw(amount){
+  var o=p4Save(); if(!o)return {ok:false, why:'no-save'};
+  var b=p4Biz(); if(!b)return {ok:false, why:'no-biz'};
+  var amt=(typeof amount==='number')?Math.floor(amount):(b.balance|0);
+  if(!(amt>0))return {ok:false, why:'amount'};
+  if(amt>(b.balance|0))return {ok:false, why:'funds'};
+  if(!p4Earn(amt,'biz:withdraw'))return {ok:false, why:'earn-failed'};
+  b.balance=(b.balance|0)-amt;
+  b.ledger.withdrawn=(b.ledger.withdrawn|0)+amt;
+  gameSave();
+  return {ok:true, moved:amt, balance:b.balance|0};
+}
+function p4SetOperating(on){
+  var o=p4Save(); if(!o)return {ok:false, why:'no-save'};
+  var b=p4Biz(); if(!b)return {ok:false, why:'no-biz'};
+  b.operating=!!on;
+  gameSave();
+  return {ok:true, operating:b.operating};
+}
+
+/* sales allocation in demand order — sim (no mutation) + apply */
+function p4SimSell(b,units){
+  var order=P4_PRODUCTS.slice().sort(function(a,c){ return c.demand-a.demand; });
+  var left=units, revenue=0, costBasis=0, sold=0, takes={};
+  for(var i=0;i<order.length;i++){ var pr=order[i];
+    var have=b.stock[pr.id]|0; if(have<=0)continue;
+    var take=Math.min(have,left); if(take<=0)break;
+    takes[pr.id]=take; revenue+=take*pr.sell; costBasis+=take*pr.cost; sold+=take; left-=take;
+    if(left<=0)break; }
+  return {units:sold, revenue:revenue, costBasis:costBasis, takes:takes};
+}
+function p4ApplySell(b,sim){
+  for(var id in sim.takes)b.stock[id]=(b.stock[id]|0)-sim.takes[id];
+}
+/* Passive settlement (Nightclub pattern): accrues on play-time and
+   for a capped window while away. Net is hard-capped per real hour. */
+function p4SettleBiz(now){
+  var o=p4Save(); if(!o)return null;
+  var b=o.p4.biz; if(!b)return null;
+  now=(typeof now==='number'&&isFinite(now))?now:Date.now();
+  if(!p4OwnedRec(P4_BIZ_ID)){ b.lastSettle=now; return {ok:true, settled:0, why:'not-owned'}; }
+  var last=(typeof b.lastSettle==='number')?b.lastSettle:now;
+  var elapsed=now-last;
+  if(elapsed<60000)return {ok:true, settled:0};
+  var hours=Math.min(elapsed/3600000, P4_OFFLINE_CAP_H);
+  b.lastSettle=now;
+  if(b.operating===false){ gameSave(); return {ok:true, settled:0, why:'closed', hours:hours}; }
+  var rec=p4OwnedRec(P4_BIZ_ID), tier=p4DevTier(rec);
+  var staff=P4_STAFF[Math.min(b.staff|0,P4_STAFF.length-1)];
+  var raw=P4_BIZ_TPUT[tier-1]*staff.mult*hours+(b.carry||0);
+  var units=Math.floor(raw); b.carry=raw-units;
+  var total=p4BizStockTotal(b); if(units>total)units=total;
+  var opex=Math.round(staff.wageHr*hours), revenue=0;
+  if(units>0){
+    var sim=p4SimSell(b,units);
+    var margin=sim.revenue-sim.costBasis, capNet=P4_PASSIVE_CAP_HR*hours;
+    if(margin-opex>capNet&&margin>0){
+      units=Math.max(0,Math.floor(units*((capNet+opex)/margin)));
+      sim=p4SimSell(b,units);
+    }
+    if(sim.units>0){ p4ApplySell(b,sim); revenue=sim.revenue;
+      b.balance=Math.max(0,(b.balance|0)+sim.revenue-opex);
+      b.ledger.revenue=(b.ledger.revenue|0)+sim.revenue;
+      b.ledger.unitsSold=(b.ledger.unitsSold|0)+sim.units;
+      units=sim.units;
+    } else { b.balance=Math.max(0,(b.balance|0)-opex); units=0; }
+  } else b.balance=Math.max(0,(b.balance|0)-opex);
+  b.ledger.opex=(b.ledger.opex|0)+opex;
+  gameSave();
+  return {ok:true, settled:units, hours:hours, revenue:revenue, opex:opex, balance:b.balance|0};
+}
+
+/* ---------------- Smoke Shop: sale run (active delivery leg) ---------------- */
+function p4StartSaleRun(){
+  var o=p4Save(); if(!o)return {ok:false, why:'no-save'};
+  if(!p4OwnedRec(P4_BIZ_ID))return {ok:false, why:'not-owned'};
+  var b=p4Biz(); if(!b)return {ok:false, why:'no-biz'};
+  if(o.p4.sale)return {ok:false, why:'active'};
+  var total=p4BizStockTotal(b);
+  if(total<P4_SALE_MIN)return {ok:false, why:'stock', have:total, need:P4_SALE_MIN};
+  var P=gP(); if(!P)return {ok:false, why:'no-player'};
+  var L=p4Listing(P4_BIZ_ID);
+  if(L&&hyp(P.x,P.z,L.x,L.z)>30)return {ok:false, why:'not-here'};
+  var idx=(b.completions|0)%P4_BUYERS.length, buyer=P4_BUYERS[idx];
+  o.p4.sale={buyer:idx, units:Math.min(P4_SALE_UNITS,total), at:Date.now()};
+  gameSave();
+  gToast('SALE RUN — stock loaded');
+  gSub('Drive the load to '+buyer.label+'. It sells at a bonus on delivery.',4200);
+  return {ok:true, buyer:buyer, units:o.p4.sale.units};
+}
+function p4DeliverSaleRun(){
+  var o=p4Save(); if(!o||!o.p4.sale)return {ok:false, why:'no-run'};
+  var b=p4Biz(); if(!b)return {ok:false, why:'no-biz'};
+  var want=Math.min(o.p4.sale.units, p4BizStockTotal(b));
+  var sim=p4SimSell(b,want);
+  var proceeds=Math.round(sim.revenue*P4_SALE_BONUS);
+  p4ApplySell(b,sim);
+  b.balance=(b.balance|0)+proceeds;
+  b.ledger.revenue=(b.ledger.revenue|0)+proceeds;
+  b.ledger.unitsSold=(b.ledger.unitsSold|0)+sim.units;
+  o.p4.sale=null;
+  b.completions=(b.completions|0)+1;
+  var fee=0;
+  if(sim.units>0){ if(p4Earn(P4_SALE_FEE,'biz:salerun'))fee=P4_SALE_FEE; p4AwardRP(P4_SALE_RP,'biz:salerun'); }
+  gameSave();
+  if(sim.units>0)gToast('DELIVERED — '+money(proceeds)+' into the till'+(fee?(' · fee '+money(fee)):''));
+  return {ok:true, units:sim.units, proceeds:proceeds, fee:fee};
+}
+function p4CancelSaleRun(){
+  var o=p4Save(); if(!o||!o.p4.sale)return {ok:false, why:'no-run'};
+  o.p4.sale=null; /* the load never left the shelf — nothing was deducted */
+  gameSave();
+  return {ok:true};
+}
+
+/* ---------------- manager section inside the Dynasty 8 panel ---------------- */
+function p4RenderSection(){
+  var card=$('onlxCard'); if(!card)return;
+  var ov=$('onlxOv'); if(!ov||!ov.classList||!ov.classList.contains('on'))return;
+  if($('onlp4Sec'))return;
+  var o=p4Save(); if(!o)return;
+  var x=p4X1(o); if(!x||!x.properties.length)return;
+  var h='<div class="onlxItem" style="border-top:2px solid rgba(242,201,138,.5);margin-top:10px"><b>TYCOON — develop &amp; trade in</b>'+
+    '<p>Development raises value, garage space and business ceilings. Trade-in pays 50% of the appraised value to your bank — trade toward a new property and the credit applies to the price. Stored cars are never lost: they move to the new property or are delivered out front.</p>';
+  for(var i=0;i<x.properties.length;i++){ var rec=x.properties[i];
+    var tier=p4DevTier(rec), tv=p4TradeValue(rec);
+    h+='<div style="margin:8px 0;padding:8px;border:1px solid rgba(255,255,255,.14);border-radius:6px"><b>'+esc(rec.name)+'</b>'+
+      '<p>Development: <b>'+esc(P4_DEV_TIERS[tier-1].name)+'</b> · Appraised: <b style="color:#f2c98a">'+money(p4Appraisal(rec))+'</b> · Trade-in: <b style="color:#f2c98a">'+money(tv)+'</b></p>';
+    if(tier<4){ var nx=P4_DEV_TIERS[tier], cost=(P4_DEV_COSTS[rec.type]||P4_DEV_COSTS.apartment)[tier-1];
+      h+='<p style="margin:4px 0">Develop to '+esc(nx.name)+' — '+money(cost)+' (Rank '+nx.gate+') '+
+        '<button class="onlxBtn" data-p4act="develop" data-p4arg="'+rec.id+'"'+(p4Rank()>=nx.gate?'':' disabled')+'>Develop</button></p>';
+    } else h+='<p style="margin:4px 0">Fully developed.</p>';
+    h+='<button class="onlxBtn" data-p4act="tradein" data-p4arg="'+rec.id+'">Trade in for '+money(tv)+'</button>';
+    var others=[];
+    try{ var L=X1ListingsSafe(); for(var q=0;q<L.length;q++)if(!p4OwnedRec(L[q].id)&&L[q].id!==rec.id)others.push(L[q]); }catch(e){}
+    if(others.length){ h+='<p style="margin:4px 0">Trade toward:</p>';
+      for(var w=0;w<others.length;w++){ var L2=others[w];
+        h+='<button class="onlxBtn" data-p4act="tradeto" data-p4arg="'+rec.id+'|'+L2.id+'">'+esc(L2.name)+' — '+money(L2.price)+'</button> '; }
+    }
+    h+='</div>';
+  }
+  /* flagship business management */
+  if(p4OwnedRec(P4_BIZ_ID)){ var b=p4Biz(), recB=p4OwnedRec(P4_BIZ_ID), tierB=p4DevTier(recB);
+    h+='<div style="margin:8px 0;padding:8px;border:1px solid rgba(242,201,138,.45);border-radius:6px"><b>KING TUSK</b> <span style="color:#9fb4a4">— Smoke Cartel LLC · Smoke Shop</span>'+
+      '<p>Stock: <b>'+p4BizStockTotal(b)+' / '+p4BizCap()+'</b> units · Till: <b style="color:#f2c98a">'+money(b.balance|0)+'</b> · Staff: '+esc(P4_STAFF[Math.min(b.staff|0,3)].name)+
+      ' · '+(b.operating?'Open':'Closed')+' · Development: '+esc(P4_DEV_TIERS[tierB-1].name)+'</p>';
+    for(var pi=0;pi<P4_PRODUCTS.length;pi++){ var pr=P4_PRODUCTS[pi];
+      h+='<p style="margin:2px 0">'+esc(pr.name)+': '+(b.stock[pr.id]|0)+' on shelf · stock at '+money(pr.cost)+', sells at '+money(pr.sell)+
+        ' <button class="onlxBtn" data-p4act="stock" data-p4arg="'+pr.id+'">Stock +25 ('+money(pr.cost*25)+')</button></p>'; }
+    var ns=(b.staff|0)+1;
+    if(ns<P4_STAFF.length)h+='<p style="margin:4px 0">Hire: '+esc(P4_STAFF[ns].name)+' — '+money(P4_STAFF[ns].hire)+' <button class="onlxBtn" data-p4act="staff" data-p4arg="">Hire</button></p>';
+    if(o.p4.sale)h+='<p style="margin:4px 0">Sale run out: deliver to '+esc(P4_BUYERS[o.p4.sale.buyer].label)+'. <button class="onlxBtn" data-p4act="salecancel" data-p4arg="">Cancel run</button></p>';
+    else h+='<p style="margin:4px 0"><button class="onlxBtn primary" data-p4act="salestart" data-p4arg="">Start sale run</button> — load '+P4_SALE_MIN+'+ units, drive to a buyer, sell at a bonus.</p>';
+    h+='<button class="onlxBtn" data-p4act="withdraw" data-p4arg="">Withdraw till to bank</button> '+
+       '<button class="onlxBtn" data-p4act="toggleop" data-p4arg="">'+(b.operating?'Close shop':'Reopen shop')+'</button>'+
+       '<p>Ledger: revenue '+money(b.ledger.revenue|0)+' · stock cost '+money(b.ledger.stockCost|0)+' · operating '+money(b.ledger.opex|0)+' · withdrawn '+money(b.ledger.withdrawn|0)+'.</p></div>';
+  }
+  h+='</div>';
+  var sec=document.createElement('div'); sec.id='onlp4Sec'; sec.innerHTML=h;
+  card.appendChild(sec);
+}
+function X1ListingsSafe(){ var X=window.__ONLINE_X1; return (X&&X.listings)?X.listings():[]; }
+document.addEventListener('click',function(e){
+  var el=e&&e.target; if(!el||!el.getAttribute)return;
+  var act=el.getAttribute('data-p4act'); if(!act)return;
+  var arg=el.getAttribute('data-p4arg')||'';
+  var r=null;
+  if(act==='develop')r=p4Develop(arg);
+  else if(act==='tradein')r=p4TradeIn(arg,null);
+  else if(act==='tradeto'){ var parts=arg.split('|'); r=p4TradeIn(parts[0],parts[1]); }
+  else if(act==='stock')r=p4BuyStock(arg,25);
+  else if(act==='staff')r=p4HireStaff();
+  else if(act==='withdraw')r=p4Withdraw();
+  else if(act==='salestart')r=p4StartSaleRun();
+  else if(act==='salecancel')r=p4CancelSaleRun();
+  else if(act==='toggleop'){ var b=p4Biz(); r=b?p4SetOperating(!b.operating):{ok:false, why:'no-biz'}; }
+  if(r){ if(r.ok)gToast('DONE'); else gToast('Failed: '+(r.why==='rank'?('requires Rank '+(r.need||'')):r.why)); }
+  var sec=$('onlp4Sec'); if(sec&&sec.parentNode)sec.parentNode.removeChild(sec);
+  p4RenderSection();
+},true);
+
+/* ---------------- phone app: KING TUSK management ---------------- */
+var P4_APP={rows:[], sel:0, reg:false};
+function p4RegisterApp(){
+  if(P4_APP.reg)return;
+  var PH=window.__PHONE; if(!PH||typeof PH.registerApp!=='function')return;
+  P4_APP.reg=true;
+  PH.registerApp('TUSK',{title:'King Tusk', soft:'\u23CE Select',
+    render:function(b){ p4RenderApp(b); },
+    onOpen:function(){ P4_APP.sel=0; },
+    onKey:function(e){
+      var rows=P4_APP.rows;
+      if(e.code==='ArrowDown'){ if(P4_APP.sel<rows.length-1){ P4_APP.sel++; p4RenderApp($('phBody')); } return true; }
+      if(e.code==='ArrowUp'){ if(P4_APP.sel>0){ P4_APP.sel--; p4RenderApp($('phBody')); } return true; }
+      if(e.code==='Enter'){ var r=rows[P4_APP.sel]; if(r&&r.action)r.action(); return true; }
+      return false;
+    }});
+}
+function p4RenderApp(b){
+  if(!b)return;
+  var rows=[];
+  function row(label,sub,action){ rows.push({label:label, sub:sub, action:action||null}); }
+  var o=p4Save();
+  if(!onlActive()||!o||!p4OwnedRec(P4_BIZ_ID))row('No business','KING TUSK is bought through Dynasty 8 in Online services.',null);
+  else{
+    var bz=p4Biz(), rec=p4OwnedRec(P4_BIZ_ID);
+    row('KING TUSK','Smoke Cartel LLC · '+P4_DEV_TIERS[p4DevTier(rec)-1].name+' · '+(bz.operating?'Open':'Closed'),null);
+    row('Till: '+money(bz.balance|0),'Withdraw moves it to your bank',function(){
+      var r=p4Withdraw(); gToast(r.ok?('WITHDRAWN — '+money(r.moved)+' to your bank'):('Withdraw failed: '+r.why));
+      try{ if(window.__PHONE&&window.__PHONE.refresh)window.__PHONE.refresh(); }catch(e){}
+    });
+    row('Stock: '+p4BizStockTotal(bz)+' / '+p4BizCap(),'Restock from the Dynasty 8 panel',null);
+    for(var i=0;i<P4_PRODUCTS.length;i++){ var pr=P4_PRODUCTS[i];
+      (function(pr2){
+        row(pr2.name+': '+(bz.stock[pr2.id]|0),'Stock +25 for '+money(pr2.cost*25),function(){
+          var r=p4BuyStock(pr2.id,25); gToast(r.ok?('STOCKED — '+pr2.name+' +25'):('Stock failed: '+r.why));
+          try{ if(window.__PHONE&&window.__PHONE.refresh)window.__PHONE.refresh(); }catch(e){}
+        });
+      })(pr); }
+    if(o.p4.sale)row('Sale run out','Deliver to '+P4_BUYERS[o.p4.sale.buyer].label,null);
+    else row('Start sale run','Load '+P4_SALE_MIN+'+ units at the shop',function(){
+      var r=p4StartSaleRun(); if(!r.ok)gToast('Sale run failed: '+r.why);
+      try{ if(window.__PHONE&&window.__PHONE.refresh)window.__PHONE.refresh(); }catch(e){}
+    });
+  }
+  P4_APP.rows=rows;
+  if(P4_APP.sel>=rows.length)P4_APP.sel=Math.max(0,rows.length-1);
+  var h='';
+  rows.forEach(function(r,i){
+    h+='<div class="phRow'+(i===P4_APP.sel?' sel':'')+'" data-i="'+i+'"><div class="tx"><b>'+r.label+'</b>'+
+      (r.sub?'<small>'+r.sub+'</small>':'')+'</div></div>';
+  });
+  b.innerHTML=h||'<div class="phRow"><div class="tx"><b>King Tusk</b></div></div>';
+}
+
+/* ---------------- slow tick: settlement + sale-run delivery + panel ---------------- */
+setInterval(function(){
+  try{
+    p4RegisterApp();
+    var active=onlActive();
+    if(!active)return;
+    var o=p4Save(); if(!o)return;
+    if(o.p4.biz)p4SettleBiz(Date.now());
+    if(o.p4.sale){
+      var P=gP(), buyer=P4_BUYERS[o.p4.sale.buyer];
+      if(P&&buyer&&hyp(P.x,P.z,buyer.x,buyer.z)<=9)p4DeliverSaleRun();
+    }
+    p4RenderSection();
+  }catch(e){}
+},500);
+
+/* ---------------- test / debug API ---------------- */
+window.__ONLINE_P4={
+  state:function(){ var o=p4Save(); if(!o)return null;
+    var x=p4X1(o), props=[];
+    if(x)for(var i=0;i<x.properties.length;i++){ var rec=x.properties[i];
+      props.push({id:rec.id, type:rec.type, devTier:p4DevTier(rec), appraisal:p4Appraisal(rec),
+        tradeValue:p4TradeValue(rec), cap:p4EffCap(rec.id), capBonus:p4CapBonus(rec),
+        invest:JSON.parse(JSON.stringify(rec.invest||{}))}); }
+    var b=o.p4.biz;
+    return {properties:props, trades:o.p4.trades|0, devSpend:o.p4.devSpend|0,
+      sale:o.p4.sale?JSON.parse(JSON.stringify(o.p4.sale)):null,
+      biz:b?{owned:!!p4OwnedRec(P4_BIZ_ID), stock:JSON.parse(JSON.stringify(b.stock)), balance:b.balance|0, staff:b.staff|0,
+        operating:b.operating!==false, cap:p4BizCap(), stockTotal:p4BizStockTotal(b),
+        ledger:JSON.parse(JSON.stringify(b.ledger)), completions:b.completions|0}:null,
+      constants:{tradeinRate:P4_TRADEIN_RATE, devTiers:P4_DEV_TIERS, devCosts:P4_DEV_COSTS,
+        capTable:P4_CAP_TABLE, products:P4_PRODUCTS, bizCaps:P4_BIZ_CAPS, bizTput:P4_BIZ_TPUT,
+        staff:P4_STAFF, passiveCapHr:P4_PASSIVE_CAP_HR, offlineCapH:P4_OFFLINE_CAP_H,
+        sale:{min:P4_SALE_MIN, units:P4_SALE_UNITS, bonus:P4_SALE_BONUS, fee:P4_SALE_FEE, rp:P4_SALE_RP},
+        buyers:P4_BUYERS}}; },
+  tradeIn:p4TradeIn, develop:p4Develop, appraisalOf:function(id){ var r=p4OwnedRec(id); return r?p4Appraisal(r):0; },
+  tradeValueOf:function(id){ var r=p4OwnedRec(id); return r?p4TradeValue(r):0; },
+  capBonus:p4CapBonus, effCap:p4EffCap,
+  biz:{buyStock:p4BuyStock, hireStaff:p4HireStaff, withdraw:p4Withdraw, settle:p4SettleBiz,
+    setOperating:p4SetOperating, startSaleRun:p4StartSaleRun, deliverSaleRun:p4DeliverSaleRun,
+    cancelSaleRun:p4CancelSaleRun}
+};
+})();
+
+</script>
+
 </body></body>
 </html>
