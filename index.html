@@ -26608,10 +26608,13 @@ html,body{touch-action:none;overscroll-behavior:none;}
    - Unlock: isOnlineUnlocked() = story complete OR dev unlock
      (structure spec §3, one function — checklist C4). Story
      complete = SAVE.storyComplete (set by the future finale) OR
-     'WOODLAWN TAKEOVER' in SAVE.missionsDone. NO developer
-     password mechanism exists in the shipped code and no value was
-     ever set by the owner — the dev path is a flag only
-     (SAVE.online.devUnlock); the lock screen says so honestly.
+     'WOODLAWN TAKEOVER' in SAVE.missionsDone. The dev path is the
+     flag SAVE.online.devUnlock. Online Phase 1 (the onlinep1 block,
+     2026-12-18) adds the password mechanism on top of this flag:
+     a salted SHA-256 hash in SAVE.online.devPass, set/verified from
+     the lock screen; a correct verify sets devUnlock. No value is
+     chosen by the code — the owner sets it in-game; the lock screen
+     says so honestly.
    - Two purses, never mixed (C7): entering Online swaps the live
      SAVE.cash to the Online purse. A blob guardian rewrites any
      mid-session save so the blob's cash field always holds the
@@ -26672,10 +26675,10 @@ function navReady(){ try{ var W=window.__WORLDLIFE; return !!(W&&W.nav&&W.nav().
 function gameSave(){ try{ if(window.__LOOP&&window.__LOOP.save)return window.__LOOP.save(); }catch(e){} return false; }
 
 /* ---------------- SAVE.online ---------------- */
-var ONL_LANES={
-  wheelman:{label:'Wheelman', cash:250, blurb:'You came up driving. Nothing fancy, just fast hands and a clean record — so far.'},
-  hustler:{label:'Hustler', cash:500, blurb:'You came up moving product. Heavier pockets, heavier attention.'},
-  ghost:{label:'Ghost', cash:250, blurb:'Nobody in the DMV knows your face yet. Keep it that way.'}
+var ONL_LANES={ /* Online Phase 1 retune (PROPOSED, design scale): cash was 250 / 500 / 250 in v1 */
+  wheelman:{label:'Wheelman', cash:5000, blurb:'You came up driving. Nothing fancy, just fast hands and a clean record — so far.'},
+  hustler:{label:'Hustler', cash:10000, blurb:'You came up moving product. Heavier pockets, heavier attention.'},
+  ghost:{label:'Ghost', cash:5000, blurb:'Nobody in the DMV knows your face yet. Keep it that way.'}
 };
 function onlDefault(){ return {v:1, devUnlock:false, character:null, cash:0,
   missions:{gasrun:{done:false, completions:0}}, lastPos:null, sessions:0,
@@ -26778,7 +26781,7 @@ function injectDOM(){
   lock.innerHTML='<div class="onlCard"><h2>GTA DMV <b>ONLINE</b></h2>'+
     '<p class="onlSub">Online is locked. Two ways in:</p>'+
     '<p class="onlSub"><b style="color:#e8e4da">1 — Finish the story.</b> Beat the Woodlawn Takeover and Online opens for this account.</p>'+
-    '<p class="onlSub"><b style="color:#e8e4da">2 — Developer access.</b> A developer code opens Online early — but no code has been set by the owner yet, so this door is closed until he sets one.</p>'+
+    '<p class="onlSub"><b style="color:#e8e4da">2 — Developer access.</b> <span id="onlDevCopy">A developer code opens Online early.</span></p>'+
     '<div class="onlRow"><button class="onlBtn primary" id="onlLockBack">Back</button></div></div>';
   document.body.appendChild(lock);
   var cr=document.createElement('div'); cr.className='onlOv'; cr.id='onlCreator';
@@ -26983,7 +26986,8 @@ function exitOnline(){
    BUILD + GEO PHASE 1 blocks in the world script). The old stand-in
    roadside stop at (89,30) and the Lafontaine-verge site are retired. */
 var ONL_GAS_SITE={x:-1419.6, z:-96.4, label:'the Oak Fuel station on Rolling Rd'};
-var ONL_GAS_REWARD=50;
+var ONL_GAS_REWARD_FIRST=2500; /* Online Phase 1 retune (PROPOSED, design scale): was $50 first completion / $0 replay */
+var ONL_GAS_REWARD_REPLAY=500;
 function setupGasRun(){
   var J=josiah(), c=josiahCar(), M=ONL.mission;
   if(!J||!c){ M.stage='off'; return false; }
@@ -27125,11 +27129,17 @@ function arriveGasRun(){
   var o=onlSave(), S=gSAVE(), P=gP(), g=o.missions.gasrun, first=!g.done;
   g.done=true; g.completions=(g.completions|0)+1;
   if(P)o.lastPos={x:Math.round(P.x*10)/10, z:Math.round(P.z*10)/10};
-  if(first&&S){ S.cash=(S.cash|0)+ONL_GAS_REWARD; gMoney(); }
+  var rw=first?ONL_GAS_REWARD_FIRST:ONL_GAS_REWARD_REPLAY;
+  if(S){ /* Phase 1: job earnings deposit to the BANK via the onlinep1 earn() hook;
+            legacy fallback (Phase 1 block absent) credits the live purse directly */
+    var earned=false;
+    try{ if(typeof window.__ONL_EARN==='function')earned=!!window.__ONL_EARN(rw,'gasrun'); }catch(e){}
+    if(!earned){ S.cash=(S.cash|0)+rw; gMoney(); }
+  }
   gameSave();
   gObjClear();
   gSub('Josiah: \u201CHere we go — '+ONL_GAS_SITE.label+'. Don\u2019t wander off, this road gets busy.\u201D',3600);
-  gToast(first?('GAS RUN — MISSION PASSED  +$'+ONL_GAS_REWARD):'GAS RUN — DONE');
+  gToast(first?('GAS RUN — MISSION PASSED  +$'+rw):('GAS RUN — DONE  +$'+rw));
   M.stage='toCar'; M.retried=false; /* replayable: walk back to the car and ride again */
   anchorJosiah();
 }
@@ -27513,6 +27523,16 @@ function xPurseSet(v){
 function xDebit(n){ var b=xPurseBal(); if(b<n)return false; return xPurseSet(b-n); }
 function xCredit(n){ return xPurseSet(xPurseBal()+n); }
 
+/* ---------------- Online Phase 1 rank gates (ladder lives in the onlinep1 block) ----------------
+   FAIL-OPEN BY LAW: if the Phase 1 block is absent or errors, xRank()
+   returns 999 and every gate passes — nothing shipped before Phase 1
+   may soft-lock. Gates (PROPOSED): courier R2, academy register R2,
+   garage purchase R3, premium apartment R5. Heist hosting R10 is
+   reserved in onlinep1 (no heist system exists yet). */
+var X1_RANK_GATES={courier:2, academy:2, garage:3, apartment:5};
+function xRank(){ try{ var f=window.__ONL_RANK; if(typeof f==='function'){ var r=f(); if(typeof r==='number'&&isFinite(r))return r; } }catch(e){} return 999; }
+function xRankOk(n){ return xRank()>=n; }
+
 /* ---------------- 1. PROPERTIES (V2B / V6) ---------------- */
 var X1_SLOT_CAP=8; /* V2B SS1.5: houses + apartments + businesses, total */
 var X1_LISTINGS=[
@@ -27534,8 +27554,15 @@ function xBuy(id){
   var L=xListing(id); if(!L)return {ok:false, why:'no-listing'};
   if(xOwnedRec(id))return {ok:false, why:'owned'};
   if(xSlotsUsed(o)>=X1_SLOT_CAP)return {ok:false, why:'slots'};
-  if(xPurseBal()<L.price)return {ok:false, why:'funds'};
-  if(!xDebit(L.price))return {ok:false, why:'funds'};
+  if(L.type==='garage'&&!xRankOk(X1_RANK_GATES.garage))return {ok:false, why:'rank', need:X1_RANK_GATES.garage};
+  if(L.type==='apartment'&&!xRankOk(X1_RANK_GATES.apartment))return {ok:false, why:'rank', need:X1_RANK_GATES.apartment};
+  /* Phase 1 bank split: purchases draw BANK first, then cash-on-hand,
+     via the onlinep1 spend hook. Fallback (hook absent): legacy purse-only draw. */
+  var spent=null;
+  try{ if(typeof window.__ONL_SPEND==='function')spent=window.__ONL_SPEND(L.price); }catch(e){}
+  if(spent){ if(!spent.ok)return {ok:false, why:'funds'}; }
+  else { if(xPurseBal()<L.price)return {ok:false, why:'funds'};
+    if(!xDebit(L.price))return {ok:false, why:'funds'}; }
   o.x1.properties.push({id:L.id, type:L.type, name:L.name, price:L.price, garage:L.garage, at:Date.now()});
   gameSave();
   return {ok:true, id:id};
@@ -27591,6 +27618,7 @@ function xNextModule(o){ o=o||xSave(); if(!o)return null;
 function xRegister(deptId){
   var o=xSave(); if(!o)return {ok:false, why:'no-save'};
   var D=xDept(deptId); if(!D)return {ok:false, why:'no-dept'};
+  if(!xRankOk(X1_RANK_GATES.academy))return {ok:false, why:'rank', need:X1_RANK_GATES.academy}; /* Phase 1 gate: Rank 2 */
   var P=o.x1.police;
   if(P.status==='REGISTERED')return {ok:false, why:'registered'};
   P.department=deptId;
@@ -27675,7 +27703,7 @@ function xMult(times,now){
   return n<2?1:(n<4?0.8:(n<6?0.6:0.4)); /* V6 SS6.2 diminishing returns, rolling 30 min */
 }
 function xCourierUnlocked(o){ o=o||xSave(); if(!o)return false;
-  return !!(o.missions&&o.missions.gasrun&&o.missions.gasrun.done); }
+  return !!(o.missions&&o.missions.gasrun&&o.missions.gasrun.done)&&xRankOk(X1_RANK_GATES.courier); /* Phase 1 gate: Rank 2 (Gas Run's first-completion RP lands Rank 3, so this never blocks the intended loop) */ }
 function xPendingLeg(o){ o=o||xSave(); if(!o)return null;
   var F=o.x1.jobs.firstrun; if(F.active)return null;
   return xLegFor(F.completions); }
@@ -27696,7 +27724,11 @@ function xDeliver(now){
   now=(typeof now==='number')?now:Date.now();
   var m=xMult(F.times,now);
   var pay=Math.round(F.active.base*m);
-  if(!xCredit(pay))return {ok:false, why:'purse'};
+  /* Phase 1: job earnings deposit to the BANK via the onlinep1 earn() hook;
+     legacy fallback credits the purse (xCredit) as before */
+  var paid=false;
+  try{ if(typeof window.__ONL_EARN==='function')paid=!!window.__ONL_EARN(pay,'courier'); }catch(e){}
+  if(!paid&&!xCredit(pay))return {ok:false, why:'purse'};
   F.times.push(now);
   F.times=F.times.filter(function(t){ return now-t<1800000; });
   F.completions=(F.completions|0)+1;
@@ -27760,8 +27792,10 @@ function xPanelRender(){
   var card=$('onlxCard'); if(!card)return;
   var o=xSave(); if(!o){ card.innerHTML='<h2>GTA DMV <b>ONLINE</b></h2><p class="onlxSub">World still loading.</p>'; return; }
   var x=o.x1, bal=xPurseBal();
+  var p1s=null; try{ if(window.__ONLINE_P1&&window.__ONLINE_P1.state)p1s=window.__ONLINE_P1.state(); }catch(e){}
+  var funds=bal+(p1s?(p1s.bank|0):0); /* Phase 1: purchases can draw cash + bank */
   var h='<h2>GTA DMV <b>ONLINE</b> — SERVICES</h2>'+
-    '<p class="onlxSub">Online balance: <b style="color:#f2c98a">'+money(bal)+'</b> · Session: local-single-session (no networking in this build) · <a href="#" id="onlxClose" style="color:#f2c98a">Close</a></p>'+
+    '<p class="onlxSub">Cash on hand: <b style="color:#f2c98a">'+money(bal)+'</b>'+(p1s?(' · Bank: <b style="color:#f2c98a">'+money(p1s.bank)+'</b> · Rank <b style="color:#fff">'+p1s.rank+'</b> ('+p1s.rp+' RP)'):'')+' · Session: local-single-session (no networking in this build) · <a href="#" id="onlxClose" style="color:#f2c98a">Close</a></p>'+
     '<div class="onlxTabs">'+
     '<button class="onlxTab'+(X1.tab==='props'?' sel':'')+'" data-tab="props">Dynasty 8 — Properties</button>'+
     '<button class="onlxTab'+(X1.tab==='police'?' sel':'')+'" data-tab="police">Police — Academy</button>'+
@@ -27773,7 +27807,9 @@ function xPanelRender(){
         '<p>'+esc(L.addr)+' · '+(L.type==='apartment'?'Apartment':'Standalone garage')+' · '+L.garage+'-car garage</p><p>'+esc(L.blurb)+'</p>';
       if(rec)h+='<span class="meta">OWNED — bought for '+money(rec.price)+'</span>';
       else if(xSlotsUsed(o)>=X1_SLOT_CAP)h+='<button class="onlxBtn" disabled>No free property slots</button>';
-      else if(bal<L.price)h+='<button class="onlxBtn" disabled>Need '+money(L.price-bal)+' more</button>';
+      else if(L.type==='garage'&&!xRankOk(X1_RANK_GATES.garage))h+='<button class="onlxBtn" disabled>Requires Rank '+X1_RANK_GATES.garage+'</button>';
+      else if(L.type==='apartment'&&!xRankOk(X1_RANK_GATES.apartment))h+='<button class="onlxBtn" disabled>Requires Rank '+X1_RANK_GATES.apartment+'</button>';
+      else if(funds<L.price)h+='<button class="onlxBtn" disabled>Need '+money(L.price-funds)+' more</button>';
       else h+='<button class="onlxBtn primary" data-buy="'+L.id+'">Buy — '+money(L.price)+'</button>';
       h+='</div>';
     }
@@ -27781,6 +27817,14 @@ function xPanelRender(){
     h+='<div class="onlxItem"><b>Spawn point</b><p>Where you load into Online.</p>'+
       '<button class="onlxRadio'+(x.spawnPref==='return'?' sel':'')+'" data-spawn="return"><b>Return spawn</b><span>Near where you last logged out (the standard rule).</span></button>'+
       '<button class="onlxRadio'+(x.spawnPref==='apartment'?' sel':'')+'" data-spawn="apartment"'+(hasApt?'':' disabled')+'><b>My apartment</b><span>'+(hasApt?'Outside 28\u201330 Torlina Ct.':'Own the West Hamlet Court Apartment to use this.')+'</span></button></div>';
+    if(p1s){ /* Phase 1 bank controls */
+      h+='<div class="onlxItem"><b>Bank</b><p>Job earnings (Gas Run, courier) deposit here automatically. Property purchases draw the bank first, then the cash in your pocket. Fines and EMS still come out of cash on hand.</p>'+
+        '<span class="meta">Cash on hand: '+money(bal)+' · Bank: '+money(p1s.bank)+'</span><br>'+
+        '<button class="onlxBtn" data-bank="dep1000">Deposit $1,000</button> '+
+        '<button class="onlxBtn" data-bank="depall">Deposit all</button> '+
+        '<button class="onlxBtn" data-bank="wd1000">Withdraw $1,000</button> '+
+        '<button class="onlxBtn" data-bank="wdall">Withdraw all</button></div>';
+    }
   }
   if(X1.tab==='police'){
     var P=x.police, D=P.department?xDept(P.department):null;
@@ -27789,6 +27833,7 @@ function xPanelRender(){
     if(P.status!=='REGISTERED'){
       if(!P.department){
         h+='<p class="onlxSub">Module 1 — Registration: choose your department, then accept the officer rules at the precinct.</p>';
+        if(p1s&&p1s.rank<X1_RANK_GATES.academy)h+='<p class="onlxSub" style="color:#e0b36a">Academy registration opens at Rank '+X1_RANK_GATES.academy+' — the Gas Run intro pays enough RP to get there.</p>';
         for(var d=0;d<X1_DEPTS.length;d++){ var dp=X1_DEPTS[d];
           h+='<button class="onlxRadio'+(X1.deptSel===dp.id?' sel':'')+'" data-dept="'+dp.id+'"><b>'+esc(dp.name)+'</b><span>'+esc(dp.zone)+'</span></button>'; }
         h+='<button class="onlxBtn primary" id="onlxRegister"'+(X1.deptSel?'':' disabled')+'>Accept the officer rules &amp; register for the academy</button>';
@@ -27819,8 +27864,16 @@ function xPanelRender(){
   var buys=card.querySelectorAll?card.querySelectorAll('[data-buy]'):[];
   for(var b=0;b<buys.length;b++)(function(el){ el.addEventListener('click',function(){
     var r=xBuy(el.getAttribute('data-buy'));
-    if(r.ok)gToast('PROPERTY BOUGHT — '+esc(xListing(r.id).name)); else gToast('Purchase failed: '+r.why);
+    if(r.ok)gToast('PROPERTY BOUGHT — '+esc(xListing(r.id).name)); else gToast('Purchase failed: '+(r.why==='rank'?('requires Rank '+(r.need||'')):r.why));
     xPanelRender(); }); })(buys[b]);
+  var bks=card.querySelectorAll?card.querySelectorAll('[data-bank]'):[];
+  for(var u=0;u<bks.length;u++)(function(el){ el.addEventListener('click',function(){
+    var api=window.__ONLINE_P1; if(!api||!api.bank){ gToast('Bank unavailable'); return; }
+    var a=el.getAttribute('data-bank'), r=null;
+    if(a==='dep1000')r=api.bank.deposit(1000); else if(a==='depall')r=api.bank.deposit('all');
+    else if(a==='wd1000')r=api.bank.withdraw(1000); else if(a==='wdall')r=api.bank.withdraw('all');
+    if(r&&r.ok)gToast('BANK — moved '+money(r.moved)); else gToast('Bank: '+((r&&r.why)||'unavailable'));
+    xPanelRender(); }); })(bks[u]);
   var sps=card.querySelectorAll?card.querySelectorAll('[data-spawn]'):[];
   for(var s=0;s<sps.length;s++)(function(el){ el.addEventListener('click',function(){
     var r=xSetSpawnPref(el.getAttribute('data-spawn'));
@@ -27831,7 +27884,7 @@ function xPanelRender(){
     if(!X1.deptSel)return;
     var r=xRegister(X1.deptSel);
     if(r.ok){ gToast('ACADEMY — registered with '+xDept(r.dept).short); gSub('Instructor: \u201CModule 1 done. Radio basics next — stay at the precinct.\u201D',3800); }
-    else gToast('Registration failed: '+r.why);
+    else gToast('Registration failed: '+(r.why==='rank'?('requires Rank '+(r.need||'')):r.why));
     xPanelRender(); });
   var dy=$('onlxDuty'); if(dy)dy.addEventListener('click',function(){
     var oo=xSave(); if(!oo)return;
@@ -28076,6 +28129,344 @@ window.__ONLINE_X1={
   purse:{ bal:xPurseBal, credit:xCredit, debit:xDebit }
 };
 try{ injectDOM(); }catch(e){}
+})();
+
+</script>
+<script id="onlinep1">
+/* ================================================================
+   GTA DMV ONLINE — PHASE 1: ECONOMY SPINE (2026-12-18)
+   Add-on block appended after onlinex1, on Lucian's order
+   "Finish online" (finish plan Phase 1). Same sanctioned surface
+   as the other Online blocks (__TORLINA__ / __LOOP / __ONLINE /
+   __ONLINE_X1 / DOM). ZERO story-layer edits. Session stays
+   local-single-session — nothing here claims networking exists.
+
+   SHIPS:
+   1. RANK LADDER (plan gap G10): SAVE.online.rp + SAVE.online.rank,
+      cap 50, cumulative threshold T(r) = 25*(r-1)*(r+2)
+      (R2=100, R5=700, R10=2,700, R50=63,700). ALL RP flows through
+      the single awardRP() below: the earners (Gas Run completions,
+      courier legs, academy modules) are watched by a progress
+      differ in this block, so no other code awards RP. Amounts
+      (PROPOSED, design scale): Gas Run 400 first / 100 replay,
+      courier leg 300, academy module 200, assessment pass 500.
+      Gates (lenient, enforced fail-open in onlinex1): courier R2,
+      academy register R2, garage purchase R3, apartment R5,
+      heist hosting RESERVED at R10 (canHostHeist() — no heist
+      system exists yet). Gas Run alone pays 400 RP = Rank 3, so
+      the intended loop never hits a gate cold.
+      MIGRATION: a save that predates this block is granted, once,
+      the RP its already-completed content would have paid at these
+      same rates — nobody loses access they already had.
+   2. BANK SPLIT (plan gap G12): SAVE.online.bank. Job earnings
+      deposit to the BANK through the single earn() hook (exposed
+      as window.__ONL_EARN; onlinejs Gas Run and onlinex1 courier
+      route through it). Property purchases draw bank-first, then
+      cash-on-hand, through window.__ONL_SPEND (onlinex1 xBuy).
+      Cash-on-hand is SAVE.online.cash — the live purse while
+      Online is active, so Job 09 fines / EMS keep hitting it per
+      the purse law. Deposit / withdraw controls are in the X1
+      services panel (Properties tab). Story purse is never touched:
+      while Online is inactive this block reads/writes only
+      SAVE.online.*; while active it mirrors the v1 purse swap.
+   3. DEV PASSWORD (plan gap G22): MECHANISM ONLY — the value is
+      the owner's to choose; no value exists in this code.
+      SAVE.online.devPass = {salt, hash}: SHA-256 of salt+':'+pw
+      with a per-save random salt; plaintext is never stored.
+      Lock-screen flow (injected into the v1 lock card): no
+      password set -> one-time set + confirm form; set -> verify
+      form. A correct verify sets SAVE.online.devUnlock (the v1
+      flag) and re-opens the Online flow. A wrong password changes
+      nothing. Story completion remains the normal unlock.
+   RETUNE (PROPOSED, design scale, applied in onlinejs): starter
+   lanes $250/$500/$250 -> $5,000/$10,000/$5,000; Gas Run
+   $50 first / $0 replay -> $2,500 first / $500 replay. Courier
+   legs stay $2,000-$3,500 (the scale anchor). Properties stay
+   $35,000 garage / $45,000 apartment.
+   ================================================================ */
+(function(){
+'use strict';
+function $(id){ return document.getElementById(id); }
+function T(){ return window.__TORLINA__||null; }
+function gSAVE(){ var t=T(); if(!t)return null; try{ return t.save(); }catch(e){ return null; } }
+function gameSave(){ try{ if(window.__LOOP&&window.__LOOP.save)return window.__LOOP.save(); }catch(e){} return false; }
+function onlActive(){ var A=window.__ONLINE; if(!A||!A.state)return false; try{ return !!A.state().active; }catch(e){ return false; } }
+function gToast(t){ try{ var el=$('toast'); if(el){ el.textContent=t; el.style.display='block';
+  clearTimeout(gToast._t); gToast._t=setTimeout(function(){ el.style.display='none'; },2800); } }catch(e){} }
+
+/* ---------------- save (onlinejs owns SAVE.online; this block adds fields) ---------------- */
+function p1Save(){
+  var S=gSAVE(); if(!S)return null;
+  if(!S.online||typeof S.online!=='object')return null;
+  var o=S.online;
+  if(typeof o.bank!=='number')o.bank=0;
+  if(typeof o.devPass==='undefined')o.devPass=null;
+  if(typeof o.rp!=='number'||typeof o.rank!=='number'){
+    /* one-time migration grant: the RP already-completed content
+       would have paid at awardRP's rates (see header) */
+    var rp=0, g=o.missions&&o.missions.gasrun;
+    if(g&&g.done)rp+=400+Math.max(0,(g.completions|0)-1)*100;
+    if(o.x1&&o.x1.jobs&&o.x1.jobs.firstrun)rp+=(o.x1.jobs.firstrun.completions|0)*300;
+    if(o.x1&&o.x1.police&&o.x1.police.academy&&o.x1.police.academy.done){
+      var dn=o.x1.police.academy.done;
+      for(var k in dn){ if(dn[k])rp+=(k==='assess')?500:200; }
+    }
+    o.rp=rp; o.rank=p1RankFor(rp);
+    gameSave();
+  }
+  return o;
+}
+
+/* ---------------- 1. RANK LADDER ---------------- */
+var P1_RANK_CAP=50;
+var P1_RP={gasrunFirst:400, gasrunReplay:100, courierLeg:300, module:200, assess:500};
+var P1_GATES={courier:2, academy:2, garage:3, apartment:5, heistHost:10};
+function p1Threshold(r){ if(r<=1)return 0; return 25*(r-1)*(r+2); }
+function p1RankFor(rp){ var r=1; rp=rp|0; while(r<P1_RANK_CAP&&rp>=p1Threshold(r+1))r++; return r; }
+function awardRP(n,why){
+  var o=p1Save(); if(!o||!(n>0))return null;
+  var before=o.rank|0;
+  o.rp=(o.rp|0)+Math.round(n);
+  o.rank=p1RankFor(o.rp);
+  gameSave();
+  if(o.rank>before)gToast('RANK UP — you are now Rank '+o.rank);
+  return {rp:o.rp, rank:o.rank, leveled:o.rank>before, why:why||null};
+}
+window.__ONL_RANK=function(){ var o=p1Save(); if(!o)return 999; /* fail-open until the save exists */
+  return Math.max(1,o.rank|0); };
+
+/* Progress differ: watches the shipped earners' completion counters
+   and routes every RP award through awardRP(). Baseline is taken on
+   first sight (after the migration grant), so nothing double-pays. */
+var P1_SEEN=null, P1_SEEN_OBJ=null;
+function p1Snapshot(o){
+  var g=(o.missions&&o.missions.gasrun)||{};
+  var F=(o.x1&&o.x1.jobs&&o.x1.jobs.firstrun)||{};
+  var dn=(o.x1&&o.x1.police&&o.x1.police.academy&&o.x1.police.academy.done)||{};
+  var keys=[]; for(var k in dn)if(dn[k])keys.push(k);
+  return {gasDone:!!g.done, gasComp:(g.completions|0), legs:(F.completions|0), modKeys:keys};
+}
+function p1Differ(o){
+  var s=p1Snapshot(o);
+  /* Re-baseline silently whenever the save object itself is swapped
+     (load/reload paths): progress already inside a fresh save object
+     is the migration grant's business, never the differ's. */
+  if(!P1_SEEN||P1_SEEN_OBJ!==o){ P1_SEEN=s; P1_SEEN_OBJ=o; return; }
+  var prev=P1_SEEN; P1_SEEN=s;
+  if(s.gasComp>prev.gasComp){
+    var n=s.gasComp-prev.gasComp;
+    for(var i=0;i<n;i++)awardRP((i===0&&!prev.gasDone)?P1_RP.gasrunFirst:P1_RP.gasrunReplay,'gasrun');
+  }
+  if(s.legs>prev.legs)awardRP((s.legs-prev.legs)*P1_RP.courierLeg,'courier');
+  for(var j=0;j<s.modKeys.length;j++){ var k2=s.modKeys[j];
+    if(prev.modKeys.indexOf(k2)<0)awardRP(k2==='assess'?P1_RP.assess:P1_RP.module,'academy:'+k2); }
+}
+
+/* ---------------- 2. BANK SPLIT ---------------- */
+function p1Cash(){ var S=gSAVE(), o=p1Save(); if(!S||!o)return 0;
+  return onlActive()?(S.cash|0):(o.cash|0); }
+function p1SetCash(v){ var S=gSAVE(), o=p1Save(); if(!S||!o)return false;
+  v=Math.max(0,Math.round(v));
+  if(onlActive()){ S.cash=v; o.cash=v; } /* live purse is Online's; keep the stored copy in sync (x1 pattern) */
+  else o.cash=v; /* inactive: SAVE.cash is STORY money here — never touched */
+  return true; }
+function earn(n,why){ var o=p1Save(); if(!o||!(n>0))return false;
+  o.bank=(o.bank|0)+Math.round(n); gameSave(); return true; }
+window.__ONL_EARN=earn; /* the one earnings hook: Gas Run + courier deposit to bank through here */
+function p1Funds(){ var o=p1Save(); if(!o)return 0; return p1Cash()+(o.bank|0); }
+function spend(n){ var o=p1Save(); if(!o)return {ok:false, why:'no-save'};
+  n=Math.round(n); if(!(n>0))return {ok:false, why:'amount'};
+  var bank=o.bank|0, cash=p1Cash();
+  if(bank+cash<n)return {ok:false, why:'funds', bank:bank, cash:cash};
+  var fromBank=Math.min(bank,n), fromCash=n-fromBank;
+  o.bank=bank-fromBank;
+  if(fromCash>0)p1SetCash(cash-fromCash);
+  gameSave();
+  return {ok:true, fromBank:fromBank, fromCash:fromCash};
+}
+window.__ONL_SPEND=spend; /* xBuy draws through here: bank first, then cash-on-hand */
+window.__ONL_FUNDS=p1Funds;
+function bankDeposit(n){ var o=p1Save(); if(!o)return {ok:false, why:'no-save'};
+  var cash=p1Cash(); if(n==='all')n=cash; n=Math.round(n||0);
+  if(!(n>0))return {ok:false, why:'amount'};
+  if(n>cash)return {ok:false, why:'funds'};
+  p1SetCash(cash-n); o.bank=(o.bank|0)+n; gameSave();
+  return {ok:true, moved:n, bank:o.bank|0, cash:p1Cash()}; }
+function bankWithdraw(n){ var o=p1Save(); if(!o)return {ok:false, why:'no-save'};
+  var bank=o.bank|0; if(n==='all')n=bank; n=Math.round(n||0);
+  if(!(n>0))return {ok:false, why:'amount'};
+  if(n>bank)return {ok:false, why:'funds'};
+  o.bank=bank-n; p1SetCash(p1Cash()+n); gameSave();
+  return {ok:true, moved:n, bank:o.bank|0, cash:p1Cash()}; }
+
+/* ---------------- 3. DEV PASSWORD (mechanism only — owner sets the value) ---------------- */
+/* Compact synchronous SHA-256 (public-domain style implementation),
+   verified against Node's crypto in the Phase 1 harness. Input is a
+   byte string; utf8ByteStr() encodes first so any password works. */
+function utf8ByteStr(s){ s=String(s); var out='';
+  for(var i=0;i<s.length;i++){ var c=s.charCodeAt(i);
+    if(c<0x80)out+=String.fromCharCode(c);
+    else if(c<0x800){ out+=String.fromCharCode(0xc0|(c>>6)); out+=String.fromCharCode(0x80|(c&0x3f)); }
+    else { out+=String.fromCharCode(0xe0|(c>>12)); out+=String.fromCharCode(0x80|((c>>6)&0x3f)); out+=String.fromCharCode(0x80|(c&0x3f)); } }
+  return out; }
+function sha256Sync(ascii){
+  function rr(v,a){ return (v>>>a)|(v<<(32-a)); }
+  var maxWord=Math.pow(2,32), i, j, result='';
+  var words=[], asciiBitLength=ascii.length*8;
+  var hash=sha256Sync.h=sha256Sync.h||[], k=sha256Sync.k=sha256Sync.k||[];
+  var primeCounter=k.length, isComposite={};
+  for(var candidate=2; primeCounter<64; candidate++){
+    if(!isComposite[candidate]){
+      for(i=0;i<313;i+=candidate)isComposite[i]=candidate;
+      hash[primeCounter]=(Math.pow(candidate,.5)*maxWord)|0;
+      k[primeCounter++]=(Math.pow(candidate,1/3)*maxWord)|0;
+    }
+  }
+  ascii+='\x80';
+  while(ascii.length%64-56)ascii+='\x00';
+  for(i=0;i<ascii.length;i++){
+    j=ascii.charCodeAt(i); if(j>>8)return null;
+    words[i>>2]|=j<<((3-i)%4)*8;
+  }
+  words[words.length]=(asciiBitLength/maxWord)|0;
+  words[words.length]=asciiBitLength;
+  for(j=0;j<words.length;){
+    var w=words.slice(j,j+=16), oldHash=hash;
+    hash=hash.slice(0,8);
+    for(i=0;i<64;i++){
+      var w15=w[i-15], w2=w[i-2], a=hash[0], e=hash[4];
+      var temp1=hash[7]
+        +(rr(e,6)^rr(e,11)^rr(e,25))
+        +((e&hash[5])^((~e)&hash[6]))
+        +k[i]
+        +(w[i]=(i<16)?w[i]:(
+            w[i-16]
+            +(rr(w15,7)^rr(w15,18)^(w15>>>3))
+            +w[i-7]
+            +(rr(w2,17)^rr(w2,19)^(w2>>>10))
+          )|0);
+      var temp2=(rr(a,2)^rr(a,13)^rr(a,22))+((a&hash[1])^(a&hash[2])^(hash[1]&hash[2]));
+      hash=[(temp1+temp2)|0].concat(hash);
+      hash[4]=(hash[4]+temp1)|0;
+    }
+    for(i=0;i<8;i++)hash[i]=(hash[i]+oldHash[i])|0;
+  }
+  for(i=0;i<8;i++){
+    for(j=3;j+1;j--){
+      var b=(hash[i]>>(j*8))&255;
+      result+=((b<16)?'0':'')+b.toString(16);
+    }
+  }
+  return result;
+}
+function devHash(salt,pw){ return sha256Sync(utf8ByteStr(salt+':'+String(pw||''))); }
+function devPassIsSet(){ var o=p1Save(); return !!(o&&o.devPass&&o.devPass.hash&&o.devPass.salt); }
+function devPassSet(pw){
+  var o=p1Save(); if(!o)return {ok:false, why:'no-save'};
+  if(devPassIsSet())return {ok:false, why:'already-set'};
+  pw=String(pw||''); if(pw.length<4)return {ok:false, why:'too-short'};
+  var salt=''; for(var i=0;i<16;i++)salt+=('0'+Math.floor(Math.random()*256).toString(16)).slice(-2);
+  var h=devHash(salt,pw); if(!h)return {ok:false, why:'hash'};
+  o.devPass={salt:salt, hash:h}; /* salt + hash only — the password itself is never stored */
+  gameSave();
+  return {ok:true};
+}
+function devPassVerify(pw){
+  var o=p1Save(); if(!o||!devPassIsSet())return false;
+  var h=devHash(o.devPass.salt,pw);
+  return !!h&&h===o.devPass.hash;
+}
+function devUnlockWithPassword(pw){
+  var o=p1Save(); if(!o)return {ok:false, why:'no-save'};
+  if(!devPassIsSet())return {ok:false, why:'not-set'};
+  if(!devPassVerify(pw))return {ok:false, why:'wrong-password'}; /* a wrong password changes nothing */
+  o.devUnlock=true;
+  gameSave();
+  return {ok:true};
+}
+
+/* Lock-screen form: injected into the v1 lock card. Rebuilt only
+   when the mode (set vs verify) changes, so typing is never wiped. */
+var P1_LOCK_MODE=null;
+function p1LockUI(force){
+  var lock=$('onlLock'); if(!lock)return;
+  var o=p1Save(); if(!o)return;
+  if(!$('onlp1Style')){
+    var st=document.createElement('style'); st.id='onlp1Style';
+    st.textContent='#onlDevBox{margin-top:4px}#onlDevBox input{flex:1;min-width:0;background:#161a20;border:1px solid #333842;border-radius:9px;color:#e8e4da;padding:9px 12px;font-size:14px;font-family:Archivo,system-ui,sans-serif}';
+    document.head.appendChild(st);
+  }
+  var mode=devPassIsSet()?'verify':'set';
+  if(!force&&P1_LOCK_MODE===mode&&$('onlDevBox')&&$('onlDevBox')._p1mode===mode)return;
+  P1_LOCK_MODE=mode;
+  var copy=$('onlDevCopy');
+  if(copy)copy.textContent=(mode==='set')
+    ? 'A developer code opens Online early. None is set yet — set one below; after that, this door needs the code.'
+    : 'A developer code opens Online early. Enter it below.';
+  var card=null;
+  try{ card=lock.querySelector?lock.querySelector('.onlCard'):null; }catch(e){}
+  if(!card)card=lock;
+  var old=$('onlDevBox');
+  if(old&&old.parentNode)old.parentNode.removeChild(old);
+  var box=document.createElement('div'); box.id='onlDevBox'; box._p1mode=mode;
+  if(mode==='set'){
+    box.innerHTML='<div class="onlRow"><input type="password" id="onlDevPw1" placeholder="New developer code" autocomplete="new-password"><input type="password" id="onlDevPw2" placeholder="Confirm code" autocomplete="new-password"></div>'+
+      '<div class="onlRow"><button class="onlBtn" id="onlDevSet">Set developer code</button></div>'+
+      '<p class="onlSub" id="onlDevMsg" style="margin:0"></p>';
+  } else {
+    box.innerHTML='<div class="onlRow"><input type="password" id="onlDevPw" placeholder="Developer code" autocomplete="current-password"></div>'+
+      '<div class="onlRow"><button class="onlBtn primary" id="onlDevGo">Unlock with developer code</button></div>'+
+      '<p class="onlSub" id="onlDevMsg" style="margin:0"></p>';
+  }
+  card.appendChild(box);
+  if(mode==='set'){
+    var sb=$('onlDevSet');
+    if(sb)sb.addEventListener('click',function(){
+      var a=$('onlDevPw1').value, b=$('onlDevPw2').value, msg=$('onlDevMsg');
+      if(a!==b){ if(msg)msg.textContent='Codes do not match — nothing was set.'; return; }
+      var r=devPassSet(a);
+      if(!r.ok){ if(msg)msg.textContent='Could not set the code ('+r.why+').'; return; }
+      gToast('DEVELOPER CODE SET — enter it to unlock');
+      p1LockUI(true);
+    });
+  } else {
+    var gb=$('onlDevGo');
+    if(gb)gb.addEventListener('click',function(){
+      var r=devUnlockWithPassword($('onlDevPw').value), msg=$('onlDevMsg');
+      if(!r.ok){ if(msg)msg.textContent='Wrong code — nothing changed.'; return; }
+      gToast('DEVELOPER ACCESS — Online unlocked');
+      try{ if(window.__ONLINE&&window.__ONLINE.open)window.__ONLINE.open(); }catch(e){}
+    });
+  }
+}
+
+/* ---------------- slow tick: RP differ + lock form ---------------- */
+setInterval(function(){
+  try{
+    var o=p1Save(); if(!o)return;
+    p1Differ(o);
+    p1LockUI(false);
+  }catch(e){}
+},500);
+
+/* ---------------- test / debug API ---------------- */
+window.__ONLINE_P1={
+  state:function(){ var o=p1Save(); if(!o)return null;
+    return {rank:o.rank|0, rp:o.rp|0, cap:P1_RANK_CAP,
+      nextAt:((o.rank|0)>=P1_RANK_CAP)?null:p1Threshold((o.rank|0)+1),
+      cash:p1Cash(), bank:o.bank|0, funds:p1Funds(),
+      gates:{courier:P1_GATES.courier, academy:P1_GATES.academy, garage:P1_GATES.garage,
+        apartment:P1_GATES.apartment, heistHost:P1_GATES.heistHost},
+      devPassSet:devPassIsSet(), devUnlock:!!o.devUnlock}; },
+  awardRP:awardRP, earn:earn, spend:spend, funds:p1Funds,
+  threshold:p1Threshold, rankFor:p1RankFor,
+  bank:{bal:function(){ var o=p1Save(); return o?(o.bank|0):0; }, deposit:bankDeposit, withdraw:bankWithdraw},
+  devpass:{isSet:devPassIsSet, set:devPassSet, verify:devPassVerify, unlock:devUnlockWithPassword},
+  canHostHeist:function(){ var o=p1Save(); return !!o&&(o.rank|0)>=P1_GATES.heistHost; } /* RESERVED gate — no heist system yet */
+};
+if(window.__ONLINE){ window.__ONLINE.rank=function(){ var o=p1Save(); if(!o)return null;
+  return {rank:o.rank|0, rp:o.rp|0, cap:P1_RANK_CAP,
+    nextAt:((o.rank|0)>=P1_RANK_CAP)?null:p1Threshold((o.rank|0)+1)}; }; }
 })();
 
 </script>
