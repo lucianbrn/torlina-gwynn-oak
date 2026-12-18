@@ -27840,7 +27840,7 @@ function xPanelRender(){
   var p1s=null; try{ if(window.__ONLINE_P1&&window.__ONLINE_P1.state)p1s=window.__ONLINE_P1.state(); }catch(e){}
   var funds=bal+(p1s?(p1s.bank|0):0); /* Phase 1: purchases can draw cash + bank */
   var h='<h2>GTA DMV <b>ONLINE</b> — SERVICES</h2>'+
-    '<p class="onlxSub">Cash on hand: <b style="color:#f2c98a">'+money(bal)+'</b>'+(p1s?(' · Bank: <b style="color:#f2c98a">'+money(p1s.bank)+'</b> · Rank <b style="color:#fff">'+p1s.rank+'</b> ('+p1s.rp+' RP)'):'')+' · Session: local-single-session (no networking in this build) · <a href="#" id="onlxClose" style="color:#f2c98a">Close</a></p>'+
+    '<p class="onlxSub">Cash on hand: <b style="color:#f2c98a">'+money(bal)+'</b>'+(p1s?(' · Bank: <b style="color:#f2c98a">'+money(p1s.bank)+'</b> · Rank <b style="color:#fff">'+p1s.rank+'</b> ('+p1s.rp+' RP)'):'')+' · Session: '+(window.__ONL_SESSION_LABEL?window.__ONL_SESSION_LABEL():'local-single-session (no networking in this build)')+' ·  /* P7 flagged edit: live session label */<a href="#" id="onlxClose" style="color:#f2c98a">Close</a></p>'+
     '<div class="onlxTabs">'+
     '<button class="onlxTab'+(X1.tab==='props'?' sel':'')+'" data-tab="props">Dynasty 8 — Properties</button>'+
     '<button class="onlxTab'+(X1.tab==='police'?' sel':'')+'" data-tab="police">Police — Academy</button>'+
@@ -29254,7 +29254,7 @@ function renderOnlineApp(b){
   } else {
     var c=o.chain;
     var p1=null; try{ if(window.__ONLINE_P1&&window.__ONLINE_P1.state)p1=window.__ONLINE_P1.state(); }catch(e){}
-    row('Session','local-single-session — no networking in this build',null);
+    row('Session',(window.__ONL_SESSION_LABEL?window.__ONL_SESSION_LABEL():'local-single-session — no networking in this build'),null); /* P7 flagged edit: live session label */
     if(p1)row('Rank '+p1.rank,'Bank $'+(p1.bank|0).toLocaleString('en-US')+' · '+p1.rp+' RP',null);
     row('Intro chain', chComplete(o)?'Complete — full free-roam unlocked'
       :'Next: '+(chNextStep(o)==='meet'?'First Meeting':(CH_IDS[chNextStep(o)]?CH_IDS[chNextStep(o)].title:'—')),null);
@@ -29265,7 +29265,7 @@ function renderOnlineApp(b){
         try{ if(window.__PHONE&&window.__PHONE.refresh)window.__PHONE.refresh(); }catch(e){}
       });
     }
-    if(c.invite)row('Invite code: '+c.invite.code,'Sessions are local in this build — nobody can join with this yet',null);
+    if(c.invite)row('Invite code: '+c.invite.code,(window.__ONLINE_P7?'This code is your session address — host from the MULTIPLAYER app and friends join with it':'Sessions are local in this build — nobody can join with this yet'),null); /* P7 flagged edit: invite copy is now true */
     CH_MISSIONS.forEach(function(m){
       row((c.done[m.id]?'\u2713 ':'\u00B7 ')+m.title, c.done[m.id]?'Done':'Intro mission',null);
     });
@@ -31947,7 +31947,7 @@ function p5ProfileRowsBuild(){
   var rows=[]; function row(l,s,a){ rows.push({label:l, sub:s||null, action:a||null}); }
   var o=p5Save(); if(!o){ row('No Online save','',null); return rows; }
   var ch=null; try{ var st=window.__ONLINE.state(); ch=st?st.character:null; }catch(e){}
-  row('Character', ((ch&&(ch.name||ch.lane))||'—')+' · session local-single-session',null);
+  row('Character', ((ch&&(ch.name||ch.lane))||'—')+' · session '+(window.__ONL_SESSION_LABEL?window.__ONL_SESSION_LABEL():'local-single-session'),null); /* P7 flagged edit: live session label */
   try{ var p1=window.__ONLINE_P1.state();
     if(p1)row('Online Rank '+p1.rank, p1.rp+' RP · Bank $'+(p1.bank|0).toLocaleString('en-US'),null); }catch(e){}
   var pr=o.p5.profile;
@@ -33171,6 +33171,782 @@ try{ p6InjectDOM(); }catch(e){}
 })();
 
 </script>
+<script id="onlinep7">
+/* ================================================================
+   GTA DMV ONLINE — PHASE 7: MULTIPLAYER (Option A spike, 2026-12-18)
+   Add-on block appended after onlinep6, on Lucian's standing order
+   ("Never stop unless online is completely finished", 2026-12-18).
+
+   TRANSPORT = Option A from research/ONLINE-FINISH-PLAN.md §3.2:
+   PeerJS cloud (free public broker) + WebRTC data channels. ONE
+   player's browser is the HOST and the session authority; joiners
+   connect peer-to-peer to the host in a star. The host's Phase 2
+   invite code (DMV-XXXXXX) IS the room key — its PeerJS id is
+   derived from it. Session cap: 4 players total (host + 3), the
+   practical PeerJS spike cap from the plan.
+
+   WHAT SYNCS (and only this — plan §3.1):
+   - remote players: position / heading / speed / gait, rendered as
+     avatars built from shipped-style geometry (no minimap blips —
+     no design sanctions player blips; the wanted law's "no cop
+     blips ever" is untouched and no player markers are added).
+   - player-driven cars: the car a remote player sits in (type,
+     name, paint, transform, speed, damage) as a makeCar instance
+     marked __p7remote + locked. Parked/ambient traffic is NOT
+     synced — every client keeps simulating its own world.
+   - crime events + BOLO descriptors: when a player's Job 09 heat
+     escalates, a crime event (offence stars, position, descriptor
+     lines) is broadcast. Receivers file it as BOLO DATA in this
+     block's feed (descriptor + search area, Phase 5 dispatch
+     shape). It is NEVER filed as the receiving player's own crime:
+     Job 09's wnCrime snapshots the LOCAL player's appearance, so
+     routing remote data through it would frame the wrong person —
+     and a bust would fine the wrong purse. Cop AI stays local per
+     wanted player, exactly as §3.1 prescribes.
+   - per-player wanted levels (display + avatar state only).
+
+   WHAT DOES NOT SYNC / DOES NOT EXIST IN THIS BUILD (honest list):
+   - NPCs, peds, traffic, mission state: per-client ambient, they
+     diverge between players. Host NPC replication is a server-route
+     feature (Options B/C), not faked here.
+   - Officer-vs-player stops and player break-ins (G19): designed
+     for the V5 server route. NOT faked on PeerJS.
+   - Host migration: NONE. If the host leaves or drops, the session
+     ends; joiners fall back to their local session cleanly. The UI
+     says so before anyone joins.
+   - Persistence: none. All session state is ephemeral, in-memory,
+     in this block. THIS BLOCK NEVER WRITES THE SAVE: bank, rank,
+     properties, chain — all stay exactly as the local player's own
+     systems left them. Remote input can only render avatars/cars
+     and append BOLO data. (Harness-asserted.)
+
+   SAFETY: every inbound message passes the pure codec below —
+   type whitelist, per-field type/range checks, string caps, a
+   4 KB message cap, and a per-connection token-bucket rate limit.
+   Malformed or oversized input is dropped silently.
+
+   GRACEFUL ABSENCE: PeerJS loads lazily (vendored asset first,
+   CDN as fallback) only when the
+   player hosts or joins. If it cannot load or the broker cannot
+   be reached, Online continues exactly as before (local session)
+   with an honest "multiplayer unavailable" note in the app.
+
+   Flagged edits in earlier blocks (label honesty): onlinep2's
+   ONLINE app session/invite rows, onlinex1's services-panel
+   session text, and onlinep5's profile session row now read the
+   live label through window.__ONL_SESSION_LABEL when present,
+   falling back to the original copy. ONL.session.transport is
+   updated on the live session object while a peer session runs.
+   ================================================================ */
+(function(){
+'use strict';
+function $(id){ return document.getElementById(id); }
+function hyp(ax,az,bx,bz){ var dx=ax-bx, dz=az-bz; return Math.sqrt(dx*dx+dz*dz); }
+function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+function nowMs(){ return (typeof performance!=='undefined'&&performance.now)?performance.now():Date.now(); }
+
+/* ---------------- sanctioned game access (all lazy, all nullable) ---------------- */
+function T(){ return window.__TORLINA__||null; }
+function gSAVE(){ var t=T(); if(!t)return null; try{ return t.save(); }catch(e){ return null; } }
+function gP(){ var t=T(); return t?t.P:null; }
+function gCars(){ var t=T(); return (t&&t.cars)?t.cars:[]; }
+function gState(){ var t=T(); if(!t)return null; try{ return t.state(); }catch(e){ return null; } }
+function onlActive(){ var A=window.__ONLINE; if(!A||!A.state)return false; try{ return !!A.state().active; }catch(e){ return false; } }
+function groundHeightAt(x,z){ try{ var J=window.__J3; if(J&&typeof J.heightAt==='function')return J.heightAt(x,z); }catch(e){} return null; }
+function gToast(t){ try{ var el=$('toast'); if(el){ el.textContent=t; el.style.display='block';
+  clearTimeout(gToast._t); gToast._t=setTimeout(function(){ el.style.display='none'; },3200); } }catch(e){} }
+function gSub(t,ms){ try{ var el=$('subLine'); if(!el)return; el.textContent=t; el.style.display='block';
+  clearTimeout(gSub._t); gSub._t=setTimeout(function(){ el.style.display='none'; },ms||3400); }catch(e){} }
+
+/*__P7_CODEC_START__*/
+/* ================= PURE CODEC — no DOM, no game access =================
+   Everything inbound crosses this boundary. Decode returns a
+   normalized message or null; encode builds outbound state. */
+var P7_CAP=4;                 /* total players incl. host (plan §3.2: 2–4) */
+var P7_MAXMSG=4096;           /* hard byte cap per message */
+var P7_RATE_N=40, P7_RATE_MS=1000;  /* token bucket: 40 msgs / s / conn */
+var P7_STALE_MS=6000;         /* drop a remote player after 6 s of silence */
+var P7_BOLO_MS=300000;        /* BOLO feed entries live 5 minutes */
+var P7_ALPHABET='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function p7CodeOk(code){
+  if(typeof code!=='string'||code.length!==10)return false;
+  if(code.slice(0,4)!=='DMV-')return false;
+  for(var i=4;i<10;i++)if(P7_ALPHABET.indexOf(code.charAt(i))<0)return false;
+  return true;
+}
+function p7PeerId(code){ return 'gtdmv1-'+String(code||'').toLowerCase().replace(/[^a-z0-9]/g,''); }
+function p7Str(v,max){ if(typeof v!=='string')return null; v=v.replace(/[\u0000-\u001f\u007f]/g,'').slice(0,max); return v; }
+function p7Num(v,min,max){ if(typeof v!=='number'||!isFinite(v))return null; return v<min?min:(v>max?max:v); }
+function p7Int(v,min,max){ var n=p7Num(v,min,max); return n===null?null:Math.round(n); }
+function p7RateOk(b,now){
+  if(!b||typeof b!=='object')return false;
+  if(typeof b.tokens!=='number')b.tokens=P7_RATE_N;
+  if(typeof b.last!=='number')b.last=now;
+  var add=(now-b.last)/P7_RATE_MS*P7_RATE_N;
+  if(add>0){ b.tokens=Math.min(P7_RATE_N,b.tokens+add); b.last=now; }
+  if(b.tokens<1)return false;
+  b.tokens-=1; return true;
+}
+function p7DecState(m){
+  var x=p7Num(m.x,-20000,20000), z=p7Num(m.z,-20000,20000);
+  var a=p7Num(m.a,-20,20), sp=p7Num(m.sp,0,140);
+  if(x===null||z===null||a===null||sp===null)return null;
+  var out={ t:'state', x:x, z:z, a:a, sp:sp,
+    gait:(m.gait==='walk'||m.gait==='run')?m.gait:'idle',
+    w:p7Int(m.w,0,6), name:p7Str(m.name,24), lane:p7Str(m.lane,16),
+    outfit:p7Str(m.outfit,32), car:null, from:p7Str(m.from,48) };
+  if(out.w===null)out.w=0;
+  if(m.car!==null&&m.car!==undefined){
+    if(typeof m.car!=='object')return null;
+    var cx=p7Num(m.car.x,-20000,20000), cz=p7Num(m.car.z,-20000,20000);
+    var ca=p7Num(m.car.a,-20,20), cs=p7Num(m.car.sp,0,140);
+    if(cx===null||cz===null||ca===null||cs===null)return null;
+    out.car={ ty:p7Str(m.car.ty,16)||'sedan', nm:p7Str(m.car.nm,32)||'Car',
+      col:p7Int(m.car.col,0,16777215), x:cx, z:cz, a:ca, sp:cs,
+      dmg:p7Num(m.car.dmg,0,100) };
+    if(out.car.col===null)out.car.col=0x2e3136;
+    if(out.car.dmg===null)out.car.dmg=0;
+  }
+  return out;
+}
+function p7DecCrime(m){
+  var x=p7Num(m.x,-20000,20000), z=p7Num(m.z,-20000,20000), st=p7Int(m.stars,0,6);
+  if(x===null||z===null||st===null)return null;
+  var d=(m.desc&&typeof m.desc==='object')?m.desc:{};
+  return { t:'crime', x:x, z:z, stars:st, from:p7Str(m.from,48),
+    name:p7Str(m.name,24),
+    desc:{ outfit:p7Str(d.outfit,48)||'—', vehicle:p7Str(d.vehicle,48)||'—',
+           weapon:p7Str(d.weapon,48)||'None reported' } };
+}
+function p7Decode(raw){
+  if(raw===null||raw===undefined)return null;
+  var m=raw;
+  if(typeof raw==='string'){
+    if(raw.length>P7_MAXMSG)return null;
+    try{ m=JSON.parse(raw); }catch(e){ return null; }
+  } else if(typeof raw==='object'){
+    try{ if(JSON.stringify(raw).length>P7_MAXMSG)return null; }catch(e){ return null; }
+  } else return null;
+  if(!m||typeof m!=='object'||typeof m.t!=='string')return null;
+  switch(m.t){
+    case 'state': return p7DecState(m);
+    case 'crime': return p7DecCrime(m);
+    case 'hello': { var n=p7Str(m.name,24), l=p7Str(m.lane,16);
+      return (n===null)?null:{ t:'hello', name:n, lane:l||'' }; }
+    case 'welcome': { var h=(m.host&&typeof m.host==='object')?m.host:{};
+      var ros=[]; if(Array.isArray(m.roster)){ for(var i=0;i<m.roster.length&&i<P7_CAP;i++){
+        var r=m.roster[i]; if(!r||typeof r!=='object')continue;
+        var rid=p7Str(r.id,48), rn=p7Str(r.name,24); if(rid&&rn)ros.push({id:rid,name:rn,lane:p7Str(r.lane,16)||''}); } }
+      return { t:'welcome', host:{ name:p7Str(h.name,24)||'Host', lane:p7Str(h.lane,16)||'' }, roster:ros }; }
+    case 'joined': { var jid=p7Str(m.id,48), jn=p7Str(m.name,24);
+      return (jid&&jn)?{ t:'joined', id:jid, name:jn, lane:p7Str(m.lane,16)||'' }:null; }
+    case 'left': { var lid=p7Str(m.id,48); return lid?{ t:'left', id:lid }:null; }
+    case 'full': return { t:'full' };
+    case 'bye': return { t:'bye' };
+  }
+  return null;
+}
+function p7EncodeState(s){
+  var m={ t:'state', x:Math.round(s.x*100)/100, z:Math.round(s.z*100)/100,
+    a:Math.round((s.a||0)*1000)/1000, sp:Math.round((s.sp||0)*10)/10,
+    gait:s.gait||'idle', w:s.w|0, name:s.name||'', lane:s.lane||'', outfit:s.outfit||'', car:null };
+  if(s.car){ m.car={ ty:s.car.ty||'sedan', nm:s.car.nm||'Car', col:s.car.col|0,
+    x:Math.round(s.car.x*100)/100, z:Math.round(s.car.z*100)/100,
+    a:Math.round((s.car.a||0)*1000)/1000, sp:Math.round((s.car.sp||0)*10)/10,
+    dmg:Math.round(s.car.dmg||0) }; }
+  return m;
+}
+/*__P7_CODEC_END__*/
+
+/* ---------------- runtime state (ephemeral — never saved) ---------------- */
+var P7={ mode:'off',        /* off | loading | hosting | joining | joined */
+  peer:null, myId:null, code:null, hostName:null,
+  conns:{},                 /* host side: peerId -> {conn, bucket, hello} */
+  hostConn:null, hostBucket:null,
+  players:{},               /* peerId -> remote player record */
+  roster:{},                /* peerId -> {name, lane} (joiner side bookkeeping) */
+  bolos:[], note:'', loadState:'idle', /* idle | loading | ready | failed */
+  lastCrimeKey:'', crimeCdUntil:0, appSel:0, appRows:[], tickN:0 };
+var LANE_COLORS={ wheelman:0x31518c, hustler:0x8a5a1a, ghost:0x3a3f45 };
+
+function p7Character(){
+  var o=null; try{ var S=gSAVE(); o=S&&S.online; }catch(e){}
+  var ch=o&&o.character;
+  return { name:(ch&&(ch.name||ch.label))||'Player', lane:(ch&&ch.lane)||'' };
+}
+function p7InviteCode(){
+  try{ var P2=window.__ONLINE_P2; if(P2&&P2.state){ var st=P2.state();
+    if(st&&st.invite&&st.invite.code)return st.invite.code; } }catch(e){}
+  return null;
+}
+function p7PlayerCount(){
+  var n=1, k;
+  if(P7.mode==='hosting'){ for(k in P7.conns)if(P7.conns[k].hello)n++; return n; }
+  if(P7.mode==='joined'){ n=1; for(k in P7.roster)n++; return n; }
+  return 1;
+}
+function p7Label(){
+  if(P7.mode==='hosting')return 'peer-session · HOST · '+p7PlayerCount()+'/'+P7_CAP+
+    ' players · your browser runs this session — if you leave, it ends (no host migration)';
+  if(P7.mode==='joined')return 'peer-session · joined '+(P7.hostName||'host')+' · '+p7PlayerCount()+'/'+P7_CAP+
+    ' players · host-run session — if the host leaves, it ends (no host migration)';
+  if(P7.mode==='joining')return 'connecting to a peer session… (still local until it opens)';
+  if(P7.mode==='loading')return 'loading multiplayer… (local session until it is ready)';
+  if(P7.loadState==='failed')return 'local-single-session — multiplayer unavailable right now (could not reach the free peer service); solo play is unaffected';
+  return 'local-single-session — peer multiplayer available in the MULTIPLAYER phone app';
+}
+function p7SyncTransport(){
+  var tr='local-single-session';
+  if(P7.mode==='hosting')tr='peer-session-host';
+  else if(P7.mode==='joined')tr='peer-session-joiner';
+  try{ var A=window.__ONLINE; if(A&&A.state){ var s=A.state().session; if(s)s.transport=tr; } }catch(e){}
+}
+window.__ONL_SESSION_LABEL=function(){ try{ return p7Label(); }catch(e){ return 'local-single-session'; } };
+
+/* ---------------- PeerJS loading (lazy, graceful) ----------------
+   The library is VENDORED at assets/peerjs.min.js (PeerJS 1.5.4,
+   92,865 bytes — same pattern as assets/three.bundle.js): the QA
+   sandbox's browser has no route to public CDNs, and a vendored copy
+   can never be a runtime single point of failure. The CDN is kept
+   only as a second-chance fallback if the local asset 404s. */
+var P7_SRCS=['assets/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'];
+function p7PeerCtor(){
+  if(typeof window.Peer==='function')return window.Peer;
+  if(typeof Peer!=='undefined'&&typeof Peer==='function')return Peer;
+  return null;
+}
+function p7LoadPeer(cb){
+  if(p7PeerCtor()){ P7.loadState='ready'; cb(true); return; }
+  if(P7.loadState==='loading'){ /* someone else is loading — poll briefly */
+    var n=0, iv=setInterval(function(){ n++;
+      if(p7PeerCtor()){ clearInterval(iv); P7.loadState='ready'; cb(true); }
+      else if(n>60){ clearInterval(iv); cb(false); } },250);
+    return;
+  }
+  P7.loadState='loading';
+  var done=false;
+  function fin(ok){ if(done)return; done=true; P7.loadState=ok?'ready':'failed'; cb(ok); }
+  var si=0;
+  function attempt(){
+    if(p7PeerCtor()){ fin(true); return; }
+    if(si>=P7_SRCS.length){ fin(false); return; }
+    var src=P7_SRCS[si++];
+    try{
+      var sc=document.createElement('script');
+      sc.src=src; sc.async=true;
+      sc.onload=function(){ if(p7PeerCtor())fin(true); else attempt(); };
+      sc.onerror=function(){ attempt(); };
+      (document.head||document.body).appendChild(sc);
+    }catch(e){ attempt(); }
+  }
+  attempt();
+  setTimeout(function(){ fin(!!p7PeerCtor()); },15000);
+}
+
+/* ---------------- local snapshot ---------------- */
+function p7CurrentCar(){
+  try{ var X=window.__ONLINE_P3; if(X&&typeof X.currentCar==='function'){ var c=X.currentCar(); if(c)return c; } }catch(e){}
+  var st=gState(); if(!st||!st.inCar)return null;
+  var P=gP(); if(!P)return null;
+  var cs=gCars(), best=null, bd=1e12;
+  for(var i=0;i<cs.length;i++){ var c2=cs[i]; if(!c2||c2.name!==st.inCar)continue;
+    var d=hyp(c2.x,c2.z,P.x,P.z); if(d<bd){ bd=d; best=c2; } }
+  return (best&&bd<6)?best:null;
+}
+function p7Snapshot(){
+  var P=gP(); if(!P)return null;
+  var ch=p7Character(), st=gState();
+  var gait='idle';
+  try{ var G=T()&&T().gait?T().gait():null;
+    if(G&&G.state)gait=(G.state==='run'||G.blend>0.7)?'run':((G.blend>0.05)?'walk':'idle');
+    else { var sp0=Math.sqrt((P.vx||0)*(P.vx||0)+(P.vz||0)*(P.vz||0)); gait=sp0>4.5?'run':(sp0>0.4?'walk':'idle'); }
+  }catch(e){}
+  var w=0; try{ var W=window.__WANTED; if(W&&W.state)w=W.state().stars|0; }catch(e){}
+  var snap={ x:P.x, z:P.z, a:P.angle||0,
+    sp:Math.sqrt((P.vx||0)*(P.vx||0)+(P.vz||0)*(P.vz||0)),
+    gait:gait, w:w, name:ch.name, lane:ch.lane, outfit:(st&&st.outfit)||'', car:null };
+  var car=p7CurrentCar();
+  if(car){ var col=0x2e3136;
+    try{ if(car.paint&&car.paint.color&&car.paint.color.getHex)col=car.paint.color.getHex();
+      else if(car.__fleetColor!=null)col=car.__fleetColor; }catch(e){}
+    snap.car={ ty:car.type||'sedan', nm:car.name||'Car', col:col,
+      x:car.x, z:car.z, a:car.ang||0, sp:Math.abs(car.speed||0), dmg:car.damage||0 };
+    snap.x=car.x; snap.z=car.z; snap.a=car.ang||0;
+  }
+  return snap;
+}
+
+/* ---------------- remote player rendering ---------------- */
+function p7Mat(color,rough){ try{ return new THREE.MeshStandardMaterial({color:color, roughness:rough==null?0.85:rough, metalness:0.05}); }catch(e){ return null; } }
+function p7Box(parent,w,h,d,mat,x,y,z){
+  try{ var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); m.position.set(x,y,z);
+    m.castShadow=true; parent.add(m); return m; }catch(e){ return null; } }
+function p7WorldRoot(){
+  try{ if(typeof world!=='undefined'&&world&&world.add)return world; }catch(e){}
+  try{ var C=window.__INT46_CTX; if(C&&C.world&&C.world.add)return C.world;
+    if(C&&C.scene&&C.scene.add)return C.scene; }catch(e){}
+  return null;
+}
+function p7NameSprite(name){
+  try{
+    var cv=document.createElement('canvas'); cv.width=256; cv.height=56;
+    var cx=cv.getContext('2d'); if(!cx)return null;
+    cx.font='bold 30px Arial'; cx.textAlign='center'; cx.textBaseline='middle';
+    cx.shadowColor='rgba(0,0,0,0.85)'; cx.shadowBlur=6;
+    cx.fillStyle='#ffffff'; cx.fillText(String(name||'Player').slice(0,24),128,28);
+    var tx=new THREE.CanvasTexture(cv);
+    var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx, transparent:true, depthWrite:false}));
+    sp.scale.set(2.4,0.53,1); sp.position.set(0,2.12,0);
+    return sp;
+  }catch(e){ return null; }
+}
+function p7BuildAvatar(rec){
+  var root=p7WorldRoot(); if(!root||typeof THREE==='undefined')return;
+  try{
+    var G=new THREE.Group(); G.name='GTDMV Online remote player — '+rec.name;
+    var shirt=p7Mat(LANE_COLORS[rec.lane]||0x4a4f57,0.8);
+    var pants=p7Mat(0x22242a,0.9), skin=p7Mat(0xa97a52,0.7), shoe=p7Mat(0x14151a,0.9);
+    var legL=new THREE.Group(); legL.position.set(-0.11,0.86,0); G.add(legL);
+    var legR=new THREE.Group(); legR.position.set(0.11,0.86,0); G.add(legR);
+    p7Box(legL,0.17,0.86,0.2,pants,0,-0.43,0); p7Box(legR,0.17,0.86,0.2,pants,0,-0.43,0);
+    p7Box(legL,0.19,0.09,0.3,shoe,0,-0.83,0.04); p7Box(legR,0.19,0.09,0.3,shoe,0,-0.83,0.04);
+    p7Box(G,0.52,0.66,0.26,shirt,0,1.19,0);                       /* torso */
+    var armL=new THREE.Group(); armL.position.set(-0.33,1.47,0); G.add(armL);
+    var armR=new THREE.Group(); armR.position.set(0.33,1.47,0); G.add(armR);
+    p7Box(armL,0.13,0.62,0.15,shirt,0,-0.28,0); p7Box(armR,0.13,0.62,0.15,shirt,0,-0.28,0);
+    p7Box(armL,0.12,0.14,0.14,skin,0,-0.62,0); p7Box(armR,0.12,0.14,0.14,skin,0,-0.62,0);
+    p7Box(G,0.24,0.3,0.24,skin,0,1.68,0);                          /* head */
+    p7Box(G,0.27,0.09,0.27,p7Mat(0x191b1f,0.85),0,1.85,0);         /* cap */
+    var spr=p7NameSprite(rec.name); if(spr)G.add(spr);
+    G.position.set(rec.x,groundHeightAt(rec.x,rec.z)||0,rec.z);
+    G.rotation.y=rec.a||0;
+    root.add(G);
+    rec.grp=G; rec.legL=legL; rec.legR=legR; rec.armL=armL; rec.armR=armR; rec.phase=0;
+  }catch(e){}
+}
+function p7RemoveAvatar(rec){
+  try{ if(rec.grp&&rec.grp.parent)rec.grp.parent.remove(rec.grp); }catch(e){}
+  rec.grp=null;
+}
+function p7RemoveCar(rec){
+  var c=rec.carObj; if(!c)return;
+  try{ var cs=gCars(), ix=cs.indexOf(c); if(ix>=0)cs.splice(ix,1); }catch(e){}
+  try{ if(c.g){ c.g.visible=false; if(c.g.parent)c.g.parent.remove(c.g); } }catch(e){}
+  rec.carObj=null; rec.carTy=null;
+}
+function p7EnsureCar(rec,st){
+  if(rec.carObj&&rec.carTy===st.ty&&rec.carNm===st.nm){ 
+    try{ if(rec.carObj.paint&&rec.carObj.paint.color&&rec.carObj.paint.color.setHex)rec.carObj.paint.color.setHex(st.col); }catch(e){}
+    return;
+  }
+  p7RemoveCar(rec);
+  if(typeof makeCar!=='function')return;
+  var c=null;
+  try{ c=makeCar(st.ty, st.nm, st.col, st.x, st.z, st.a); }catch(e){}
+  if(!c)return;
+  try{ c.__p7remote=true; c.locked=true; c.engine=false;
+    if(!c.__cuid)c.__cuid='p7-'+rec.id;
+    var cs=gCars(); if(cs.indexOf(c)<0)cs.push(c); }catch(e){}
+  rec.carObj=c; rec.carTy=st.ty; rec.carNm=st.nm;
+}
+function p7UpsertPlayer(id,msg){
+  var rec=P7.players[id];
+  if(!rec){ rec=P7.players[id]={ id:id, name:msg.name||'Player', lane:msg.lane||'',
+    x:msg.x, z:msg.z, a:msg.a, tx:msg.x, tz:msg.z, ta:msg.a, sp:0, gait:'idle', w:0,
+    car:null, grp:null, carObj:null, lastSeen:Date.now() }; }
+  if(msg.name)rec.name=msg.name;
+  if(msg.lane)rec.lane=msg.lane;
+  rec.tx=msg.x; rec.tz=msg.z; rec.ta=msg.a; rec.sp=msg.sp; rec.gait=msg.gait; rec.w=msg.w|0;
+  rec.car=msg.car||null; rec.lastSeen=Date.now();
+  if(!rec.grp)p7BuildAvatar(rec);
+  return rec;
+}
+function p7DropPlayer(id){
+  var rec=P7.players[id]; if(!rec)return;
+  p7RemoveAvatar(rec); p7RemoveCar(rec);
+  delete P7.players[id]; delete P7.roster[id];
+}
+function p7AngleLerp(a,b,t){
+  var d=b-a; while(d>Math.PI)d-=Math.PI*2; while(d<-Math.PI)d+=Math.PI*2;
+  return a+d*t;
+}
+var P7_lastStep=0;
+function p7StepRemotes(){
+  var t=nowMs(), dt=P7_lastStep?Math.min(0.1,(t-P7_lastStep)/1000):0.05;
+  P7_lastStep=t;
+  var k=1-Math.pow(0.0001,dt); /* frame-rate independent-ish smoothing */
+  for(var id in P7.players){ var rec=P7.players[id];
+    rec.x+=(rec.tx-rec.x)*k; rec.z+=(rec.tz-rec.z)*k; rec.a=p7AngleLerp(rec.a,rec.ta,k);
+    var inCar=!!rec.car;
+    if(inCar){
+      p7EnsureCar(rec,rec.car);
+      var c=rec.carObj;
+      if(c){ c.x+=(rec.car.x-c.x)*k; c.z+=(rec.car.z-c.z)*k; c.ang=p7AngleLerp(c.ang||0,rec.car.a,k);
+        c.speed=rec.car.sp; try{ c.damage=rec.car.dmg; }catch(e){}
+        try{ if(window.__seatCar)window.__seatCar(c);
+          else if(c.g&&c.g.position){ c.g.position.set(c.x,groundHeightAt(c.x,c.z)||0,c.z); if(c.g.rotation)c.g.rotation.y=c.ang; } }catch(e){}
+      }
+      if(rec.grp)rec.grp.visible=false;
+    } else {
+      if(rec.carObj)p7RemoveCar(rec);
+      if(!rec.grp)p7BuildAvatar(rec);
+      if(rec.grp){ rec.grp.visible=true;
+        rec.phase+=(rec.gait==='idle'?0:(rec.gait==='run'?11:7))*dt;
+        var sw=(rec.gait==='idle')?0:Math.sin(rec.phase)*(rec.gait==='run'?0.62:0.42);
+        try{
+          rec.grp.position.set(rec.x,groundHeightAt(rec.x,rec.z)||0,rec.z);
+          rec.grp.rotation.y=rec.a;
+          if(rec.legL)rec.legL.rotation.x=sw; if(rec.legR)rec.legR.rotation.x=-sw;
+          if(rec.armL)rec.armL.rotation.x=-sw*0.8; if(rec.armR)rec.armR.rotation.x=sw*0.8;
+          if(rec.gait==='idle')rec.grp.position.y=(groundHeightAt(rec.x,rec.z)||0)+Math.sin(t/600+rec.x)*0.012;
+        }catch(e){}
+      }
+    }
+  }
+  /* stale sweep */
+  var now=Date.now();
+  for(var id2 in P7.players){ if(now-P7.players[id2].lastSeen>P7_STALE_MS){
+    if(P7.mode==='hosting'&&P7.conns[id2]){ try{ P7.conns[id2].conn.close(); }catch(e){} delete P7.conns[id2]; }
+    p7DropPlayer(id2);
+  } }
+  /* BOLO expiry */
+  for(var i=P7.bolos.length-1;i>=0;i--)if(now-P7.bolos[i].at>P7_BOLO_MS)P7.bolos.splice(i,1);
+}
+
+/* ---------------- crime watch + BOLO feed ---------------- */
+function p7CrimeDesc(){
+  var desc={ outfit:'—', vehicle:'—', weapon:'None reported' };
+  try{ var st=gState(); if(st&&st.outfit)desc.outfit=st.outfit;
+    if(st&&st.inCar)desc.vehicle=st.inCar; else desc.vehicle='On foot';
+  }catch(e){}
+  try{ var W=window.__WANTED; if(W&&W.state){ var s=W.state();
+    if(s.profile){ if(s.profile.outfitDesc)desc.outfit='Reported outfit on file';
+      if(s.profile.vehicleDesc&&s.profile.vehicleDesc.name)desc.vehicle=s.profile.vehicleDesc.name;
+      if(s.profile.weaponDesc&&s.profile.weaponDesc.def)desc.weapon=String(s.profile.weaponDesc.def); } }
+  }catch(e){}
+  return desc;
+}
+function p7WatchCrime(){
+  var W=window.__WANTED; if(!W||!W.state)return;
+  var s; try{ s=W.state(); }catch(e){ return; }
+  var stars=s.stars|0, hasProf=!!s.profile;
+  var key=stars+'|'+(hasProf?JSON.stringify(s.profile):'');
+  if(P7.lastCrimeKey===''){ P7.lastCrimeKey=key; P7.lastStars=stars; return; }
+  if(key===P7.lastCrimeKey)return;
+  /* escalate on: stars rose, or a descriptor profile appeared at heat */
+  var escalated=stars>0&&(stars>(P7.lastStars|0)||(!P7.lastHadProf&&hasProf));
+  P7.lastCrimeKey=key; P7.lastStars=stars; P7.lastHadProf=hasProf;
+  if(!escalated)return;
+  if(Date.now()<P7.crimeCdUntil)return;
+  P7.crimeCdUntil=Date.now()+8000;
+  var P=gP(); if(!P)return;
+  var ch=p7Character();
+  p7Broadcast({ t:'crime', stars:s.stars|0, x:Math.round(P.x*10)/10, z:Math.round(P.z*10)/10,
+    name:ch.name, desc:p7CrimeDesc() }, null);
+}
+function p7FileBolo(msg){
+  P7.bolos.unshift({ from:msg.name||msg.from||'Another player', stars:msg.stars|0,
+    x:msg.x, z:msg.z, desc:msg.desc, at:Date.now() });
+  if(P7.bolos.length>8)P7.bolos.length=8;
+  gSub('BOLO received — '+(msg.name||'another player')+': '+(msg.stars|0)+'★ · '+msg.desc.outfit+
+    ' · '+msg.desc.vehicle+' · near ('+Math.round(msg.x)+', '+Math.round(msg.z)+'). Data only — their heat is theirs.',4200);
+}
+
+/* ---------------- transport: host / joiner ---------------- */
+function p7Send(conn,msg){ try{ if(conn&&conn.open)conn.send(msg); }catch(e){} }
+function p7Broadcast(msg,exceptId){
+  if(P7.mode==='hosting'){ for(var id in P7.conns){ if(id===exceptId)continue;
+    var e=P7.conns[id]; if(e.hello)p7Send(e.conn,msg); } }
+  else if(P7.mode==='joined'){ p7Send(P7.hostConn,msg); }
+}
+function p7RosterList(){
+  var out=[], ch=p7Character();
+  out.push({ id:P7.myId||'host', name:ch.name, lane:ch.lane });
+  for(var id in P7.players)out.push({ id:id, name:P7.players[id].name, lane:P7.players[id].lane });
+  return out;
+}
+function p7OnHostData(id,entry,raw){
+  if(!p7RateOk(entry.bucket,Date.now()))return;
+  var msg=p7Decode(raw); if(!msg)return;
+  if(msg.t==='hello'){
+    if(entry.hello)return;
+    if(p7PlayerCount()>=P7_CAP){ p7Send(entry.conn,{t:'full'}); try{ entry.conn.close(); }catch(e){} return; }
+    entry.hello={ name:msg.name, lane:msg.lane };
+    var rec=p7UpsertPlayer(id,{ name:msg.name, lane:msg.lane, x:0, z:0, a:0, sp:0, gait:'idle', w:0, car:null });
+    rec.lastSeen=Date.now();
+    p7Send(entry.conn,{ t:'welcome', host:p7Character(), roster:p7RosterList() });
+    p7Broadcast({ t:'joined', id:id, name:msg.name, lane:msg.lane }, id);
+    gToast(msg.name+' joined your session ('+p7PlayerCount()+'/'+P7_CAP+')');
+    return;
+  }
+  if(!entry.hello)return;
+  if(msg.t==='state'){ msg.from=id; p7UpsertPlayer(id,msg); p7Broadcast(msg,id); }
+  else if(msg.t==='crime'){ msg.from=id; msg.name=entry.hello.name; p7FileBolo(msg); p7Broadcast(msg,id); }
+  else if(msg.t==='bye'){ p7HostDrop(id,'left'); }
+}
+function p7HostDrop(id,why){
+  var entry=P7.conns[id];
+  if(entry){ try{ entry.conn.close(); }catch(e){} delete P7.conns[id]; }
+  var rec=P7.players[id];
+  if(rec)gToast(rec.name+' left the session');
+  p7DropPlayer(id);
+  p7Broadcast({ t:'left', id:id }, null);
+}
+function p7OnJoinerData(raw){
+  if(!p7RateOk(P7.hostBucket,Date.now()))return;
+  var msg=p7Decode(raw); if(!msg)return;
+  if(msg.t==='welcome'){
+    P7.hostName=msg.host.name; P7.roster={};
+    for(var i=0;i<msg.roster.length;i++){ var r=msg.roster[i];
+      if(r.id!==P7.myId)P7.roster[r.id]={ name:r.name, lane:r.lane }; }
+    P7.mode='joined'; p7SyncTransport();
+    gToast('Joined '+msg.host.name+'\u2019s session — '+p7PlayerCount()+'/'+P7_CAP+' players');
+    gSub('Peer session. Traffic and peds are local to each player — you will not see the same NPCs. If the host leaves, the session ends.',4600);
+    return;
+  }
+  if(P7.mode!=='joined')return;
+  if(msg.t==='state'){ var fid=msg.from||'host';
+    if(!P7.roster[fid]&&fid!=='host')P7.roster[fid]={ name:msg.name||'Player', lane:msg.lane||'' };
+    if(fid==='host'&&!msg.name)msg.name=P7.hostName;
+    p7UpsertPlayer(fid,msg); }
+  else if(msg.t==='joined'){ P7.roster[msg.id]={ name:msg.name, lane:msg.lane };
+    gToast(msg.name+' joined the session'); }
+  else if(msg.t==='left'){ var rec=P7.players[msg.id];
+    if(rec)gToast(rec.name+' left the session');
+    p7DropPlayer(msg.id); }
+  else if(msg.t==='crime'){ p7FileBolo(msg); }
+  else if(msg.t==='full'){ P7.note='That session is full ('+P7_CAP+' players).'; p7Teardown('full'); }
+}
+function p7Teardown(why){
+  var wasHost=(P7.mode==='hosting');
+  try{ p7Broadcast({t:'bye'},null); }catch(e){}
+  for(var id in P7.conns){ try{ P7.conns[id].conn.close(); }catch(e){} }
+  P7.conns={};
+  if(P7.hostConn){ try{ P7.hostConn.close(); }catch(e){} P7.hostConn=null; }
+  if(P7.peer){ try{ P7.peer.destroy(); }catch(e){} P7.peer=null; }
+  for(var pid in P7.players)p7DropPlayer(pid);
+  P7.players={}; P7.roster={}; P7.mode='off'; P7.myId=null; P7.hostBucket=null;
+  p7SyncTransport();
+  if(why==='host-left'){ P7.note='The host left — session ended. You are back to a local session; your save was never touched.';
+    gToast('HOST LEFT — session ended, back to local play'); }
+  else if(why==='leave'){ P7.note=wasHost?'Session closed.':'You left the session.';
+    gToast(wasHost?'Session closed':'Left the session'); }
+  else if(why==='full'){ gToast('Session is full'); }
+  else if(why==='error'){ P7.note='Multiplayer connection failed — still in a local session; solo play is unaffected.'; }
+}
+function p7Fail(msg){
+  P7.loadState='failed'; P7.note=msg||'Multiplayer unavailable right now — local session continues.';
+  gToast('MULTIPLAYER UNAVAILABLE — local session continues');
+  if(P7.peer){ try{ P7.peer.destroy(); }catch(e){} P7.peer=null; }
+  P7.mode='off'; p7SyncTransport();
+}
+function p7Host(){
+  if(!onlActive())return { ok:false, why:'not-online' };
+  if(P7.mode==='hosting')return { ok:true, already:true };
+  if(P7.mode!=='off')return { ok:false, why:'busy' };
+  var code=p7InviteCode();
+  if(!code){ try{ var P2=window.__ONLINE_P2; if(P2&&P2.issueInvite){ var r=P2.issueInvite();
+    if(r&&r.ok)code=r.code; } }catch(e){} }
+  if(!code||!p7CodeOk(code))return { ok:false, why:'no-code' };
+  P7.mode='loading'; P7.note='';
+  p7LoadPeer(function(ok){
+    if(!ok){ p7Fail('Could not load the peer library. Local session continues.'); return; }
+    var PeerC=p7PeerCtor(); if(!PeerC){ p7Fail(); return; }
+    var peer=null;
+    try{ peer=new PeerC(p7PeerId(code)); }catch(e){ p7Fail('Peer service rejected the session id.'); return; }
+    P7.peer=peer; P7.code=code;
+    peer.on('open',function(id){
+      P7.myId=id; P7.mode='hosting'; p7SyncTransport();
+      gToast('HOSTING — friends join with your code '+code);
+      gSub('You are the host: your browser runs this session. If you leave, it ends — there is no host migration in this build.',4600);
+    });
+    peer.on('connection',function(conn){
+      var entry={ conn:conn, bucket:{ tokens:P7_RATE_N, last:Date.now() }, hello:null };
+      P7.conns[conn.peer]=entry;
+      conn.on('data',function(d){ p7OnHostData(conn.peer,entry,d); });
+      conn.on('close',function(){ if(P7.conns[conn.peer])p7HostDrop(conn.peer,'close'); });
+      conn.on('error',function(){ if(P7.conns[conn.peer])p7HostDrop(conn.peer,'error'); });
+    });
+    peer.on('disconnected',function(){ try{ peer.reconnect(); }catch(e){} });
+    peer.on('error',function(err){
+      var ty=err&&err.type;
+      if(ty==='unavailable-id'){ p7Fail('This code is already hosting somewhere (maybe another tab of yours).'); }
+      else if(ty==='network'||ty==='server-error'||ty==='socket-error'||ty==='socket-closed'){
+        if(P7.mode==='hosting'||P7.mode==='joined')p7Teardown('error'); else p7Fail('Could not reach the free peer broker. Local session continues.'); }
+    });
+  });
+  return { ok:true, pending:true };
+}
+function p7Join(code){
+  if(!onlActive())return { ok:false, why:'not-online' };
+  if(P7.mode!=='off')return { ok:false, why:'busy' };
+  code=String(code||'').toUpperCase().replace(/\s+/g,'');
+  if(!p7CodeOk(code))return { ok:false, why:'bad-code' };
+  var mine=p7InviteCode();
+  if(mine&&mine===code)return { ok:false, why:'own-code' };
+  P7.mode='loading'; P7.note='';
+  p7LoadPeer(function(ok){
+    if(!ok){ p7Fail('Could not load the peer library. Local session continues.'); return; }
+    var PeerC=p7PeerCtor(); if(!PeerC){ p7Fail(); return; }
+    var peer=null;
+    try{ peer=new PeerC(); }catch(e){ p7Fail(); return; }
+    P7.peer=peer; P7.hostBucket={ tokens:P7_RATE_N, last:Date.now() };
+    peer.on('open',function(id){
+      P7.myId=id; P7.mode='joining'; p7SyncTransport();
+      var conn=null;
+      try{ conn=peer.connect(p7PeerId(code),{ reliable:true }); }catch(e){}
+      if(!conn){ p7Fail('Could not open a connection to that code.'); return; }
+      P7.hostConn=conn;
+      var opened=false;
+      conn.on('open',function(){ opened=true;
+        var ch=p7Character();
+        p7Send(conn,{ t:'hello', name:ch.name, lane:ch.lane }); });
+      conn.on('data',function(d){ p7OnJoinerData(d); });
+      conn.on('close',function(){ if(P7.mode==='joined'||P7.mode==='joining')p7Teardown('host-left'); });
+      conn.on('error',function(){ if(P7.mode==='joined')p7Teardown('error'); });
+      setTimeout(function(){ if(!opened&&P7.mode==='joining'){ P7.note='No host answered for '+code+' — check the code and that the host is in Online, hosting.';
+        p7Teardown('error'); } },12000);
+    });
+    peer.on('error',function(err){
+      var ty=err&&err.type;
+      if(ty==='peer-unavailable'){ P7.note='No host found for '+code+' — the host must be in Online with hosting on.';
+        if(P7.mode==='joining'||P7.mode==='loading')p7Teardown('error'); }
+      else if(ty==='network'||ty==='server-error'||ty==='socket-error'){ p7Teardown('error'); }
+    });
+  });
+  return { ok:true, pending:true };
+}
+function p7Leave(){ if(P7.mode==='off')return { ok:false, why:'off' }; p7Teardown('leave'); return { ok:true }; }
+
+/* ---------------- main tick: broadcast + watch + render step ---------------- */
+setInterval(function(){
+  try{
+    if(!onlActive()){ if(P7.mode!=='off')p7Teardown('leave'); return; }
+    if(P7.mode==='hosting'||P7.mode==='joined'){
+      P7.tickN++;
+      var snap=p7Snapshot();
+      if(snap){ var m=p7EncodeState(snap);
+        if(P7.mode==='hosting')m.from=P7.myId; /* joiners key the host by its real peer id */
+        p7Broadcast(m,null); }
+      p7WatchCrime();
+    }
+  }catch(e){}
+},100);
+setInterval(function(){ try{ if(P7.mode==='hosting'||P7.mode==='joined')p7StepRemotes(); }catch(e){} },50);
+
+/* ---------------- phone app: MULTIPLAYER ---------------- */
+function p7RefreshApp(){ try{ if(window.__PHONE&&window.__PHONE.refresh)window.__PHONE.refresh(); }catch(e){} }
+function p7RenderApp(b){
+  if(!b)return;
+  var rows=[];
+  function row(label,sub,action){ rows.push({label:label, sub:sub, action:action||null}); }
+  if(!onlActive()){
+    row('Not in a session','Enter GTA DMV Online first — multiplayer lives inside Online.',null);
+  } else {
+    row('Session',p7Label(),null);
+    var code=p7InviteCode();
+    if(P7.mode==='off'){
+      row('HOST SESSION', code?('Friends join with your code '+code):'Issues your invite code and hosts with it',function(){
+        var r=p7Host();
+        if(!r.ok&&r.why==='no-code')gToast('No invite code yet — finish the intro chain step GET YOUR MONEY UP first');
+        else if(!r.ok)gToast('Could not host ('+r.why+')');
+        p7RefreshApp();
+      });
+      row('JOIN WITH CODE','Type a friend\u2019s DMV-XXXXXX code below, then tap JOIN',null);
+      row('JOIN SESSION','Connects peer-to-peer to the host\u2019s browser',function(){
+        var inp=$('p7CodeIn'); var v=inp?inp.value:'';
+        var r=p7Join(v);
+        if(!r.ok)gToast(r.why==='bad-code'?'That code does not look right (DMV-XXXXXX)':(r.why==='own-code'?'That is your own code — host with it instead':'Could not join ('+r.why+')'));
+        p7RefreshApp();
+      });
+      if(P7.note)row('Note',P7.note,null);
+      row('How it works','Free peer-to-peer (PeerJS). The host\u2019s browser runs the session for up to '+P7_CAP+' players. No account, no server, nothing saved.',null);
+      row('Honest limits','If the host leaves, the session ends — no host migration. Traffic, peds and missions stay local to each player. Officer-vs-player stops and player break-ins are NOT in this build.',null);
+    } else if(P7.mode==='loading'||P7.mode==='joining'){
+      row('Working…',P7.mode==='joining'?'Waiting for the host to answer…':'Setting up the peer connection…',null);
+      row('CANCEL','Back to a local session',function(){ p7Teardown('leave'); p7RefreshApp(); });
+    } else {
+      var ch=p7Character();
+      row('You',ch.name+(P7.mode==='hosting'?' · HOST':' · joined '+P7.hostName),null);
+      for(var id in P7.players){ var rec=P7.players[id];
+        row(rec.name,'Remote player'+(rec.w?' · wanted '+rec.w+'★':'')+(rec.car?' · driving':' · on foot'),null); }
+      if(P7.mode==='hosting'){ for(var cid in P7.conns){ if(!P7.conns[cid].hello)row('Connecting…','A player is mid-handshake',null); } }
+      row(P7.mode==='hosting'?'END SESSION':'LEAVE SESSION',
+        P7.mode==='hosting'?'Ends the session for everyone':'You return to a local session; your save was never touched',
+        function(){ p7Leave(); p7RefreshApp(); });
+    }
+    if(P7.bolos.length){
+      row('— BOLO FEED —','Crimes reported by other players (data only)',null);
+      P7.bolos.forEach(function(bl){
+        row(bl.from+' · '+bl.stars+'★', bl.desc.outfit+' · '+bl.desc.vehicle+' · '+bl.desc.weapon+
+          ' · near ('+Math.round(bl.x)+', '+Math.round(bl.z)+')',null);
+      });
+    }
+  }
+  P7.appRows=rows;
+  if(P7.appSel>=rows.length)P7.appSel=Math.max(0,rows.length-1);
+  var h='';
+  rows.forEach(function(r,i){
+    h+='<div class="phRow'+(i===P7.appSel?' sel':'')+'" data-i="'+i+'"><div class="tx"><b>'+r.label+'</b>'+
+      (r.sub?'<small>'+r.sub+'</small>':'')+'</div></div>';
+  });
+  if(onlActive()&&P7.mode==='off'){
+    h+='<div style="padding:8px 10px"><input id="p7CodeIn" type="text" maxlength="10" placeholder="DMV-XXXXXX" '+
+      'style="width:100%;box-sizing:border-box;background:#101318;color:#fff;border:1px solid #3a4152;border-radius:6px;padding:8px;font-size:15px;letter-spacing:2px;text-transform:uppercase"></div>';
+  }
+  b.innerHTML=h;
+  try{ var rs=b.querySelectorAll?b.querySelectorAll('[data-i]'):[];
+    for(var i=0;i<rs.length;i++)(function(el){ el.onclick=function(){
+      var ix=+el.getAttribute('data-i');
+      if(P7.appSel===ix){ var r=P7.appRows[ix]; if(r&&r.action)r.action(); }
+      else { P7.appSel=ix; p7RenderApp(b); }
+    }; })(rs[i]);
+  }catch(e){}
+}
+var P7_appReg=false;
+function p7RegisterApp(){
+  if(P7_appReg)return;
+  var PH=window.__PHONE; if(!PH||typeof PH.registerApp!=='function')return;
+  P7_appReg=true;
+  PH.registerApp('MULTIPLAYER',{ title:'Multiplayer', soft:'\u23CE Select',
+    render:function(b){ p7RenderApp(b); },
+    onOpen:function(){ P7.appSel=0; },
+    onKey:function(e){
+      var rows=P7.appRows;
+      if(e.code==='ArrowDown'){ if(P7.appSel<rows.length-1){ P7.appSel++; p7RenderApp($('phBody')); } return true; }
+      if(e.code==='ArrowUp'){ if(P7.appSel>0){ P7.appSel--; p7RenderApp($('phBody')); } return true; }
+      if(e.code==='Enter'){ var r=rows[P7.appSel]; if(r&&r.action)r.action(); return true; }
+      return false;
+    }});
+}
+setInterval(function(){ try{ p7RegisterApp(); }catch(e){} },600);
+
+/* ---------------- public API ---------------- */
+window.__ONLINE_P7={
+  state:function(){
+    var pls=[];
+    for(var id in P7.players){ var r=P7.players[id];
+      pls.push({ id:id, name:r.name, lane:r.lane, x:Math.round(r.x*10)/10, z:Math.round(r.z*10)/10,
+        w:r.w, inCar:!!r.car, hasAvatar:!!r.grp, hasCar:!!r.carObj }); }
+    return { mode:P7.mode, label:p7Label(), code:P7.code, myId:P7.myId,
+      players:pls, count:p7PlayerCount(), cap:P7_CAP,
+      bolos:P7.bolos.map(function(b2){ return { from:b2.from, stars:b2.stars, x:b2.x, z:b2.z,
+        desc:{ outfit:b2.desc.outfit, vehicle:b2.desc.vehicle, weapon:b2.desc.weapon }, at:b2.at }; }),
+      note:P7.note, loadState:P7.loadState,
+      transport:(function(){ try{ var A=window.__ONLINE; if(A&&A.state&&A.state().session)return A.state().session.transport; }catch(e){} return null; })(),
+      constants:{ cap:P7_CAP, maxMsg:P7_MAXMSG, staleMs:P7_STALE_MS, boloMs:P7_BOLO_MS, tickMs:100 } };
+  },
+  host:p7Host, join:p7Join, leave:p7Leave, label:p7Label,
+  codec:{ decode:p7Decode, encodeState:p7EncodeState, codeOk:p7CodeOk, peerId:p7PeerId, rateOk:p7RateOk },
+  debug:{ players:function(){ return P7.players; }, bolos:function(){ return P7.bolos; },
+    feed:p7OnJoinerData, feedHost:function(id,raw){ var e=P7.conns[id]; if(e)p7OnHostData(id,e,raw); },
+    conns:function(){ return P7.conns; }, snapshot:p7Snapshot, step:p7StepRemotes,
+    setMode:function(m){ P7.mode=m; } }
+};
+})();
+</script>
+
+
 
 
 </body></body>

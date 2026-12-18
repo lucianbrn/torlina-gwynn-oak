@@ -1,0 +1,38 @@
+<!doctype html><html><head><meta charset="utf-8"><title>p7 loopback</title>
+<script src="assets/peerjs.min.js"></script>
+</head><body><div id="log">boot</div><script>
+window.RESULT = { stage: 'boot', log: [] };
+function L(s){ window.RESULT.log.push(s); document.getElementById('log').textContent = window.RESULT.log.join(' | '); }
+var params = new URLSearchParams(location.search);
+var role = params.get('role');
+var CODE = 'DMV-TEST42';
+var PEER_ID = 'gtdmv1-' + CODE.toLowerCase().replace(/[^a-z0-9]/g, '');
+try {
+  if (role === 'host') {
+    var host = new Peer(PEER_ID);
+    host.on('open', function(id){ window.RESULT.stage = 'host-open'; window.RESULT.hostId = id; L('host open ' + id); });
+    host.on('connection', function(conn){
+      L('host got connection from ' + conn.peer);
+      conn.on('open', function(){ conn.send({ t:'welcome', host:{ name:'LoopHost', lane:'hustler' }, roster:[] }); });
+      conn.on('data', function(d){
+        L('host received: ' + JSON.stringify(d));
+        if (d && d.t === 'state') { window.RESULT.stage = 'host-got-state'; window.RESULT.state = d;
+          conn.send({ t:'crime', x: 5, z: 6, stars: 2, name: 'LoopHost', desc:{ outfit:'—', vehicle:'—', weapon:'None reported' } }); }
+      });
+    });
+    host.on('error', function(e){ window.RESULT.stage = 'host-error'; window.RESULT.error = e.type || String(e); L('host error ' + window.RESULT.error); });
+  } else {
+    var joiner = new Peer();
+    joiner.on('open', function(id){ window.RESULT.stage = 'joiner-open'; L('joiner open ' + id);
+      var conn = joiner.connect(PEER_ID, { reliable: true });
+      conn.on('open', function(){ window.RESULT.stage = 'joiner-conn-open'; L('joiner conn open');
+        conn.send({ t:'state', x: 12.35, z: -56.79, a: 1.5, sp: 9.5, gait:'run', w: 3, name:'LoopJoiner', lane:'ghost', outfit:'Base Fit', car: null }); });
+      conn.on('data', function(d){ L('joiner received: ' + JSON.stringify(d));
+        if (d && d.t === 'welcome') window.RESULT.welcome = d;
+        if (d && d.t === 'crime') { window.RESULT.stage = 'roundtrip-complete'; window.RESULT.crime = d; } });
+      conn.on('error', function(e){ L('joiner conn error ' + (e && e.type)); });
+    });
+    joiner.on('error', function(e){ window.RESULT.stage = 'joiner-error'; window.RESULT.error = e.type || String(e); L('joiner error ' + window.RESULT.error); });
+  }
+} catch (e) { window.RESULT.stage = 'exception'; window.RESULT.error = String(e); }
+</script></body></html>
