@@ -27541,8 +27541,42 @@ var X1_LISTINGS=[
    blurb:'Economy apartment in the Hamlet West slabs — your own door in the complex, bundled 2-car garage, and a spawn point that is actually yours.'},
   {id:'gar-22-24', type:'garage', name:'Torlina Court Garages', addr:'22\u201324 Torlina Ct, Hamlet West',
    price:35000, garage:2, x:62.0, z:25.6,
-   blurb:'Standalone garage unit on the east side of the court. Storage only — no spawn, no interior — priced at the low end of the standalone band.'}
+   blurb:'Standalone garage unit on the east side of the court. Storage only — no spawn, no interior — priced at the low end of the standalone band.'},
+  /* ---- Phase 3 (onlinep3) catalog expansion — FLAGGED EDIT, see the
+     onlinep3 block header. Prices sit inside the approved V2/V6 bands;
+     rank gates extend the Phase 1 pattern (garage R3 / apartment R5)
+     per listing. All PROPOSED. p3:true marks listings whose spawn /
+     interior handling the onlinep3 block wraps. ---- */
+  {id:'apt-sec-mid', type:'apartment', name:'Security Blvd Mid-Rise — Unit 4', addr:'Security Blvd, Gwynn Oak',
+   price:120000, garage:6, gate:8, p3:true, x:170.0, z:440.0,
+   blurb:'Mid-tier apartment over Security Blvd with a bundled 6-car garage — the step up from the court.'},
+  {id:'house-dogwood', type:'house', name:'Dogwood Road House', addr:'Dogwood Rd, Gwynn Oak',
+   price:220000, garage:6, gate:8, p3:true, x:-300.0, z:34.0,
+   blurb:'A real house on Dogwood Rd — 6-car garage, a yard, and an interior that feels like a step up, not a bigger box.'},
+  {id:'gar-windsor-10', type:'garage', name:'Windsor Mill Garages', addr:'Windsor Mill Rd, Gwynn Oak',
+   price:180000, garage:10, gate:10, p3:true, x:14.0, z:-78.0,
+   blurb:'Standalone 10-car garage block off Windsor Mill Rd. Pure storage, serious capacity.'},
+  {id:'apt-tysons-prem', type:'apartment', name:'Tysons Corner Premium Apartment', addr:'Tysons Corner, VA',
+   price:260000, garage:10, gate:12, p3:true, x:3348.0, z:6620.0,
+   blurb:'Premium high-end apartment in Tysons with a 10-car garage — Virginia money, Virginia views.'},
+  {id:'house-vienna-maple', type:'house', name:'Maple Ave House', addr:'Maple Ave, Vienna, VA',
+   price:390000, garage:6, gate:12, p3:true, x:2938.0, z:11880.0,
+   blurb:'A house on Maple Ave in the middle of Vienna — quiet street, 6-car garage, town at your feet.'},
+  {id:'house-vienna-lux', type:'house', name:'Vienna Luxury Estate', addr:'Vienna, VA',
+   price:720000, garage:10, gate:15, p3:true, x:3180.0, z:12100.0,
+   blurb:'The top of the residential ladder: a luxury Vienna estate with a 10-car garage.'},
+  {id:'biz-kingtusk', type:'business', name:'KING TUSK — Smoke Shop', addr:'Torlina Ct, Hamlet West',
+   price:1200000, garage:4, gate:20, p3:true, x:-36.0, z:44.0,
+   blurb:'The flagship. The Smoke Cartel storefront by the court — business operations (stock, staff, revenue) open in the Tycoon phase; the deed, garage and upgrades are yours from day one.'}
 ];
+/* Phase 3 (FLAGGED EDIT): per-listing rank gate. Listings without an
+   explicit gate keep the shipped Phase 1 type gates. */
+function xGateFor(L){ if(!L)return 0;
+  if(typeof L.gate==='number')return L.gate;
+  if(L.type==='garage')return X1_RANK_GATES.garage;
+  if(L.type==='apartment')return X1_RANK_GATES.apartment;
+  return 0; }
+var X1_TYPE_LABEL={apartment:'Apartment', garage:'Standalone garage', house:'House', business:'Business'};
 function xListing(id){ for(var i=0;i<X1_LISTINGS.length;i++)if(X1_LISTINGS[i].id===id)return X1_LISTINGS[i]; return null; }
 function xOwnedRec(id){ var o=xSave(); if(!o)return null;
   for(var i=0;i<o.x1.properties.length;i++)if(o.x1.properties[i].id===id)return o.x1.properties[i]; return null; }
@@ -27554,8 +27588,8 @@ function xBuy(id){
   var L=xListing(id); if(!L)return {ok:false, why:'no-listing'};
   if(xOwnedRec(id))return {ok:false, why:'owned'};
   if(xSlotsUsed(o)>=X1_SLOT_CAP)return {ok:false, why:'slots'};
-  if(L.type==='garage'&&!xRankOk(X1_RANK_GATES.garage))return {ok:false, why:'rank', need:X1_RANK_GATES.garage};
-  if(L.type==='apartment'&&!xRankOk(X1_RANK_GATES.apartment))return {ok:false, why:'rank', need:X1_RANK_GATES.apartment};
+  var _gate=xGateFor(L); /* Phase 3 FLAGGED EDIT: per-listing gate (was type-only) */
+  if(_gate&&!xRankOk(_gate))return {ok:false, why:'rank', need:_gate};
   /* Phase 1 bank split: purchases draw BANK first, then cash-on-hand,
      via the onlinep1 spend hook. Fallback (hook absent): legacy purse-only draw. */
   var spent=null;
@@ -27810,11 +27844,10 @@ function xPanelRender(){
     h+='<p class="onlxSub">Property slots: '+xSlotsUsed(o)+' / '+X1_SLOT_CAP+' used · Total garage capacity owned: '+xGarageTotal(o)+' cars. Trade-in arrives in a later phase.</p>';
     for(var i=0;i<X1_LISTINGS.length;i++){ var L=X1_LISTINGS[i], rec=xOwnedRec(L.id);
       h+='<div class="onlxItem"><span class="pr">'+money(L.price)+'</span><b>'+esc(L.name)+'</b>'+
-        '<p>'+esc(L.addr)+' · '+(L.type==='apartment'?'Apartment':'Standalone garage')+' · '+L.garage+'-car garage</p><p>'+esc(L.blurb)+'</p>';
+        '<p>'+esc(L.addr)+' · '+(X1_TYPE_LABEL[L.type]||'Property')+' · '+L.garage+'-car garage</p><p>'+esc(L.blurb)+'</p>';
       if(rec)h+='<span class="meta">OWNED — bought for '+money(rec.price)+'</span>';
       else if(xSlotsUsed(o)>=X1_SLOT_CAP)h+='<button class="onlxBtn" disabled>No free property slots</button>';
-      else if(L.type==='garage'&&!xRankOk(X1_RANK_GATES.garage))h+='<button class="onlxBtn" disabled>Requires Rank '+X1_RANK_GATES.garage+'</button>';
-      else if(L.type==='apartment'&&!xRankOk(X1_RANK_GATES.apartment))h+='<button class="onlxBtn" disabled>Requires Rank '+X1_RANK_GATES.apartment+'</button>';
+      else if(xGateFor(L)&&!xRankOk(xGateFor(L)))h+='<button class="onlxBtn" disabled>Requires Rank '+xGateFor(L)+'</button>';
       else if(funds<L.price)h+='<button class="onlxBtn" disabled>Need '+money(L.price-funds)+' more</button>';
       else h+='<button class="onlxBtn primary" data-buy="'+L.id+'">Buy — '+money(L.price)+'</button>';
       h+='</div>';
@@ -27822,7 +27855,7 @@ function xPanelRender(){
     var hasApt=false; for(var j=0;j<x.properties.length;j++)if(x.properties[j].type==='apartment')hasApt=true;
     h+='<div class="onlxItem"><b>Spawn point</b><p>Where you load into Online.</p>'+
       '<button class="onlxRadio'+(x.spawnPref==='return'?' sel':'')+'" data-spawn="return"><b>Return spawn</b><span>Near where you last logged out (the standard rule).</span></button>'+
-      '<button class="onlxRadio'+(x.spawnPref==='apartment'?' sel':'')+'" data-spawn="apartment"'+(hasApt?'':' disabled')+'><b>My apartment</b><span>'+(hasApt?'Outside 28\u201330 Torlina Ct.':'Own the West Hamlet Court Apartment to use this.')+'</span></button></div>';
+      '<button class="onlxRadio'+(x.spawnPref==='apartment'?' sel':'')+'" data-spawn="apartment"'+(hasApt?'':' disabled')+'><b>My apartment</b><span>'+(hasApt?'Outside your most recent apartment.':'Own an apartment to use this.')+'</span></button></div>';
     if(p1s){ /* Phase 1 bank controls */
       h+='<div class="onlxItem"><b>Bank</b><p>Job earnings (Gas Run, courier) deposit here automatically. Property purchases draw the bank first, then the cash in your pocket. Fines and EMS still come out of cash on hand.</p>'+
         '<span class="meta">Cash on hand: '+money(bal)+' · Bank: '+money(p1s.bank)+'</span><br>'+
@@ -29393,6 +29426,793 @@ window.__ONLINE_P2={
     if(id==='meet')return chFinishMeet(o); return chFinishMission(o,id); }
 };
 try{ injectDOM(); }catch(e){}
+})();
+
+</script>
+<script id="onlinep3">
+/* ================================================================
+   GTA DMV ONLINE — PHASE 3: PROPERTIES COMPLETE (2026-12-18)
+   Add-on block appended after onlinep2, on Lucian's standing order
+   "Never stop unless online is completely finished" (finish plan
+   Phase 3: gaps G5 catalog, G6 interiors, G7 garage storage,
+   G8 upgrade tracks, G17 schema readiness fields). Same sanctioned
+   surface as the other Online blocks (__TORLINA__ / __LOOP /
+   __ONLINE / __ONLINE_X1 / __ONLINE_P1 / __J3 / DOM), plus — for
+   interior geometry only — the main game's top-level THREE / world
+   / addCollider globals, all lazily and nullably accessed exactly
+   the way the shipped world blocks use them. Session stays
+   local-single-session: nothing here claims networking exists.
+
+   FLAGGED EDITS inside onlinex1 (the Phase 2 precedent — small,
+   marked in place): (1) X1_LISTINGS extended with the Phase 3
+   catalog (houses / premium / standalone garages / the KING TUSK
+   flagship business), each with a per-listing rank gate; (2) xBuy
+   and the Dynasty 8 panel resolve gates through the new xGateFor()
+   helper (shipped listings keep their Phase 1 type gates);
+   (3) the panel's type label uses X1_TYPE_LABEL; (4) spawn-radio
+   copy generalised (spawn may now be any owned apartment).
+
+   WHAT SHIPS:
+   1. FULL CATALOG (G5): 9 listings across Oak / Tysons / Vienna —
+      apartments, houses, standalone garages, one business — all
+      bought through the shipped Dynasty 8 panel + xBuy (bank-first
+      __ONL_SPEND), one shared 8-slot cap across ALL types (V2B
+      §1.5), per-listing rank gates extending the Phase 1 pattern
+      (garage R3 / apartment R5 shipped; mid R8, 10-car R10,
+      premium R12, luxury R15, flagship R20 — PROPOSED).
+   2. INTERIORS (G6): two living templates (apartment + house) and
+      one garage template, built ONCE in the existing interior band
+      (x 653–945, east of the five story shells at x 400–560) and
+      instanced per owner exactly like GTAO: entering a property
+      loads YOUR record into the template (style tier, functional
+      props, security props, your stored cars in the garage bays).
+      DOORS IS NEVER TOUCHED — DOORS stays exactly 5 (46, larry,
+      studio, deluxe, pool); entry/exit is this block's own prompt +
+      teleport, and the global `inside` is never written. Owned
+      apartment = spawn option already shipped; the __ONL_APT_SPAWN
+      wrapper below extends it to the new apartments (the shipped
+      validator rejects x>380 wholesale; the wrapper re-checks only
+      the true band 380–600 and the water rule).
+   3. GARAGE STORAGE (G7): persistent Online vehicle records
+      {vid, cuid, name, type, color, damage, fuel, home, state,
+      personal, tracker, insurance} in SAVE.online.p3.vehicles.
+      Store = drive the car to an owned property and store it: the
+      world car is seated in a bay of the garage instance (the
+      Job 09 impound precedent — teleport + ledger, never a copy).
+      Retrieve = the car is delivered to the property's front point
+      (mechanic-style). One Personal Vehicle designation (V2B §5.2).
+      The Phase 2 M5 starter car migrates into this system as a
+      record (personal, homed at the granted apartment) WITHOUT
+      moving the world car — an in-progress M5 is never disturbed.
+   4. UPGRADE TRACKS (G8): per-property, persistent, bought ONLY
+      through __ONL_SPEND. SECURITY tiers (V2 §5, cumulative):
+      1 Locks $7,500 R1 (risk ×0.75) · 2 Surveillance $18,000 R5
+      (×0.45) · 3 Reinforced $40,000 R15 (×0.20) · 4 Guarded
+      $85,000 R20 (×0.10, V9 PROPOSED). INTERIOR STYLE tiers:
+      2 Upgraded $12,000 R5 · 3 Luxury $35,000 R15 — visibly
+      re-skins the interior instance. FUNCTIONAL (one-time each):
+      Weapon Locker $9,000 R3 · Safe $15,000 R5 · Expanded Garage
+      +2 slots $25,000 R10 · Office $30,000 R15 · Planning Board
+      $45,000 R20 — props appear in the interior; Expanded Garage
+      raises real capacity. Every purchase feeds the property's
+      INVESTMENT LEDGER (V3): appraisal is DERIVED on read —
+      purchase×1.00 + security×0.50 + interior×0.40 +
+      functional×0.60 — never stored from client input. Trade-in
+      against appraised value is Phase 4 (G9), not this block.
+   5. G17 READINESS: every property record carries
+      readiness.breakInEligible=false (V9 §9 build rule — NOTHING
+      in this phase can activate a break-in), readiness.cameras,
+      and the security capability list; vehicle records carry their
+      custody state ('stored' / 'out').
+
+   PURSE LAW (inherited, enforced): all money moves ONLY through
+   window.__ONL_SPEND (Phase 1, bank-first); this block never
+   touches SAVE.cash and never writes SAVE.online.cash directly.
+   RP: none awarded here — purchases are not earners, and the only
+   RP path in the game remains Phase 1's awardRP differ.
+   Business operations (Smoke Shop stock/revenue) are Phase 4;
+   the flagship is a deed + garage + upgrades in this phase, and
+   its living interior defers with them (garage instance only).
+   ================================================================ */
+(function(){
+'use strict';
+function $(id){ return document.getElementById(id); }
+function hyp(ax,az,bx,bz){ var dx=ax-bx, dz=az-bz; return Math.sqrt(dx*dx+dz*dz); }
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+function money(n){ return '$'+Number(n|0).toLocaleString('en-US'); }
+
+/* ---------------- sanctioned game access (all lazy, all nullable) ---------------- */
+function T(){ return window.__TORLINA__||null; }
+function gSAVE(){ var t=T(); if(!t)return null; try{ return t.save(); }catch(e){ return null; } }
+function gP(){ var t=T(); return t?t.P:null; }
+function gCars(){ var t=T(); return (t&&t.cars)?t.cars:[]; }
+function gState(){ var t=T(); if(!t)return null; try{ return t.state(); }catch(e){ return null; } }
+function gameSave(){ try{ if(window.__LOOP&&window.__LOOP.save)return window.__LOOP.save(); }catch(e){} return false; }
+function onlActive(){ var A=window.__ONLINE; if(!A||!A.state)return false; try{ return !!A.state().active; }catch(e){ return false; } }
+function groundHeightAt(x,z){ try{ var J=window.__J3; if(J&&typeof J.heightAt==='function')return J.heightAt(x,z); }catch(e){} return null; }
+function gToast(t){ try{ var el=$('toast'); if(el){ el.textContent=t; el.style.display='block';
+  clearTimeout(gToast._t); gToast._t=setTimeout(function(){ el.style.display='none'; },2800); } }catch(e){} }
+var subTimer=null;
+function gSub(t,ms){ try{ var el=$('subLine'); if(!el)return; el.textContent=t; el.style.display='block';
+  clearTimeout(subTimer); subTimer=setTimeout(function(){ el.style.display='none'; },ms||3400); }catch(e){} }
+function p3Rank(){ try{ var f=window.__ONL_RANK; if(typeof f==='function'){ var r=f(); if(typeof r==='number'&&isFinite(r))return r; } }catch(e){} return 999; /* fail-open, Phase 1 law */ }
+function p3Spend(n){
+  try{ if(typeof window.__ONL_SPEND==='function'){ var r=window.__ONL_SPEND(n); if(r)return r; } }catch(e){}
+  try{ var X=window.__ONLINE_X1; if(X&&X.purse&&X.purse.debit)return X.purse.debit(n)?{ok:true,fallback:true}:{ok:false, why:'funds'}; }catch(e){}
+  return {ok:false, why:'no-spend-hook'};
+}
+function p3Teleport(x,z){
+  var P=gP(); if(!P)return false;
+  try{ if(typeof fadeTeleport==='function'){ fadeTeleport(x,z); return true; } }catch(e){}
+  P.x=x; P.z=z; P.vx=0; P.vz=0;
+  try{ var t=T(); if(t&&t.player&&t.player.position&&t.player.position.set)t.player.position.set(x,0,z); }catch(e){}
+  return true;
+}
+
+/* ---------------- catalog (lives in onlinex1 X1_LISTINGS) ---------------- */
+function p3Listing(id){ try{ var X=window.__ONLINE_X1; if(X&&X.listings){ var L=X.listings(); for(var i=0;i<L.length;i++)if(L[i].id===id)return L[i]; } }catch(e){} return null; }
+function p3X1(){ var S=gSAVE(); if(!S||!S.online||!S.online.x1)return null; return S.online.x1; }
+function p3OwnedRec(id){ var x=p3X1(); if(!x||!Array.isArray(x.properties))return null;
+  for(var i=0;i<x.properties.length;i++)if(x.properties[i].id===id)return x.properties[i]; return null; }
+
+/* ---------------- PROPOSED numbers (isolated constants) ---------------- */
+var P3_SEC=[ /* cumulative security tiers: index+1 = tier */
+  {name:'Basic Locks', price:7500, gate:1, mult:0.75},
+  {name:'Surveillance (cameras)', price:18000, gate:5, mult:0.45},
+  {name:'Reinforced', price:40000, gate:15, mult:0.20},
+  {name:'Guarded', price:85000, gate:20, mult:0.10}];
+var P3_STYLE=[ /* interior style tiers 2 and 3 (tier 1 = as-bought) */
+  {tier:2, name:'Upgraded', price:12000, gate:5},
+  {tier:3, name:'Luxury', price:35000, gate:15}];
+var P3_FUNC={
+  locker:{name:'Weapon Locker', price:9000, gate:3, blurb:'Personal weapon storage in the interior.'},
+  safe:{name:'Safe', price:15000, gate:5, blurb:'A floor safe in the interior. Cash stays in the bank — this is for valuables.'},
+  garagePlus:{name:'Expanded Garage (+2 cars)', price:25000, gate:10, blurb:'Real capacity: this property\u2019s garage holds 2 more cars.'},
+  office:{name:'Office', price:30000, gate:15, blurb:'A working office in the interior — job and business interfaces land here in later phases.'},
+  planning:{name:'Planning Board', price:45000, gate:20, blurb:'The heist-planning board. The plans themselves are a later phase.'}};
+var P3_APPRAISAL={purchase:1.00, security:0.50, interior:0.40, functional:0.60}; /* V3 recovery rates; development 0.80 is Phase 4 */
+
+/* ---------------- interior templates (band extension) ---------------- */
+var P3_TPL={
+  apartment:{ox:660, oz:0, w:14, d:11, entry:{x:660, z:3.4}, exit:{x:660, z:4.3}, gdoor:{x:654.6, z:-4.0}},
+  house:{ox:790, oz:0, w:20, d:13, entry:{x:790, z:4.6}, exit:{x:790, z:5.5}, gdoor:{x:781.6, z:-5.0}},
+  garage:{ox:930, oz:0, w:30, d:14, entry:{x:930, z:5.2}, exit:{x:930, z:6.1}, gdoor:null}};
+var P3_BAYS=18; /* two rows of 9 in the garage template */
+function p3BayPos(i){ var G=P3_TPL.garage, row=i>=9?1:0, col=i%9;
+  return {x:G.ox-12.8+col*3.2, z:row?3.6:-3.6, ang:row?Math.PI:0, y:0}; }
+function p3InGarageRoom(c){ var G=P3_TPL.garage;
+  return Math.abs(c.x-G.ox)<=G.w/2+1&&Math.abs(c.z-G.oz)<=G.d/2+1; }
+var P3_STYLE_COLORS={1:{wall:0x9a938a, floor:0x6b5d4f, accent:0x7a4a2b},
+                     2:{wall:0xb8c4c9, floor:0x8a6f4d, accent:0x2e6f8e},
+                     3:{wall:0xe8e2d4, floor:0x3f3a36, accent:0xc9a227}};
+
+/* ---------------- SAVE.online.p3 + record augmentation ---------------- */
+function p3AugmentRec(rec){
+  if(!rec||typeof rec!=='object')return rec;
+  if(!rec.upgrades||typeof rec.upgrades!=='object')rec.upgrades={security:0, interior:1, functional:{}};
+  if(typeof rec.upgrades.security!=='number')rec.upgrades.security=0;
+  if(typeof rec.upgrades.interior!=='number')rec.upgrades.interior=1;
+  if(!rec.upgrades.functional||typeof rec.upgrades.functional!=='object')rec.upgrades.functional={};
+  if(!rec.invest||typeof rec.invest!=='object')
+    rec.invest={purchase:rec.price|0, security:0, interior:0, functional:0};
+  if(!rec.readiness||typeof rec.readiness!=='object')
+    rec.readiness={breakInEligible:false, cameras:false, caps:[]};
+  rec.readiness.breakInEligible=false; /* V9 §9: hard false in this phase, always */
+  rec.readiness.cameras=rec.upgrades.security>=2;
+  rec.readiness.caps=rec.upgrades.security>0?P3_SEC.slice(0,rec.upgrades.security).map(function(s){ return s.name; }):[];
+  return rec;
+}
+function p3Save(){
+  var S=gSAVE(); if(!S)return null;
+  if(!S.online||typeof S.online!=='object')return null; /* onlinejs owns SAVE.online */
+  var o=S.online;
+  if(!o.p3||typeof o.p3!=='object')o.p3={v:1, vehicles:[], migrated:false, starterLinked:false};
+  var p=o.p3;
+  if(!Array.isArray(p.vehicles))p.vehicles=[];
+  if(!p.migrated)p3Migrate(o,p);
+  if(!p.starterLinked)p3LinkStarter(o,p);
+  var x=o.x1;
+  if(x&&Array.isArray(x.properties))for(var i=0;i<x.properties.length;i++)p3AugmentRec(x.properties[i]);
+  return o;
+}
+/* One-time migration: property records gain the Phase 3 schema, and
+   the Phase 2 M5 starter car becomes a vehicle record. NEVER moves
+   a world car and never touches money. */
+function p3Migrate(o,p){
+  p.migrated=true;
+  var x=o.x1;
+  if(x&&Array.isArray(x.properties))for(var i=0;i<x.properties.length;i++)p3AugmentRec(x.properties[i]);
+  gameSave();
+}
+/* The starter-car link runs until it lands: M5 designates the car
+   when the player reaches the apartment, which can be long after
+   this block first loads — a one-shot migration would miss it. */
+function p3LinkStarter(o,p){
+  var ch=o.chain, sc=ch&&ch.starterCar;
+  if(!sc||!sc.cuid)return; /* not designated yet — retry next save touch */
+  if(p3VehByCuid(p,sc.cuid)){ p.starterLinked=true; return; }
+  var x=o.x1;
+  p.vehicles.push({vid:'v'+sc.cuid, cuid:sc.cuid, name:sc.name||'Starter car', type:null,
+    color:null, damage:0, fuel:null, home:(x&&p3OwnedRecFrom(x,'apt-28-30'))?'apt-28-30':null,
+    state:sc.stored?'stored':'out', personal:true, tracker:true, insurance:false,
+    migrated:'m5-starter', at:Date.now()});
+  p.starterLinked=true;
+  gameSave();
+}
+function p3OwnedRecFrom(x,id){ for(var i=0;i<x.properties.length;i++)if(x.properties[i].id===id)return x.properties[i]; return null; }
+function p3VehByCuid(p,cuid){ for(var i=0;i<p.vehicles.length;i++)if(p.vehicles[i].cuid===cuid)return p.vehicles[i]; return null; }
+function p3VehByVid(o,vid){ if(!o||!o.p3)return null;
+  for(var i=0;i<o.p3.vehicles.length;i++)if(o.p3.vehicles[i].vid===vid)return o.p3.vehicles[i]; return null; }
+
+/* ---------------- derived values (never stored from input) ---------------- */
+function p3Appraisal(rec){ if(!rec||!rec.invest)return 0; var v=rec.invest;
+  return Math.round(v.purchase*P3_APPRAISAL.purchase+v.security*P3_APPRAISAL.security+
+    v.interior*P3_APPRAISAL.interior+v.functional*P3_APPRAISAL.functional); }
+function p3GarageCap(rec){ if(!rec)return 0; var base=rec.garage|0;
+  var L=p3Listing(rec.id); if(L)base=L.garage|0;
+  return base+((rec.upgrades&&rec.upgrades.functional&&rec.upgrades.functional.garagePlus)?2:0); }
+function p3StoredList(o,propId){ var out=[]; if(!o||!o.p3)return out;
+  for(var i=0;i<o.p3.vehicles.length;i++){ var v=o.p3.vehicles[i];
+    if(v.home===propId&&v.state==='stored')out.push(v); } return out; }
+function p3SecMult(rec){ var t=rec&&rec.upgrades?(rec.upgrades.security|0):0;
+  return t>0?P3_SEC[Math.min(t,P3_SEC.length)-1].mult:1.00; }
+
+/* ---------------- upgrades ---------------- */
+function p3BuyUpgrade(propId,kind,key){
+  var o=p3Save(); if(!o)return {ok:false, why:'no-save'};
+  var rec=p3OwnedRec(propId); if(!rec)return {ok:false, why:'not-owned'};
+  var rank=p3Rank(), price=0, gate=0, apply=null;
+  if(kind==='security'){
+    var cur=rec.upgrades.security|0;
+    if(cur>=P3_SEC.length)return {ok:false, why:'maxed'};
+    var S=P3_SEC[cur]; price=S.price; gate=S.gate;
+    apply=function(){ rec.upgrades.security=cur+1; rec.invest.security+=price; };
+  } else if(kind==='style'){
+    var ct=rec.upgrades.interior|0, nx=null;
+    for(var i=0;i<P3_STYLE.length;i++)if(P3_STYLE[i].tier===ct+1)nx=P3_STYLE[i];
+    if(!nx)return {ok:false, why:'maxed'};
+    price=nx.price; gate=nx.gate;
+    apply=function(){ rec.upgrades.interior=nx.tier; rec.invest.interior+=price; };
+  } else if(kind==='functional'){
+    var F=P3_FUNC[key]; if(!F)return {ok:false, why:'no-upgrade'};
+    if(rec.upgrades.functional[key])return {ok:false, why:'owned'};
+    price=F.price; gate=F.gate;
+    apply=function(){ rec.upgrades.functional[key]=true; rec.invest.functional+=price; };
+  } else return {ok:false, why:'no-kind'};
+  if(rank<gate)return {ok:false, why:'rank', need:gate};
+  var spent=p3Spend(price);
+  if(!spent||!spent.ok)return {ok:false, why:'funds'};
+  apply(); p3AugmentRec(rec); gameSave();
+  if(P3.inside&&P3.inside.prop===propId)p3LoadInstance(rec);
+  return {ok:true, prop:propId, kind:kind, key:key||null, price:price};
+}
+
+/* ---------------- vehicles: world-car plumbing ---------------- */
+function p3FindCar(cuid){ var cs=gCars();
+  for(var i=0;i<cs.length;i++)if(cs[i]&&cs[i].__cuid===cuid)return cs[i]; return null; }
+function p3PlaceCar(c,x,z,ang,y){
+  if(!c)return false;
+  c.x=x; c.z=z; if(typeof ang==='number')c.ang=ang;
+  c.speed=0; c.engine=false;
+  try{ if(c.g&&c.g.position&&c.g.position.set)c.g.position.set(x,(typeof y==='number')?y:(groundHeightAt(x,z)||0),z);
+    if(c.g&&c.g.rotation)c.g.rotation.y=c.ang; }catch(e){}
+  return true;
+}
+function p3CurrentCar(){
+  var st=gState(); if(!st||!st.inCar)return null;
+  var P=gP(); if(!P)return null;
+  var cs=gCars(), best=null, bd=1e12;
+  for(var i=0;i<cs.length;i++){ var c=cs[i]; if(!c||c.name!==st.inCar)continue;
+    var d=hyp(c.x,c.z,P.x,P.z); if(d<bd){ bd=d; best=c; } }
+  return (best&&bd<6)?best:null;
+}
+function p3FrontPoint(rec){
+  var L=p3Listing(rec.id);
+  if(L)return {x:L.x, z:L.z};
+  return {x:rec.x||0, z:rec.z||0};
+}
+function p3ApronPoint(rec){ var f=p3FrontPoint(rec); return {x:f.x+3.5, z:f.z+2.5}; }
+
+function p3StoreCar(propId,car){
+  var o=p3Save(); if(!o)return {ok:false, why:'no-save'};
+  var rec=p3OwnedRec(propId); if(!rec)return {ok:false, why:'not-owned'};
+  if(!car||!car.__cuid)return {ok:false, why:'no-car'};
+  var p=o.p3, v=p3VehByCuid(p,car.__cuid);
+  if(v&&v.state==='stored'&&v.home===propId)return {ok:false, why:'already-stored'};
+  if(v&&v.state==='stored')return {ok:false, why:'stored-elsewhere', home:v.home};
+  var stored=p3StoredList(o,propId);
+  if(stored.length>=p3GarageCap(rec))return {ok:false, why:'full', cap:p3GarageCap(rec)};
+  if(!v){
+    v={vid:'v'+car.__cuid, cuid:car.__cuid, name:car.name||'Car', type:car.type||null,
+       color:null, damage:0, fuel:null, home:null, state:'out', personal:false,
+       tracker:true, insurance:false, at:Date.now()};
+    try{ if(car.paint&&car.paint.color&&car.paint.color.getHex)v.color=car.paint.color.getHex(); }catch(e){}
+    p.vehicles.push(v);
+  }
+  v.name=car.name||v.name; v.type=car.type||v.type;
+  v.damage=(typeof car.damage==='number')?car.damage:v.damage;
+  v.fuel=(typeof car.fuel==='number')?Math.round(car.fuel):v.fuel;
+  try{ if(car.paint&&car.paint.color&&car.paint.color.getHex)v.color=car.paint.color.getHex(); }catch(e){}
+  v.home=propId; v.state='stored';
+  var idx=p3StoredList(o,propId).indexOf(v);
+  var bay=p3BayPos(Math.max(0,idx));
+  /* step out first if the player is sitting in it, then seat the car */
+  var st=gState();
+  if(st&&st.inCar&&st.inCar===car.name){ try{ var t=T(); if(t&&t.exit)t.exit(); }catch(e){} }
+  p3PlaceCar(car,bay.x,bay.z,bay.ang,0);
+  gameSave();
+  return {ok:true, vid:v.vid, prop:propId, bay:idx};
+}
+function p3StoreCurrent(propId){
+  var o=p3Save(); if(!o)return {ok:false, why:'no-save'};
+  var rec=p3OwnedRec(propId); if(!rec)return {ok:false, why:'not-owned'};
+  var P=gP(); if(!P)return {ok:false, why:'no-player'};
+  var car=p3CurrentCar();
+  /* a car that is already stored answers with its storage refusal
+     wherever the player is standing (e.g. in its own garage, using
+     the panel for another property) — location gate comes second */
+  if(car){ var v0=p3VehByCuid(o.p3,car.__cuid);
+    if(v0&&v0.state==='stored')return p3StoreCar(propId,car); }
+  var insideThis=P3.inside&&P3.inside.prop===propId&&P3.inside.kind==='garage';
+  if(!insideThis){ var f=p3FrontPoint(rec);
+    if(hyp(P.x,P.z,f.x,f.z)>10)return {ok:false, why:'not-here'}; }
+  if(!car)return {ok:false, why:'not-in-car'};
+  return p3StoreCar(propId,car);
+}
+function p3Retrieve(vid){
+  var o=p3Save(); if(!o)return {ok:false, why:'no-save'};
+  var v=p3VehByVid(o,vid); if(!v)return {ok:false, why:'no-vehicle'};
+  if(v.state!=='stored')return {ok:false, why:'not-stored'};
+  var rec=p3OwnedRec(v.home); if(!rec)return {ok:false, why:'no-home'};
+  var car=p3FindCar(v.cuid); if(!car)return {ok:false, why:'no-entity'};
+  var ap=p3ApronPoint(rec);
+  var gy=groundHeightAt(ap.x,ap.z);
+  p3PlaceCar(car,ap.x,ap.z,car.ang,gy===null?0:gy);
+  v.state='out'; gameSave();
+  /* if the player is standing in that garage, walk them out to the car */
+  if(P3.inside&&P3.inside.prop===v.home){ var fp=p3FrontPoint(rec); P3.inside=null; p3Teleport(fp.x,fp.z); }
+  return {ok:true, vid:vid, at:ap};
+}
+function p3SetPersonal(vid){
+  var o=p3Save(); if(!o)return {ok:false, why:'no-save'};
+  var v=p3VehByVid(o,vid); if(!v)return {ok:false, why:'no-vehicle'};
+  for(var i=0;i<o.p3.vehicles.length;i++)o.p3.vehicles[i].personal=false;
+  v.personal=true; gameSave();
+  return {ok:true, vid:vid};
+}
+/* Load one property's garage instance: its stored cars go to bays;
+   any other property's stored car found in the room goes home. */
+function p3SyncGarage(propId){
+  var o=p3Save(); if(!o)return;
+  var mine=p3StoredList(o,propId);
+  for(var i=0;i<mine.length;i++){ var c=p3FindCar(mine[i].cuid);
+    if(c){ var b=p3BayPos(i); p3PlaceCar(c,b.x,b.z,b.ang,0); } }
+  for(var j=0;j<o.p3.vehicles.length;j++){ var v=o.p3.vehicles[j];
+    if(v.state!=='stored'||v.home===propId)continue;
+    var c2=p3FindCar(v.cuid); if(!c2||!p3InGarageRoom(c2))continue;
+    var rec=p3OwnedRec(v.home); if(!rec)continue;
+    var ap=p3ApronPoint(rec), gy=groundHeightAt(ap.x,ap.z);
+    p3PlaceCar(c2,ap.x,ap.z,c2.ang,gy===null?0:gy); }
+}
+
+/* ---------------- interiors: geometry (built once, lazily) ---------------- */
+var P3={built:false, inside:null, promptKey:null, promptFn:null, groups:{}, mats:{}, props:{}, secProps:{}, wasActive:false};
+function p3Mat(color,rough){ try{ return new THREE.MeshStandardMaterial({color:color, roughness:rough==null?0.85:rough, metalness:0.05}); }catch(e){ return null; } }
+function p3Box(group,w,h,d,mat,x,y,z,role){
+  try{ var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); m.position.set(x,y,z);
+    m.castShadow=true; m.receiveShadow=true; if(role)m.userData.styleRole=role; group.add(m); return m; }catch(e){ return null; } }
+function p3Collider(x,z,w,d){ try{ if(typeof addCollider==='function')addCollider(x,z,w,d); }catch(e){} }
+function p3Room(kind){
+  var T3=P3_TPL[kind], G=new THREE.Group(); G.name='GTDMV Online interior — '+kind;
+  var mats={wall:p3Mat(0x9a938a), floor:p3Mat(0x6b5d4f), accent:p3Mat(0x7a4a2b), trim:p3Mat(0x2c2f33,0.6), soft:p3Mat(0x5a6b7a)};
+  P3.mats[kind]=mats;
+  var ox=T3.ox, oz=T3.oz, w=T3.w, d=T3.d, H=2.7;
+  p3Box(G,w,0.15,d,mats.floor,ox,-0.06,oz,'floor');                       /* floor slab */
+  p3Box(G,w,H,0.25,mats.wall,ox,H/2,oz-d/2,'wall');                      /* north wall */
+  var seg=(w-1.8)/2;                                                      /* south wall with door gap */
+  p3Box(G,seg,H,0.25,mats.wall,ox-(1.8/2+seg/2),H/2,oz+d/2,'wall');
+  p3Box(G,seg,H,0.25,mats.wall,ox+(1.8/2+seg/2),H/2,oz+d/2,'wall');
+  p3Box(G,0.25,H,d,mats.wall,ox-w/2,H/2,oz,'wall');                      /* west wall */
+  p3Box(G,0.25,H,d,mats.wall,ox+w/2,H/2,oz,'wall');                      /* east wall */
+  p3Box(G,w,0.12,0.3,mats.trim,ox,H+0.05,oz-d/2);                        /* top trim */
+  p3Collider(ox,oz-d/2,w,0.3); p3Collider(ox-(1.8/2+seg/2),oz+d/2,seg,0.3);
+  p3Collider(ox+(1.8/2+seg/2),oz+d/2,seg,0.3); p3Collider(ox,oz+d/2,1.8,0.3); /* gap sealed: exit is by prompt */
+  p3Collider(ox-w/2,oz,0.3,d); p3Collider(ox+w/2,oz,0.3,d);
+  try{ var pl=new THREE.PointLight(0xffe2b0,0.9,18); pl.position.set(ox,2.5,oz); G.add(pl); }catch(e){}
+  P3.groups[kind]=G;
+  try{ world.add(G); }catch(e){}
+  return {G:G, mats:mats};
+}
+function p3BuildInteriors(){
+  if(P3.built)return true;
+  if(typeof THREE==='undefined')return false;
+  try{ if(typeof world==='undefined'||!world)return false; }catch(e){ return false; }
+  var apt=p3Room('apartment'), hs=p3Room('house'), gr=p3Room('garage');
+  /* apartment furniture */
+  var A=apt.G, am=apt.mats, ao=P3_TPL.apartment.ox, az=P3_TPL.apartment.oz;
+  p3Box(A,3.2,0.12,2.2,am.accent,ao-3.4,0.03,az+2.6,'accent');            /* rug */
+  p3Box(A,2.4,0.55,0.95,am.soft,ao-3.4,0.32,az+3.4);                      /* couch */
+  p3Box(A,2.4,0.5,0.25,am.soft,ao-3.4,0.85,az+3.85);
+  p3Box(A,1.1,0.4,0.6,am.trim,ao-3.4,0.22,az+1.6);                        /* coffee table */
+  p3Box(A,1.8,0.75,0.45,am.trim,ao-3.4,0.4,az-4.6);                       /* TV stand */
+  p3Box(A,1.5,0.85,0.08,am.trim,ao-3.4,1.45,az-4.75);                     /* TV */
+  p3Box(A,2.1,0.35,1.5,am.soft,ao+4.2,0.2,az-3.6);                        /* bed */
+  p3Box(A,2.1,0.55,0.3,am.trim,ao+4.2,0.3,az-4.35);
+  p3Box(A,3.4,0.9,0.6,am.trim,ao+3.6,0.45,az+4.9);                        /* kitchen counter */
+  p3Box(A,0.9,1.8,0.7,am.trim,ao+6.0,0.9,az+4.8);                        /* fridge */
+  /* house furniture (bigger, two-room feel via divider) */
+  var Hs=hs.G, hm=hs.mats, ho=P3_TPL.house.ox, hz=P3_TPL.house.oz;
+  p3Box(Hs,7.5,2.7,0.22,hm.wall,ho-1.5,1.35,hz-0.5,'wall');               /* divider */
+  p3Collider(ho-1.5,hz-0.5,7.5,0.3);
+  p3Box(Hs,4.4,0.12,3.0,hm.accent,ho-5.5,0.03,hz+3.4,'accent');
+  p3Box(Hs,3.0,0.55,1.0,hm.soft,ho-5.5,0.32,hz+4.4);
+  p3Box(Hs,3.0,0.5,0.25,hm.soft,ho-5.5,0.85,hz+4.85);
+  p3Box(Hs,2.2,0.75,1.1,hm.trim,ho+5.6,0.4,hz+3.4);                       /* dining table */
+  p3Box(Hs,0.45,0.5,0.45,hm.trim,ho+4.6,0.25,hz+2.6); p3Box(Hs,0.45,0.5,0.45,hm.trim,ho+6.6,0.25,hz+2.6);
+  p3Box(Hs,0.45,0.5,0.45,hm.trim,ho+4.6,0.25,hz+4.2); p3Box(Hs,0.45,0.5,0.45,hm.trim,ho+6.6,0.25,hz+4.2);
+  p3Box(Hs,2.2,0.35,1.6,hm.soft,ho-6.8,0.2,hz-4.2);                       /* bed */
+  p3Box(Hs,2.2,0.55,0.3,hm.trim,ho-6.8,0.3,hz-4.95);
+  p3Box(Hs,1.6,0.8,0.6,hm.trim,ho+6.4,0.4,hz-4.6);                        /* desk */
+  p3Box(Hs,4.2,0.9,0.6,hm.trim,ho+5.4,0.45,hz+5.9);                       /* kitchen counter */
+  /* garage: bay stripes, cabinets, workbench, tire stack */
+  var Gr=gr.G, gm=gr.mats, go=P3_TPL.garage.ox, gz=P3_TPL.garage.oz;
+  for(var i=0;i<P3_BAYS;i++){ var b=p3BayPos(i);
+    p3Box(Gr,2.4,0.02,4.6,gm.accent,b.x,0.02,b.z,'accent'); }
+  p3Box(Gr,3.2,1.9,0.5,gm.trim,go-12.5,0.95,gz-6.4);                      /* cabinets */
+  p3Box(Gr,2.6,0.9,0.7,gm.trim,go+12.6,0.45,gz-6.2);                      /* workbench */
+  try{ for(var t2=0;t2<3;t2++){ var tire=new THREE.Mesh(new THREE.CylinderGeometry(0.36,0.36,0.25,14),gm.trim);
+    tire.position.set(go+13.6,0.14+t2*0.26,gz+5.4); Gr.add(tire); } }catch(e){}
+  p3Box(Gr,30,0.18,0.4,gm.trim,go,2.95,gz);                               /* light beam */
+  /* functional props (visibility driven by the entered record) */
+  function propSet(kind,G2,mats,ox,oz){
+    var s={};
+    s.locker=p3Box(G2,0.9,1.9,0.5,mats.accent,ox-P3_TPL[kind].w/2+0.85,0.95,oz-P3_TPL[kind].d/2+0.45);
+    s.safe=p3Box(G2,0.7,0.7,0.7,mats.trim,ox+P3_TPL[kind].w/2-0.8,0.35,oz-P3_TPL[kind].d/2+0.6);
+    s.office=p3Box(G2,1.7,0.78,0.7,mats.trim,ox+P3_TPL[kind].w/2-1.3,0.39,oz-P3_TPL[kind].d/2-0.65);
+    s.planning=p3Box(G2,1.9,1.3,0.1,mats.accent,ox,1.5,oz-P3_TPL[kind].d/2+0.2);
+    for(var k in s)if(s[k])s[k].visible=false;
+    return s;
+  }
+  P3.props.apartment=propSet('apartment',A,am,ao,az);
+  P3.props.house=propSet('house',Hs,hm,ho,hz);
+  P3.props.garage={locker:p3Box(Gr,0.9,1.9,0.5,gm.accent,go-14.2,0.95,gz+5.6)};
+  if(P3.props.garage.locker)P3.props.garage.locker.visible=false;
+  /* security props: camera domes (tier>=2), reinforced door bar (tier>=3) */
+  function secSet(kind,G2,mats,ox,oz){
+    var s={cams:[], bar:null};
+    try{ for(var c2=0;c2<2;c2++){ var cam=new THREE.Mesh(new THREE.SphereGeometry(0.14,10,8),mats.trim);
+      cam.position.set(ox+(c2?1:-1)*(P3_TPL[kind].w/2-0.5),2.45,oz-P3_TPL[kind].d/2+0.4); cam.visible=false; G2.add(cam); s.cams.push(cam); } }catch(e){}
+    s.bar=p3Box(G2,1.9,0.14,0.1,mats.trim,ox,1.15,oz+P3_TPL[kind].d/2-0.2);
+    if(s.bar)s.bar.visible=false;
+    return s;
+  }
+  P3.secProps.apartment=secSet('apartment',A,am,ao,az);
+  P3.secProps.house=secSet('house',Hs,hm,ho,hz);
+  P3.secProps.garage=secSet('garage',Gr,gm,go,gz);
+  P3.built=true;
+  return true;
+}
+function p3ApplyStyle(kind,tier){
+  var mats=P3.mats[kind]; if(!mats)return;
+  var C=P3_STYLE_COLORS[tier]||P3_STYLE_COLORS[1];
+  try{ mats.wall.color.setHex(C.wall); mats.floor.color.setHex(C.floor); mats.accent.color.setHex(C.accent); }catch(e){}
+}
+/* Load one ownership record into its template (the GTAO instance). */
+function p3LoadInstance(rec){
+  if(!rec||!P3.inside)return;
+  var kind=P3.inside.kind, props=P3.props[kind], sec=P3.secProps[kind];
+  p3ApplyStyle(kind==='garage'?'garage':kind, kind==='garage'?1:(rec.upgrades.interior|0));
+  if(props){ for(var k in props)if(props[k])props[k].visible=!!(rec.upgrades.functional&&rec.upgrades.functional[k]); }
+  if(sec){ var t=rec.upgrades.security|0;
+    for(var i=0;i<sec.cams.length;i++)sec.cams[i].visible=t>=2;
+    if(sec.bar)sec.bar.visible=t>=3; }
+  if(kind==='garage')p3SyncGarage(rec.id);
+}
+function p3KindFor(rec){
+  if(!rec)return null;
+  if(rec.type==='apartment')return 'apartment';
+  if(rec.type==='house')return 'house';
+  return 'garage'; /* standalone garages + businesses: garage instance (business interiors are Phase 4) */
+}
+function p3Enter(propId){
+  var o=p3Save(); if(!o)return {ok:false, why:'no-save'};
+  if(!onlActive())return {ok:false, why:'inactive'};
+  var rec=p3OwnedRec(propId); if(!rec)return {ok:false, why:'not-owned'};
+  p3BuildInteriors();
+  var kind=p3KindFor(rec);
+  P3.inside={prop:propId, kind:kind, back:null};
+  p3LoadInstance(rec);
+  var T3=P3_TPL[kind];
+  p3Teleport(T3.entry.x,T3.entry.z);
+  gToast('— '+rec.name+' —');
+  return {ok:true, prop:propId, kind:kind};
+}
+function p3EnterGarage(propId){
+  var o=p3Save(); if(!o)return {ok:false, why:'no-save'};
+  if(!onlActive())return {ok:false, why:'inactive'};
+  var rec=p3OwnedRec(propId); if(!rec)return {ok:false, why:'not-owned'};
+  p3BuildInteriors();
+  var back=(P3.inside&&P3.inside.prop===propId&&P3.inside.kind!=='garage')?P3.inside.kind:null;
+  P3.inside={prop:propId, kind:'garage', back:back};
+  p3LoadInstance(rec);
+  var T3=P3_TPL.garage;
+  p3Teleport(T3.entry.x,T3.entry.z);
+  gToast('— '+(rec.name)+' garage —');
+  return {ok:true, prop:propId, kind:'garage'};
+}
+function p3Exit(){
+  if(!P3.inside)return {ok:false, why:'not-inside'};
+  var rec=p3OwnedRec(P3.inside.prop);
+  var back=P3.inside.back;
+  if(P3.inside.kind==='garage'&&back&&(back==='apartment'||back==='house')&&rec){
+    P3.inside={prop:rec.id, kind:back, back:null};
+    p3LoadInstance(rec);
+    var T3=P3_TPL[back];
+    p3Teleport(T3.entry.x,T3.entry.z);
+    return {ok:true, to:'interior'};
+  }
+  P3.inside=null;
+  if(rec){ var f=p3FrontPoint(rec); p3Teleport(f.x,f.z); }
+  return {ok:true, to:'front'};
+}
+
+/* ---------------- prompts + E key (arbitrated like onlinex1) ---------------- */
+function p3InjectDOM(){
+  if($('onlp3Prompt'))return;
+  try{
+    var st=document.createElement('style');
+    st.textContent='.onlp3Prompt{position:fixed;left:50%;bottom:118px;transform:translateX(-50%);z-index:64;'+
+      'background:rgba(8,12,10,.82);border:1px solid rgba(242,201,138,.55);color:#e8ecdf;border-radius:8px;'+
+      'padding:7px 14px;font:600 13px/1.35 system-ui,sans-serif;display:none;pointer-events:none}'+
+      '.onlp3Prompt b{display:inline-block;background:#f2c98a;color:#141414;border-radius:4px;padding:0 6px;margin-right:8px}';
+    document.head.appendChild(st);
+    var pr=document.createElement('div'); pr.className='onlp3Prompt'; pr.id='onlp3Prompt';
+    document.body.appendChild(pr);
+  }catch(e){}
+}
+function p3SetPrompt(key,text,fn){
+  var el=$('onlp3Prompt'); if(!el)return;
+  if(key){ el.innerHTML='<b>E</b>'+esc(text||''); el.style.display='block';
+    P3.promptKey=key; P3.promptFn=fn; }
+  else { el.style.display='none'; P3.promptKey=null; P3.promptFn=null; }
+}
+function p3OthersOwnE(){
+  var a=$('onlxPrompt'), b=$('onlPrompt'), c=$('onlp2Prompt');
+  if(c&&c.style.display!=='none'&&c.style.display!=='')return true;
+  if(a&&a.style.display!=='none'&&a.style.display!=='')return true;
+  if(b&&b.style.display!=='none'&&b.style.display!=='')return true;
+  var ov=$('onlxOv'); if(ov&&ov.classList&&ov.classList.contains('on'))return true;
+  return false;
+}
+document.addEventListener('keydown',function(e){
+  if(e.code!=='KeyE')return;
+  if(!onlActive())return;
+  if(!P3.promptFn)return;
+  if(p3OthersOwnE())return;
+  e.preventDefault();
+  var f=P3.promptFn; P3.promptFn=null; p3SetPrompt(null);
+  try{ f(); }catch(err){}
+},true);
+function p3PromptTick(o){
+  var P=gP(); if(!P){ p3SetPrompt(null); return; }
+  if(P3.inside){
+    var ins=P3.inside, T3=P3_TPL[ins.kind], rec=p3OwnedRec(ins.prop);
+    if(!rec){ P3.inside=null; p3SetPrompt(null); return; }
+    if(hyp(P.x,P.z,T3.exit.x,T3.exit.z)<=2.0){
+      p3SetPrompt('exit', ins.kind==='garage'&&ins.back?'Back inside':'Leave '+(rec.name||'property'), function(){ p3Exit(); });
+      return;
+    }
+    if(ins.kind!=='garage'&&T3.gdoor&&hyp(P.x,P.z,T3.gdoor.x,T3.gdoor.z)<=2.4){
+      p3SetPrompt('gdoor','Garage', function(){ p3EnterGarage(ins.prop); });
+      return;
+    }
+    if(ins.kind==='garage'){
+      var stored=p3StoredList(o,ins.prop);
+      for(var i=0;i<stored.length;i++){ var c=p3FindCar(stored[i].cuid);
+        if(c&&hyp(P.x,P.z,c.x,c.z)<=3.2){ (function(v){
+          p3SetPrompt('ret:'+v.vid,'Take out the '+v.name, function(){
+            var r=p3Retrieve(v.vid);
+            gToast(r.ok?('DELIVERED — your '+v.name+' is out front'):('Retrieve failed: '+r.why));
+          }); })(stored[i]);
+          return; } }
+    }
+    p3SetPrompt(null);
+    return;
+  }
+  /* outside: nearest owned property front */
+  var x=o.x1; if(!x||!Array.isArray(x.properties)){ p3SetPrompt(null); return; }
+  var best=null, bd=1e12;
+  for(var j=0;j<x.properties.length;j++){ var L=p3Listing(x.properties[j].id); if(!L)continue;
+    var d=hyp(P.x,P.z,L.x,L.z); if(d<bd){ bd=d; best=x.properties[j]; } }
+  if(!best||bd>6.5){ p3SetPrompt(null); return; }
+  var st=gState();
+  if(st&&st.inCar){
+    (function(rec2){
+      p3SetPrompt('store:'+rec2.id,'Store this car in the '+(rec2.name)+' garage', function(){
+        var r=p3StoreCurrent(rec2.id);
+        if(r.ok)gToast('STORED — '+(p3VehByVid(o,r.vid)||{}).name+' is in the garage');
+        else gToast('Store failed: '+(r.why==='full'?'garage is full':r.why));
+      }); })(best);
+    return;
+  }
+  (function(rec3){
+    p3SetPrompt('enter:'+rec3.id,'Enter '+(rec3.name), function(){ p3Enter(rec3.id); });
+  })(best);
+}
+
+/* ---------------- manager section inside the Dynasty 8 panel ---------------- */
+function p3RenderSection(){
+  var card=$('onlxCard'); if(!card)return;
+  var ov=$('onlxOv'); if(!ov||!ov.classList||!ov.classList.contains('on'))return;
+  if($('onlp3Sec'))return;
+  var o=p3Save(); if(!o)return;
+  var x=o.x1; if(!x||!Array.isArray(x.properties)||!x.properties.length)return;
+  var P=gP();
+  var h='<div class="onlxItem" style="border-top:2px solid rgba(242,201,138,.5);margin-top:10px"><b>MY PROPERTIES — manage</b>'+
+    '<p>Enter, store and retrieve cars, and buy upgrades. Appraisals derive from each property\u2019s investment ledger.</p>';
+  for(var i=0;i<x.properties.length;i++){ var rec=x.properties[i];
+    var stored=p3StoredList(o,rec.id), cap=p3GarageCap(rec);
+    h+='<div style="margin:8px 0;padding:8px;border:1px solid rgba(255,255,255,.14);border-radius:6px"><b>'+esc(rec.name)+'</b>'+
+      '<p>Garage: '+stored.length+' / '+cap+' stored · Appraised: <b style="color:#f2c98a">'+money(p3Appraisal(rec))+'</b> · '+
+      'Security: tier '+(rec.upgrades.security|0)+' (break-in risk \u00D7'+p3SecMult(rec).toFixed(2)+') · Interior: tier '+(rec.upgrades.interior|0)+'</p>';
+    for(var s=0;s<stored.length;s++){ var v=stored[s];
+      h+='<p style="margin:2px 0">\uD83D\uDE97 '+esc(v.name)+(v.personal?' \u2605 personal':'')+
+        ' <button class="onlxBtn" data-p3act="retrieve" data-p3arg="'+v.vid+'">Take out</button>'+
+        (v.personal?'':' <button class="onlxBtn" data-p3act="personal" data-p3arg="'+v.vid+'">Set personal</button>')+'</p>'; }
+    var L=p3Listing(rec.id), near=L&&P?hyp(P.x,P.z,L.x,L.z)<=25:false;
+    h+='<button class="onlxBtn primary" data-p3act="enter" data-p3arg="'+rec.id+'"'+(near?'':' disabled')+'>Enter</button> '+
+       '<button class="onlxBtn" data-p3act="garage" data-p3arg="'+rec.id+'"'+(near?'':' disabled')+'>Garage</button> '+
+       '<button class="onlxBtn" data-p3act="store" data-p3arg="'+rec.id+'">Store current car</button>'+
+       (near?'':'<p>Be at the property to enter it.</p>');
+    /* upgrades */
+    var cur=rec.upgrades.security|0;
+    if(cur<P3_SEC.length){ var S=P3_SEC[cur];
+      h+='<p style="margin:4px 0">Security next: '+esc(S.name)+' — '+money(S.price)+' (Rank '+S.gate+') '+
+        '<button class="onlxBtn" data-p3act="upg" data-p3arg="security|'+rec.id+'"'+(p3Rank()>=S.gate?'':' disabled')+'>Buy</button></p>'; }
+    var ct=rec.upgrades.interior|0, nxS=null;
+    for(var q=0;q<P3_STYLE.length;q++)if(P3_STYLE[q].tier===ct+1)nxS=P3_STYLE[q];
+    if(nxS)h+='<p style="margin:4px 0">Interior style: '+esc(nxS.name)+' — '+money(nxS.price)+' (Rank '+nxS.gate+') '+
+      '<button class="onlxBtn" data-p3act="upg" data-p3arg="style|'+rec.id+'"'+(p3Rank()>=nxS.gate?'':' disabled')+'>Buy</button></p>';
+    for(var fk in P3_FUNC){ var F=P3_FUNC[fk];
+      if(rec.upgrades.functional[fk])continue;
+      h+='<p style="margin:4px 0">'+esc(F.name)+' — '+money(F.price)+' (Rank '+F.gate+') '+
+        '<button class="onlxBtn" data-p3act="upg" data-p3arg="functional:'+fk+'|'+rec.id+'"'+(p3Rank()>=F.gate?'':' disabled')+'>Buy</button></p>'; }
+    h+='</div>';
+  }
+  h+='</div>';
+  var sec=document.createElement('div'); sec.id='onlp3Sec'; sec.innerHTML=h;
+  card.appendChild(sec);
+}
+document.addEventListener('click',function(e){
+  var el=e&&e.target; if(!el||!el.getAttribute)return;
+  var act=el.getAttribute('data-p3act'); if(!act)return;
+  var arg=el.getAttribute('data-p3arg')||'';
+  var r=null;
+  if(act==='retrieve')r=p3Retrieve(arg);
+  else if(act==='personal')r=p3SetPersonal(arg);
+  else if(act==='enter')r=p3Enter(arg);
+  else if(act==='garage')r=p3EnterGarage(arg);
+  else if(act==='store')r=p3StoreCurrent(arg);
+  else if(act==='upg'){ var parts=arg.split('|'); var kind=parts[0], key=null;
+    if(kind.indexOf('functional:')===0){ key=kind.slice('functional:'.length); kind='functional'; }
+    r=p3BuyUpgrade(parts[1],kind,key); }
+  if(r){ if(r.ok)gToast('DONE'); else gToast('Failed: '+(r.why==='rank'?('requires Rank '+(r.need||'')):r.why)); }
+  var sec=$('onlp3Sec'); if(sec&&sec.parentNode)sec.parentNode.removeChild(sec);
+  p3RenderSection();
+},true);
+
+/* ---------------- phone app: Properties ---------------- */
+var P3_APP={rows:[], sel:0, reg:false};
+function p3RegisterApp(){
+  if(P3_APP.reg)return;
+  var PH=window.__PHONE; if(!PH||typeof PH.registerApp!=='function')return;
+  P3_APP.reg=true;
+  PH.registerApp('PROPS',{title:'Properties', soft:'\u23CE Select',
+    render:function(b){ p3RenderApp(b); },
+    onOpen:function(){ P3_APP.sel=0; },
+    onKey:function(e){
+      var rows=P3_APP.rows;
+      if(e.code==='ArrowDown'){ if(P3_APP.sel<rows.length-1){ P3_APP.sel++; p3RenderApp($('phBody')); } return true; }
+      if(e.code==='ArrowUp'){ if(P3_APP.sel>0){ P3_APP.sel--; p3RenderApp($('phBody')); } return true; }
+      if(e.code==='Enter'){ var r=rows[P3_APP.sel]; if(r&&r.action)r.action(); return true; }
+      return false;
+    }});
+}
+function p3RenderApp(b){
+  if(!b)return;
+  var rows=[];
+  function row(label,sub,action){ rows.push({label:label, sub:sub, action:action||null}); }
+  var o=p3Save();
+  if(!onlActive()||!o){ row('Not in a session','Properties are part of GTA DMV Online.',null); }
+  else{
+    var x=o.x1;
+    if(!x||!x.properties.length)row('No properties yet','Buy through Dynasty 8 in Online services (B).',null);
+    for(var i=0;x&&i<x.properties.length;i++){ var rec=x.properties[i];
+      var stored=p3StoredList(o,rec.id);
+      row(esc(rec.name),'Garage '+stored.length+'/'+p3GarageCap(rec)+' · Appraised '+money(p3Appraisal(rec)),null);
+      for(var s=0;s<stored.length;s++){ (function(v,recName){
+        row('Take out: '+esc(v.name),'Delivered to '+esc(recName),function(){
+          var r=p3Retrieve(v.vid);
+          gToast(r.ok?('DELIVERED — '+v.name+' is out front of '+recName):('Retrieve failed: '+r.why));
+          try{ if(window.__PHONE&&window.__PHONE.refresh)window.__PHONE.refresh(); }catch(e){}
+        });
+        if(!v.personal)row('Set personal: '+esc(v.name),'Your mechanic-delivery car',function(){
+          p3SetPersonal(v.vid);
+          try{ if(window.__PHONE&&window.__PHONE.refresh)window.__PHONE.refresh(); }catch(e){}
+        });
+      })(stored[s],rec.name); }
+    }
+  }
+  P3_APP.rows=rows;
+  if(P3_APP.sel>=rows.length)P3_APP.sel=Math.max(0,rows.length-1);
+  var h='';
+  rows.forEach(function(r,i){
+    h+='<div class="phRow'+(i===P3_APP.sel?' sel':'')+'" data-i="'+i+'"><div class="tx"><b>'+r.label+'</b>'+
+      (r.sub?'<small>'+r.sub+'</small>':'')+'</div></div>';
+  });
+  b.innerHTML=h||'<div class="phRow"><div class="tx"><b>Properties</b></div></div>';
+}
+
+/* ---------------- apartment spawn wrapper (extends the shipped one) ---------------- */
+(function(){
+  var prev=window.__ONL_APT_SPAWN;
+  window.__ONL_APT_SPAWN=function(o){
+    var r=null;
+    try{ if(typeof prev==='function')r=prev(o); }catch(e){}
+    if(r)return r;
+    var S=gSAVE(); if(!S||!S.online||!S.online.x1)return null;
+    var oo=o||S.online;
+    if(!oo.x1||oo.x1.spawnPref!=='apartment')return null;
+    var rec=null;
+    for(var i=0;i<oo.x1.properties.length;i++)if(oo.x1.properties[i].type==='apartment')rec=oo.x1.properties[i];
+    if(!rec)return null;
+    var L=p3Listing(rec.id); if(!L||!L.p3)return null; /* shipped apartments are the original's job */
+    if(L.x>=380&&L.x<=600)return null; /* the true interior band — never */
+    var h=groundHeightAt(L.x,L.z);
+    if(h!==null&&h<-18)return null; /* open water — never */
+    return {x:L.x, z:L.z};
+  };
+})();
+
+/* ---------------- slow tick ---------------- */
+setInterval(function(){
+  try{
+    p3InjectDOM();
+    p3RegisterApp();
+    var active=onlActive();
+    if(active&&!P3.wasActive){ p3Save(); p3BuildInteriors(); }
+    if(!active&&P3.inside){ /* session ended while inside: step out cleanly */
+      var rec=p3OwnedRec(P3.inside.prop); P3.inside=null;
+      if(rec){ var f=p3FrontPoint(rec); p3Teleport(f.x,f.z); }
+    }
+    P3.wasActive=active;
+    if(!active){ if(P3.promptKey)p3SetPrompt(null); return; }
+    var o=p3Save(); if(!o)return;
+    if(!P3.built)p3BuildInteriors();
+    p3RenderSection();
+    if(p3OthersOwnE()&&!P3.inside){ if(P3.promptKey)p3SetPrompt(null); }
+    else p3PromptTick(o);
+  }catch(e){}
+},500);
+
+/* ---------------- test / debug API ---------------- */
+window.__ONLINE_P3={
+  state:function(){ var o=p3Save(); if(!o)return null;
+    var x=o.x1, props=[];
+    if(x&&Array.isArray(x.properties))for(var i=0;i<x.properties.length;i++){ var rec=x.properties[i];
+      props.push({id:rec.id, type:rec.type, appraisal:p3Appraisal(rec), garageCap:p3GarageCap(rec),
+        stored:p3StoredList(o,rec.id).length, upgrades:JSON.parse(JSON.stringify(rec.upgrades)),
+        invest:JSON.parse(JSON.stringify(rec.invest)), readiness:JSON.parse(JSON.stringify(rec.readiness))}); }
+    return {inside:P3.inside?{prop:P3.inside.prop, kind:P3.inside.kind}:null,
+      vehicles:JSON.parse(JSON.stringify(o.p3.vehicles)), properties:props, built:P3.built,
+      templates:P3_TPL, sec:P3_SEC, style:P3_STYLE, func:P3_FUNC}; },
+  enter:p3Enter, enterGarage:p3EnterGarage, exit:p3Exit,
+  storeCar:p3StoreCar, storeCurrent:p3StoreCurrent, retrieve:p3Retrieve, setPersonal:p3SetPersonal,
+  buyUpgrade:p3BuyUpgrade, appraisal:p3Appraisal, garageCap:p3GarageCap,
+  storedList:function(propId){ var o=p3Save(); return o?p3StoredList(o,propId):[]; },
+  syncGarage:p3SyncGarage, currentCar:p3CurrentCar, build:p3BuildInteriors
+};
+try{ p3InjectDOM(); }catch(e){}
 })();
 
 </script>
