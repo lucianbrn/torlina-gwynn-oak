@@ -44,7 +44,7 @@ for (const m of css.matchAll(/url\(([^)]+)\)/g))
 // animal and specialty recordings that cannot be remapped or synthesized
 // honestly); they are reported as debt, not failures. Any NEW missing file
 // outside that list fails the check.
-const KNOWN_AUDIO_DEBT = new Set(["act.atm", "act.bottle", "act.fence", "act.lighter", "act.mailbox", "act.trash_toss", "amb.puddle_splash", "bus.air_brake", "bus.announce", "bus.pullaway", "car.cooling_tick", "car.hotwire", "car.rev", "car.scrape", "car.window", "car.wipers", "cat.hiss", "cat.meow", "cat.purr", "inc.jumpstart", "inc.pkg_grab", "inc.power_down", "inc.power_up", "int.fridge_door", "int.heat_tick", "int.light_switch", "int.microwave", "int.microwave_door", "int.sink", "int.toilet", "maint.tools", "moving.truck", "npc.bags_carry", "npc.grill", "npc.smoker", "pol.air_callout", "pol.cuffs", "pol.dispatch", "pol.dispatch_part.calltype", "pol.dispatch_part.desc", "pol.dispatch_part.dir", "pol.dispatch_part.street", "pol.helicopter", "pol.helicopter_flyby", "pol.k9", "pol.megaphone", "pol.radio", "pol.shout", "pol.tackle", "schoolbus.air_brake", "tow.winch", "traffic.passby", "traffic.passby_wet", "trash.lift", "trash.truck_pass", "van.rollup"]);
+const KNOWN_AUDIO_DEBT = new Set(["bus.announce", "cat.hiss", "cat.meow", "cat.purr", "pol.air_callout", "pol.dispatch", "pol.dispatch_part.calltype", "pol.dispatch_part.desc", "pol.dispatch_part.dir", "pol.dispatch_part.street", "pol.megaphone", "pol.radio", "pol.shout"]);
 const audioMan = JSON.parse(readFileSync('assets/audio/manifest.json', 'utf8'));
 const debtRefs = new Set();
 for (const [id, d] of Object.entries(audioMan.sounds || {}))
