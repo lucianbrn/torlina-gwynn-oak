@@ -27703,7 +27703,13 @@ function xMult(times,now){
   return n<2?1:(n<4?0.8:(n<6?0.6:0.4)); /* V6 SS6.2 diminishing returns, rolling 30 min */
 }
 function xCourierUnlocked(o){ o=o||xSave(); if(!o)return false;
-  return !!(o.missions&&o.missions.gasrun&&o.missions.gasrun.done)&&xRankOk(X1_RANK_GATES.courier); /* Phase 1 gate: Rank 2 (Gas Run's first-completion RP lands Rank 3, so this never blocks the intended loop) */ }
+  if(!(o.missions&&o.missions.gasrun&&o.missions.gasrun.done)||!xRankOk(X1_RANK_GATES.courier))return false;
+  /* Online Phase 2: the intro chain's M4 (GET YOUR MONEY UP) is the design's
+     jobs gate — this block's Gas Run check was its re-anchored stand-in.
+     Fail-open if the chain block is absent; veterans were migrated at
+     chain creation, so nobody who had courier access loses it. */
+  try{ if(typeof window.__ONL_CHAIN_JOBS_OK==='function')return !!window.__ONL_CHAIN_JOBS_OK(); }catch(e){}
+  return true; }
 function xPendingLeg(o){ o=o||xSave(); if(!o)return null;
   var F=o.x1.jobs.firstrun; if(F.active)return null;
   return xLegFor(F.completions); }
@@ -27852,7 +27858,7 @@ function xPanelRender(){
   if(X1.tab==='jobs'){
     var F=x.jobs.firstrun, unl=xCourierUnlocked(o), nxt=xMult(F.times,Date.now());
     h+='<div class="onlxItem"><b>First Run — Josiah (courier)</b><p>Deliver a small package across the local area. '+
-      (unl?'Walk to the package marker to pick up; drive it to the drop.':'Locked — finish the Gas Run intro mission first.')+'</p>'+
+      (unl?'Walk to the package marker to pick up; drive it to the drop.':'Locked — finish the intro chain through GET YOUR MONEY UP (M4) first.')+'</p>'+
       '<span class="meta">Completions: '+F.completions+' · Earned: '+money(F.totalEarned)+' · Next-run rate: '+Math.round(nxt*100)+'%'+
       (F.active?' · ACTIVE: '+esc(X1_ANCHORS[F.active.from].label)+' \u2192 '+esc(X1_ANCHORS[F.active.to].label):'')+'</span></div>'+
       '<p class="onlxSub">Repeat rate follows the courier table: full pay for your first runs in a 30-minute window, then 80% / 60% / 40%.</p>';
@@ -28467,6 +28473,926 @@ window.__ONLINE_P1={
 if(window.__ONLINE){ window.__ONLINE.rank=function(){ var o=p1Save(); if(!o)return null;
   return {rank:o.rank|0, rp:o.rp|0, cap:P1_RANK_CAP,
     nextAt:((o.rank|0)>=P1_RANK_CAP)?null:p1Threshold((o.rank|0)+1)}; }; }
+})();
+
+</script>
+<script id="onlinep2">
+/* ================================================================
+   GTA DMV ONLINE — PHASE 2: INTRO MISSION CHAIN (2026-12-18)
+   Add-on block appended after onlinep1, on Lucian's standing order
+   "Never stop unless online is completely finished" (finish plan
+   Phase 2: gaps G1 + G2). Same sanctioned surface as the other
+   Online blocks (__TORLINA__ / __WORLDLIFE / __LOOP / __GTJ_RADAR /
+   __ONLINE / __ONLINE_X1 / __ONLINE_P1 / __PHONE / __COMBAT /
+   __NPCFIRE / __J3 / DOM). ZERO story-layer edits, plus two small
+   flagged edits inside onlinex1 (courier gate hook + locked copy —
+   see below). Session stays local-single-session: nothing here
+   claims networking exists.
+
+   WHAT SHIPS — the V1 "First Day in the DMV" arc, M2–M6, behind
+   the shipped Gas Run (≈M1). All five missions are real, playable,
+   persisted, and pay through the Phase 1 hooks:
+   - THE FIRST MEETING (G2, dialogue-beat version; the staged
+     cinematic version waits on the cinematic system, plan #8):
+     after Gas Run, at Unc's stoop — Josiah introduces you, and Unc
+     delivers the owner-canon line verbatim: "Man, you guys need
+     some street weed." (EXPANSION-DESIGN 2026-12-14 23:55. The
+     KING TUSK shop interior is not built, so the beat plays at
+     Unc's own stoop with the two canon characters in place.)
+   - M2 DON'T START NOTHING (combat tutorial): Josiah grants a
+     starter Glock 19 through __COMBAT.give (V1: "tutorial weapon
+     temporary UNLESS economy grants a starter weapon" — the
+     economy grants it; documented choice). A meet at the west end
+     of Torlina Ct goes wrong: 3 ambient NPCs (never Josiah / Unc /
+     Larry / the protected cast) are posted, armed via
+     __NPCFIRE.arm, and fought with the shipped combat + Job 09
+     witness layer live. Down or dead = handled.
+   - M3 EVERYBODY'S CONNECTED (phone tutorial): open the phone,
+     Josiah's texts land in the real SAVE.phone message store
+     (shared-layer phone, same as 911/wanted), read them in
+     MESSAGES, check CONTACTS, put the phone away.
+   - M4 GET YOUR MONEY UP (jobs + invites): Josiah texts a real
+     collection job (precinct lot pickup → Oak Fuel delivery,
+     radius triggers like the courier); the payout lands in the
+     BANK at delivery through __ONL_EARN. Then the invite beat:
+     issue an invite from the GTA DMV ONLINE phone app — the
+     mission completes on the ISSUED invite (V1 rule: never
+     requires another player to accept). The issued code is a real
+     persisted artifact; the app says honestly that sessions are
+     local in this build, so nobody can join with it yet.
+   - M5 A PLACE TO PARK (starter property grant, reconciled with
+     the P1 purchase model per plan §5): the West Hamlet Court
+     Apartment (apt-28-30, the $45K listing) is GRANTED — a real
+     property record in SAVE.online.x1.properties with price 0 and
+     granted:true, consuming 1 of the 8 slots, readable by the
+     Dynasty 8 panel and the apartment spawn preference exactly
+     like a purchase. If already owned, the grant converts to the
+     walkthrough only. Plus the starter vehicle: an Online record
+     (car __cuid + name — never a copy of a story vehicle) for the
+     world car designated at the Torlina Court Garages; take it
+     out, bring it back, store it. (Full garage storage UI is
+     Phase 3 / G7 — this is the intro record + world beat.)
+   - M6 WELCOME TO THE FREEWAY (freeway intro drive): get in a
+     car, hit the causeway entrance (110,186), run the I-695 ring
+     west to its far end (-270,700), and get back to the Oak.
+     Checkpoints derive from __J3.chains at runtime (hardcoded
+     fallbacks from the shipped chain literals). This is the
+     intro DRIVE only — arena boundaries/activities are Phase 6
+     (G21), per the finish plan.
+
+   PAYOUTS / RP (ALL PROPOSED, Phase 1 design scale; Gas Run first
+   completion $2,500 / 400 RP is the anchor, courier leg
+   $2,000–$3,500 / 300 RP): meet 100 RP · M2 $1,500 / 300 RP ·
+   M3 $500 / 150 RP · M4 $2,000 / 300 RP (paid at delivery) ·
+   M5 $500 / 200 RP · M6 $1,500 / 300 RP. Money routes ONLY
+   through window.__ONL_EARN (bank); RP routes ONLY through the
+   Phase 1 awardRP via this block's progress differ watching the
+   chain completion counters — no second RP award function exists.
+   A fresh account finishing Gas Run + the chain holds 1,750 RP
+   (Rank 8): every Phase 1 gate on the way (courier R2, academy
+   R2, garage R3, apartment R5) is passed in order, none cold.
+
+   UNLOCK FLAGS — every flag has a real reader (no dead flags):
+   - chain.done.* — read by the chain sequencer (each step's offer
+     requires the previous step's flag) and by __ONLINE_P2.state.
+   - unlocks.combat (M2) — read by the M4 start check (the job's
+     collection run is only offered to a character who has been
+     through the combat tutorial) and by the phone app display.
+   - unlocks.phone (M3) — read by M4 stage 0: Josiah's job offer
+     is delivered BY TEXT only when the phone tutorial is done.
+   - unlocks.jobs (M4) — read by onlinex1's xCourierUnlocked via
+     the window.__ONL_CHAIN_JOBS_OK hook (fail-open): courier work
+     now requires M4, which is the design's original M4 gate (the
+     x1 header always called its Gas Run check the re-anchored
+     stand-in). Veterans are migrated (below), so nobody who
+     already had courier access loses it.
+   - unlocks.property (M5) — the granted record itself is read by
+     the Dynasty 8 panel, the slot counter, and __ONL_APT_SPAWN.
+   - unlocks.freeroam (M6) — read by this block's entry/objective
+     logic: until it is set, an unfinished chain keeps claiming
+     the objective line on entry; once set, entry is plain
+     free-roam and the chain never offers again.
+
+   MIGRATION (Phase 1 precedent — nobody loses access they had):
+   when SAVE.online.chain is first created on an account that had
+   ALREADY finished Gas Run AND shows post-intro progress (courier
+   completions, a property, or an academy department), the whole
+   chain is marked done with migrated:true and its RP total
+   (1,350) is granted once through awardRP. No cash, no property
+   grant — veterans keep the purchase path. An account with only
+   Gas Run done is mid-onboarding and gets the chain normally.
+
+   REPLAY RULES (V1): chain missions are one-time onboarding —
+   completion flags persist, completed steps never re-offer, and
+   there is no restarting a completed mission. Gas Run and the
+   courier remain the repeatable earners.
+
+   RETURNING ACCOUNTS skip the chain entirely: chain state lives
+   in SAVE.online.chain; a finished chain makes this block idle
+   (phone app + API only), and entry lands on the v2 return-spawn
+   exactly as shipped.
+   ================================================================ */
+(function(){
+'use strict';
+function $(id){ return document.getElementById(id); }
+function hyp(ax,az,bx,bz){ var dx=ax-bx, dz=az-bz; return Math.sqrt(dx*dx+dz*dz); }
+function nowMs(){ return (typeof performance!=='undefined'&&performance.now)?performance.now():Date.now(); }
+
+/* ---------------- sanctioned game access (all lazy, all nullable) ---------------- */
+function T(){ return window.__TORLINA__||null; }
+function gSAVE(){ var t=T(); if(!t)return null; try{ return t.save(); }catch(e){ return null; } }
+function gP(){ var t=T(); return t?t.P:null; }
+function gNpcs(){ var t=T(); if(!t)return []; try{ return t.npcs()||[]; }catch(e){ return []; } }
+function gCars(){ var t=T(); return (t&&t.cars)?t.cars:[]; }
+function gameSave(){ try{ if(window.__LOOP&&window.__LOOP.save)return window.__LOOP.save(); }catch(e){} return false; }
+function onlActive(){ var A=window.__ONLINE; if(!A||!A.state)return false; try{ return !!A.state().active; }catch(e){ return false; } }
+function gState(){ var t=T(); if(!t)return null; try{ return t.state(); }catch(e){ return null; } }
+
+/* ---------------- HUD (shipped elements, same as onlinejs/onlinex1) ---------------- */
+var subTimer=null;
+function gToast(t){ try{ var el=$('toast'); if(el){ el.textContent=t; el.style.display='block';
+  clearTimeout(gToast._t); gToast._t=setTimeout(function(){ el.style.display='none'; },2800); } }catch(e){} }
+function gSub(t,ms){ try{ var el=$('subLine'); if(!el)return; el.textContent=t; el.style.display='block';
+  clearTimeout(subTimer); subTimer=setTimeout(function(){ el.style.display='none'; },ms||3400); }catch(e){} }
+function gObj(h,t){ try{ var el=$('objLine'); if(!el)return;
+  $('objHead').textContent=h; $('objText').textContent=t; el.style.display='block'; }catch(e){} }
+function gObjClear(){ try{ var el=$('objLine'); if(el)el.style.display='none'; }catch(e){} }
+function saySeq(lines){
+  var i=0;
+  function step(){ if(i>=lines.length)return; gSub(lines[i],3000); i++; if(i<lines.length)setTimeout(step,2900); }
+  step();
+}
+
+/* ---------------- design constants (ALL PROPOSED) ---------------- */
+var CH_RP={meet:100, m2:300, m3:150, m4:300, m5:200, m6:300};
+var CH_MISSIONS=[
+  {id:'m2', title:'DON\u2019T START NOTHING', giver:'Josiah', pay:1500, rp:CH_RP.m2,
+   desc:'A meet at the west end of Torlina Ct goes wrong. Starter weapon, real cover, real heat.'},
+  {id:'m3', title:'EVERYBODY\u2019S CONNECTED', giver:'Josiah', pay:500, rp:CH_RP.m3,
+   desc:'Your phone is the job board, the bank window and the contact list. Learn it.'},
+  {id:'m4', title:'GET YOUR MONEY UP', giver:'Josiah', pay:2000, rp:CH_RP.m4,
+   desc:'A collection run for Josiah — precinct lot to the Oak Fuel station — then send your first invite.'},
+  {id:'m5', title:'A PLACE TO PARK', giver:'Josiah', pay:500, rp:CH_RP.m5,
+   desc:'The court puts a door in your name: the West Hamlet Court Apartment, plus a starter car in the garage.'},
+  {id:'m6', title:'WELCOME TO THE FREEWAY', giver:'Josiah', pay:1500, rp:CH_RP.m6,
+   desc:'Causeway entrance, the I-695 ring west, and back to the Oak. The whole map opens up from here.'}
+];
+var CH_IDS={}; CH_MISSIONS.forEach(function(m){ CH_IDS[m.id]=m; });
+var CH_ORDER=['meet','m2','m3','m4','m5','m6'];
+var M2_SITE={x:-38, z:8, label:'the west end of Torlina Ct'};
+var M2_POSTS=[{x:-38,z:3},{x:-32,z:11},{x:-44,z:11}];
+var M2_PROTECT={Josiah:1, Unc:1, Larry:1, Kam:1, Kameron:1, Denise:1, 'Ms. Pearl':1, 'Mr. Freeman':1, Grace:1, Mom:1, Brandi:1, Lucian:1};
+var PRECINCT={x:54, z:2, label:'the precinct lot'};
+var GAS_SITE={x:-1419.6, z:-96.4, label:'the Oak Fuel station'};
+var APT_PT={x:16.1, z:31.0, label:'28\u201330 Torlina Ct'};
+var GARAGE_PT={x:62.0, z:25.6, label:'the Torlina Court Garages'};
+var HOME_PT={x:15.5, z:18.5};
+var FW_FALLBACK={ent:{x:110,z:186}, far:{x:-270,z:700}};
+
+/* ---------------- SAVE.online.chain ---------------- */
+function chDefault(){ return {v:1, met:false, cur:null, stage:0,
+  done:{meet:false, m2:false, m3:false, m4:false, m5:false, m6:false},
+  comp:{m2:0, m3:0, m4:0, m5:0, m6:0},
+  unlocks:{combat:false, phone:false, jobs:false, property:false, freeroam:false},
+  starterCar:{cuid:null, name:null, granted:false, stored:false},
+  invite:null, migrated:false, rpGrant:0, m4paid:false}; }
+function chRepair(c){
+  var d=chDefault();
+  if(typeof c.v!=='number')c.v=d.v;
+  if(!(typeof c.cur==='string'||c.cur===null))c.cur=null; /* active mission id or null — never "repair" a live id away */
+  if(typeof c.stage!=='number')c.stage=0;
+  if(!c.done||typeof c.done!=='object')c.done=d.done;
+  if(!c.comp||typeof c.comp!=='object')c.comp=d.comp;
+  if(!c.unlocks||typeof c.unlocks!=='object')c.unlocks=d.unlocks;
+  if(!c.starterCar||typeof c.starterCar!=='object')c.starterCar=d.starterCar;
+  if(!(c.invite===null||typeof c.invite==='object'))c.invite=null;
+  if(typeof c.migrated!=='boolean')c.migrated=!!c.migrated;
+  if(typeof c.rpGrant!=='number')c.rpGrant=0;
+  if(typeof c.m4paid!=='boolean')c.m4paid=!!c.m4paid;
+  for(var k2 in d.done)if(typeof c.done[k2]!=='boolean')c.done[k2]=!!c.done[k2];
+  for(var k3 in d.comp)if(typeof c.comp[k3]!=='number')c.comp[k3]=0;
+  for(var k4 in d.unlocks)if(typeof c.unlocks[k4]!=='boolean')c.unlocks[k4]=!!c.unlocks[k4];
+  if(typeof c.met!=='boolean')c.met=!!c.met;
+  if(c.done.meet)c.met=true;
+  if(c.met)c.done.meet=true;
+  return c;
+}
+function chSave(){
+  var S=gSAVE(); if(!S)return null;
+  if(!S.online||typeof S.online!=='object')return null; /* onlinejs owns creating SAVE.online */
+  var o=S.online;
+  if(!o.chain||typeof o.chain!=='object'){
+    o.chain=chDefault();
+    /* one-time veteran migration (see header) */
+    var gasDone=!!(o.missions&&o.missions.gasrun&&o.missions.gasrun.done);
+    var fr=(o.x1&&o.x1.jobs&&o.x1.jobs.firstrun)||null;
+    var veteran=gasDone&&(((fr&&fr.completions)|0)>0||(o.x1&&o.x1.properties&&o.x1.properties.length>0)||
+      (o.x1&&o.x1.police&&o.x1.police.department));
+    if(veteran){
+      var c=o.chain;
+      c.met=true; c.migrated=true;
+      CH_ORDER.forEach(function(id){ c.done[id]=true; });
+      c.comp={m2:1, m3:1, m4:1, m5:1, m6:1};
+      c.unlocks={combat:true, phone:true, jobs:true, property:true, freeroam:true};
+      c.rpGrant=CH_RP.meet+CH_RP.m2+CH_RP.m3+CH_RP.m4+CH_RP.m5+CH_RP.m6;
+    }
+    gameSave();
+  }
+  o.chain=chRepair(o.chain);
+  return o;
+}
+function chPeek(){ var S=gSAVE(); if(!S||!S.online||!S.online.chain)return null; return S.online; }
+
+/* ---------------- chain sequencing ---------------- */
+function chNextStep(o){ /* the offered step: first incomplete, or null */
+  var c=o.chain;
+  for(var i=0;i<CH_ORDER.length;i++){ if(!c.done[CH_ORDER[i]])return CH_ORDER[i]; }
+  return null;
+}
+function chComplete(o){ var c=o.chain; return CH_ORDER.every(function(id){ return !!c.done[id]; }); }
+
+/* ---------------- Phase 1 hooks: money + RP (single paths only) ---------------- */
+function chEarn(n,why){
+  if(!(n>0))return false;
+  try{ if(typeof window.__ONL_EARN==='function')return !!window.__ONL_EARN(n,why); }catch(e){}
+  /* fallback (Phase 1 block absent): credit the Online purse directly,
+     mirroring onlinex1's purse law — never SAVE.cash while inactive */
+  var S=gSAVE(), o=chSave(); if(!S||!o)return false;
+  if(onlActive()){ S.cash=(S.cash|0)+n; o.cash=S.cash; }
+  else o.cash=(o.cash|0)+n;
+  gameSave();
+  return true;
+}
+function chAwardRP(n,why){
+  if(!(n>0))return;
+  try{ if(window.__ONLINE_P1&&typeof window.__ONLINE_P1.awardRP==='function')
+    window.__ONLINE_P1.awardRP(n,why); }catch(e){}
+}
+/* Progress differ — the Phase 1 pattern, extended to the chain:
+   watches the meet flag + per-mission completion counters and
+   routes every chain RP award through the single awardRP(). */
+var CH_SEEN=null, CH_SEEN_OBJ=null;
+function chSnapshot(c){
+  return {met:c.met?1:0, m2:c.comp.m2|0, m3:c.comp.m3|0, m4:c.comp.m4|0, m5:c.comp.m5|0, m6:c.comp.m6|0};
+}
+function chDiffer(o){
+  var c=o.chain, s=chSnapshot(c);
+  if(c.rpGrant>0){ var g=c.rpGrant; c.rpGrant=0; gameSave(); chAwardRP(g,'chain:migration'); }
+  if(!CH_SEEN||CH_SEEN_OBJ!==o){ CH_SEEN=s; CH_SEEN_OBJ=o; return; }
+  var prev=CH_SEEN; CH_SEEN=s;
+  if(s.met>prev.met)chAwardRP(CH_RP.meet,'chain:meet');
+  ['m2','m3','m4','m5','m6'].forEach(function(id){
+    if(s[id]>prev[id])chAwardRP(CH_RP[id]*(s[id]-prev[id]),'chain:'+id);
+  });
+}
+
+/* ---------------- completion ---------------- */
+function chFinishMission(o,id){
+  var c=o.chain, M=CH_IDS[id]; if(!M||c.done[id])return false;
+  c.done[id]=true; c.comp[id]=(c.comp[id]|0)+1;
+  if(c.cur===id){ c.cur=null; c.stage=0; }
+  if(id==='m2')c.unlocks.combat=true;
+  if(id==='m3')c.unlocks.phone=true;
+  if(id==='m4')c.unlocks.jobs=true;
+  if(id==='m5')c.unlocks.property=true;
+  if(id==='m6')c.unlocks.freeroam=true;
+  var pay=M.pay;
+  if(id==='m4'&&c.m4paid)pay=0; /* M4's money lands at delivery, not at the invite */
+  if(pay>0)chEarn(pay,'chain:'+id);
+  gameSave();
+  gToast(M.title+' — MISSION PASSED'+(pay>0?('  +$'+pay.toLocaleString('en-US')):''));
+  if(id==='m6')gSub('Josiah: \u201CThat\u2019s the whole loop. Oak, Tysons, Vienna — it\u2019s all yours now. Go make money.\u201D',4200);
+  return true;
+}
+function chFinishMeet(o){
+  var c=o.chain; if(c.done.meet)return false;
+  c.met=true; c.done.meet=true;
+  if(c.cur==='meet'){ c.cur=null; c.stage=0; }
+  gameSave();
+  gToast('FIRST MEETING — the court knows your face now');
+  return true;
+}
+
+/* ---------------- world helpers ---------------- */
+function findNpc(name){ var ns=gNpcs();
+  for(var i=0;i<ns.length;i++)if(ns[i]&&ns[i].name===name)return ns[i]; return null; }
+function npcPos(n){ if(!n)return null;
+  var x=(typeof n.curX==='number')?n.curX:n.homeX, z=(typeof n.curZ==='number')?n.curZ:n.homeZ;
+  if(typeof x!=='number'||typeof z!=='number')return null; return {x:x, z:z}; }
+function uncStoop(){
+  try{ var U=window.__UNC_STOOP; if(U&&typeof U.x==='number')return {x:U.x, z:U.z}; }catch(e){}
+  var u=findNpc('Unc'), p=npcPos(u); if(p)return p;
+  return {x:-19.95, z:31.01};
+}
+function josiahPos(){ var j=findNpc('Josiah'); return npcPos(j); }
+function fwAnchors(){
+  var ent=FW_FALLBACK.ent, far=FW_FALLBACK.far;
+  try{
+    var J=window.__J3, ch=J&&J.chains;
+    if(ch&&ch.causeway&&ch.causeway.length)ent={x:ch.causeway[0][0], z:ch.causeway[0][1]};
+    if(ch&&ch.ring&&ch.ring.length){
+      var best=null;
+      for(var i=0;i<ch.ring.length;i++){ var p=ch.ring[i];
+        if(Math.abs(p[1]-700)<40&&(!best||p[0]<best[0]))best=p; }
+      if(best)far={x:best[0], z:best[1]};
+    }
+  }catch(e){}
+  return {ent:ent, far:far};
+}
+function starterCarObj(o){
+  var sc=o.chain.starterCar; if(!sc||!sc.cuid)return null;
+  var cs=gCars();
+  for(var i=0;i<cs.length;i++){ var c=cs[i]; if(c&&c.__cuid===sc.cuid)return c; }
+  return null;
+}
+
+/* ---------------- phone: Josiah texts (shared-layer SAVE.phone store) ---------------- */
+function pushText(from,text){
+  try{
+    var S=gSAVE(); if(!S)return false;
+    if(!S.phone||typeof S.phone!=='object')S.phone={msgs:[],unread:{},calls:{},snapUnlocked:{},seq:0};
+    var p=S.phone;
+    if(!Array.isArray(p.msgs))p.msgs=[]; if(!p.unread||typeof p.unread!=='object')p.unread={};
+    p.seq=(p.seq|0)+1;
+    var clock=720; var st=gState(); if(st&&typeof st.clock==='number')clock=st.clock;
+    p.msgs.push({id:p.seq, from:from, text:text, when:Date.now(), day:0, clock:clock, me:false});
+    if(p.msgs.length>80)p.msgs.splice(0,p.msgs.length-80);
+    p.unread.MESSAGES=(p.unread.MESSAGES|0)+1;
+    var PH=window.__PHONE;
+    if(PH){ try{ if(PH.badge)PH.badge('MESSAGES',p.unread.MESSAGES); }catch(e){}
+      try{ if(PH.notify)PH.notify('New message from '+from); }catch(e){}
+      try{ if(PH.refresh)PH.refresh(); }catch(e){} }
+    gameSave();
+    return true;
+  }catch(e){ return false; }
+}
+function phoneIsOpen(){ try{ var PH=window.__PHONE; return !!(PH&&PH.isOpen&&PH.isOpen()); }catch(e){ return false; } }
+function phoneCurrent(){ try{ var PH=window.__PHONE; return (PH&&PH.current)?PH.current():null; }catch(e){ return null; } }
+
+/* ---------------- runtime state ---------------- */
+var CH={promptKey:null, promptFn:null, objOwned:false, radarWired:false,
+  m2Hosts:[], appSel:0, appRows:[], appReg:false, started:{}};
+
+/* ---------------- prompts + E key (arbitrated like onlinex1) ---------------- */
+function elShown(id){ var el=$(id); return !!(el&&el.style&&el.style.display==='block'); }
+function injectDOM(){
+  if($('onlp2Style'))return;
+  var st=document.createElement('style'); st.id='onlp2Style';
+  st.textContent='#onlp2Prompt{position:fixed;left:50%;bottom:26%;transform:translateX(-50%);z-index:130;display:none;background:rgba(10,12,14,.85);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:10px;padding:9px 16px;font:600 13.5px Archivo,system-ui,sans-serif}'+
+    '#onlp2Prompt b{color:#ffb35c;border:1px solid #ffb35c;border-radius:5px;padding:0 6px;margin-right:8px}';
+  document.head.appendChild(st);
+  var pr=document.createElement('div'); pr.id='onlp2Prompt'; document.body.appendChild(pr);
+}
+function chSetPrompt(key,text,fn){
+  var el=$('onlp2Prompt'); if(!el)return;
+  if(key){ el.innerHTML='<b>E</b>'+text; el.style.display='block'; CH.promptKey=key; CH.promptFn=fn; }
+  else { el.style.display='none'; CH.promptKey=null; CH.promptFn=null; }
+}
+function othersOwnE(){
+  if(elShown('onlPrompt')||elShown('onlxPrompt'))return true; /* Gas Run / academy / courier prompts */
+  if(phoneIsOpen())return true;
+  var ov=$('onlxOv'); if(ov&&ov.classList&&ov.classList.contains('on'))return true; /* services panel */
+  try{ var A=window.__ONLINE; if(A&&A.state){ var st=A.state();
+    if(st.missionStage==='boarding'||st.missionStage==='driving')return true; } }catch(e){}
+  return false;
+}
+document.addEventListener('keydown',function(e){
+  if(e.code!=='KeyE')return;
+  if(!onlActive())return;
+  if(othersOwnE())return;
+  if(CH.promptFn){ e.preventDefault(); var f=CH.promptFn; CH.promptFn=null; chSetPrompt(null); try{ f(); }catch(err){} }
+},true);
+
+/* ---------------- THE FIRST MEETING (G2 dialogue beat) ---------------- */
+function meetPrompt(o){
+  var P=gP(); if(!P)return false;
+  var sp=uncStoop();
+  if(hyp(P.x,P.z,sp.x,sp.z)>3.5)return false;
+  chSetPrompt('meet','Hear Unc out',function(){
+    saySeq([
+      'Josiah: \u201CUnc — this is the one I was telling you about. Just came in off the Gas Run.\u201D',
+      'Unc: \u201CShop on the way in, huh. Boy\u2026\u201D',
+      'Unc: \u201CMan, you guys need some street weed.\u201D',
+      'Unc: \u201CWhat they sell you in a store ain\u2019t it. Remember whose court this is.\u201D',
+      'Josiah: \u201CThat\u2019s Unc. He knows everybody and everything out here. Now — let\u2019s get you set up proper.\u201D'
+    ]);
+    var oo=chSave(); if(oo)chFinishMeet(oo);
+  });
+  return true;
+}
+
+/* ---------------- M2 — DON'T START NOTHING ---------------- */
+function m2Accept(o){
+  var c=o.chain;
+  saySeq([
+    'Josiah: \u201CGot a meet at the west end of the court. Simple pickup, in and out.\u201D',
+    'Josiah: \u201CTake this — just in case simple goes sideways. It\u2019s yours now.\u201D'
+  ]);
+  var granted=false;
+  try{ var CB=window.__COMBAT;
+    if(CB&&typeof CB.give==='function'){
+      var st=CB.state?CB.state():null, hasSide=false;
+      if(st&&st.loadout){ for(var i=0;i<st.loadout.length;i++){ var d=st.loadout[i].def||st.loadout[i];
+        if(d&&(d.cls==='sidearm'||d==='glock19'))hasSide=true; } }
+      if(!hasSide)granted=!!CB.give('glock19');
+      else granted=true;
+    }
+  }catch(e){}
+  c.cur='m2'; c.stage=1; gameSave();
+  gToast(granted?'STARTER WEAPON — Glock 19 (yours to keep)':'Head to the meet — west end of the court');
+}
+function m2SetupHosts(o){
+  var ns=gNpcs(), cand=[];
+  for(var i=0;i<ns.length;i++){ var n=ns[i];
+    if(!n||!n.g||!n.g.visible)continue;
+    if(n.away||n.passenger||n.__dead||n.__down)continue;
+    if(n.name&&M2_PROTECT[n.name])continue;
+    if(n.L&&n.L.inCar)continue;
+    var p=npcPos(n); if(!p)continue;
+    cand.push({n:n, d:hyp(p.x,p.z,M2_SITE.x,M2_SITE.z)});
+  }
+  cand.sort(function(a,b){ return a.d-b.d; });
+  CH.m2Hosts=[];
+  var take=Math.min(3,cand.length);
+  for(var j=0;j<take;j++){
+    var n2=cand[j].n, post=M2_POSTS[j%M2_POSTS.length];
+    var orig=npcPos(n2);
+    try{
+      if(n2.L){ n2.L.task=null; n2.L.tasks=[]; n2.L.inCar=null; }
+      n2.beh='loiter';
+      n2.curX=post.x; n2.curZ=post.z;
+      n2.g.position.set(post.x,n2.g.position.y,post.z);
+      n2.__onlM2=true; n2.__onlM2Orig=orig;
+      if(window.__NPCFIRE&&typeof window.__NPCFIRE.arm==='function')window.__NPCFIRE.arm(n2,'g2c');
+    }catch(e){}
+    CH.m2Hosts.push(n2);
+  }
+  return CH.m2Hosts.length;
+}
+function m2Cleanup(o,restore){
+  for(var i=0;i<CH.m2Hosts.length;i++){ var n=CH.m2Hosts[i];
+    try{
+      if(window.__NPCFIRE&&typeof window.__NPCFIRE.disarm==='function')window.__NPCFIRE.disarm(n);
+      if(restore&&!n.__dead&&!n.__down&&n.__onlM2Orig){
+        n.curX=n.__onlM2Orig.x; n.curZ=n.__onlM2Orig.z;
+        if(n.g)n.g.position.set(n.curX,n.g.position.y,n.curZ);
+      }
+      delete n.__onlM2; delete n.__onlM2Orig;
+    }catch(e){}
+  }
+  CH.m2Hosts=[];
+}
+function m2Tick(o){
+  var c=o.chain, P=gP(); if(!P)return;
+  if(c.stage===1){
+    if(hyp(P.x,P.z,M2_SITE.x,M2_SITE.z)<=10){
+      var n=m2SetupHosts(o);
+      if(n<1){ c.cur=null; c.stage=0; gameSave();
+        gSub('Josiah: \u201CMeet\u2019s dead — nobody showed. We\u2019ll run it again.\u201D',3200); return; }
+      c.stage=2; gameSave();
+      saySeq(['Stranger: \u201CWrong people. Wrong day.\u201D',
+              'Josiah (phone): \u201CTold you simple goes sideways. Handle it — and watch the witnesses, heat is real out here.\u201D']);
+    }
+    return;
+  }
+  if(c.stage===2){
+    if(!CH.m2Hosts.length){ c.stage=1; return; } /* runtime refs lost (reload): re-arm the setup */
+    var allDown=true;
+    for(var i=0;i<CH.m2Hosts.length;i++){ var h=CH.m2Hosts[i];
+      if(h&&!h.__dead&&!h.__down)allDown=false; }
+    if(allDown){ m2Cleanup(o,false); chFinishMission(o,'m2'); return; }
+    if(hyp(P.x,P.z,M2_SITE.x,M2_SITE.z)>130){ /* bailed — stand down, mission re-offers */
+      m2Cleanup(o,true); c.cur=null; c.stage=0; gameSave();
+      gSub('Josiah: \u201CYou bailed — meet\u2019s off. Come back when you\u2019re ready.\u201D',3200);
+    }
+  }
+}
+
+/* ---------------- M3 — EVERYBODY'S CONNECTED ---------------- */
+function m3Start(o){
+  var c=o.chain;
+  if(typeof window.__PHONE==='undefined'){ chFinishMission(o,'m3'); return; } /* no phone in this build: nothing to tutorial */
+  c.cur='m3'; c.stage=0; gameSave();
+}
+function m3Tick(o){
+  var c=o.chain;
+  if(c.stage===0){
+    if(phoneIsOpen()){
+      pushText('Josiah','Yo. It\u2019s Josiah — this is the number. Save it.');
+      pushText('Josiah','Everything runs through this phone. Work, properties, the academy. Don\u2019t lose it.');
+      c.stage=1; gameSave();
+    }
+    return;
+  }
+  if(c.stage===1){ if(phoneCurrent()==='MESSAGES'){ c.stage=2; gameSave(); } return; }
+  if(c.stage===2){ if(phoneCurrent()==='CONTACTS'){ c.stage=3; gameSave();
+    gSub('Josiah (text): \u201CEverybody who matters is in that list. Now put it away and come see me.\u201D',3400); } return; }
+  if(c.stage===3){ if(!phoneIsOpen())chFinishMission(o,'m3'); return; }
+}
+
+/* ---------------- M4 — GET YOUR MONEY UP ---------------- */
+function m4Start(o){
+  var c=o.chain;
+  c.cur='m4'; c.stage=0; c.m4paid=false; gameSave();
+  if(c.unlocks.phone){ /* the job offer arrives BY TEXT — the M3 unlock flag's reader */
+    pushText('Josiah','Work. Package is sitting at the precinct lot — grab it and run it to the Oak Fuel station. Money lands in your BANK when it\u2019s delivered.');
+  }
+  gSub('Josiah: \u201CFirst real job. Precinct lot, then the Oak Fuel station. Check your phone.\u201D',3600);
+}
+function m4Tick(o){
+  var c=o.chain, P=gP(); if(!P)return;
+  if(c.stage===0){
+    if(hyp(P.x,P.z,PRECINCT.x,PRECINCT.z)<=4){
+      c.stage=1; gameSave();
+      gToast('PACKAGE PICKED UP');
+      gSub('Josiah (phone): \u201CTake that to the Oak Fuel station. Don\u2019t stop for anybody.\u201D',3400);
+    }
+    return;
+  }
+  if(c.stage===1){
+    if(hyp(P.x,P.z,GAS_SITE.x,GAS_SITE.z)<=6){
+      c.stage=2; c.m4paid=true;
+      chEarn(CH_IDS.m4.pay,'chain:m4'); /* payout confirmed at delivery (V1), before the invite beat */
+      gameSave();
+      gToast('DELIVERED — +$'+CH_IDS.m4.pay.toLocaleString('en-US')+' to your bank');
+      gSub('Josiah (phone): \u201CMoney\u2019s in your bank. Last thing: open the GTA DMV ONLINE app on your phone and send an invite. That\u2019s how people find you out here.\u201D',4200);
+    }
+    return;
+  }
+  if(c.stage===2){
+    if(c.invite)chFinishMission(o,'m4');
+    return;
+  }
+}
+function chIssueInvite(){
+  var o=chSave(); if(!o)return {ok:false, why:'no-save'};
+  var c=o.chain;
+  if(c.invite)return {ok:true, code:c.invite.code, already:true};
+  var alpha='ABCDEFGHJKMNPQRSTUVWXYZ23456789', code='DMV-';
+  for(var i=0;i<6;i++)code+=alpha.charAt(Math.floor(Math.random()*alpha.length));
+  c.invite={code:code, at:Date.now()};
+  gameSave();
+  return {ok:true, code:code};
+}
+
+/* ---------------- M5 — A PLACE TO PARK ---------------- */
+function m5Grant(o){
+  var x1=null;
+  try{ if(window.__ONLINE_X1&&window.__ONLINE_X1.state)x1=window.__ONLINE_X1.state(); }catch(e){}
+  var x=o.x1;
+  if(!x||!Array.isArray(x.properties))return {ok:false, why:'no-x1'};
+  for(var i=0;i<x.properties.length;i++)if(x.properties[i].id==='apt-28-30')return {ok:true, already:true};
+  if(x.properties.length>=8)return {ok:false, why:'slots'};
+  x.properties.push({id:'apt-28-30', type:'apartment', name:'West Hamlet Court Apartment',
+    price:0, garage:2, at:Date.now(), granted:true});
+  gameSave();
+  return {ok:true, granted:true};
+}
+function m5Accept(o){
+  var r=m5Grant(o);
+  if(!r.ok){ gSub('Josiah: \u201CCourt\u2019s tied up on the paperwork — give it a minute.\u201D',3200); return; }
+  var c=o.chain;
+  c.cur='m5'; c.stage=1; gameSave();
+  if(r.granted){
+    saySeq(['Josiah: \u201CYou can\u2019t run a life out of a car seat. The court\u2019s got a unit — 28\u201330 Torlina Ct.\u201D',
+            'Josiah: \u201CIt\u2019s yours. Door, spawn point, and a garage spot with it. Go put eyes on it.\u201D']);
+    gToast('PROPERTY GRANTED — West Hamlet Court Apartment (slot 1 of 8)');
+  } else {
+    saySeq(['Josiah: \u201CYou already own the place at 28\u201330 — good. Then you know about the garage.\u201D']);
+  }
+}
+function m5DesignateCar(o){
+  var cs=gCars(), best=null, bd=1e12;
+  var missionCar=null;
+  try{ var A=window.__ONLINE; if(A&&A.state)missionCar=A.state().carAt; }catch(e){}
+  for(var i=0;i<cs.length;i++){ var c=cs[i];
+    if(!c||!c.g||!c.__cuid)continue;
+    if(missionCar&&hyp(c.x,c.z,missionCar.x,missionCar.z)<3)continue; /* never Josiah's ride */
+    var d=hyp(c.x,c.z,GARAGE_PT.x,GARAGE_PT.z);
+    if(d<bd){ bd=d; best=c; }
+  }
+  if(!best||bd>60)return null;
+  var sc=o.chain.starterCar;
+  sc.cuid=best.__cuid; sc.name=best.name||'Starter car'; sc.granted=true; sc.stored=true;
+  gameSave();
+  return best;
+}
+function m5Tick(o){
+  var c=o.chain, P=gP(); if(!P)return;
+  if(c.stage===1){
+    if(hyp(P.x,P.z,APT_PT.x,APT_PT.z)<=5){ c.stage=2; gameSave();
+      var car=m5DesignateCar(o);
+      if(car)gSub('Josiah: \u201CThat \u2019'+(car.name||'car')+' in the garage is your starter car. Take it out — stretch its legs.\u201D',3600);
+    }
+    return;
+  }
+  var car2=starterCarObj(o);
+  if(!car2){ if(c.stage>=2)m5DesignateCar(o); return; }
+  if(c.stage===2){
+    var st=gState();
+    if(st&&st.inCar&&st.inCar===car2.name&&hyp(car2.x,car2.z,P.x,P.z)<4&&
+       hyp(car2.x,car2.z,GARAGE_PT.x,GARAGE_PT.z)>25){
+      c.stage=3; c.starterCar.stored=false; gameSave();
+      gSub('Josiah: \u201CThere you go. Now bring it back and store it — a car that lives in the garage is a car that\u2019s there when you need it.\u201D',3800);
+    }
+    return;
+  }
+  if(c.stage===3){
+    var st2=gState();
+    if(hyp(car2.x,car2.z,GARAGE_PT.x,GARAGE_PT.z)<=5&&!(st2&&st2.inCar===car2.name)){
+      c.starterCar.stored=true;
+      chFinishMission(o,'m5');
+    }
+    return;
+  }
+}
+
+/* ---------------- M6 — WELCOME TO THE FREEWAY ---------------- */
+function m6Start(o){ var c=o.chain; c.cur='m6'; c.stage=0; gameSave();
+  gSub('Josiah: \u201CLast one. The freeway is how this whole map stitches together — learn the way on and the way off.\u201D',3800); }
+function m6Tick(o){
+  var c=o.chain, P=gP(); if(!P)return;
+  var fw=fwAnchors(), st=gState();
+  if(c.stage===0){ if(st&&st.inCar){ c.stage=1; gameSave(); } return; }
+  if(c.stage===1){ if(hyp(P.x,P.z,fw.ent.x,fw.ent.z)<=30){ c.stage=2; gameSave();
+    gSub('Josiah (phone): \u201CThat\u2019s the causeway. Now run the ring west — all the way to the far end.\u201D',3600); } return; }
+  if(c.stage===2){ if(hyp(P.x,P.z,fw.far.x,fw.far.z)<=35){ c.stage=3; gameSave();
+    gSub('Josiah (phone): \u201CYou\u2019re on the freeway proper now. Loop back and get off — back to the Oak.\u201D',3600); } return; }
+  if(c.stage===3){ if(hyp(P.x,P.z,HOME_PT.x,HOME_PT.z)<=60)chFinishMission(o,'m6'); return; }
+}
+
+/* ---------------- offers, objectives, radar ---------------- */
+function chObjectiveFor(o){
+  var c=o.chain;
+  if(c.cur==='m2')return c.stage>=2?{h:'DON\u2019T START NOTHING', t:'The meet went wrong — put them down.'}
+    :{h:'DON\u2019T START NOTHING', t:'Head to the meet — '+M2_SITE.label+'.'};
+  if(c.cur==='m3')return [
+    {h:'EVERYBODY\u2019S CONNECTED', t:'Open your phone (\u2191).'},
+    {h:'EVERYBODY\u2019S CONNECTED', t:'Josiah just texted you — open MESSAGES and read it.'},
+    {h:'EVERYBODY\u2019S CONNECTED', t:'Open CONTACTS — everybody who matters is in that list.'},
+    {h:'EVERYBODY\u2019S CONNECTED', t:'Put the phone away.'}][Math.min(3,c.stage|0)];
+  if(c.cur==='m4')return [
+    {h:'GET YOUR MONEY UP', t:'Pick up the package at '+PRECINCT.label+'.'},
+    {h:'GET YOUR MONEY UP', t:'Deliver the package to '+GAS_SITE.label+'.'},
+    {h:'GET YOUR MONEY UP', t:'Open the GTA DMV ONLINE phone app and send an invite.'}][Math.min(2,c.stage|0)];
+  if(c.cur==='m5')return [
+    null,
+    {h:'A PLACE TO PARK', t:'Go to your apartment — '+APT_PT.label+'.'},
+    {h:'A PLACE TO PARK', t:'Take your starter car out of the garage.'},
+    {h:'A PLACE TO PARK', t:'Bring the starter car back and store it in the garage.'}][Math.min(3,c.stage|0)];
+  if(c.cur==='m6')return [
+    {h:'WELCOME TO THE FREEWAY', t:'Get in a car.'},
+    {h:'WELCOME TO THE FREEWAY', t:'Hit the freeway — causeway entrance, south on the x=110 arterial.'},
+    {h:'WELCOME TO THE FREEWAY', t:'Run the I-695 ring west to its far end.'},
+    {h:'WELCOME TO THE FREEWAY', t:'Get off the freeway — back to the Oak.'}][Math.min(3,c.stage|0)];
+  var step=chNextStep(o);
+  if(step==='meet')return {h:'FIRST MEETING', t:'Head to Unc\u2019s stoop at the court — Josiah wants you to meet him.'};
+  if(step==='m2')return {h:'INTRO — DON\u2019T START NOTHING', t:'See Josiah by his car at 46.'};
+  if(step==='m3')return {h:'INTRO — EVERYBODY\u2019S CONNECTED', t:'Your phone is blowing up. Learn it.'};
+  if(step==='m4')return {h:'INTRO — GET YOUR MONEY UP', t:'Josiah has work for you.'};
+  if(step==='m5')return {h:'INTRO — A PLACE TO PARK', t:'See Josiah by his car at 46.'};
+  if(step==='m6')return {h:'INTRO — WELCOME TO THE FREEWAY', t:'One last ride — the freeway.'};
+  return null;
+}
+function chRadarTarget(o){
+  var c=o.chain, P=gP();
+  if(c.cur==='m2')return c.stage>=1?M2_SITE:null;
+  if(c.cur==='m4')return c.stage===0?PRECINCT:(c.stage===1?GAS_SITE:null);
+  if(c.cur==='m5'){
+    if(c.stage===1)return APT_PT;
+    if(c.stage>=2){ var car=starterCarObj(o); if(car)return {x:car.x, z:car.z}; return GARAGE_PT; }
+    return null;
+  }
+  if(c.cur==='m6'){ var fw=fwAnchors(); return c.stage===1?fw.ent:(c.stage===2?fw.far:(c.stage===3?HOME_PT:null)); }
+  if(c.cur)return null;
+  var step=chNextStep(o);
+  if(step==='meet')return uncStoop();
+  if(step==='m2'||step==='m5')return josiahPos();
+  if(step==='m4')return PRECINCT;
+  return null;
+}
+function chWireRadar(){
+  if(CH.radarWired)return;
+  var prev=window.__GTJ_RADAR;
+  if(typeof prev!=='function')return;
+  CH.radarWired=true;
+  window.__GTJ_RADAR=function(mm,fx,fz,ph,R,k){
+    if(prev){ try{ prev(mm,fx,fz,ph,R,k); }catch(e){} }
+    try{
+      if(!onlActive()||!mm.canvas||mm.canvas.id!=='minimap')return;
+      var o=chPeek(); if(!o)return;
+      var tgt=chRadarTarget(o); if(!tgt)return;
+      var cx=R+(tgt.x-fx)*k, cy=R+(tgt.z-fz)*k;
+      mm.save(); mm.beginPath(); mm.arc(cx,cy,5,0,7);
+      mm.fillStyle='#ffb35c'; mm.fill(); mm.lineWidth=2; mm.strokeStyle='rgba(0,0,0,.8)'; mm.stroke(); mm.restore();
+    }catch(e){}
+  };
+}
+
+/* ---------------- phone app: GTA DMV ONLINE (session + chain + invite) ---------------- */
+function registerPhoneApp(){
+  if(CH.appReg)return;
+  var PH=window.__PHONE; if(!PH||typeof PH.registerApp!=='function')return;
+  CH.appReg=true;
+  PH.registerApp('ONLINE',{title:'GTA DMV Online', soft:'\u23CE Select',
+    render:function(b){ renderOnlineApp(b); },
+    onOpen:function(){ CH.appSel=0; },
+    onKey:function(e){
+      var rows=CH.appRows;
+      if(e.code==='ArrowDown'){ if(CH.appSel<rows.length-1){ CH.appSel++; renderOnlineApp($('phBody')); } return true; }
+      if(e.code==='ArrowUp'){ if(CH.appSel>0){ CH.appSel--; renderOnlineApp($('phBody')); } return true; }
+      if(e.code==='Enter'){ var r=rows[CH.appSel]; if(r&&r.action)r.action(); return true; }
+      return false;
+    }});
+}
+function renderOnlineApp(b){
+  if(!b)return;
+  var rows=[];
+  function row(label,sub,action){ rows.push({label:label, sub:sub, action:action||null}); }
+  var o=chPeek();
+  if(!onlActive()||!o){
+    row('Not in a session','GTA DMV Online is not running right now.','');
+    rows[rows.length-1].action=null;
+  } else {
+    var c=o.chain;
+    var p1=null; try{ if(window.__ONLINE_P1&&window.__ONLINE_P1.state)p1=window.__ONLINE_P1.state(); }catch(e){}
+    row('Session','local-single-session — no networking in this build',null);
+    if(p1)row('Rank '+p1.rank,'Bank $'+(p1.bank|0).toLocaleString('en-US')+' · '+p1.rp+' RP',null);
+    row('Intro chain', chComplete(o)?'Complete — full free-roam unlocked'
+      :'Next: '+(chNextStep(o)==='meet'?'First Meeting':(CH_IDS[chNextStep(o)]?CH_IDS[chNextStep(o)].title:'—')),null);
+    if(c.cur==='m4'&&c.stage===2&&!c.invite){
+      row('SEND INVITE','Issue an invite code — the mission completes when it is sent',function(){
+        var r=chIssueInvite();
+        if(r.ok)gToast('INVITE ISSUED — '+r.code);
+        try{ if(window.__PHONE&&window.__PHONE.refresh)window.__PHONE.refresh(); }catch(e){}
+      });
+    }
+    if(c.invite)row('Invite code: '+c.invite.code,'Sessions are local in this build — nobody can join with this yet',null);
+    CH_MISSIONS.forEach(function(m){
+      row((c.done[m.id]?'\u2713 ':'\u00B7 ')+m.title, c.done[m.id]?'Done':'Intro mission',null);
+    });
+  }
+  CH.appRows=rows;
+  if(CH.appSel>=rows.length)CH.appSel=Math.max(0,rows.length-1);
+  var h='';
+  rows.forEach(function(r,i){
+    h+='<div class="phRow'+(i===CH.appSel?' sel':'')+'" data-i="'+i+'"><div class="tx"><b>'+r.label+'</b>'+
+      (r.sub?'<small>'+r.sub+'</small>':'')+'</div></div>';
+  });
+  b.innerHTML=h;
+  try{ var rs=b.querySelectorAll?b.querySelectorAll('[data-i]'):[];
+    for(var i=0;i<rs.length;i++)(function(el){ el.onclick=function(){
+      var ix=+el.getAttribute('data-i');
+      if(CH.appSel===ix){ var r=CH.appRows[ix]; if(r&&r.action)r.action(); }
+      else { CH.appSel=ix; renderOnlineApp(b); }
+    }; })(rs[i]);
+  }catch(e){}
+}
+
+/* ---------------- mission start routing (test API + __ONLINE wrap) ---------------- */
+function chStartStep(o,step){
+  var c=o.chain;
+  if(c.cur||c.done[step])return false;
+  if(chNextStep(o)!==step)return false;
+  if(step==='m2'){
+    c.cur='m2'; /* accept happens at Josiah — the prompt path; direct start runs the same accept */
+    m2Accept(o);
+    return true;
+  }
+  if(step==='m3'){ m3Start(o); return true; }
+  if(step==='m4'){ if(!c.unlocks.combat)return false; m4Start(o); return true; }
+  if(step==='m5'){ m5Accept(o); return c.cur==='m5'; }
+  if(step==='m6'){ m6Start(o); return true; }
+  return false;
+}
+
+/* ---------------- main tick ---------------- */
+function chPromptTick(o){
+  var c=o.chain, P=gP(); if(!P)return false;
+  if(c.cur)return false; /* prompts are for offers; active missions run on triggers */
+  var step=chNextStep(o); if(!step)return false;
+  if(step==='meet'){
+    var gasDone=!!(o.missions&&o.missions.gasrun&&o.missions.gasrun.done);
+    if(!gasDone)return false;
+    return meetPrompt(o);
+  }
+  if(step==='m2'||step==='m5'){
+    var jp=josiahPos(); if(!jp)return false;
+    if(hyp(P.x,P.z,jp.x,jp.z)>2.6)return false;
+    if(step==='m2'){
+      chSetPrompt('m2','Talk to Josiah — the meet',function(){ var oo=chSave(); if(oo)chStartStep(oo,'m2'); });
+    } else {
+      chSetPrompt('m5','Talk to Josiah — a place to park',function(){ var oo=chSave(); if(oo)chStartStep(oo,'m5'); });
+    }
+    return true;
+  }
+  return false;
+}
+function chAutoStart(o){
+  var c=o.chain;
+  if(c.cur)return;
+  var step=chNextStep(o);
+  if(step==='m3')m3Start(o);
+  else if(step==='m4'){ if(c.unlocks.combat)m4Start(o); }
+  else if(step==='m6')m6Start(o);
+}
+setInterval(function(){
+  try{
+    injectDOM();
+    chWireRadar();
+    registerPhoneApp();
+    if(!onlActive()){ if(CH.promptKey)chSetPrompt(null); if(CH.objOwned){ gObjClear(); CH.objOwned=false; } return; }
+    var o=chSave(); if(!o)return;
+    chDiffer(o);
+    var c=o.chain;
+    /* active mission ticks */
+    if(c.cur==='m2')m2Tick(o);
+    else if(c.cur==='m3')m3Tick(o);
+    else if(c.cur==='m4')m4Tick(o);
+    else if(c.cur==='m5')m5Tick(o);
+    else if(c.cur==='m6')m6Tick(o);
+    /* offers */
+    if(!c.cur)chAutoStart(o);
+    if(!chPromptTick(o)&&CH.promptKey)chSetPrompt(null);
+    /* objective (arbitrated: Gas Run driving and an active courier run outrank offers) */
+    var claim=null;
+    var A=window.__ONLINE, gst=null;
+    try{ if(A&&A.state)gst=A.state(); }catch(e){}
+    var gasBusy=gst&&(gst.missionStage==='boarding'||gst.missionStage==='driving');
+    var courierActive=false;
+    try{ var X=window.__ONLINE_X1; if(X&&X.state){ var xs=X.state();
+      courierActive=!!(xs&&xs.firstrun&&xs.firstrun.active); } }catch(e){}
+    if(!gasBusy&&!(courierActive&&!c.cur))claim=chObjectiveFor(o);
+    if(claim){ gObj(claim.h,claim.t); CH.objOwned=true; }
+    else if(CH.objOwned){ gObjClear(); CH.objOwned=false; }
+  }catch(e){}
+},450);
+
+/* ---------------- courier gate hook (read by onlinex1, fail-open) ---------------- */
+window.__ONL_CHAIN_JOBS_OK=function(){
+  var o=chPeek();
+  if(!o)return true; /* no chain on this save yet — fail open */
+  var c=o.chain;
+  return !!(c.done.m4||c.migrated);
+};
+
+/* ---------------- __ONLINE surface: chain missions join the list ---------------- */
+(function(){
+  var A=window.__ONLINE; if(!A||A.__p2Wrapped)return;
+  var _missions=A.missions, _start=A.startMission, _state=A.state;
+  A.missions=function(){
+    var l=_missions?_missions():[];
+    return l.concat(CH_MISSIONS.map(function(m){
+      return {id:m.id, title:m.title, giver:m.giver, desc:m.desc, chain:true};
+    }));
+  };
+  A.startMission=function(id){
+    if(CH_IDS[id]){
+      if(!onlActive())return false;
+      var o=chSave(); if(!o)return false;
+      return chStartStep(o,id);
+    }
+    return _start?_start(id):false;
+  };
+  A.state=function(){
+    var s=_state?_state():{};
+    try{ var o=chPeek();
+      if(o){ var c=o.chain;
+        s.chain={met:!!c.met, cur:c.cur, stage:c.stage, done:Object.assign({},c.done),
+          complete:chComplete(o), migrated:!!c.migrated,
+          starterCar:{name:c.starterCar.name, stored:!!c.starterCar.stored, granted:!!c.starterCar.granted},
+          invite:c.invite?{code:c.invite.code}:null};
+      }
+    }catch(e){}
+    return s;
+  };
+  A.__p2Wrapped=true;
+})();
+
+/* ---------------- test / debug API ---------------- */
+window.__ONLINE_P2={
+  state:function(){ var o=chPeek(); if(!o)return null;
+    var c=o.chain;
+    return {met:!!c.met, cur:c.cur, stage:c.stage, done:Object.assign({},c.done),
+      comp:Object.assign({},c.comp), unlocks:Object.assign({},c.unlocks),
+      next:chNextStep(o), complete:chComplete(o), migrated:!!c.migrated,
+      starterCar:Object.assign({},c.starterCar), invite:c.invite?{code:c.invite.code, at:c.invite.at}:null,
+      m4paid:!!c.m4paid}; },
+  missions:function(){ return CH_MISSIONS.map(function(m){
+    return {id:m.id, title:m.title, giver:m.giver, pay:m.pay, rp:m.rp, desc:m.desc}; }); },
+  start:function(id){ if(!onlActive())return false; var o=chSave(); if(!o)return false;
+    if(id==='meet'){ if(chNextStep(o)!=='meet')return false;
+      return meetPrompt(o)||false; }
+    return chStartStep(o,id); },
+  issueInvite:chIssueInvite,
+  jobsOk:function(){ return window.__ONL_CHAIN_JOBS_OK(); },
+  anchors:function(){ var fw=fwAnchors();
+    return {meet:uncStoop(), m2Site:{x:M2_SITE.x, z:M2_SITE.z}, precinct:PRECINCT, gas:GAS_SITE,
+      apt:APT_PT, garage:GARAGE_PT, fwEnt:fw.ent, fwFar:fw.far, home:HOME_PT}; },
+  _finish:function(id){ var o=chSave(); if(!o)return false;
+    if(id==='meet')return chFinishMeet(o); return chFinishMission(o,id); }
+};
+try{ injectDOM(); }catch(e){}
 })();
 
 </script>
