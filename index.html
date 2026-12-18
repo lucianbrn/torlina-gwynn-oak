@@ -32090,6 +32090,1087 @@ window.__ONLINE_P5={
 try{ p5InjectDOM(); }catch(e){}
 })();
 </script>
+<script id="onlinep6">
+/* ================================================================
+   GTA DMV ONLINE — PHASE 6: VEHICLE SHOPS + SOLO ARENA (2026-12-18)
+   Add-on block appended after onlinep5, on Lucian's standing order
+   "Never stop unless online is completely finished" (finish plan
+   Phase 6: gap G20 Pay & Spray + mod shops, gap G21 solo freeway
+   arena). Same sanctioned surface as the other Online blocks
+   (__TORLINA__ / __LOOP / __ONLINE / __ONLINE_P1 / __ONLINE_P3 /
+   __J3 / DOM), plus three PRECEDED global wraps, each fail-open:
+   handlingFor (the shipped spec path — mods enter there, never a
+   parallel stats system), wnCarDesc + wnPresentation (Job 09's
+   descriptor identity — see RESPRAY below), and the chained
+   __GTJ_RADAR hook (objective ring + static shop markers only).
+   Session stays local-single-session — nothing here claims
+   networking exists; the arena is SOLO content by design (Phase 7
+   owns sessions).
+
+   DESIGN SOURCES: EXPANSION-DESIGN.md "PAY & SPRAY + MOD SHOPS —
+   ONLINE" (owner, 2026-12-14: classic spray shop + GTA VI-style
+   full customization, performance + cosmetic); research/
+   ONLINE-ECONOMY-JOBS-CHATGPT-V6.md §2.2 (sink price bands), §5.3
+   (mod-shop rank progression), §1.3 + §6.1/§6.2 (Freeway Arena:
+   free entry, $8,000/event cap, participation + objective pay —
+   never kill-count farming — and the 100/80/60/40 diminishing
+   ladder); research/ONLINE-DESIGN-CHATGPT-V1.md M6 + Concern #2
+   (arena boundaries + safe areas defined before any multiplayer);
+   research/GTA6-CRIMINAL-PROFILE.md A4 (the vehicle descriptor
+   line clears by respray — the shipped Job 09 core implemented
+   only the swap half; this phase plugs respray into the SAME
+   counter-action poll). EVERY number below is PROPOSED and lives
+   in the P6_* constants.
+
+   WHAT SHIPS:
+   1. PAY & SPRAY (G20a) — a drive-in bay on the auto row east of
+      Torlina Court Garages (88, 12). Basic repair $500 (restores
+      50 damage, V6 basic band $250–$1,000), full repair priced
+      $250 + $22/damage point clamped to the V6 full band
+      ($1,000–$3,000), and gloss resprays at a flat $750 (V6 paint
+      band). Repairs restore the world car AND its Phase 3 vehicle
+      record; the shipped deformation/flat-tire visuals are undone
+      with the damage value.
+   2. MOD SHOP — "DMV CUSTOMS" (G20b), second bay on the same row
+      (88, 40). Categories are the V6 §2.2 sinks, gated by the
+      §5.3 rank bands: paint & finish (gloss/metallic/matte/
+      pearlescent), wheels & tires, window tint, body kit
+      (cosmetic), engine tiers 1–4, turbo, brakes, suspension, and
+      one-off insurance (half-price repairs for that car). Mods
+      are bought PER VEHICLE and persist on the Phase 3 vehicle
+      record (v.mods) — a stored car keeps its mods through
+      store/retrieve and across sessions. Any car driven in can be
+      registered into the record system on the spot (the exact
+      record shape onlinep3 creates). Performance effects flow
+      through the SHIPPED spec path: this block wraps handlingFor()
+      so a modded record's multipliers are applied to the
+      deriveSpec() output driveStep already consumes; buying a mod
+      (or entering/leaving Online) invalidates the cached __spec.
+      Story-mode cars are unaffected: no record, no mods — and the
+      wrap only applies while an Online session is active.
+   3. RESPRAY = COUNTER-ACTION (finish-line check): Job 09's
+      vehicle descriptor snapshot is {key, name, color} but the
+      shipped clearing poll compares only the key (cuid/name), so
+      a repaint could never burn the line. The descriptor's own
+      research spec (A4/A57) names make/COLOR as the line's
+      identity. This block therefore wraps wnCarDesc and
+      wnPresentation so BOTH sides of the shipped comparison carry
+      key+':'+color — the shipped wnCheckClears poll, its unseen
+      requirement, and its toast are otherwise untouched. A respray
+      (either shop) changes the car's color; the next time the
+      poll finds you unseen, the vehicle line burns through the
+      existing counter-action. No new bypass: stars, search and
+      every other line behave exactly as shipped, and a pre-Phase-6
+      on-file descriptor is migrated to the suffixed key on load.
+   4. SOLO FREEWAY ARENA (G21) — the arena is the shipped freeway
+      network (causeway / ring / i95 / i495 / conn / i95s / i495w
+      chains); the arena CORRIDOR is 30 m either side of a chain
+      centreline. Everything off-corridor — the Oak, Tysons,
+      Vienna, every apron — is a SAFE AREA: events only start
+      inside the corridor, and leaving it for 10 continuous
+      seconds voids the running event (V1 Concern #2, defined
+      here in solo form before Phase 7 sessions exist).
+      Two solo activities, started from the ARENA phone app:
+      - TIME TRIALS (Causeway Sprint + Ring Run): checkpoint runs
+        derived from the live chain geometry; pars scale with the
+        measured route length (gold/silver/bronze at 24/19/15 m/s
+        average). Pay = $1,500 participation + medal bonus
+        ($4,500/$3,000/$1,500) — inside the V6 $8,000 event cap.
+        RP 300, +150 for gold. Best times persist per trial.
+      - FREEWAY TAKEDOWN: 3 rival cars (real makeCar entries in
+        the shipped cars[] — CARCOL damages them when rammed,
+        exactly like any traffic car) loop the ring under a
+        chain-following controller built on driveStep. Disable
+        all 3 (damage >= 90: deep in the shipped cut-out band) in
+        6 minutes. Pay = $1,500 participation + $1,500 per disable
+        + $1,000 clean-sweep bonus (objective pay, never per-hit).
+        RP 150 per disable + 200 for the sweep. Timeout pays
+        participation + per-disable for what you got. Rivals are
+        removed from cars[] when the event ends (the world-life
+        garage() splice precedent). NO rival blips are drawn, ever
+        — you find them by sight, like everything else in this game.
+      All arena pay routes through __ONL_EARN (bank) and the V6
+      diminishing ladder (repetitions inside a rolling 30 min:
+      100% / 80% / 60% / 40%); all RP routes through Phase 1's
+      single awardRP (__ONLINE_P1.awardRP). Story purse untouched.
+
+   HARD LAWS HELD: middleware.js / FUMA untouched; DOORS never
+   touched (shops are open drive-in bays — no doors, no interiors);
+   minimap law (the radar hook draws an objective RING for the
+   current time-trial checkpoint and static shop place markers —
+   never a route line outside story Mission 1, never a unit blip);
+   dev overlays off; deriveSpec's 0.215 conversion untouched (mods
+   multiply its OUTPUT inside handlingFor, per car, per record);
+   THE SENDER never named; no new named characters.
+   ================================================================ */
+(function(){
+'use strict';
+function $(id){ return document.getElementById(id); }
+function hyp(ax,az,bx,bz){ var dx=ax-bx, dz=az-bz; return Math.sqrt(dx*dx+dz*dz); }
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+function money(n){ return '$'+Number(n|0).toLocaleString('en-US'); }
+function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+
+/* ---------------- sanctioned game access (all lazy, all nullable) ---------------- */
+function T(){ return window.__TORLINA__||null; }
+function gSAVE(){ var t=T(); if(!t)return null; try{ return t.save(); }catch(e){ return null; } }
+function gP(){ var t=T(); return t?t.P:null; }
+function gCars(){ var t=T(); return (t&&t.cars)?t.cars:[]; }
+function gState(){ var t=T(); if(!t)return null; try{ return t.state(); }catch(e){ return null; } }
+function gameSave(){ try{ if(window.__LOOP&&window.__LOOP.save)return window.__LOOP.save(); }catch(e){} return false; }
+function onlActive(){ var A=window.__ONLINE; if(!A||!A.state)return false; try{ return !!A.state().active; }catch(e){ return false; } }
+function groundHeightAt(x,z){ try{ var J=window.__J3; if(J&&typeof J.heightAt==='function')return J.heightAt(x,z); }catch(e){} return null; }
+function gToast(t){ try{ var el=$('toast'); if(el){ el.textContent=t; el.style.display='block';
+  clearTimeout(gToast._t); gToast._t=setTimeout(function(){ el.style.display='none'; },2800); } }catch(e){} }
+var subTimer=null;
+function gSub(t,ms){ try{ var el=$('subLine'); if(!el)return; el.textContent=t; el.style.display='block';
+  clearTimeout(subTimer); subTimer=setTimeout(function(){ el.style.display='none'; },ms||3400); }catch(e){} }
+function gObj(head,text){ try{ var h=$('objHead'), t=$('objText'), l=$('objLine');
+  if(h)h.textContent=head||''; if(t)t.textContent=text||'';
+  if(l)l.style.display=(head||text)?'block':'none'; }catch(e){} }
+function p6Rank(){ try{ var f=window.__ONL_RANK; if(typeof f==='function'){ var r=f(); if(typeof r==='number'&&isFinite(r))return r; } }catch(e){} return 999; /* fail-open, Phase 1 law */ }
+function p6Spend(n){
+  try{ if(typeof window.__ONL_SPEND==='function'){ var r=window.__ONL_SPEND(n); if(r)return r; } }catch(e){}
+  return {ok:false, why:'no-spend-hook'};
+}
+function p6Earn(n,why){ try{ if(typeof window.__ONL_EARN==='function')return window.__ONL_EARN(n,why); }catch(e){} return false; }
+function p6AwardRP(n,why){
+  try{ if(window.__ONLINE_P1&&typeof window.__ONLINE_P1.awardRP==='function')
+    window.__ONLINE_P1.awardRP(n,why); }catch(e){}
+}
+
+/* ---------------- PROPOSED numbers (isolated constants) ---------------- */
+var P6_SHOPS=[
+  {id:'spray',   kind:'spray', name:'PAY & SPRAY',  sub:'Repairs + resprays',        x:88, z:12},
+  {id:'customs', kind:'mods',  name:'DMV CUSTOMS',  sub:'Mod shop — performance + cosmetic', x:88, z:40}];
+var P6_BAY={hw:5.5, hd:4.6};              /* drive-in trigger half-extents around a shop anchor */
+var P6_REPAIR_BASIC={price:500, points:50};                 /* V6 basic band $250–$1,000 */
+var P6_REPAIR_FULL={base:250, perPoint:22, min:1000, max:3000}; /* V6 full band $1,000–$3,000 */
+var P6_RESPRAY_PRICE=750;                                   /* gloss respray at Pay & Spray (V6 paint band) */
+var P6_INSURANCE_DISCOUNT=0.5;
+var P6_PAINTS=[ /* US-lot palette (CAR_PALETTE precedent) + brand colours */
+  {name:'Gloss Black',hex:0x121315},{name:'Pearl White',hex:0xe9e6dc},{name:'Silver',hex:0xb9bcc0},
+  {name:'Gunmetal',hex:0x4b4e52},{name:'Champagne',hex:0xc9b899},{name:'Cardinal Red',hex:0x9b1b22},
+  {name:'Deep Blue',hex:0x1f3a66},{name:'Sky Blue',hex:0x5b86b5},{name:'Forest Green',hex:0x254d3a},
+  {name:'Burnt Orange',hex:0x8a4a1a},{name:'DMV Blue',hex:0x274b8f},{name:'Sunset Yellow',hex:0xd9a514}];
+var P6_FINISH=[ /* V6 paint & finish band $500–$5,000; gates per §5.3 (basic paint early, finishes R5) */
+  {id:'gloss',   name:'Gloss',       price:500,  gate:1, rough:0.32, metal:0.55},
+  {id:'metallic',name:'Metallic',    price:900,  gate:5, rough:0.24, metal:0.80},
+  {id:'matte',   name:'Matte',       price:1200, gate:5, rough:0.85, metal:0.10},
+  {id:'pearl',   name:'Pearlescent', price:1500, gate:5, rough:0.16, metal:0.72}];
+var P6_MODS={ /* V6 §2.2 categories + §5.3 rank bands. kind 'tier' buys the next tier; 'flag' is one-off. */
+  engine:    {name:'Engine',         kind:'tier', max:4, gate:[10,15,20,30], price:[4000,8000,14000,20000], blurb:'Power — top speed and acceleration, per tier.'},
+  turbo:     {name:'Turbocharger',   kind:'flag', gate:20, price:12000, needs:{engine:2}, blurb:'Boost on top of a Sport (tier 2+) engine.'},
+  brakes:    {name:'Brakes',         kind:'tier', max:3, gate:[10,15,20], price:[2500,5000,9000],  blurb:'Shorter, harder stops, per tier.'},
+  suspension:{name:'Suspension',     kind:'tier', max:3, gate:[10,15,20], price:[2500,5500,10000], blurb:'Grip and flatter cornering, per tier.'},
+  wheels:    {name:'Wheels & Tires', kind:'tier', max:3, gate:[5,5,9],    price:[1500,3000,5500],  blurb:'Stickier rubber, per tier.'},
+  tint:      {name:'Window Tint',    kind:'tier', max:3, gate:[5,5,9],    price:[600,1200,1800],   blurb:'Cosmetic — darker glass per tier.'},
+  body:      {name:'Body Kit',       kind:'tier', max:2, gate:[5,20],     price:[2000,6000],       blurb:'Cosmetic aero look. No performance effect.'},
+  insurance: {name:'Insurance',      kind:'flag', gate:1,  price:4000, blurb:'Half-price repairs at Pay & Spray for this car.'}};
+var P6_MOD_ORDER=['engine','turbo','brakes','suspension','wheels','tint','body','insurance'];
+var P6_SPEC={ /* per-tier multipliers applied to deriveSpec() OUTPUT inside handlingFor */
+  engine:{a0:0.06, top:0.03}, turbo:{a0:0.12, top:0.05},
+  brakes:{brake:0.08}, suspension:{muLat:0.03, roll:-0.08, steer:0.04},
+  wheels:{muLat:0.025, muLong:0.02}};
+/* arena */
+var P6_CORRIDOR=30;                 /* m either side of a freeway chain centreline */
+var P6_OUT_GRACE=10;                /* continuous seconds off-corridor before an event voids */
+var P6_CHAINS=['causeway','ring','i95','i495','conn','i95s','i495w'];
+var P6_TT={part:1500, medal:{gold:4500, silver:3000, bronze:1500}, rp:300, rpGold:150,
+           speed:{gold:24, silver:19, bronze:15}, gateR:16, cpR:14, sampleEvery:3};
+var P6_TD={count:3, timeLimit:360, part:1500, perDown:1500, winBonus:1000,
+           rpDown:150, rpWin:200, disableDmg:90, cruise:20};
+var P6_DIM_WINDOW=30*60*1000;       /* V6 §6.2 rolling window */
+
+/* ---------------- SAVE.online.p6 + wanted-descriptor migration ---------------- */
+function p6Save(){
+  var S=gSAVE(); if(!S)return null;
+  if(!S.online||typeof S.online!=='object')return null; /* onlinejs owns SAVE.online */
+  var o=S.online;
+  if(!o.p6||typeof o.p6!=='object')o.p6={v:1, dim:{t0:0,n:0}, arena:{ttBest:{}, ttRuns:0, tdWins:0, tdDown:0, events:0}};
+  var p=o.p6;
+  if(!p.dim||typeof p.dim!=='object')p.dim={t0:0,n:0};
+  if(typeof p.dim.t0!=='number')p.dim.t0=0;
+  if(typeof p.dim.n!=='number')p.dim.n=0;
+  if(!p.arena||typeof p.arena!=='object')p.arena={ttBest:{}, ttRuns:0, tdWins:0, tdDown:0, events:0};
+  if(!p.arena.ttBest||typeof p.arena.ttBest!=='object')p.arena.ttBest={};
+  p6MigrateWanted(S);
+  return o;
+}
+/* Pre-Phase-6 saves carry vehicleDesc.key WITHOUT the color suffix.
+   The snapshot already stores color separately, so the suffixed key
+   is derived, never guessed. WN.profile adopts SAVE.wanted.profile
+   by reference, so this also repairs an already-adopted profile. */
+function p6MigrateWanted(S){
+  try{
+    S=S||gSAVE(); if(!S||!S.wanted||!S.wanted.profile)return;
+    var vd=S.wanted.profile.vehicleDesc;
+    if(vd&&vd.key!=null&&String(vd.key).indexOf(':')<0)vd.key=String(vd.key)+':'+(vd.color||0);
+  }catch(e){}
+}
+
+/* ---------------- vehicle records (Phase 3 shape; mods live here) ---------------- */
+function p6VehByCuid(cuid){
+  var o=p6Save(); if(!o||!o.p3||!Array.isArray(o.p3.vehicles))return null;
+  for(var i=0;i<o.p3.vehicles.length;i++)if(o.p3.vehicles[i].cuid===cuid)return o.p3.vehicles[i];
+  return null;
+}
+function p6Mods(v){
+  if(!v)return null;
+  if(!v.mods||typeof v.mods!=='object')
+    v.mods={engine:0, brakes:0, suspension:0, wheels:0, tint:0, body:0, turbo:false, finish:'gloss', spent:0};
+  var m=v.mods, tiers=['engine','brakes','suspension','wheels','tint','body'];
+  for(var i=0;i<tiers.length;i++){ var k=tiers[i];
+    if(typeof m[k]!=='number'||!(m[k]>=0))m[k]=0; m[k]=Math.min(P6_MODS[k].max, m[k]|0); }
+  if(typeof m.turbo!=='boolean')m.turbo=!!m.turbo;
+  if(typeof m.finish!=='string')m.finish='gloss';
+  if(typeof m.spent!=='number')m.spent=0;
+  return m;
+}
+function p6CurrentCar(){
+  try{ var X=window.__ONLINE_P3; if(X&&typeof X.currentCar==='function'){ var c=X.currentCar(); if(c)return c; } }catch(e){}
+  var st=gState(); if(!st||!st.inCar)return null;
+  var P=gP(); if(!P)return null;
+  var cs=gCars(), best=null, bd=1e12;
+  for(var i=0;i<cs.length;i++){ var c=cs[i]; if(!c||c.name!==st.inCar)continue;
+    var d=hyp(c.x,c.z,P.x,P.z); if(d<bd){ bd=d; best=c; } }
+  return (best&&bd<6)?best:null;
+}
+/* Register the car you're sitting in — the exact record shape
+   onlinep3's p3StoreCar creates, so every Phase 3 flow (store /
+   retrieve / personal) treats it as a normal owned vehicle. */
+function p6RegisterCar(car){
+  var o=p6Save(); if(!o)return {ok:false, why:'no-save'};
+  if(!o.p3||typeof o.p3!=='object')o.p3={v:1, vehicles:[], migrated:false, starterLinked:false};
+  if(!Array.isArray(o.p3.vehicles))o.p3.vehicles=[];
+  if(!car||!car.__cuid)return {ok:false, why:'no-car'};
+  var ex=p6VehByCuid(car.__cuid);
+  if(ex){ p6Mods(ex); return {ok:true, vid:ex.vid, existed:true}; }
+  var v={vid:'v'+car.__cuid, cuid:car.__cuid, name:car.name||'Car', type:car.type||null,
+    color:null, damage:0, fuel:null, home:null, state:'out', personal:false,
+    tracker:true, insurance:false, at:Date.now()};
+  try{ if(car.paint&&car.paint.color&&car.paint.color.getHex)v.color=car.paint.color.getHex(); }catch(e){}
+  if(typeof car.damage==='number')v.damage=car.damage;
+  if(typeof car.fuel==='number')v.fuel=Math.round(car.fuel);
+  p6Mods(v);
+  o.p3.vehicles.push(v);
+  gameSave();
+  return {ok:true, vid:v.vid};
+}
+
+/* ---------------- performance: mods through the shipped spec path ---------------- */
+/* Pure: base spec (deriveSpec output) + a record's mods -> a NEW
+   spec object. driveStep consumes the result exactly as shipped. */
+function p6SpecMods(base, mods){
+  var s={}; if(base)for(var k in base)s[k]=base[k];
+  if(!mods)return s;
+  function mul(field, f){ if(typeof s[field]==='number'&&isFinite(s[field]))s[field]=s[field]*f; }
+  var e=mods.engine|0;
+  if(e>0){ mul('a0', 1+P6_SPEC.engine.a0*e); mul('topMS', 1+P6_SPEC.engine.top*e); }
+  if(mods.turbo){ mul('a0', 1+P6_SPEC.turbo.a0); mul('topMS', 1+P6_SPEC.turbo.top); }
+  var b=mods.brakes|0; if(b>0)mul('brakeDecel', 1+P6_SPEC.brakes.brake*b);
+  var su=mods.suspension|0;
+  if(su>0){ mul('muLat', 1+P6_SPEC.suspension.muLat*su); mul('roll', 1+P6_SPEC.suspension.roll*su); mul('steerRate', 1+P6_SPEC.suspension.steer*su); }
+  var w=mods.wheels|0;
+  if(w>0){ mul('muLat', 1+P6_SPEC.wheels.muLat*w); mul('muLong', 1+P6_SPEC.wheels.muLong*w); }
+  return s;
+}
+/* The wrap: handlingFor stays the one door into deriveSpec; the
+   mod layer only ever multiplies what deriveSpec produced, only
+   for cars that hold an Online vehicle record, and only while an
+   Online session is active (story-mode cars are unaffected). */
+var P6_HF=(typeof handlingFor==='function')?handlingFor:null;
+if(P6_HF){
+  try{
+    handlingFor=function(c){
+      var s=P6_HF(c);
+      try{
+        if(c&&c.__cuid&&onlActive()){
+          var v=p6VehByCuid(c.__cuid);
+          if(v&&v.mods)s=p6SpecMods(s, p6Mods(v));
+        }
+      }catch(e){}
+      return s;
+    };
+  }catch(e){}
+}
+function p6InvalidateSpecs(){
+  var cs=gCars();
+  for(var i=0;i<cs.length;i++){ try{ if(cs[i])cs[i].__spec=null; }catch(e){} }
+}
+
+/* ---------------- respray <-> Job 09 descriptor identity ---------------- */
+/* The descriptor describes make + COLOR (research A4); both sides
+   of the shipped wnCheckClears comparison get key+':'+color so a
+   repaint is a genuine presentation change the shipped poll can
+   burn — under its own unseen rule, with its own toast. */
+function p6CarColorOf(c){ if(!c)return 0; return (c.__fleetColor!=null?c.__fleetColor:(c.color!=null?c.color:0)); }
+if(typeof wnCarDesc==='function'){
+  try{
+    var _p6WCD=wnCarDesc;
+    wnCarDesc=function(c){
+      var d=_p6WCD(c);
+      if(d&&d.key!=null&&String(d.key).indexOf(':')<0)d.key=String(d.key)+':'+(d.color||0);
+      return d;
+    };
+  }catch(e){}
+}
+if(typeof wnPresentation==='function'){
+  try{
+    var _p6WP=wnPresentation;
+    wnPresentation=function(){
+      var cur=_p6WP();
+      try{
+        if(cur&&cur.carKey&&String(cur.carKey).indexOf(':')<0){
+          var cc=null; try{ cc=curCar; }catch(e){}
+          if(cc)cur.carKey=String(cur.carKey)+':'+p6CarColorOf(cc);
+        }
+      }catch(e){}
+      return cur;
+    };
+  }catch(e){}
+}
+
+/* ---------------- applying cosmetics to the world car ---------------- */
+function p6FinishById(id){ for(var i=0;i<P6_FINISH.length;i++)if(P6_FINISH[i].id===id)return P6_FINISH[i]; return null; }
+function p6ApplyPaint(car, hex, finishId){
+  if(!car)return false;
+  var F=p6FinishById(finishId)||P6_FINISH[0];
+  try{ car.__fleetColor=hex; }catch(e){}
+  try{ if(car.__glbPaint&&car.__glbPaint.color)car.__glbPaint.color.setHex(hex); }catch(e){}
+  try{ if(car.paint&&car.paint.color){ car.paint.color.setHex(hex);
+    car.paint.roughness=F.rough; car.paint.metalness=F.metal; car.paint.needsUpdate=true; } }catch(e){}
+  return true;
+}
+function p6ApplyTint(car, tier){
+  if(!car)return;
+  try{
+    var gm=car.glassMat; if(!gm||!gm.color)return;
+    if(car.__p6GlassOrig===undefined)
+      car.__p6GlassOrig={color:(gm.color.getHex?gm.color.getHex():0), opacity:(typeof gm.opacity==='number'?gm.opacity:1)};
+    var o=car.__p6GlassOrig;
+    if(!tier){ gm.color.setHex(o.color); gm.opacity=o.opacity; }
+    else if(tier===1){ gm.color.setHex(0x6a7a82); gm.opacity=0.55; }
+    else if(tier===2){ gm.color.setHex(0x3a444a); gm.opacity=0.70; }
+    else { gm.color.setHex(0x14181c); gm.opacity=0.85; }
+    gm.needsUpdate=true;
+  }catch(e){}
+}
+function p6ApplyWheels(car, tier){
+  if(!car)return;
+  try{
+    if(!car.wheels)return;
+    var s=1+0.04*(tier|0);
+    for(var i=0;i<car.wheels.length;i++){ var w=car.wheels[i]; if(!w||!w.scale)continue;
+      var flat=(car.flatTire===i);
+      w.scale.set(s, flat?0.6*s:s, s); }
+  }catch(e){}
+}
+/* Keep the world car honest to its record: paint / finish / tint /
+   wheels re-apply whenever the signature changes (session start,
+   retrieve, a purchase elsewhere). Idempotent, change-gated. */
+var P6_VIS={};
+function p6SyncVisuals(car){
+  if(!car||!car.__cuid)return;
+  var v=p6VehByCuid(car.__cuid); if(!v)return;
+  var m=p6Mods(v);
+  var sig=(v.color==null?'':v.color)+'|'+m.finish+'|'+m.tint+'|'+m.wheels;
+  if(P6_VIS[car.__cuid]===sig)return;
+  P6_VIS[car.__cuid]=sig;
+  if(v.color!=null)p6ApplyPaint(car, v.color, m.finish);
+  p6ApplyTint(car, m.tint|0);
+  p6ApplyWheels(car, m.wheels|0);
+}
+
+/* ---------------- shop services ---------------- */
+function p6FullRepairQuote(car){
+  var dmg=(car&&typeof car.damage==='number')?car.damage:0;
+  if(dmg<=0)return 0;
+  return clamp(Math.round(P6_REPAIR_FULL.base+P6_REPAIR_FULL.perPoint*dmg), P6_REPAIR_FULL.min, P6_REPAIR_FULL.max);
+}
+function p6UndamageVisual(car){
+  try{ if(car.bodyMesh){ car.bodyMesh.scale.y=1; car.bodyMesh.position.y=0.55; } }catch(e){}
+  try{ if(car.cabMesh){ car.cabMesh.rotation.z=0; car.cabMesh.position.x=0; } }catch(e){}
+  try{ if(car.hood)car.hood.rotation.x=0; }catch(e){}
+  try{ if(car.flatTire!=null&&car.flatTire!==undefined){
+    if(car.wheels&&car.wheels[car.flatTire]&&car.wheels[car.flatTire].scale)car.wheels[car.flatTire].scale.y=1;
+    car.flatTire=null; } }catch(e){}
+  try{ if(typeof updateCarSys==='function')updateCarSys(); }catch(e){}
+}
+function p6Repair(full){
+  var car=p6CurrentCar(); if(!car)return {ok:false, why:'not-in-car'};
+  var dmg=(typeof car.damage==='number')?car.damage:0;
+  if(dmg<=0)return {ok:false, why:'no-damage'};
+  var reg=p6RegisterCar(car); if(!reg.ok)return reg;
+  var v=p6VehByCuid(car.__cuid);
+  var price, newDmg;
+  if(full){ price=p6FullRepairQuote(car); newDmg=0; }
+  else { price=P6_REPAIR_BASIC.price; newDmg=Math.max(0, dmg-P6_REPAIR_BASIC.points); }
+  if(v&&v.insurance)price=Math.round(price*P6_INSURANCE_DISCOUNT);
+  var spent=p6Spend(price); if(!spent.ok)return {ok:false, why:'funds'};
+  car.damage=newDmg;
+  if(newDmg<=0)p6UndamageVisual(car);
+  if(v)v.damage=newDmg;
+  gameSave();
+  gSub(full?'PAY & SPRAY: "Good as new. Try to keep her that way."':'PAY & SPRAY: "Patched up. The rest is character."',3000);
+  return {ok:true, price:price, damage:newDmg, full:!!full};
+}
+function p6Respray(hex, finishId, atSpray){
+  var car=p6CurrentCar(); if(!car)return {ok:false, why:'not-in-car'};
+  var F=p6FinishById(finishId); if(!F)return {ok:false, why:'no-finish'};
+  if(atSpray&&F.id!=='gloss')return {ok:false, why:'gloss-only'}; /* the spray shop is basic paint; finishes live at Customs */
+  var rank=p6Rank(); if(rank<F.gate)return {ok:false, why:'rank', need:F.gate};
+  var reg=p6RegisterCar(car); if(!reg.ok)return reg;
+  var price=atSpray?P6_RESPRAY_PRICE:F.price;
+  var spent=p6Spend(price); if(!spent.ok)return {ok:false, why:'funds'};
+  p6ApplyPaint(car, hex, F.id);
+  var v=p6VehByCuid(car.__cuid);
+  if(v){ v.color=hex; var m=p6Mods(v); m.finish=F.id; m.spent+=price; }
+  P6_VIS[car.__cuid]=null; /* force the sync to settle on the new signature */
+  p6SyncVisuals(car);
+  gameSave();
+  gSub('Fresh paint — the old vehicle description won\u2019t match this car once you\u2019re out of sight.',3600);
+  return {ok:true, price:price, hex:hex, finish:F.id};
+}
+function p6BuyMod(key){
+  var car=p6CurrentCar(); if(!car)return {ok:false, why:'not-in-car'};
+  var M=P6_MODS[key]; if(!M)return {ok:false, why:'no-mod'};
+  var reg=p6RegisterCar(car); if(!reg.ok)return reg;
+  var v=p6VehByCuid(car.__cuid); if(!v)return {ok:false, why:'no-record'};
+  var m=p6Mods(v), rank=p6Rank(), price=0;
+  if(M.kind==='tier'){
+    var cur=m[key]|0;
+    if(cur>=M.max)return {ok:false, why:'maxed'};
+    if(rank<M.gate[cur])return {ok:false, why:'rank', need:M.gate[cur]};
+    price=M.price[cur];
+    var spent=p6Spend(price); if(!spent.ok)return {ok:false, why:'funds'};
+    m[key]=cur+1;
+  } else {
+    if(m[key])return {ok:false, why:'owned'};
+    if(M.needs){ for(var nk in M.needs)if((m[nk]|0)<M.needs[nk])return {ok:false, why:'needs', need:nk}; }
+    if(rank<M.gate)return {ok:false, why:'rank', need:M.gate};
+    price=M.price;
+    var sp2=p6Spend(price); if(!sp2.ok)return {ok:false, why:'funds'};
+    m[key]=true;
+    if(key==='insurance')v.insurance=true;
+  }
+  m.spent+=price;
+  if(key==='wheels')p6ApplyWheels(car, m.wheels|0);
+  if(key==='tint')p6ApplyTint(car, m.tint|0);
+  try{ car.__spec=null; }catch(e){} /* spec rebuilds through the handlingFor wrap */
+  gameSave();
+  gToast(M.name.toUpperCase()+' FITTED — '+money(price));
+  return {ok:true, key:key, level:(M.kind==='tier'?(m[key]|0):1), price:price};
+}
+
+/* ---------------- arena geometry (the shipped freeway chains) ---------------- */
+function p6Chains(){
+  var out=[];
+  try{
+    var J=window.__J3, ch=J&&J.chains;
+    if(ch)for(var i=0;i<P6_CHAINS.length;i++){ var c=ch[P6_CHAINS[i]];
+      if(c&&c.length)out.push({id:P6_CHAINS[i], pts:c}); }
+  }catch(e){}
+  return out;
+}
+function p6ChainById(id){ var cs=p6Chains(); for(var i=0;i<cs.length;i++)if(cs[i].id===id)return cs[i]; return null; }
+function p6SegDist(px,pz, ax,az, bx,bz){
+  var dx=bx-ax, dz=bz-az, L2=dx*dx+dz*dz;
+  var t=L2>0?((px-ax)*dx+(pz-az)*dz)/L2:0; t=clamp(t,0,1);
+  var qx=ax+dx*t, qz=az+dz*t;
+  return Math.sqrt((px-qx)*(px-qx)+(pz-qz)*(pz-qz));
+}
+function p6DistToChains(x,z){
+  var cs=p6Chains(), best=1e12;
+  for(var i=0;i<cs.length;i++){ var pts=cs[i].pts;
+    for(var j=0;j<pts.length-1;j++){
+      var d=p6SegDist(x,z, pts[j][0],pts[j][1], pts[j+1][0],pts[j+1][1]);
+      if(d<best)best=d;
+    }
+    if(pts.length===1){ var d1=hyp(x,z,pts[0][0],pts[0][1]); if(d1<best)best=d1; }
+  }
+  return best;
+}
+function p6InArena(x,z){ return p6DistToChains(x,z)<=P6_CORRIDOR; }
+function p6RouteFromChains(ids){
+  var pts=[];
+  for(var i=0;i<ids.length;i++){ var c=p6ChainById(ids[i]); if(!c)continue;
+    for(var j=0;j<c.pts.length;j++){ var p=c.pts[j];
+      if(pts.length&&hyp(pts[pts.length-1].x,pts[pts.length-1].z,p[0],p[1])<1)continue;
+      pts.push({x:p[0], z:p[1]}); } }
+  return pts;
+}
+function p6RouteLength(pts){ var L=0; for(var i=0;i<pts.length-1;i++)L+=hyp(pts[i].x,pts[i].z,pts[i+1].x,pts[i+1].z); return L; }
+function p6SampleRoute(pts, every){
+  var out=[];
+  for(var i=0;i<pts.length;i+=every)out.push(pts[i]);
+  if(pts.length&&(out.length===0||out[out.length-1]!==pts[pts.length-1]))out.push(pts[pts.length-1]);
+  return out;
+}
+/* Trials are derived from the live chains at start time — if the
+   geometry isn't there, the trial honestly doesn't exist. */
+function p6Trials(){
+  var out=[];
+  var cw=p6RouteFromChains(['causeway']);
+  if(cw.length>=3){
+    var cps=p6SampleRoute(cw, P6_TT.sampleEvery);
+    out.push({id:'sprint', name:'Causeway Sprint', pts:cw, cps:cps, len:p6RouteLength(cps), loop:false});
+  }
+  var ring=p6ChainById('ring');
+  if(ring&&ring.pts.length>=6){
+    var rp=[]; for(var i=0;i<ring.pts.length;i++)rp.push({x:ring.pts[i][0], z:ring.pts[i][1]});
+    /* start at the ring point nearest the causeway junction, then walk the loop */
+    var cwEnd=cw.length?cw[cw.length-1]:rp[0], si=0, bd=1e12;
+    for(var j=0;j<rp.length;j++){ var d=hyp(rp[j].x,rp[j].z,cwEnd.x,cwEnd.z); if(d<bd){ bd=d; si=j; } }
+    var ordered=[]; for(var k=0;k<rp.length;k++)ordered.push(rp[(si+k)%rp.length]);
+    ordered.push(ordered[0]);
+    var rcps=p6SampleRoute(ordered, P6_TT.sampleEvery);
+    out.push({id:'ring', name:'Ring Run', pts:ordered, cps:rcps, len:p6RouteLength(rcps), loop:true});
+  }
+  return out;
+}
+function p6TrialById(id){ var ts=p6Trials(); for(var i=0;i<ts.length;i++)if(ts[i].id===id)return ts[i]; return null; }
+function p6MedalFor(trial, secs){
+  if(!(secs>0))return null;
+  if(secs<=trial.len/P6_TT.speed.gold)return 'gold';
+  if(secs<=trial.len/P6_TT.speed.silver)return 'silver';
+  if(secs<=trial.len/P6_TT.speed.bronze)return 'bronze';
+  return null;
+}
+
+/* ---------------- arena runtime ---------------- */
+var P6A={mode:null, /* null | 'tt' | 'td' */
+  trial:null, cp:0, t0:0, elapsed:0, state:'idle', /* tt: 'tostart'|'run' ; td: 'run' */
+  outT:0, rivals:[], downs:0, lastHud:0, hintShown:false};
+function p6PlayerCarPos(){
+  var car=p6CurrentCar(); if(car)return {x:car.x, z:car.z, car:car};
+  var P=gP(); return P?{x:P.x, z:P.z, car:null}:null;
+}
+function p6DimMult(o){
+  var now=Date.now(), d=o.p6.dim;
+  if(now-(d.t0||0)>P6_DIM_WINDOW){ d.t0=now; d.n=0; }
+  var n=d.n|0;
+  return n<=1?1:(n<=3?0.8:(n<=5?0.6:0.4));
+}
+function p6ArenaPay(base, rp, why){
+  var o=p6Save(); if(!o)return {pay:0, mult:1, rp:0};
+  var mult=p6DimMult(o);
+  var pay=Math.round(base*mult);
+  o.p6.dim.n=(o.p6.dim.n|0)+1;
+  o.p6.arena.events=(o.p6.arena.events|0)+1;
+  if(pay>0)p6Earn(pay, why);
+  if(rp>0)p6AwardRP(rp, why);
+  gameSave();
+  return {pay:pay, mult:mult, rp:rp};
+}
+function p6CleanupRivals(){
+  var cs=gCars();
+  for(var i=0;i<P6A.rivals.length;i++){ var rv=P6A.rivals[i], c=rv&&rv.car; if(!c)continue;
+    try{ var ix=cs.indexOf(c); if(ix>=0)cs.splice(ix,1); }catch(e){}
+    try{ if(c.g)c.g.visible=false; }catch(e){}
+  }
+  P6A.rivals=[];
+}
+function p6EndArena(how){
+  var was=P6A.mode;
+  if(P6A.mode==='td')p6CleanupRivals();
+  P6A.mode=null; P6A.trial=null; P6A.cp=0; P6A.state='idle'; P6A.outT=0; P6A.downs=0;
+  gObj('','');
+  if(how==='void')gToast('ARENA EVENT VOID — no payout');
+  return was;
+}
+function p6AbortArena(){ if(!P6A.mode)return {ok:false, why:'no-event'}; p6EndArena('abort'); return {ok:true}; }
+
+function p6StartTT(trialId){
+  var o=p6Save(); if(!o)return {ok:false, why:'no-save'};
+  if(!onlActive())return {ok:false, why:'not-online'};
+  if(P6A.mode)return {ok:false, why:'busy'};
+  var pos=p6PlayerCarPos(); if(!pos||!pos.car)return {ok:false, why:'not-in-car'};
+  var tr=p6TrialById(trialId); if(!tr)return {ok:false, why:'no-route'};
+  if(!p6InArena(pos.x,pos.z))return {ok:false, why:'not-in-arena'};
+  P6A.mode='tt'; P6A.trial=tr; P6A.cp=1; P6A.elapsed=0; P6A.outT=0; P6A.downs=0;
+  var start=tr.cps[0];
+  P6A.state=hyp(pos.x,pos.z,start.x,start.z)<=P6_TT.gateR?'run':'tostart';
+  if(P6A.state==='run')P6A.t0=performance.now();
+  gObj('TIME TRIAL — '+tr.name.toUpperCase(), P6A.state==='run'?'Hit every checkpoint. Gold pace: '+Math.round(tr.len/P6_TT.speed.gold)+'s.':'Drive to the start gate to begin the clock.');
+  gToast('TIME TRIAL — '+tr.name);
+  return {ok:true, trial:tr.id, state:P6A.state, checkpoints:tr.cps.length};
+}
+function p6TTFinish(){
+  var tr=P6A.trial, secs=P6A.elapsed;
+  var medal=p6MedalFor(tr, secs);
+  var base=P6_TT.part+(medal?P6_TT.medal[medal]:0);
+  var rp=P6_TT.rp+(medal==='gold'?P6_TT.rpGold:0);
+  var o=p6Save();
+  if(o){ o.p6.arena.ttRuns=(o.p6.arena.ttRuns|0)+1;
+    var best=o.p6.arena.ttBest[tr.id];
+    if(!best||secs<best)o.p6.arena.ttBest[tr.id]=Math.round(secs*10)/10; }
+  var r=p6ArenaPay(base, rp, 'arena-tt');
+  gObj('','');
+  gToast('TIME TRIAL COMPLETE — '+secs.toFixed(1)+'s'+(medal?(' · '+medal.toUpperCase()):' · no medal')+' · +'+money(r.pay)+(r.mult<1?(' (repeat rate '+Math.round(r.mult*100)+'%)'):''));
+  P6A.mode=null; P6A.trial=null; P6A.state='idle';
+  return {pay:r.pay, medal:medal, secs:secs};
+}
+function p6StartTD(){
+  var o=p6Save(); if(!o)return {ok:false, why:'no-save'};
+  if(!onlActive())return {ok:false, why:'not-online'};
+  if(P6A.mode)return {ok:false, why:'busy'};
+  var pos=p6PlayerCarPos(); if(!pos||!pos.car)return {ok:false, why:'not-in-car'};
+  var ring=p6ChainById('ring'); if(!ring||ring.pts.length<6)return {ok:false, why:'no-route'};
+  if(!p6InArena(pos.x,pos.z))return {ok:false, why:'not-in-arena'};
+  if(typeof makeCar!=='function')return {ok:false, why:'no-factory'};
+  var pts=ring.pts, si=0, bd=1e12;
+  for(var i=0;i<pts.length;i++){ var d=hyp(pos.x,pos.z,pts[i][0],pts[i][1]); if(d<bd){ bd=d; si=i; } }
+  var types=['sedan','coupe','suv'], names=['Arena Rival 1','Arena Rival 2','Arena Rival 3'];
+  var cols=[0x9b1b22, 0x1f3a66, 0x8a4a1a];
+  P6A.rivals=[]; P6A.downs=0;
+  for(var k=0;k<P6_TD.count;k++){
+    var ix=(si+6+k*7)%pts.length, p=pts[ix], nx=pts[(ix+1)%pts.length];
+    var ang=Math.atan2(nx[0]-p[0], nx[1]-p[1]);
+    var c=null;
+    try{ c=makeCar(types[k%types.length], names[k], cols[k], p[0], p[1], ang); }catch(e){}
+    if(!c)continue;
+    try{ if(!c.__cuid)c.__cuid='p6rival'+k; c.engine=true; c.fuel=80; }catch(e){}
+    try{ var cs=gCars(); if(cs.indexOf(c)<0)cs.push(c); }catch(e){}
+    P6A.rivals.push({car:c, wp:(ix+1)%pts.length, disabled:false});
+  }
+  if(!P6A.rivals.length)return {ok:false, why:'spawn-failed'};
+  P6A.mode='td'; P6A.state='run'; P6A.elapsed=0; P6A.outT=0; P6A.t0=performance.now();
+  gObj('FREEWAY TAKEDOWN', 'Disable all '+P6A.rivals.length+' rival cars. Ramming works — so does their damage to you.');
+  gToast('FREEWAY TAKEDOWN — '+P6A.rivals.length+' rivals on the ring');
+  return {ok:true, rivals:P6A.rivals.length};
+}
+function p6TDFinish(timedOut){
+  var downs=P6A.downs, allDown=(downs>=P6A.rivals.length);
+  var base=P6_TD.part+P6_TD.perDown*downs+(allDown?P6_TD.winBonus:0);
+  var rp=P6_TD.rpDown*downs+(allDown?P6_TD.rpWin:0);
+  var o=p6Save();
+  if(o){ o.p6.arena.tdDown=(o.p6.arena.tdDown|0)+downs; if(allDown)o.p6.arena.tdWins=(o.p6.arena.tdWins|0)+1; }
+  var r=p6ArenaPay(base, rp, 'arena-td');
+  gToast((allDown?'TAKEDOWN COMPLETE':'TAKEDOWN OVER — '+downs+' of '+P6A.rivals.length+' disabled')+' · +'+money(r.pay)+(r.mult<1?(' (repeat rate '+Math.round(r.mult*100)+'%)'):''));
+  p6EndArena('done');
+  return {pay:r.pay, downs:downs, allDown:allDown, timedOut:!!timedOut};
+}
+/* One rival step: chain-following on the shipped physics where it
+   exists (driveStep), kinematic fallback where it doesn't (tests).
+   Damage/disable logic is identical on both paths. */
+function p6RivalStep(rv, dt, ringPts){
+  var c=rv.car; if(!c)return;
+  if(rv.disabled){ try{ c.engine=false; }catch(e){} return; }
+  if((c.damage||0)>=P6_TD.disableDmg){
+    rv.disabled=true; P6A.downs++;
+    try{ c.engine=false; }catch(e){}
+    gSub('RIVAL DISABLED — '+P6A.downs+' of '+P6A.rivals.length,2200);
+    return;
+  }
+  var tgt=ringPts[rv.wp%ringPts.length];
+  if(hyp(c.x,c.z,tgt[0],tgt[1])<11)rv.wp=(rv.wp+1)%ringPts.length;
+  tgt=ringPts[rv.wp%ringPts.length];
+  var desired=Math.atan2(tgt[0]-c.x, tgt[1]-c.z);
+  var diff=desired-(c.ang||0);
+  while(diff>Math.PI)diff-=Math.PI*2; while(diff<-Math.PI)diff+=Math.PI*2;
+  var steer=clamp(diff*1.8,-1,1);
+  var spd=(typeof c.speed==='number')?c.speed:0;
+  var throttle=spd<P6_TD.cruise?0.85:0, brake=0;
+  if(Math.abs(diff)>1.2&&spd>8)brake=0.5;
+  /* don't tailgate the car ahead */
+  var cs=gCars();
+  for(var i=0;i<cs.length;i++){ var o2=cs[i]; if(!o2||o2===c)continue;
+    var fx=c.x+Math.sin(c.ang||0)*7, fz=c.z+Math.cos(c.ang||0)*7;
+    if(hyp(o2.x,o2.z,fx,fz)<4.5){ brake=0.6; throttle=0; break; } }
+  var stepped=false;
+  try{
+    if(typeof driveStep==='function'){
+      driveStep(c, {throttle:throttle, brake:brake, steer:steer, hand:false,
+        engine:!!(c.engine&&c.fuel>0), surfMu:1, dmgK:1-((c.damage||0)/160)}, dt);
+      c.x+=c.pvx*dt; c.z+=c.pvz*dt;
+      try{ var J=window.__J3; if(J&&typeof J.clamp==='function'){ var cl=J.clamp(c.x,c.z); c.x=cl[0]; c.z=cl[1]; } }catch(e){}
+      stepped=true;
+    }
+  }catch(e){}
+  if(!stepped){
+    var ns=spd+((throttle>0?6:0)-(brake>0?10:2))*dt;
+    ns=clamp(ns,0,P6_TD.cruise+4);
+    c.ang=(c.ang||0)+steer*dt*1.1;
+    c.speed=ns;
+    c.x+=Math.sin(c.ang)*ns*dt; c.z+=Math.cos(c.ang)*ns*dt;
+  }
+  try{ if(window.__seatCar)window.__seatCar(c);
+    else if(c.g&&c.g.position)c.g.position.set(c.x, groundHeightAt(c.x,c.z)||0, c.z); }catch(e){}
+  try{ if(c.g&&c.g.rotation&&!window.__seatCar)c.g.rotation.y=c.ang; }catch(e){}
+}
+/* The arena step — called by the rAF loop in game, directly in tests. */
+function p6ArenaTick(dt){
+  if(!P6A.mode||!(dt>0))return;
+  var pos=p6PlayerCarPos(); if(!pos)return;
+  if(!pos.car){ p6EndArena('void'); gSub('Event void — you left the car.',2600); return; }
+  /* safe-area law: off-corridor time voids the event */
+  if(!p6InArena(pos.x,pos.z)){
+    P6A.outT+=dt;
+    if(P6A.outT>=P6_OUT_GRACE){ p6EndArena('void'); gSub('Event void — you left the freeway arena.',2600); return; }
+    if(P6A.outT>1)gObj(P6A.mode==='tt'?'TIME TRIAL':'FREEWAY TAKEDOWN', 'RETURN TO THE FREEWAY — '+Math.ceil(P6_OUT_GRACE-P6A.outT)+'s');
+  } else if(P6A.outT>0){ P6A.outT=0; }
+  if(P6A.mode==='tt'){
+    var tr=P6A.trial; if(!tr){ p6EndArena('void'); return; }
+    if(P6A.state==='tostart'){
+      var s0=tr.cps[0];
+      if(hyp(pos.x,pos.z,s0.x,s0.z)<=P6_TT.gateR){ P6A.state='run'; P6A.t0=performance.now(); P6A.elapsed=0; gToast('GO'); }
+      return;
+    }
+    P6A.elapsed=(performance.now()-P6A.t0)/1000;
+    var cp=tr.cps[P6A.cp];
+    if(cp&&hyp(pos.x,pos.z,cp.x,cp.z)<=P6_TT.cpR){
+      P6A.cp++;
+      if(P6A.cp>=tr.cps.length){ p6TTFinish(); return; }
+      gSub('Checkpoint '+P6A.cp+' of '+(tr.cps.length-1),1200);
+    }
+    if(performance.now()-P6A.lastHud>900){ P6A.lastHud=performance.now();
+      var medal=p6MedalFor(tr,P6A.elapsed);
+      gObj('TIME TRIAL — '+tr.name.toUpperCase(), P6A.elapsed.toFixed(1)+'s · checkpoint '+P6A.cp+'/'+(tr.cps.length-1)+(medal?(' · '+medal.toUpperCase()+' pace'):' · bronze pace gone'));
+    }
+  } else if(P6A.mode==='td'){
+    P6A.elapsed=(performance.now()-P6A.t0)/1000;
+    var ring=p6ChainById('ring');
+    if(!ring){ p6EndArena('void'); return; }
+    for(var i=0;i<P6A.rivals.length;i++)p6RivalStep(P6A.rivals[i], dt, ring.pts);
+    if(P6A.downs>=P6A.rivals.length){ p6TDFinish(false); return; }
+    if(P6A.elapsed>=P6_TD.timeLimit){ p6TDFinish(true); return; }
+    if(performance.now()-P6A.lastHud>900){ P6A.lastHud=performance.now();
+      var left=Math.max(0,P6_TD.timeLimit-P6A.elapsed);
+      gObj('FREEWAY TAKEDOWN', P6A.downs+' of '+P6A.rivals.length+' disabled · '+Math.floor(left/60)+':'+('0'+Math.floor(left%60)).slice(-2)+' left');
+    }
+  }
+}
+
+/* ---------------- radar: objective ring + static shop markers ---------------- */
+(function(){
+  var prev=window.__GTJ_RADAR;
+  window.__GTJ_RADAR=function(mm,fx,fz,ph,R,k){
+    if(prev){ try{ prev(mm,fx,fz,ph,R,k); }catch(e){} }
+    try{
+      if(!mm||!mm.canvas||mm.canvas.id!=='minimap')return;
+      /* static place markers for the two shops (the GAS / PD precedent) */
+      for(var i=0;i<P6_SHOPS.length;i++){ var S=P6_SHOPS[i];
+        var sx=R+(S.x-fx)*k, sy=R+(S.z-fz)*k;
+        if(sx<-4||sy<-4||sx>2*R+4||sy>2*R+4)continue;
+        mm.save(); mm.fillStyle='rgba(255,150,50,0.9)';
+        mm.fillRect(sx-2.5,sy-2.5,5,5); mm.restore();
+      }
+      /* current time-trial checkpoint: a ring, never a route line */
+      if(P6A.mode==='tt'&&P6A.trial){
+        var cp=P6A.state==='tostart'?P6A.trial.cps[0]:P6A.trial.cps[P6A.cp];
+        if(cp){ var cx=R+(cp.x-fx)*k, cy=R+(cp.z-fz)*k;
+          mm.save(); mm.beginPath(); mm.arc(cx,cy,Math.max(4,P6_TT.cpR*k),0,7);
+          mm.lineWidth=2; mm.strokeStyle='rgba(255,179,92,0.95)'; mm.stroke(); mm.restore(); }
+      }
+    }catch(e){}
+  };
+})();
+
+/* ---------------- shop world geometry (lazy, guarded) ---------------- */
+var P6={built:false, inside:null, wasActive:false, appsReg:false};
+function p6ShopAt(x,z){
+  for(var i=0;i<P6_SHOPS.length;i++){ var S=P6_SHOPS[i];
+    if(Math.abs(x-S.x)<=P6_BAY.hw+1.5&&Math.abs(z-S.z)<=P6_BAY.hd+1.5)return S; }
+  return null;
+}
+function p6BuildShops(){
+  if(P6.built)return; P6.built=true;
+  try{
+    if(typeof THREE==='undefined'||typeof world==='undefined')return;
+    for(var i=0;i<P6_SHOPS.length;i++){
+      (function(S){
+        var G=new THREE.Group(); G.name='GTDMV Online shop — '+S.name;
+        function mat(color,rough){ try{ return new THREE.MeshStandardMaterial({color:color, roughness:rough==null?0.85:rough, metalness:0.08}); }catch(e){ return null; } }
+        function box(w,h,d,m,x,y,z){ try{ var ms=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);
+          ms.position.set(x,y,z); ms.castShadow=true; ms.receiveShadow=true; G.add(ms); return ms; }catch(e){ return null; } }
+        var wallM=mat(0x8a8d90), trimM=mat(0x2c2f33,0.6), floorM=mat(0x3d3f42,0.95),
+            accM=mat(S.kind==='spray'?0xd9542b:0x274b8f,0.5);
+        box(13,0.14,11,floorM,S.x,0.02,S.z);                       /* bay pad */
+        box(0.35,3.4,11,wallM,S.x+6,1.7,S.z);                     /* back wall (east) */
+        box(13,3.4,0.35,wallM,S.x,1.7,S.z-5.5);                    /* north wall */
+        box(13,3.4,0.35,wallM,S.x,1.7,S.z+5.5);                    /* south wall */
+        box(13,0.3,11,trimM,S.x,3.55,S.z);                         /* roof slab — open front faces west, no door */
+        box(13,0.9,0.4,accM,S.x-6.4,3.1,S.z);                      /* fascia band over the opening */
+        /* sign */
+        try{
+          var cv=document.createElement('canvas'); cv.width=1024; cv.height=128;
+          var g2=cv.getContext('2d');
+          g2.fillStyle=(S.kind==='spray')?'#7a2408':'#12294d'; g2.fillRect(0,0,1024,128);
+          g2.fillStyle='#ffffff'; g2.font='900 72px Arial'; g2.textAlign='center';
+          g2.fillText(S.name,512,84);
+          var tx=new THREE.CanvasTexture(cv);
+          var sm=new THREE.Mesh(new THREE.PlaneGeometry(11,1.4), new THREE.MeshBasicMaterial({map:tx}));
+          sm.position.set(S.x-6.45,3.1,S.z); sm.rotation.y=-Math.PI/2; G.add(sm);
+        }catch(e){}
+        try{ var pl=new THREE.PointLight(0xffe2b0,0.9,16); pl.position.set(S.x,3,S.z); G.add(pl); }catch(e){}
+        try{ if(typeof addCollider==='function'){
+          addCollider(S.x+6,S.z,0.5,11); addCollider(S.x,S.z-5.5,13,0.5); addCollider(S.x,S.z+5.5,13,0.5);
+        } }catch(e){}
+        world.add(G);
+      })(P6_SHOPS[i]);
+    }
+  }catch(e){}
+}
+
+/* ---------------- shop panel (DOM overlay; in-car only) ---------------- */
+function p6InjectDOM(){
+  if($('onlp6Style'))return;
+  var st=document.createElement('style'); st.id='onlp6Style';
+  st.textContent='#onlp6Panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:140;display:none;width:min(560px,94vw);max-height:86vh;overflow:auto;background:rgba(10,13,17,.94);border:1px solid rgba(255,255,255,.22);border-radius:14px;color:#e8e4da;padding:16px 18px;font:500 14px Archivo,system-ui,sans-serif;box-shadow:0 18px 50px rgba(0,0,0,.55)}'+
+  '#onlp6Panel h3{margin:0 0 2px;font:800 19px Archivo,system-ui,sans-serif;letter-spacing:.04em}'+
+  '#onlp6Panel .sub{color:#9fb4c8;margin:0 0 10px;font-size:12.5px}'+
+  '#onlp6Panel .row{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}'+
+  '#onlp6Panel .grow{flex:1;min-width:120px}'+
+  '#onlp6Panel .small{font-size:12px;color:#b9c2cc}'+
+  '.p6Btn{background:#1b2129;border:1px solid #3a4350;color:#e8e4da;border-radius:8px;padding:6px 11px;font:600 12.5px Archivo,system-ui,sans-serif;cursor:pointer}'+
+  '.p6Btn:hover{border-color:#ffb35c}.p6Btn.primary{background:#274b8f;border-color:#3f6fd1}'+
+  '.p6Btn:disabled{opacity:.38;cursor:default}'+
+  '.p6Sw{width:30px;height:30px;border-radius:7px;border:2px solid rgba(255,255,255,.25);cursor:pointer;padding:0}'+
+  '.p6Sw:disabled{opacity:.38;cursor:default}';
+  document.head.appendChild(st);
+  var d=document.createElement('div'); d.id='onlp6Panel'; document.body.appendChild(d);
+}
+function p6HexCss(hex){ return '#'+('000000'+(hex>>>0).toString(16)).slice(-6); }
+function p6PanelRender(){
+  var el=$('onlp6Panel'); if(!el||!P6.inside)return;
+  var S=P6.inside, car=p6CurrentCar();
+  if(!car){ p6PanelClose(); return; }
+  var v=p6VehByCuid(car.__cuid), m=v?p6Mods(v):null;
+  var rank=p6Rank(), h='';
+  h+='<h3>'+esc(S.name)+'</h3><p class="sub">'+esc(S.sub)+' · Torlina Ct auto row</p>';
+  h+='<div class="row"><span class="grow"><b>'+esc(car.name||'Car')+'</b> · Damage '+Math.round(car.damage||0)+'%'+
+     (v?' · Mods on record: '+money(m.spent):' · Not registered yet — any service registers it, free')+'</span></div>';
+  if(S.kind==='spray'){
+    var ins=!!(v&&v.insurance);
+    var bq=P6_REPAIR_BASIC.price, fq=p6FullRepairQuote(car);
+    if(ins){ bq=Math.round(bq*P6_INSURANCE_DISCOUNT); if(fq)fq=Math.round(fq*P6_INSURANCE_DISCOUNT); }
+    h+='<div class="row"><button class="p6Btn primary" data-p6act="repairBasic" '+((car.damage||0)<=0?'disabled':'')+'>Basic repair — '+money(bq)+'</button>'+
+       '<span class="small">Restores '+P6_REPAIR_BASIC.points+' damage</span></div>';
+    h+='<div class="row"><button class="p6Btn primary" data-p6act="repairFull" '+((car.damage||0)<=0?'disabled':'')+'>Full repair — '+(fq?money(fq):'—')+'</button>'+
+       '<span class="small">Back to zero damage, panels straightened</span></div>';
+    if(ins)h+='<p class="small">Insurance active — repair prices halved.</p>';
+    h+='<div class="row"><span class="grow"><b>Respray — '+money(P6_RESPRAY_PRICE)+'</b> <span class="small">gloss, any colour</span></span></div><div class="row">';
+    for(var i=0;i<P6_PAINTS.length;i++){ var P=P6_PAINTS[i];
+      h+='<button class="p6Sw" title="'+esc(P.name)+'" style="background:'+p6HexCss(P.hex)+'" data-p6act="sprayPaint" data-p6arg="'+P.hex+'"></button>'; }
+    h+='</div><p class="small">A respray changes the vehicle description on file — it burns once you are out of sight. It does not clear stars or a search.</p>';
+  } else {
+    /* paint & finish at Customs */
+    h+='<div class="row"><span class="grow"><b>Paint &amp; finish</b></span></div>';
+    for(var fi=0;fi<P6_FINISH.length;fi++){ var F=P6_FINISH[fi];
+      h+='<div class="row"><span class="grow">'+esc(F.name)+' — '+money(F.price)+(F.gate>1?(' · Rank '+F.gate):'')+(m&&m.finish===F.id?' · on the car':'')+'</span></div><div class="row">';
+      for(var pi=0;pi<P6_PAINTS.length;pi++){ var PP=P6_PAINTS[pi];
+        h+='<button class="p6Sw" title="'+esc(PP.name)+' '+esc(F.name)+'" style="background:'+p6HexCss(PP.hex)+'" data-p6act="modPaint" data-p6arg="'+F.id+'|'+PP.hex+'" '+(rank<F.gate?'disabled':'')+'></button>'; }
+      h+='</div>';
+    }
+    h+='<div class="row" style="margin-top:10px"><span class="grow"><b>Modifications</b> <span class="small">— fitted to this car, saved to its record</span></span></div>';
+    for(var oi=0;oi<P6_MOD_ORDER.length;oi++){ var key=P6_MOD_ORDER[oi], M=P6_MODS[key];
+      var cur=(M.kind==='tier')?(m?(m[key]|0):0):(m?!!m[key]:false);
+      var owned=(M.kind==='flag')&&cur, maxed=(M.kind==='tier')&&cur>=M.max;
+      var gate=owned||maxed?0:(M.kind==='tier'?M.gate[cur]:M.gate);
+      var price=owned||maxed?0:(M.kind==='tier'?M.price[cur]:M.price);
+      var need='';
+      if(M.needs&&!owned){ for(var nk in M.needs)if(((m?m[nk]:0)|0)<M.needs[nk])need='Needs '+P6_MODS[nk].name+' tier '+M.needs[nk]; }
+      h+='<div class="row"><span class="grow"><b>'+esc(M.name)+'</b> — '+
+        (owned?'fitted':(maxed?('tier '+cur+' / '+M.max):(M.kind==='tier'?('tier '+cur+' / '+M.max):'not fitted')))+
+        '<br><span class="small">'+esc(M.blurb)+'</span></span>'+
+        (owned||maxed?'<span class="small">DONE</span>':
+          '<button class="p6Btn primary" data-p6act="buyMod" data-p6arg="'+key+'" '+((rank<gate||need)?'disabled':'')+'>'+money(price)+(gate>1?(' · R'+gate):'')+'</button>'+(need?('<span class="small">'+esc(need)+'</span>'):(rank<gate?('<span class="small">Rank '+gate+'</span>'):'')))+
+        '</div>';
+    }
+    if(!(v&&v.insurance))h+='<p class="small">Insurance is in the list above — half-price repairs at Pay &amp; Spray for this car.</p>';
+  }
+  h+='<div class="row" style="margin-top:10px"><button class="p6Btn" data-p6act="close">Done — drive out</button>'+
+     '<span class="small">Money is bank-first, like every Online purchase.</span></div>';
+  el.innerHTML=h;
+}
+function p6PanelClose(){ var el=$('onlp6Panel'); if(el)el.style.display='none'; P6.inside=null; }
+function p6PanelTick(){
+  var el=$('onlp6Panel'); if(!el)return;
+  if(!onlActive()){ if(P6.inside)p6PanelClose(); return; }
+  var car=p6CurrentCar();
+  var shop=(car&&Math.abs(car.speed||0)<0.6)?p6ShopAt(car.x,car.z):null;
+  if(shop&&car){
+    if(P6.inside!==shop){ P6.inside=shop; el.style.display='block'; }
+    p6PanelRender();
+  } else if(P6.inside){ p6PanelClose(); }
+}
+document.addEventListener('click',function(e){
+  var el=e&&e.target; if(!el||!el.getAttribute)return;
+  var act=el.getAttribute('data-p6act'); if(!act)return;
+  var arg=el.getAttribute('data-p6arg')||'';
+  var r=null;
+  if(act==='close'){ p6PanelClose(); return; }
+  else if(act==='repairBasic')r=p6Repair(false);
+  else if(act==='repairFull')r=p6Repair(true);
+  else if(act==='sprayPaint')r=p6Respray(parseInt(arg,10), 'gloss', true);
+  else if(act==='modPaint'){ var parts=arg.split('|'); r=p6Respray(parseInt(parts[1],10), parts[0], false); }
+  else if(act==='buyMod')r=p6BuyMod(arg);
+  if(r&&!r.ok)gToast('Failed: '+(r.why==='rank'?('requires Rank '+(r.need||'')):(r.why==='needs'?('needs '+r.need+' first'):r.why)));
+  p6PanelRender();
+},true);
+
+/* ---------------- phone apps: DMV CUSTOMS + ARENA ---------------- */
+var P6_APP={sel:0, rows:[], reg:false};
+var P6_ARENA_APP={sel:0, rows:[], reg:false};
+function p6RegisterApps(){
+  var PH=window.__PHONE; if(!PH||typeof PH.registerApp!=='function')return;
+  if(!P6_APP.reg){
+    P6_APP.reg=true;
+    PH.registerApp('CUSTOMS',{title:'DMV Customs', soft:'\u23CE Select',
+      render:function(b){ p6RenderCarApp(b); },
+      onOpen:function(){ P6_APP.sel=0; },
+      onKey:function(e){ return p6AppKey(e, P6_APP, p6RenderCarApp); }});
+  }
+  if(!P6_ARENA_APP.reg){
+    P6_ARENA_APP.reg=true;
+    PH.registerApp('ARENA',{title:'Freeway Arena', soft:'\u23CE Select',
+      render:function(b){ p6RenderArenaApp(b); },
+      onOpen:function(){ P6_ARENA_APP.sel=0; },
+      onKey:function(e){ return p6AppKey(e, P6_ARENA_APP, p6RenderArenaApp); }});
+  }
+}
+function p6AppKey(e, A, render){
+  var rows=A.rows;
+  if(e.code==='ArrowDown'){ if(A.sel<rows.length-1){ A.sel++; render($('phBody')); } return true; }
+  if(e.code==='ArrowUp'){ if(A.sel>0){ A.sel--; render($('phBody')); } return true; }
+  if(e.code==='Enter'){ var r=rows[A.sel]; if(r&&r.action)r.action(); return true; }
+  return false;
+}
+function p6RenderAppRows(b, A){
+  var h='';
+  A.rows.forEach(function(r,i){
+    h+='<div class="phRow'+(i===A.sel?' sel':'')+'" data-i="'+i+'"><div class="tx"><b>'+r.label+'</b>'+
+      (r.sub?'<small>'+r.sub+'</small>':'')+'</div></div>';
+  });
+  b.innerHTML=h||'<div class="phRow"><div class="tx"><b>—</b></div></div>';
+}
+function p6RenderCarApp(b){
+  if(!b)return;
+  var rows=[]; function row(label,sub,action){ rows.push({label:label, sub:sub, action:action||null}); }
+  var o=p6Save();
+  if(!onlActive()||!o){ row('Not in a session','Vehicle shops are part of GTA DMV Online.',null); }
+  else{
+    var car=p6CurrentCar();
+    if(!car)row('No car right now','Get in a car — its mods and record show here.',null);
+    else{
+      var v=p6VehByCuid(car.__cuid);
+      if(!v)row(esc(car.name),'Not registered — drive into a shop bay and any service registers it, free.',null);
+      else{
+        var m=p6Mods(v);
+        row(esc(car.name),'Damage '+Math.round(car.damage||0)+'% · Mods fitted: '+money(m.spent)+' · '+(v.insurance?'Insured':'No insurance'),null);
+        for(var i=0;i<P6_MOD_ORDER.length;i++){ var key=P6_MOD_ORDER[i], M=P6_MODS[key];
+          var cur=(M.kind==='tier')?(m[key]|0):!!m[key];
+          row(M.name,(M.kind==='tier'?('Tier '+cur+' / '+M.max):(cur?'Fitted':'Not fitted')),null); }
+        row('Paint',(P6_FINISH.filter(function(f){return f.id===m.finish;})[0]||{}).name||m.finish,null);
+      }
+    }
+    row('PAY & SPRAY','Repairs + resprays — auto row east of Torlina Court Garages.',null);
+    row('DMV CUSTOMS','Full mod shop — same auto row, second bay.',null);
+  }
+  P6_APP.rows=rows;
+  if(P6_APP.sel>=rows.length)P6_APP.sel=Math.max(0,rows.length-1);
+  p6RenderAppRows(b, P6_APP);
+}
+function p6RenderArenaApp(b){
+  if(!b)return;
+  var rows=[]; function row(label,sub,action){ rows.push({label:label, sub:sub, action:action||null}); }
+  var o=p6Save();
+  if(!onlActive()||!o){ row('Not in a session','The Freeway Arena is part of GTA DMV Online.',null); }
+  else{
+    var pos=p6PlayerCarPos();
+    var inside=pos?p6InArena(pos.x,pos.z):false;
+    var A=o.p6.arena;
+    if(P6A.mode==='tt'&&P6A.trial){
+      row('TIME TRIAL RUNNING — '+esc(P6A.trial.name),'Checkpoint '+P6A.cp+' / '+(P6A.trial.cps.length-1)+' · '+P6A.elapsed.toFixed(1)+'s',null);
+      row('Abandon event','No payout.',function(){ p6AbortArena(); try{ window.__PHONE.refresh(); }catch(e){} });
+    } else if(P6A.mode==='td'){
+      row('TAKEDOWN RUNNING',P6A.downs+' of '+P6A.rivals.length+' rivals disabled',null);
+      row('Abandon event','No payout.',function(){ p6AbortArena(); try{ window.__PHONE.refresh(); }catch(e){} });
+    } else {
+      var trials=p6Trials();
+      for(var i=0;i<trials.length;i++){ (function(tr){
+        var best=A.ttBest[tr.id];
+        row('TIME TRIAL — '+tr.name,'Best '+(best?(best.toFixed(1)+'s'):'—')+' · gold pace '+Math.round(tr.len/P6_TT.speed.gold)+'s · up to '+money(P6_TT.part+P6_TT.medal.gold),
+          function(){ var r=p6StartTT(tr.id);
+            gToast(r.ok?('TIME TRIAL — '+tr.name):('Cannot start: '+r.why));
+            try{ window.__PHONE.close(); }catch(e){} });
+      })(trials[i]); }
+      row('FREEWAY TAKEDOWN','Disable '+P6_TD.count+' rival cars on the ring · up to '+money(P6_TD.part+P6_TD.perDown*P6_TD.count+P6_TD.winBonus),
+        function(){ var r=p6StartTD();
+          gToast(r.ok?'FREEWAY TAKEDOWN — find them on the ring':('Cannot start: '+r.why));
+          try{ window.__PHONE.close(); }catch(e){} });
+      row(inside?'You are IN the arena corridor':'You are in a SAFE AREA',
+          inside?'Events can start — you are on the freeway network.':'Events only start on the freeway. Off the freeway is a safe area: nothing starts, and staying out 10s voids a running event.',null);
+      row('Your record','Trials run: '+(A.ttRuns|0)+' · Takedown wins: '+(A.tdWins|0)+' · Rivals disabled: '+(A.tdDown|0)+' · Events: '+(A.events|0),null);
+      row('Repeat rate','Repeats inside 30 minutes pay 100% / 80% / 60% / 40% — the arena rewards variety, not farming.',null);
+    }
+  }
+  P6_ARENA_APP.rows=rows;
+  if(P6_ARENA_APP.sel>=rows.length)P6_ARENA_APP.sel=Math.max(0,rows.length-1);
+  p6RenderAppRows(b, P6_ARENA_APP);
+}
+
+/* ---------------- radar / arena loops ---------------- */
+var P6_LAST=0;
+function p6Frame(now){
+  requestAnimationFrame(p6Frame);
+  var dt=P6_LAST?Math.min(0.05,(now-P6_LAST)/1000):0;
+  P6_LAST=now;
+  if(!dt)return;
+  try{ if(onlActive()&&P6A.mode)p6ArenaTick(dt); }catch(e){}
+}
+try{ requestAnimationFrame(p6Frame); }catch(e){}
+
+/* ---------------- slow tick ---------------- */
+setInterval(function(){
+  try{
+    p6InjectDOM();
+    p6RegisterApps();
+    var active=onlActive();
+    if(active&&!P6.wasActive){ p6Save(); p6BuildShops(); p6InvalidateSpecs(); }
+    if(!active&&P6.wasActive){ p6InvalidateSpecs(); if(P6A.mode)p6EndArena('void'); }
+    P6.wasActive=active;
+    if(!active){ if(P6.inside)p6PanelClose(); return; }
+    p6BuildShops();
+    p6PanelTick();
+    var car=p6CurrentCar(); if(car)p6SyncVisuals(car);
+    /* arena entry hint, once per session */
+    if(!P6A.mode&&!P6A.hintShown){
+      var pos=p6PlayerCarPos();
+      if(pos&&pos.car&&p6InArena(pos.x,pos.z)){ P6A.hintShown=true;
+        gSub('FREEWAY ARENA — open the ARENA app on your phone to run events.',3600); }
+    }
+  }catch(e){}
+},500);
+
+/* ---------------- test / debug API ---------------- */
+window.__ONLINE_P6={
+  state:function(){ var o=p6Save(); if(!o)return null;
+    return {shops:P6_SHOPS.map(function(s){ return {id:s.id, kind:s.kind, name:s.name, x:s.x, z:s.z}; }),
+      built:P6.built, panel:P6.inside?P6.inside.id:null,
+      arena:{mode:P6A.mode, state:P6A.state, cp:P6A.cp, downs:P6A.downs,
+        rivals:P6A.rivals.map(function(r){ return {cuid:r.car?r.car.__cuid:null, disabled:!!r.disabled, damage:r.car?(r.car.damage||0):0}; }),
+        outT:Math.round(P6A.outT*10)/10, elapsed:Math.round(P6A.elapsed*10)/10,
+        inArena:(function(){ var p=p6PlayerCarPos(); return p?p6InArena(p.x,p.z):false; })(),
+        record:JSON.parse(JSON.stringify(o.p6.arena)), dim:{n:o.p6.dim.n|0}},
+      constants:{shops:P6_SHOPS.length, repairBasic:P6_REPAIR_BASIC, repairFull:P6_REPAIR_FULL,
+        respray:P6_RESPRAY_PRICE, paints:P6_PAINTS.length, finishes:P6_FINISH, mods:P6_MODS,
+        corridor:P6_CORRIDOR, outGrace:P6_OUT_GRACE, tt:P6_TT, td:P6_TD}};
+  },
+  shops:{list:function(){ return P6_SHOPS; }, at:p6ShopAt, build:p6BuildShops,
+    repair:p6Repair, respray:p6Respray, buyMod:p6BuyMod, registerCar:p6RegisterCar,
+    fullQuote:p6FullRepairQuote, currentCar:p6CurrentCar, record:p6VehByCuid, mods:p6Mods},
+  spec:{apply:p6SpecMods, invalidate:p6InvalidateSpecs},
+  arena:{inArena:p6InArena, distToChains:p6DistToChains, trials:p6Trials, medal:p6MedalFor,
+    startTT:p6StartTT, startTD:p6StartTD, abort:p6AbortArena, step:p6ArenaTick,
+    pay:p6ArenaPay, dimMult:function(){ var o=p6Save(); return o?p6DimMult(o):1; }},
+  panel:{render:p6PanelRender, close:p6PanelClose}
+};
+try{ p6InjectDOM(); }catch(e){}
+})();
+
+</script>
 
 
 </body></body>
