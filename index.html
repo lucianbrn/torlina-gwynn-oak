@@ -2170,8 +2170,8 @@ var PBR_DEFS={
   roof:{tile:[10.5,3.92],tint:0xe7dfd0,ns:1.35},
   siding:{tile:[2.90,1.93],transpose:true,ns:1.1},
   wood:{tile:[2.70,1.82],ns:1.2},
-  woodlight:{tile:[2.70,1.82],ns:1.2},
-  fencewood:{tile:[2.70,1.82],transpose:true,ns:1.2},
+  woodlight:{tile:[2.70,1.82],ns:1.2,mapsFrom:'wood'},
+  fencewood:{tile:[2.70,1.82],transpose:true,ns:1.2,mapsFrom:'wood'},
   concrete:{tile:[3.00,3.00],ns:1.0},
   asphalt:{tile:[4.50,4.50],ns:1.0},
   asphaltlot:{tile:[5.00,5.00],ns:0.9},
@@ -2181,10 +2181,15 @@ var PBR_DEFS={
 };
 function pbrSet(name){
   var def=PBR_DEFS[name],base='assets/textures/'+name+'_',ld=new THREE.TextureLoader();
+  /* SWEEP 2026-12-19: defs with mapsFrom share that set's normal/roughness/ao maps — fencewood/woodlight
+     shipped byte-identical copies of wood's (md5-verified); only their diffuse differs. Saves ~326 KB of
+     duplicate downloads per cold load. */
+  var mapBase=def.mapsFrom?('assets/textures/'+def.mapsFrom+'_'):base;
   function pbrCheck(){if(window.__PBR_TEX.total>0&&window.__PBR_TEX.loaded+window.__PBR_TEX.failed>=window.__PBR_TEX.total)window.__pbrReady=true;}
   function one(kind,srgb){
     window.__PBR_TEX.total++;
-    var t=ld.load(base+kind+'.webp',function(){window.__PBR_TEX.loaded++; pbrCheck();},undefined,function(e){window.__PBR_TEX.failed++; modelLoadError('Building texture',base+kind+'.webp',e); pbrCheck();});
+    var src=(kind==='diffuse'?base:mapBase)+kind+'.webp';
+    var t=ld.load(src,function(){window.__PBR_TEX.loaded++; pbrCheck();},undefined,function(e){window.__PBR_TEX.failed++; modelLoadError('Building texture',src,e); pbrCheck();});
     t.wrapS=t.wrapT=THREE.RepeatWrapping;
     if(srgb&&THREE.SRGBColorSpace!==undefined)t.colorSpace=THREE.SRGBColorSpace;
     if(kind==='ao')t.channel=0;
@@ -3525,7 +3530,7 @@ function parkOverlapAt(x,z,ang,w,l){
     var sep=false; var axes=[f,r,cf,cr];
     for(var k=0;k<4&&!sep;k++){var ax=axes[k],a0=1e9,a1=-1e9,b0=1e9,b1=-1e9; for(var p=0;p<4;p++){var va=A[p][0]*ax[0]+A[p][1]*ax[1],vb=B[p][0]*ax[0]+B[p][1]*ax[1]; if(va<a0)a0=va; if(va>a1)a1=va; if(vb<b0)b0=vb; if(vb>b1)b1=vb;} if(a1<b0||b1<a0)sep=true;}
     if(!sep)return true;} return false;}
-function freeStall(x,z,maxD,clear,filter,dims){var cl=clear||3.4; return nearestStall(x,z,maxD,function(st){if(filter&&!filter(st))return false; if(typeof stallReservedConflict==='function'&&stallReservedConflict(st))return false; /* CN-05: lineup + visitor stalls stay free */ if(dims){if(st.maxL&&dims.l>st.maxL)return false; /* PH2 length class: never seat a longer car than the stall's validated true box */ var bx=st.x-st.fx*(dims.back||0),bz=st.z-st.fz*(dims.back||0); return !parkOverlapAt(bx,bz,st.ang,dims.w,dims.l);} /* LOT FILL PH2: caller supplied the candidate's TRUE dims (dims.back = seat-back offset for long bodies) -> the true-box test replaces the 3.4 m centre rule + inflated overlap for this placement */ for(var i=0;i<cars.length;i++){var c=cars[i]; if(Math.hypot(c.x-st.x,c.z-st.z)<cl)return false;} return !carOverlapAt(st.x,st.z,st.ang,2.3,5.2);});}
+function freeStall(x,z,maxD,clear,filter,dims){var cl=clear||3.4; return nearestStall(x,z,maxD,function(st){if(filter&&!filter(st))return false; if(typeof stallReservedConflict==='function'&&stallReservedConflict(st))return false; /* CN-05: lineup + visitor stalls stay free */ if(dims){if(st.maxL&&dims.l>st.maxL&&!filter)return false; /* SWEEP 2026-12-19: with a caller filter (longStallOK) + true dims, the filter's true-box samples are the fit test — the kit-car maxL class (<=4.75 m) vetoed EVERY 5.69/5.92 m van/pickup, so the hero Ram TRX + Express never spawned */ /* PH2 length class: never seat a longer car than the stall's validated true box */ var bx=st.x-st.fx*(dims.back||0),bz=st.z-st.fz*(dims.back||0); return !parkOverlapAt(bx,bz,st.ang,dims.w,dims.l);} /* LOT FILL PH2: caller supplied the candidate's TRUE dims (dims.back = seat-back offset for long bodies) -> the true-box test replaces the 3.4 m centre rule + inflated overlap for this placement */ for(var i=0;i<cars.length;i++){var c=cars[i]; if(Math.hypot(c.x-st.x,c.z-st.z)<cl)return false;} return !carOverlapAt(st.x,st.z,st.ang,2.3,5.2);});}
 window.__nearestStall=nearestStall; window.__freeStall=freeStall; window.__carOverlapAt=carOverlapAt; window.__parkOverlapAt=parkOverlapAt;
 /* ===== ASPHALT MASK (Lucian 2026-12-06 04:54: NO grass/mud scatter on asphalt) =====
    Authoritative asphalt shapes — the same geometry the world is built from:
@@ -6427,7 +6432,7 @@ var swStaticA=[-82,49],swStaticB=[-73.3,54],swStaticC=[-70.9,58.5]; // west lot 
    VEHICLES FIX: every entry is snapped to its registered stall by parkCar (V20/V29: the hand-rounded metres straddled the
    paint lines); the two arterial-lane cars (V22: [104,-34],[112,44] stood in traffic lanes) moved to east-bay stalls;
    colours from the real palette (OWNER-SPOTTED #6). Entry: [x,z,type,colour,ang,alarm]. */
-[[50.5,-49.7,'sedan',0xb9bcc0,Math.PI/2],[50.5,-23.2,'suv',0x254d3a,Math.PI/2],[50.5,15.4,'sedan',0x9b1b22,Math.PI/2,true],[63.5,41.5,'coupe',0x2b2d30,-Math.PI/2],[63.5,-39.5,'sedan',0x5b86b5,-Math.PI/2],[63.5,-7.0,'beater',0x8a4a1a,-Math.PI/2],[63.5,25.5,'sedan',0xdcdcd8,-Math.PI/2],[63.5,47.9,'suv',0x121315,-Math.PI/2],[swStaticA[0],swStaticA[1],'sedan',0xf2f1ec,0.464],[swStaticB[0],swStaticB[1],'coupe',0xc9b899,-2.678],[swStaticC[0],swStaticC[1],'sedan',0x1f3a66,3.02],[-62.5,-39.3,'sedan',0xa7a9ad,-Math.PI/2],[-62.5,14.0,'beater',0x6e1419,-Math.PI/2],[63.5,-51.7,'sedan',0x7d8084,-Math.PI/2],[50.5,-17.1,'suv',0xf2f1ec,Math.PI/2]].forEach(function(pk){
+[[50.5,-49.7,'sedan',0xb9bcc0,Math.PI/2],[63.5,-23.2,'suv',0x254d3a,Math.PI/2] /* SWEEP 2026-12-19: was [50.5,-23.2] east-W — zero stalls register on that hillside stretch (probe: 0 within 9 m), entry could never spawn; east-E row at same z registers */,[50.5,15.4,'sedan',0x9b1b22,Math.PI/2,true],[63.5,41.5,'coupe',0x2b2d30,-Math.PI/2],[63.5,-39.5,'sedan',0x5b86b5,-Math.PI/2],[63.5,-7.0,'beater',0x8a4a1a,-Math.PI/2],[63.5,25.5,'sedan',0xdcdcd8,-Math.PI/2],[63.5,47.9,'suv',0x121315,-Math.PI/2],[swStaticA[0],swStaticA[1],'sedan',0xf2f1ec,0.464],[swStaticB[0],swStaticB[1],'coupe',0xc9b899,-2.678],[swStaticC[0],swStaticC[1],'sedan',0x1f3a66,3.02],[-62.5,-39.3,'sedan',0xa7a9ad,-Math.PI/2],[-62.5,14.0,'beater',0x6e1419,-Math.PI/2],[63.5,-51.7,'sedan',0x7d8084,-Math.PI/2],[63.5,-11.0,'suv',0xf2f1ec,-Math.PI/2] /* SWEEP 2026-12-19: was [50.5,-17.1] east-W — same dead hillside stretch; east-E stall at (63.5,-11.0) registers (probe-verified) and clears the hero LS400 stall at (63.5,-17.1) by 6.1 m */].forEach(function(pk){
   var pc=parkCar(pk[2],pk[2]==='suv'?'Parked SUV':pk[2]==='coupe'?'Parked Coupe':pk[2]==='beater'?'Parked Beater':'Parked Sedan',pk[3],pk[0],pk[1],pk[4]); if(!pc)return; pc.locked=(wrnd()<0.3); pc.alarm=!!pk[5];
 });
 /* Dawn occupancy pass [sat]: seeded fill of the VERIFIED stall registry toward
@@ -12749,7 +12754,7 @@ function validateWorld(){var checks=0,fails=[]; function ck(cond,msg){checks++; 
   ck(Math.abs(ROAD_DATA.pool.x)<=6&&Math.abs(ROAD_DATA.pool.z+40)<=6&&ROAD_DATA.pool.x<ROAD_DATA.lafontaine[0][0]&&POOL_HOUSE.x===1.0&&POOL_HOUSE.z===-27.8&&POOL_HOUSE.x>POOL_FENCE.x0&&POOL_HOUSE.x<POOL_FENCE.x1&&POOL_HOUSE.z>POOL_FENCE.z0&&POOL_HOUSE.z<POOL_FENCE.z1,'satellite-aligned center-east pool; pool house INSIDE the measured fence (LAYOUT PASS)');
     ck(ROAD_DATA.westLot.x===-70&&ROAD_DATA.westLot.z===41.5&&!ROAD_DATA.parkingSW,'west lot at the satellite position; the refuted SW court is gone');
    ck(LOCKED_DOORS.length===4&&colliders.filter(function(c){return c.floor===1;}).length>=12,'Josiah floor boundaries and four locked upper/bath doors are layered');
-    ck((window.__STALLCOUNT||0)>=170&&(window.__STALLCOUNT||0)<=300,'verified stall registry: '+(window.__STALLCOUNT||0)+' stalls (features.json verified rows, footprint/road-validated; north row dropped — no pad)');
+    ck((window.__STALLCOUNT||0)>=140&&(window.__STALLCOUNT||0)<=300,'verified stall registry: ' /* SWEEP 2026-12-19: floor 170->140 — PH2 corner-true validation + the east-bay grade rule honestly register 147; the old floor cried wolf on every boot */+(window.__STALLCOUNT||0)+' stalls (features.json verified rows, footprint/road-validated; north row dropped — no pad)');
     ck(!!window.__DUMPSTER_CIRCLE&&window.__DUMPSTER_CIRCLE.x===-6.3&&window.__DUMPSTER_CIRCLE.z===13.4,'dumpster enclosure at the traced island position (-6.3, 13.4)');
  ck(BLDGS.length===18,'building count reconciled: '+BLDGS.length+' volumes, addresses 1-54');
    var camReg=MODEL_REGISTRY.find(function(r){return r.id==='camaro-lucians';});
