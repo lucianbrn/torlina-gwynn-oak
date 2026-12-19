@@ -8572,9 +8572,11 @@ addEventListener('keyup',function(e){keys[e.code]=false;});
    chip, D-pad left/right change a setting (L1/R1 do not), D-pad / LS up-down move; this table does not drive it), typing (conversation text box focused), menu (pause + panels), phone (iFruit
    open), card (Beat My Time result card), wheel (hold L1 item wheel), strip (hold D-pad Left radio + vehicle strip), dialog
    (conversation box), vehicle, foot.
-   Buttons = Gamepad API standard mapping (a non-standard pad — an Xbox controller over Bluetooth — is normalised into
-   standard indices by padNormalize below before anything reads it); Map = 8 (View / Create) or 17 (DualSense touchpad click, Chrome only, outside the
-   standard mapping). Gameplay code outside this block never reads a button number. Car radio: the MUS block's own pad poll
+   Buttons = Gamepad API standard mapping (a non-standard pad — an Xbox controller over Bluetooth, or a DualSense /
+   DualShock 4 handed over in raw HID order by a stack with mapping:"" — is normalised into standard indices by
+   padNormalize below before anything reads it); Map = 8 (View / Create) or 17 (DualSense touchpad click, Chrome only, outside the
+   standard mapping). DualSense standard indices are exactly PAD_BTN (Cross 0 … touchpad 17); padType() names the
+   connected pad (dualsense / dualshock4 / xbox / generic) and drives the prompt glyphs. Gameplay code outside this block never reads a button number. Car radio: the MUS block's own pad poll
    (padRadio) is retired; the strip below drives window.__MUSIC (open / step / set / off). Phone: the PH block's pad wrapper is
    retired; the phone context drives window.__PHONE (open / goApp / key / close). */
 var PAD_HOLD_MS=250, PAD_DTAP_MS=300, PAD_TRIG_DZ=0.06;
@@ -8687,6 +8689,11 @@ const PAD_LAYOUT={ /* const binding; entries stay editable (the CABIN block sets
     VIEW:  {press:'map', label:'Map (the card stays up)'}, PAD:{press:'map', label:'Map (the card stays up)'},
     MENU:  {press:'pause', label:'Pause menu'}
   },
+  /* CUTSCENE (a __CIN scene is playing): the pad owns exactly one thing — skip (the Skip button was mouse-only) */
+  cine:{
+    B:     {press:'cineSkip', label:'Skip cutscene'},
+    MENU:  {press:'cineSkip', label:'Skip cutscene'}
+  },
   /* TYPING (conversation text box focused with the mouse): the pad can still send or leave it */
   typing:{
     A:     {press:'typeSend', label:'Send the typed line'},
@@ -8695,7 +8702,7 @@ const PAD_LAYOUT={ /* const binding; entries stay editable (the CABIN block sets
     MENU:  {press:'typePause', label:'Pause menu (stops typing)'}
   }
 };
-var PAD={active:false,id:'',moveX:0,moveY:0,mag:0,lookX:0,lookY:0,run:false,sprint:false,steer:0,throttle:0,brake:0,hand:false,lookBack:false};
+var PAD={active:false,id:'',type:'',moveX:0,moveY:0,mag:0,lookX:0,lookY:0,run:false,sprint:false,steer:0,throttle:0,brake:0,hand:false,lookBack:false};
 var GP={prev:[],virtual:null,wasActive:false,focus:-1,lastPanel:null,stickDir:0,bs:[],log:[],runLvl:0,runIdle:0,strip:false,stripRow:1,stripSel:0,wheel:false,wheelSel:null,flick:null,flickT:0,rflick:null,stopExit:false,hornT:0,lbFoot:false,dlgSel:0,gp:null,rumbles:0,uiWrapped:false,helpFor:null,lastCtx:'',toastShown:false,rawGp:null,mapMode:'none',trigRest:{},padIdKey:'',testBoxes:null};
 addEventListener('gamepadconnected',function(e){padConnectedToast(e&&e.gamepad);});
 addEventListener('gamepaddisconnected',function(){toast('🎮 Controller disconnected');});
@@ -8736,10 +8743,26 @@ var PAD_GLYPH={
   xbox:{A:'A',B:'B',X:'X',Y:'Y',LB:'LB',RB:'RB',LT:'LT',RT:'RT',VIEW:'View',MENU:'Menu',LS:'LS click',RS:'RS click',UP:'D-pad ↑',DOWN:'D-pad ↓',LEFT:'D-pad ←',RIGHT:'D-pad →',HOME:'Guide',PAD:'Touchpad',LSTICK:'Left stick',RSTICK:'Right stick'},
   ps:  {A:'Cross',B:'Circle',X:'Square',Y:'Triangle',LB:'L1',RB:'R1',LT:'L2',RT:'R2',VIEW:'Create',MENU:'Options',LS:'L3',RS:'R3',UP:'D-pad ↑',DOWN:'D-pad ↓',LEFT:'D-pad ←',RIGHT:'D-pad →',HOME:'PS',PAD:'Touchpad',LSTICK:'Left stick',RSTICK:'Right stick'}
 };
-function padStyle(){var id=PAD.id||''; if(/xbox|xinput|045e/i.test(id))return 'xbox'; /* "Xbox Wireless Controller" must not match the DualShock 4's bare "Wireless Controller" */
-  return /054c|dualsense|dualshock|playstation|^wireless controller/i.test(id)?'ps':'xbox';}
+/* ---------- pad identity: WHICH controller is connected (owner order 12-19: "Game should work with ps5 controller as well") ----------
+   Detection reads the Gamepad id string only. Chromium: "DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c
+   Product: 0ce6)"; Firefox: "054c-0ce6-DualSense Wireless Controller". Sony vendor = 054c; products: 0ce6 DualSense,
+   0df2 DualSense Edge, 05c4 DualShock 4 v1, 09cc DualShock 4 v2, 0ba0 DS4 dongle. Xbox pads carry 045e / "Xbox" /
+   "XInput" — tested FIRST so an "Xbox Wireless Controller" can never fall into the Sony buckets, and the DS4's bare
+   Bluetooth name "Wireless Controller" (stack dropped the vendor string) still lands on PlayStation. The type drives
+   padStyle() (prompt glyphs) and padRemapFor() (the raw-HID fallback); gameplay never branches on it. */
+function padType(){ var id=PAD.id||'';
+  if(/xbox|xinput|045e/i.test(id))return 'xbox';
+  if(/dualsense|0ce6|0df2/i.test(id))return 'dualsense';
+  if(/dualshock|05c4|09cc|0ba0/i.test(id))return 'dualshock4';
+  if(/054c|playstation/i.test(id))return 'dualsense'; /* a Sony pad naming neither model: current-era default — style and mapping are identical for both Sony types */
+  if(/^wireless controller/i.test(id))return 'dualshock4';
+  return 'generic'; }
+function padStyle(){ var t=padType(); return (t==='dualsense'||t==='dualshock4')?'ps':'xbox'; }
 function padGt(n){return PAD_GLYPH[padStyle()][n]||n;}
-function padG(n){return '<kbd class="padG">'+padGt(n)+'</kbd>';}
+/* the drawn GTA VI chip (the UI design system's documented hook): PlayStation face buttons carry the shape glyphs
+   ✕ ○ □ △, everything else the connected pad's own name — an Xbox page never shows a shape, a PS page never shows a letter */
+function padG(n){ var st=padStyle(), sh=(st==='ps')?{A:'✕',B:'○',X:'□',Y:'△'}[n]:null;
+  return '<kbd class="padG gj-pad" data-s="'+st+'" data-g="'+n+'">'+(sh||padGt(n))+'</kbd>'; }
 /* keyboard hints inside game text -> the pad buttons that do the same thing in this layout */
 function padText(s){
   if(typeof s!=='string'||!PAD.active)return s;
@@ -8879,10 +8902,12 @@ var PAD_ACT={
   menuAccept:function(){ var items=padMenuItems(); if(items.length&&items[GP.focus]){ padFocusApply(items); items[GP.focus].click(); } },
   menuBack:function(){ paused=false; openPanel(null); }, tabPrev:function(){ padTab(-1); }, tabNext:function(){ padTab(1); },
   menuMap:function(){ if($('pausePanel').classList.contains('on')){ pauseTab('map'); try{drawPauseMap();}catch(e){} } },
-  cardPost:function(){ try{ if(BOARD.cardOn){ ensureAudio(); BOARD.post(); } }catch(e){} }, cardSkip:function(){ try{ if(BOARD.cardOn)BOARD.closeCard(); }catch(e){} }
+  cardPost:function(){ try{ if(BOARD.cardOn){ ensureAudio(); BOARD.post(); } }catch(e){} }, cardSkip:function(){ try{ if(BOARD.cardOn)BOARD.closeCard(); }catch(e){} },
+cineSkip:function(){ try{ if(window.__CIN&&__CIN.active())__CIN.skip(); }catch(e){} } /* cinSkip itself refuses LITE scenes (CS-2): unskippable by design */
 };
 function padContext(){
   if(!started||introVideoOn||loadActive||zoomActive||vigActive||walkActive)return 'startup';
+  if(window.__CIN&&__CIN.active&&__CIN.active())return 'cine'; /* a playing cutscene owns the pad: skip only, no gameplay input leaks behind it */
   if(paused||document.querySelector('.panel.on'))return 'menu'; /* before typing: a pause opened from the text box is a menu */
   if(document.activeElement===$('dlgInput'))return 'typing';
   if(typeof BOARD!=='undefined'&&BOARD&&BOARD.cardOn)return 'card'; /* Beat My Time result card (its own Enter / Backspace keys) */
@@ -8907,7 +8932,7 @@ function padStick(x,y,dz){ dz=dz||PAD_STICK_DZ; x=+x||0; y=+y||0; var m=Math.hyp
 function padTrig(v){ v=+v||0; return v<PAD_TRIG_DZ?0:Math.min(1,(v-PAD_TRIG_DZ)/(1-PAD_TRIG_DZ)); }
 function padDir(s,th){ if(s.m<th)return null; return Math.abs(s.x)>Math.abs(s.y)?(s.x>0?'right':'left'):(s.y>0?'down':'up'); }
 /* controller pages: generated from PAD_LAYOUT into the Controls panel and the pause CONTROLS tab (shown while a pad is connected) */
-var PAD_HELP=[['foot','On foot'],['vehicle','In a vehicle'],['strip','Radio + vehicle menu (hold {LEFT} in a vehicle)'],['wheel','Item wheel (hold {LB})'],['phone','Phone'],['dialog','Conversation'],['typing','Conversation text box (typing)'],['card','Beat My Time result card'],['menu','Pause menu + panels']];
+var PAD_HELP=[['foot','On foot'],['vehicle','In a vehicle'],['strip','Radio + vehicle menu (hold {LEFT} in a vehicle)'],['wheel','Item wheel (hold {LB})'],['phone','Phone'],['dialog','Conversation'],['typing','Conversation text box (typing)'],['card','Beat My Time result card'],['cine','Cutscene'],['menu','Pause menu + panels']];
 /* {LT}-style tokens in labels -> the connected pad's names only (an Xbox page never says L2, a PS page never says LT) */
 function padLbl(s){ return String(s==null?'':s).replace(/\{([A-Z]+)\}/g,function(m,n){ return (PAD_BTN[n]!=null||/STICK$/.test(n))?padGt(n):m; }); }
 /* help chip: sticks get their own drawn chip (UI design system .gj-pad--stick) so the stick ("L" = move) and the stick
@@ -8972,9 +8997,27 @@ function padSoftKeys(){
    The tables are data, one line each: if a pad differs, read its true indices off the Controller test panel
    (pause > CONTROLS) and edit the one line. */
 var PAD_REMAP_XBOX_BT={ btn:{0:0,1:1,2:2,3:3,4:4,5:5,6:8,7:9,8:16,9:10,10:11,12:12,13:13,14:14,15:15}, axes:{0:0,1:1,3:2,4:3}, trigAxes:{2:6,5:7} }; /* raw index -> standard index; trigAxes: raw axis -> standard BUTTON (LT/RT) */
+/* ================= SONY RAW FALLBACK — DualSense / DualShock 4 with mapping:"" (owner order 12-19) =================
+   Chromium always maps Sony pads to the standard layout (mapping:"standard" — Cross 0, Circle 1, Square 2,
+   Triangle 3, L1/R1 4/5, L2/R2 6/7, Create/Share 8, Options 9, L3/R3 10/11, D-pad 12-15, PS 16, touchpad click 17,
+   sticks on axes 0-3), and padNormalize returns those pads untouched. But a stack that does NOT know the pad —
+   Firefox before its DualSense remapper (Mozilla bugs 1849039 / 1922925; fixed in Firefox 152/153), some
+   Bluetooth stacks — hands over the RAW HID report instead (mapping:""):
+     face buttons in HID order: raw 0 Square · 1 Cross · 2 Circle · 3 Triangle (three of four land wrong read raw)
+     raw 4/5 = L1/R1 · 6/7 = L2/R2 (also axes) · 8 = Create/Share · 9 = Options · 10/11 = L3/R3 · 12 = PS ·
+     13 = touchpad click · 14-17 = D-pad up/down/left/right (18-button report)
+     axes: 0/1 left stick · 2 right X · 3 = L2 and 4 = R2 as AXES (-1 at rest .. +1 pulled) · 5 = right Y
+     short reports (< 6 axes) keep the right stick on axes 2/3 like everyone else (the SHORT table).
+     Some Firefox/HID paths expose NO D-pad buttons at all: the D-pad is an 8-step HAT on axis 9
+     (-1 + k*(2/7), k = 0..7 clockwise from Up; 9/7 ≈ 1.29 centred) — hatAxis decodes it, real buttons win.
+   Precedence inside padNormalize is deliberate: a real raw button beats the trigger-axis fill, which beats the
+   hat fill, so whichever sources a given stack actually exposes are the ones used. */
+var PAD_REMAP_SONY_RAW={ mode:'sony-raw', btn:{0:2,1:0,2:1,3:3,4:4,5:5,6:6,7:7,8:8,9:9,10:10,11:11,12:16,13:17,14:12,15:13,16:14,17:15}, axes:{0:0,1:1,2:2,5:3}, trigAxes:{3:6,4:7}, hatAxis:9 }; /* raw index -> standard index */
+var PAD_REMAP_SONY_RAW_SHORT={ mode:'sony-raw', btn:{0:2,1:0,2:1,3:3,4:4,5:5,6:6,7:7,8:8,9:9,10:10,11:11,12:16,13:17,14:12,15:13,16:14,17:15}, axes:{0:0,1:1,2:2,3:3}, trigAxes:{}, hatAxis:9 };
 function padRemapFor(g){ var id=(g&&g.id)||'';
   if(/xbox|xinput|045e/i.test(id))return PAD_REMAP_XBOX_BT;
-  return null; } /* DualSense / DualShock / generics: no table yet — passed through raw; the test panel shows their true indices */
+  if(/054c|dualsense|dualshock|playstation|^wireless controller/i.test(id))return (g.axes&&g.axes.length>=6)?PAD_REMAP_SONY_RAW:PAD_REMAP_SONY_RAW_SHORT;
+  return null; } /* generics: no table yet — passed through raw; the test panel shows their true indices */
 function padNormalize(g){
   if(!g||g===GP.virtual)return {gp:g,mode:g?'virtual':'none'};
   if(g.mapping==='standard')return {gp:g,mode:'standard'};
@@ -8988,8 +9031,12 @@ function padNormalize(g){
     var rest=GP.trigRest[r], v=rest<0.999?Math.max(0,Math.min(1,(raw-rest)/(1-rest))):Math.max(0,Math.min(1,raw));
     btns[s]={pressed:v>0.5,value:v,touched:false}; }
   for(r in R.axes){ if(typeof ra[r]==='number')axs[R.axes[r]]=ra[r]; }
+  if(R.hatAxis!=null){ var hv=ra[R.hatAxis]; /* Sony raw D-pad hat: 8 steps of 2/7 from -1 (Up, clockwise); >= 1.2 = centred. Fills only slots no real button claimed. */
+    if(typeof hv==='number'&&hv<1.2){ var hk=Math.round((hv+1)/(2/7));
+      if(hk>=0&&hk<=7){ var HD=[[12],[12,15],[15],[13,15],[13],[13,14],[14],[12,14]][hk];
+        for(var hi=0;hi<HD.length;hi++){ if(!btns[HD[hi]])btns[HD[hi]]={pressed:true,value:1,touched:false}; } } } }
   for(var i=0;i<18;i++)if(!btns[i])btns[i]={pressed:false,value:0,touched:false};
-  return {gp:{id:g.id,mapping:g.mapping,connected:true,buttons:btns,axes:axs,timestamp:g.timestamp,__remapped:true},mode:'xbox-bt'};
+  return {gp:{id:g.id,mapping:g.mapping,connected:true,buttons:btns,axes:axs,timestamp:g.timestamp,__remapped:true},mode:R.mode||'xbox-bt'};
 }
 /* the connected toast: fired by the gamepadconnected event AND by the first real input seen in the poll
    (Chrome only exposes a Bluetooth pad after a button press, and a pad paired before page load may never
@@ -9016,8 +9063,8 @@ function padTestBuild(box){
   var sig=raw?((raw.id||'')+'|'+(raw.mapping||'')+'|'+(raw.buttons?raw.buttons.length:0)+'|'+(raw.axes?raw.axes.length:0)+'|'+mode):'none';
   if(box.__sig===sig)return; box.__sig=sig; box.__cells=null;
   if(!raw){ info.textContent='No controller connected. Press any button on the pad to wake it.'; grid.innerHTML=''; return; }
-  info.textContent=(raw.id||'Controller')+' · mapping: "'+(raw.mapping||'')+'" · '+(mode==='standard'?'standard layout — no remap needed':mode==='xbox-bt'?'Xbox Bluetooth remap ACTIVE — right column is what each raw control becomes':mode==='virtual'?'virtual test pad':'non-standard layout — NO remap table for this pad yet: it is read raw, and these live indices are what a table would be built from');
-  var R=(mode==='xbox-bt')?PAD_REMAP_XBOX_BT:null, h='', i, s;
+  info.textContent=(raw.id||'Controller')+' · mapping: "'+(raw.mapping||'')+'" · '+(mode==='standard'?'standard layout — no remap needed':mode==='xbox-bt'?'Xbox Bluetooth remap ACTIVE — right column is what each raw control becomes':mode==='sony-raw'?'Sony raw (HID-order) remap ACTIVE — right column is what each raw control becomes':mode==='virtual'?'virtual test pad':'non-standard layout — NO remap table for this pad yet: it is read raw, and these live indices are what a table would be built from');
+  var R=(mode==='xbox-bt')?PAD_REMAP_XBOX_BT:(mode==='sony-raw')?PAD_REMAP_SONY_RAW:null, h='', i, s;
   for(i=0;i<(raw.buttons?raw.buttons.length:0);i++){ s=R?(R.btn[i]!=null?R.btn[i]:null):i;
     h+='<div class="ptC" data-k="b'+i+'" style="padding:4px 6px;border-radius:4px;background:rgba(255,255,255,.06)"><b>b'+i+'</b> <span class="ptV">0.00</span><br><span>'+(s!=null&&PAD_NAME[s]?'&rarr; '+PAD_NAME[s]:'&rarr; —')+'</span></div>'; }
   for(i=0;i<(raw.axes?raw.axes.length:0);i++){ var lbl='&rarr; axis '+i;
@@ -9046,14 +9093,14 @@ function pollGamepad(dt){
     if(GP.wasActive){ GP.bs=[]; if(GP.strip)padStrip(false); if(GP.wheel)padWheel(false,false); if(PAD.lookBack)PAD_ACT.lookBackOff(); GP.stopExit=false; padHint(null); padHelpSync(); }
     GP.rawGp=null; GP.mapMode='none'; GP.toastShown=false; GP.trigRest={}; padTestTick();
     GP.wasActive=false; return; }
-  GP.wasActive=true; PAD.id=gp.id||'';
+  GP.wasActive=true; PAD.id=gp.id||''; PAD.type=padType();
   if(GP.padIdKey!==PAD.id){ GP.padIdKey=PAD.id; GP.trigRest={}; } /* a different pad re-learns its trigger rest values */
   padWrapUi(); padHelpSync(); padTestSync();
   var now=performance.now(), ctx=padContext(), ax=gp.axes||[];
   if(GP.strip&&ctx!=='strip'&&ctx!=='phone')padStrip(false);
   if(GP.wheel&&ctx!=='wheel')padWheel(false,false);
   if(ctx==='menu'){ var pn0=document.querySelector('.panel.on'), pid0=pn0?pn0.id:null; if(pid0!==GP.lastPanel){ GP.lastPanel=pid0; GP.focus=0; } }
-  if(ctx!==GP.lastCtx){ GP.lastCtx=ctx; GP.flick=null; GP.rflick=null; if(ctx!=='dialog')GP.dlgSel=0; }
+  if(ctx!==GP.lastCtx){ if(ctx==='cine')padHint(padG('B')+' Skip'); else if(GP.lastCtx==='cine')padHint(null); GP.lastCtx=ctx; GP.flick=null; GP.rflick=null; if(ctx!=='dialog')GP.dlgSel=0; }
   var Ls=padStick(ax[0],ax[1]), Rs=padStick(ax[2],ax[3],PAD_RSTICK_DZ);
   var drive=(ctx==='vehicle'||ctx==='strip'||ctx==='wheel'||ctx==='dialog'||ctx==='phone'||ctx==='card')&&!!curCar;
   var walk=(ctx==='foot'||ctx==='wheel'||ctx==='dialog'||ctx==='card'||ctx==='phone')&&!curCar; /* phone up on foot: the stick keeps moving Jo (GTA VI) */
@@ -9130,7 +9177,7 @@ function pollGamepad(dt){
   GP.prev=[]; for(var pb=0;pb<18;pb++)GP.prev[pb]=padBtn(gp,pb).p;
   padTestTick(); /* the Controller test panel reads GP.rawGp (pre-remap) — live even while paused */
 }
-window.__GAMEPAD={setVirtual:function(s){GP.virtual=s||null;},state:function(){return {active:PAD.active,ctx:padContext(),mag:+PAD.mag.toFixed(2),run:PAD.run,sprint:PAD.sprint,throttle:+PAD.throttle.toFixed(2),brake:+PAD.brake.toFixed(2),steer:+PAD.steer.toFixed(2),focus:GP.focus,strip:GP.strip,wheel:GP.wheel,virtual:!!GP.virtual,rumbles:GP.rumbles,mapping:(GP.rawGp?(GP.rawGp.mapping||''):null),mapMode:GP.mapMode||'none',rawButtons:(GP.rawGp&&GP.rawGp.buttons)?GP.rawGp.buttons.length:0,rawAxes:(GP.rawGp&&GP.rawGp.axes)?GP.rawGp.axes.length:0,idleSec:GP.lastInput?+(((performance.now()-GP.lastInput)/1000).toFixed(1)):null};},
+window.__GAMEPAD={setVirtual:function(s){GP.virtual=s||null;},state:function(){return {active:PAD.active,type:PAD.type||'none',style:PAD.active?padStyle():'none',ctx:padContext(),mag:+PAD.mag.toFixed(2),run:PAD.run,sprint:PAD.sprint,throttle:+PAD.throttle.toFixed(2),brake:+PAD.brake.toFixed(2),steer:+PAD.steer.toFixed(2),focus:GP.focus,strip:GP.strip,wheel:GP.wheel,virtual:!!GP.virtual,rumbles:GP.rumbles,mapping:(GP.rawGp?(GP.rawGp.mapping||''):null),mapMode:GP.mapMode||'none',rawButtons:(GP.rawGp&&GP.rawGp.buttons)?GP.rawGp.buttons.length:0,rawAxes:(GP.rawGp&&GP.rawGp.axes)?GP.rawGp.axes.length:0,idleSec:GP.lastInput?+(((performance.now()-GP.lastInput)/1000).toFixed(1)):null};},
   layout:PAD_LAYOUT,buttons:PAD_BTN,log:function(){return GP.log.slice();},rumble:padRumble};
 
 /* ================= CONTROLLER DISCONNECTED SCREEN (owner, 12-15) =================
