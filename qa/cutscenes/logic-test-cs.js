@@ -33,14 +33,12 @@ const EXPECT = {
     ['JOSIAH', 'I been thinking Cartel.'],
     ['LUCIAN', "Thinking ain't a business. *Be* one."]] },
   CS4: { mission: 'M12', lines: [
-    ['BRANDI', 'Business in my house follows my rules. Rule one: my house is not your business.'],
     ['KAM', 'We really doing this?'],
     ['JOSIAH', "We BEEN doing this. Now it's got a name."]] },
   CS5: { mission: 'M17', lines: [
     ['JOSIAH', "Put it down. You don't want your whole life to be the next ten seconds."],
     ['KID', 'Saturday, old head! ALL of us! Saturday!']] },
   CS6: { mission: 'M18', lines: [
-    ['BRANDI', "Whatever's coming, it comes to a full house. Remember that when you're scared."],
     ['UNC', "I sat on these steps twenty years, Jo. Ain't a Saturday yet that scared me."]] },
   CS7: { mission: 'M19', lines: [
     ['JOSIAH', '…My steps. My circle. *My* Oak. Aight. Aight.']] },

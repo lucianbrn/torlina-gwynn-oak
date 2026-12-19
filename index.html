@@ -7945,7 +7945,7 @@ var PHB=(function(){
   var PH=window.__PHONE; if(!PH)return null;
   var phoneEl=$('phone');
   var T={ring:6000,rings:3,busy:1100,busyText:4500,answerAfter:2600,incomingTimeout:24000,autoClose:5000,likeTick:18000,unlockGap:2600,text:1600};
-  /* CONTACTS FINAL LIST (owner): 15 contacts, alphabetical like GTA V; same BUSY rule for all. Contacts only, NEVER on Snapmatic (owner 12-09): Ant (close friend), his older brothers Bryce and Brandon, Josiah's little brothers Caesar (shares his room, top bunk) and Zeph (the locked room upstairs), and Mom (Brandi). Snapmatic posters: Chayse, Jonie, Kam, Kendall, Lucian, Matthew, Vu. */
+  /* CONTACTS FINAL LIST (owner): 15 contacts, alphabetical like GTA V; same BUSY rule for all. Contacts only, NEVER on Snapmatic (owner 12-09): Ant (close friend), his older brothers Bryce and Brandon, Josiah's little brothers Caesar (shares his room, top bunk) and Zeph (the locked room upstairs), and Mom. Snapmatic posters: Chayse, Jonie, Kam, Kendall, Lucian, Matthew, Vu. */
   var NAMES=['Abdul','Ant','Brandon','Bryce','Caesar','Chayse','Daouda','Jonie','Kam','Kendall','Lucian','Matthew','Mom','Philippe','Vu','Zeph'];
   var COL={Abdul:'#2f7fd0',Ant:'#d9483b',Brandon:'#5a6f8c',Bryce:'#3fa34d',Caesar:'#c87e4e',Jonie:'#8a4fc9',Kam:'#b8922a',Lucian:'#2b2f34',Mom:'#c45c8a',Josiah:'#4aa3df',Kendall:'#5fb0a0',Matthew:'#6b7178',Vu:'#a03a3a',Chayse:'#3a7fa0',Philippe:'#d08a2e',Zeph:'#7a9a3a',Daouda:'#1f9d8a'};
   var VOICE={Abdul:2,Ant:4,Brandon:5,Bryce:1,Caesar:3,Jonie:6,Kam:5,Lucian:0,Mom:7,Chayse:4,Kendall:6,Matthew:1,Philippe:2,Vu:3,Zeph:6};
@@ -11427,7 +11427,6 @@ function interactKey(){
     if(inside==='46'){for(var li2=0;li2<LOCKED_DOORS.length;li2++){var ld=LOCKED_DOORS[li2]; if(Math.abs(P.y-ld.y)<1.2&&pd(ld.x,ld.z)<1.7){if(!(window.AudioDept&&AudioDept.event('error'))){beep(210,0.07,'square',0.07); setTimeout(function(){beep(170,0.09,'square',0.07);},95);} toast(ld.label+' — locked. Handle jiggles, nothing gives.'); return;}}}
     if(inside==='46'&&P.y>2&&pd(WIC_POS.x,WIC_POS.z)<2.2){if(window.wardEnter)wardEnter(); return;}
     if(inside==='46'&&P.y>2&&pd(BED_POS.x,BED_POS.z)<2.3){sleepSave(); return;}
-    if(inside==='46'&&P.y<1.2&&window.__INT46&&window.__INT46.momTalk&&window.__INT46.momTalk())return; /* MOM 12-10: talk to Mom in her armchair (int46.js mom46) */
     for(var pi=0;pi<PICKUPS.length;pi++){var pk=PICKUPS[pi]; if(pk.inside===inside&&!SAVE.found[pk.id]&&pd(pk.x,pk.z)<2){SAVE.found[pk.id]=true; pk.mesh.visible=false; refreshCloset(); if(!(window.AudioDept&&AudioDept.event('pickup'))){beep(880,0.1,'sine',0.09); setTimeout(function(){beep(1174,0.14,'sine',0.08);},100);} toast('Picked up: '+pk.name+' — it\'s in the dresser in Josiah\'s room at 46 now. Upstairs, down the hall, to wear it.'); return;}}
     if(inside==='pool'&&mission&&mission.tpl==='tools'&&pd(TOOLBOX.x,TOOLBOX.z)<2){mission.stage='return'; misBeamAt(LARRY_N.x,LARRY_N.z); objSet('OBJECTIVE','Got the toolbox. Back to Larry at 45 Torlina.'); toast('🧰 Toolbox in hand.'); return;}
     if(inside==='studio'&&pd(478,-1)<2.6){dlg.free=true; dlgShow(INT_SMOKER,composeExchange(INT_SMOKER)); return;}
@@ -11461,7 +11460,6 @@ function promptOverride(pr){
     if(d0&&pd(d0.inn[0],d0.inn[1])<2.4)txt='<b>E</b> — Leave';
     else if(inside==='46'&&P.y>2&&pd(WIC_POS.x,WIC_POS.z)<2.2)txt='<b>Dresser</b> — <b>E</b> Change clothes';
     else if(inside==='46'&&P.y>2&&pd(BED_POS.x,BED_POS.z)<2.3)txt='<b>Josiah\'s bunk</b> — <b>E</b> Sleep · save · +6h · heal';
-    else if(inside==='46'&&P.y<1.2&&window.__INT46&&window.__INT46.momNear&&window.__INT46.momNear())txt='<b>E</b> — Talk to <b>Mom</b>'; /* MOM 12-10 */
     else if(inside==='46'&&P.y<1&&pd(399.4,-5.6)<2.2)txt='<b>Sliding door</b> — walk through to the back deck';
     else if(inside==='46'&&P.y<1&&pd(402.0,5.0)<2.6)txt='His room is <b>upstairs</b> — stairs on the east side, past the bathroom';
     else if(inside==='pool'&&mission&&mission.tpl==='tools'&&mission.stage==='go'&&pd(TOOLBOX.x,TOOLBOX.z)<2)txt='<b>E</b> — Take Larry\'s toolbox';
@@ -14238,7 +14236,7 @@ var AudioDept=(function(){
       if(st.ph==='respond'||st.ph==='scene'){ siren(c,{mode:'off'}); radio(c,false); st.md=null; st.ph='leave'; } }); } /* anything else (a slow-roll rail): no siren, no radio */
   /* ---- proximity voice chatter (owner request): within ~12 m of Josiah, level + low-pass by distance, muffled through walls,
           groups murmur (N2 walla), named-NPC barks = speechSynthesis + subtitle (N1 blips when TTS is missing or through a wall) ---- */
-  var FEM_RX=/^(Ms\.?|Mrs\.?|Miss)\b|Denise|Pearl|Keisha|Carter|Jasmine|Grace|Brandi|Mom|Dee\b|Nia|Tasha|Aunt|Kendall|Jonie|Chayse/i;
+  var FEM_RX=/^(Ms\.?|Mrs\.?|Miss)\b|Denise|Pearl|Keisha|Carter|Jasmine|Grace|Mom|Dee\b|Nia|Tasha|Aunt|Kendall|Jonie|Chayse/i;
   function voiceProf(n,vo){ vo=vo||{}; var nm=String(vo.name||(n&&n.name)||''), h=7, i; for(i=0;i<nm.length;i++)h=(h*31+nm.charCodeAt(i))>>>0;
     var fem=vo.gender?/^f/i.test(vo.gender):!!(n&&(n.female||/^f/i.test(n.gender||n.sex||'')))||FEM_RX.test(nm), kid=!!(vo.kid||(n&&(n.kid||n.trait==='kid'||n.child)));
     var vv=(n&&typeof n.voice==='number')?n.voice:(h%9), mum=!!vo.mumble||/^kam(eron)?\b/i.test(nm); /* Kam mumbles (owner, SOUND-NOTES) */
@@ -14409,7 +14407,7 @@ var AudioDept=(function(){
        proximity chatter clusters / phone calls / kids / smokers, dog walks, both cats, the 46 interior (fridge, TV, heat, room tone,
        rain on the windows, Mom's lighter), weather flavour (far sirens, aircraft, branches). Every count lands in __AUDIO.wire(). */
   var WIRE={n:{},pCar:null,lay:{},ai:[],pk:null,chats:{},ph:null,rad:null,gps:null,cash:null,outage:null,out46:false,flick:false,offs:[],
-    int:{},purr:null,catT:0,ocat:null,ocatT:0,momT:0,smk:{},dogT:0,nextSiren:0,nextJet:0,radT:0,lastSp:null,skidK:0};
+    int:{},purr:null,catT:0,ocat:null,ocatT:0,smk:{},dogT:0,nextSiren:0,nextJet:0,radT:0,lastSp:null,skidK:0};
   function wn(k){ WIRE.n[k]=(WIRE.n[k]|0)+1; }
   function t0n(){ return aT(); }
   /* one-shot that may still be loading (lazy groups): play now, or as soon as its file lands (within 2.5 s) */
@@ -14546,10 +14544,7 @@ var AudioDept=(function(){
       if(purr&&!WIRE.purr){ WIRE.purr=sPlay('cat.purr',{pos:cp2,loop:true,gain:0.7,ref:0.8,max:6,fadeIn:0.6}); if(WIRE.purr)wn('cat.purr'); }
       else if(!purr&&WIRE.purr&&(d2>2.6||!rest)){ WIRE.purr.stop(0.6); WIRE.purr=null; } }
     else if(WIRE.purr){ WIRE.purr.stop(0.4); WIRE.purr=null; } }
-  /* ---- 46 interior: room tone, fridge (kitchen east wall), TV (pole stand, east wall) 07:00-00:30, forced-air heat cycling, rain on the windows,
-          Mom's lighter + smoke + a cough (once a Brandi/Mom object exists: __INT46.mom, __MOM46 or an NPC named Brandi/Mom) ---- */
-  function momObj(){ try{ var I=window.__INT46; if(I&&(I.mom||I.brandi))return {o:I.mom||I.brandi,local:true}; if(window.__MOM46)return {o:window.__MOM46,local:true};
-      for(var i=0;i<npcs.length;i++){ if(/^(Brandi|Mom)$/i.test(String(npcs[i].name||''))&&npcs[i].g&&npcs[i].g.visible)return {o:npcs[i],local:false}; } }catch(e){} return null; }
+  /* ---- 46 interior: room tone, fridge (kitchen east wall), TV (pole stand, east wall) 07:00-00:30, forced-air heat cycling, rain on the windows ---- */
   function intLoop(k,id,want,opt){ var h=WIRE.int[k]; if(!want){ if(h){ h.stop(0.5); WIRE.int[k]=null; } return; } if(h&&!h.dead())return; h=WIRE.int[k]=sPlay(id,Object.assign({loop:true,fadeIn:0.8},opt)); if(h)wn(id); }
   function interior(){ var ins=SND.inside, in46=ins==='46'; if(in46&&!WIRE.pre46){ WIRE.pre46=1; prefetch(['cat.meow','cat.purr','act.lighter','act.smoke','act.cough','int.stairs','int.light_switch']); } var pw=!(in46&&WIRE.out46), m=0, rain=0; try{ m=clockMin; var W=WEATHERS[wxIdx]; rain=W.rain?(W.id==='drizzle'?0.4:1):0; }catch(e){}
     intLoop('room','int.room_tone',!!ins,{gain:0.5});
@@ -14557,9 +14552,7 @@ var AudioDept=(function(){
     intLoop('tv','int.tv',in46&&pw&&(m>=420||m<30),{pos:{x:404.1,y:1.5,z:-4.85},gain:0.45,ref:1.5,max:16});
     intLoop('heat','int.heat',in46&&pw&&(m%36)<14,{gain:0.3});
     intLoop('wrain','int.window_rain',!!ins&&rain>0,{gain:0.5*rain+0.1,proc:'W2',s:'glass'}); /* grains, not the 62 s file (10 MB of PCM) */
-    if(in46&&(m>=1020||m<60)&&t0n()>(WIRE.nbT||0)){ WIRE.nbT=t0n()+rnd(70,200); if(playIf('int.neighbours',{gain:0.35}))wn('int.neighbours'); } /* through the wall: upstairs thumps, a muffled TV/beat, evenings */
-    var mo=in46?momObj():null, t=aT(); if(mo&&t>WIRE.momT){ var p=posOf(mo.o); if(p){ var pp=mo.local?{x:400+p.x,y:(p.y||0)+1.1,z:p.z}:{x:p.x,y:(p.y||0)+1.1,z:p.z};
-        WIRE.momT=t+rnd(150,300); if(soon('act.lighter',{pos:pp,gain:0.7}))wn('mom.lighter'); setTimeout(function(){ playIf('act.smoke',{pos:pp,gain:0.5}); },2200); if(Math.random()<0.25)setTimeout(function(){ playIf('act.cough',{pos:pp,gain:0.6,voice:{gender:'f'}}); },6500); } } }
+    if(in46&&(m>=1020||m<60)&&t0n()>(WIRE.nbT||0)){ WIRE.nbT=t0n()+rnd(70,200); if(playIf('int.neighbours',{gain:0.35}))wn('int.neighbours'); } /* through the wall: upstairs thumps, a muffled TV/beat, evenings */ }
   /* ---- weather / city flavour: far sirens (more at night), a high jet now and then, bare branches in a storm ---- */
   function flavour(){ var t=aT(), nf=0, storm=false; try{ nf=nightFactor(clockMin); storm=WEATHERS[wxIdx].id==='storm'; }catch(e){}
     if(!WIRE.nextSiren)WIRE.nextSiren=t+rnd(120,300); if(!WIRE.nextJet)WIRE.nextJet=t+rnd(200,500);
@@ -16780,7 +16773,7 @@ var CL_DEFS={
    day:{FRI:'05:50 in|06:40 out door stretch|07:05 drive_out MV_E warm|13:20 drive_in bags=1|14:00 sit bench:4|17:30 drive_out MV_E|18:20 drive_in bags=3|19:30 in'},
    sat:'08:30 out door stretch|10:00 drive_out MV_E|10:45 drive_in bags=2 box|13:30 go cookout pickup|14:00 go cookout talk|19:30 in',
    sun:'08:50 out door|09:15 drive_out MV_E|12:45 drive_in|13:30 sit bench:4|18:00 in',
-   barks:{greet:['Morning, baby. You eat?','There go my favorite troublemaker.'],close:['Come here, let me look at you. Mm. Thin.','Tell Brandi I still got her Tupperware. She know which one.'],runPast:['Boy, slow DOWN, you gonna fall!'],honk:['I know that ain\'t for me!'],late:['It\'s late, Josiah. Go in.'],inCar:['Drive that loop slow, I got eyes!'],nearMiss:['Lord! You almost had me!'],smoke:['Put that out around my door.'],followUp:['You came back. Good. Plate\'s still warm.'],weather:['Cold like this, you need a real coat, baby.'],bags:['Bless you, baby. Put it by the door.']},
+   barks:{greet:['Morning, baby. You eat?','There go my favorite troublemaker.'],close:['Come here, let me look at you. Mm. Thin.'],runPast:['Boy, slow DOWN, you gonna fall!'],honk:['I know that ain\'t for me!'],late:['It\'s late, Josiah. Go in.'],inCar:['Drive that loop slow, I got eyes!'],nearMiss:['Lord! You almost had me!'],smoke:['Put that out around my door.'],followUp:['You came back. Good. Plate\'s still warm.'],weather:['Cold like this, you need a real coat, baby.'],bags:['Bless you, baby. Put it by the door.']},
    arc:{name:'The Plate',gate:'talk',stages:['You look thin, baby. I got a plate with your name on it. Don\'t argue.','Friday I do the big shop. If you see my trunk open, you know what to do.','My nephew\'s tire shop is hiring. Honest money. I\'m just saying it out loud.','Saturday I\'m cooking for the whole court. Bring ice. That\'s your job. Ice.','This one\'s mine, y\'all. Treat him right. ...Now go get a plate.']}},
  'Marquis':{unit:'30',aff:0.15,
    wk:'09:30 out door phone|10:00 go marq_verge|14:00 go poolhouse_w|18:30 errand busstop|19:30 go marq_verge|23:00 in',
@@ -24777,7 +24770,7 @@ window.__GEO5={hw:function(){return G5_HW;},he:function(){return G5_HE;},
    subtitle card naming the cutscene ID) and are owed to the owner as approval packages.
    ============================================================================================ */
 var STORY={activeId:null,stage:null,t:0,objPt:null,pinned:null,pinManaged:false,sayFor:null,sayAge:0,
-  talkSpec:null,talkWatch:null,talkWasOpen:false,talkEndT:0,lapIdx:0,brandiTalked:false,brandiSub:false,
+  talkSpec:null,talkWatch:null,talkWasOpen:false,talkEndT:0,lapIdx:0,
   outfit0:0,pkg:null,decisionKey:null,cs2:false,bootWait:0,checkpoint:null};
 var STORY_GATES={M1:[],M2:['M1'],M3:['M1'],M4:['M3'],M5:['M4']};
 var STORY_TITLES={M1:'THE LINEUP',M2:'THE OAK',M3:'FIRST STEPS',M4:'FRESH FIT',M5:'BORROWED SOUND'};
@@ -24872,7 +24865,7 @@ function storyFail(id,why){ var S=storySave(); if(STORY.activeId!==id)return fal
 function storySkip(){ var id=STORY.activeId; if(!id)return false; var st=STORY.stage;
   if(id==='M1'){ if(st==='cs1cine'){ if(window.__CIN)__CIN.skip(); return true; } if(st==='cs1'){ STORY.t=99; return true; } if(st==='denise'){ if(dlg.open)dlgClose(); storyM1Release(); return true; } return false; }
   if(id==='M2'){ if(st==='lap'&&STORY.talkWatch){ var tw=STORY.talkWatch; STORY.talkWatch=null; if(dlg.open)dlgClose(); storyLectureDone(tw); return true; }
-    if(st==='brandi'){ STORY.stage='unc2'; var u=storyNpc('Unc'); storyPin(u); storyObj('Back to the steps — sit with Unc',u.homeX,u.homeZ); return true; } return false; }
+    return false; }
   if(id==='M4'&&st==='dresser'){ STORY.stage='walkout'; var mq=storyNpc('Marquis'); storyPin(mq); storyObj('Walk out — let Marquis see the fit',mq.homeX,mq.homeZ); return true; }
   return false; }
 /* ---------- M1 · THE LINEUP (framework intro wrapped around the shipped lineup mission) ---------- */
@@ -24907,8 +24900,8 @@ function storyTickM1(dt){
 /* ---------- M2 · THE OAK ---------- */
 function storyM2Start(){ STORY.stage='unc1'; var u=storyNpc('Unc'); storyPin(u); storyObj('Talk to Unc — on the steps',u.homeX,u.homeZ); }
 function storyM2LapArm(){ var name=STORY_LAP[STORY.lapIdx];
-  if(!name){ STORY.stage='brandi'; STORY.brandiTalked=false; STORY.brandiSub=false; storyUnpin();
-    storyObj('Go inside 46 — Brandi\'s in her chair',DOORS[0].out[0],DOORS[0].out[1]); return; }
+  if(!name){ STORY.stage='unc2'; var u=storyNpc('Unc'); storyPin(u);
+    storyObj('Back to the steps — sit with Unc',u.homeX,u.homeZ); return; }
   var n=storyNpc(name); storyPin(n); STORY.talkSpec={npc:name,id:'M2lap'};
   storyObj('Talk to '+name+' — the court is introducing itself',n.homeX,n.homeZ); }
 function storyTickM2(dt){ var u=storyNpc('Unc');
@@ -24919,11 +24912,6 @@ function storyTickM2(dt){ var u=storyNpc('Unc');
       'Walk the court. Pearl, Rob, Dee, Freeman — let \'em see your face, so they stop asking me about it.'],
       ['UNC','JOSIAH','UNC'],function(){ STORY.sayFor=null; STORY.stage='lap'; STORY.lapIdx=0; storyM2LapArm(); }); }); } return; }
   if(STORY.stage==='lap'){ var n=storyNpc(STORY_LAP[STORY.lapIdx]); if(n)misBeamAt(n.curX,n.curZ); return; }
-  if(STORY.stage==='brandi'){
-    if(inside==='46'){ if(!STORY.brandiSub){ STORY.brandiSub=true; subLine('Brandi: "You eat yet? Don\'t answer — sit down, the answer\'s no."',4200); }
-      if(P.y<1.2&&dlg.open)STORY.brandiTalked=true;
-      if(STORY.brandiTalked&&!dlg.open){ STORY.stage='unc2'; storyPin(u); storyObj('Back to the steps — sit with Unc',u.homeX,u.homeZ); } }
-    return; }
   if(STORY.stage==='unc2'){ if(u)misBeamAt(u.curX,u.curZ);
     if(u&&!inside&&storyDist(u.curX,u.curZ)<3.4){ storyFire('m2unc2',function(){ try{ wxIdx=0; applyEnv(); }catch(e){}
       storySay(u,[
@@ -25073,7 +25061,7 @@ window.__MISSIONS={
    Registry: 04-103 Smoke Cartel business arc · 04-053 story-gated world state · 04-131 minimap law.
    Canon: story/STORY-SCRIPT.md Draft 1, CHAPTER 3 — SMOKE CARTEL (owner-approved 2026-12-15).
    Dialogue uses the script's draft lines VERBATIM where the script quotes them (Denise's
-   "Say it like a business…", Josiah's "Smoke Cartel. Huh…", Brandi's rule one, Kam/Josiah
+   "Say it like a business…", Josiah's "Smoke Cartel. Huh…", Kam/Josiah
    "We really doing this? / We BEEN doing this…", the Woodlawn kid's "did NOTHING with it",
    Denise's "Kids don't organize themselves…", Tee's "Left — LEFT…", Josiah's "It do.
    Everything do." and "They knew the route, T.…"). All other lines are short bridging lines
@@ -25101,7 +25089,6 @@ var STORY3_C1={x:-2,z:-30};         /* Woodlawn corner one */
 var STORY3_C2={x:-6,z:-74};         /* Woodlawn corner two */
 var STORY3_STOP={x:16,z:-34};       /* M14 — where the "random" stop makes the run */
 var STORY3_FRONT={x:27.5,z:26.5};   /* court front — the stranger's spot (Ch.1 pickup point) */
-var STORY3_BRANDI={name:'Brandi',voice:6,seed:21,talkCount:0,curX:7.82,curZ:11.09};
 var STORY3_STRANGER={name:'Stranger',voice:4,seed:31,talkCount:0,curX:STORY3_FRONT.x,curZ:STORY3_FRONT.z};
 var STORY3_KIDFACE={name:'Woodlawn Kid',voice:8,seed:41,talkCount:0,curX:-2,curZ:-30};
 var STORY3_KIDDEF={name:'Woodlawn Kid',trait:'young',face:0.6,beh:'loiter',top:0x8a2a2a,pants:0x22242a,skin:0x7a4e2e,hair:0x0e0a06,hairStyle:'durag',shoes:0xf2f2f2,voice:8,when:'most'};
@@ -25251,15 +25238,7 @@ function story3TickM12(dt){ var l=storyNpc('Larry');
       'Ha! Aight — Kam\'s on the phone tree, I\'m on the road. The Cartel got departments now.'],
       ['TEE','JOSIAH','TEE'],function(){ STORY.sayFor=null;
         subLine('📱 Kam (text): "Phone tree\'s live. Somebody sneezes on the Oak, I hear it twice."',3600);
-        story3Stage('brandi'); storyUnpin(); storyObj('Inside 46 — Brandi\'s house rules',DOORS[0].out[0],DOORS[0].out[1]); }); }); } return; }
-  if(STORY.stage==='brandi'){ if(inside==='46'&&P.y<1.2){
-      storyFire('m12brandi',function(){ storySay(STORY3_BRANDI,[
-      'Sit. You want to run a business out of my son\'s homecoming, we do it by my rules.',
-      'Business in my house follows my rules. Rule one: my house is not your business.',
-      'Money sleeps somewhere else, product sleeps somewhere else, and nobody — NOBODY — brings a stranger to my door. We clear?',
-      'Clear, Brandi.'],
-      ['BRANDI','BRANDI','BRANDI','JOSIAH'],function(){ STORY.sayFor=null; story3Stage('cs4'); STORY3.t=0;
-        storyObj('Back outside — the crew\'s gathering at the steps',DOORS[0].out[0],DOORS[0].out[1]); }); }); } return; }
+        story3Stage('cs4'); STORY3.t=0; storyUnpin(); storyObj('Back outside — the crew\'s gathering at the steps',DOORS[0].out[0],DOORS[0].out[1]); }); }); } return; }
   if(STORY.stage==='cs4cine'){ return; }
   if(STORY.stage==='cs4'){ if(!inside){ STORY3.t+=dt;
       if(STORY3.t>1&&!STORY3.warned){ STORY3.warned=true;
@@ -25776,7 +25755,7 @@ misTick=function(dt){ _ch2MisTick(dt); try{ storyTick2(dt); }catch(e){ try{ cons
 /* ===================== MISSIONS — CHAPTER 4 "DEFEND IT" (M15–M18) (2026-12-15) =====================
    Canon: story/STORY-SCRIPT.md Draft 1, Chapter 4 (owner-approved 2026-12-15, "Go"). Dialogue uses
    the script's draft lines verbatim where the script quotes them (Ms. Pearl, Jasmine, Andre,
-   Josiah's talk-down, the kid's "Saturday" line, Brandi, Unc); short bridging lines adapted from
+   Josiah's talk-down, the kid's "Saturday" line, Unc); short bridging lines adapted from
    the script's own flow text are flagged in qa/missions/ch4-2026-12-15.md.
    ARCHITECTURE: a self-contained layer over the Chapter 1 framework (the Ch.5 STORY-layer
    pattern) — gates/titles register additively into STORY_GATES / STORY_TITLES, storyStart /
@@ -25797,7 +25776,7 @@ misTick=function(dt){ _ch2MisTick(dt); try{ storyTick2(dt); }catch(e){ try{ cons
 STORY_GATES.M15=['M14','M8']; STORY_GATES.M16=['M15']; STORY_GATES.M17=['M16']; STORY_GATES.M18=['M17'];
 STORY_TITLES.M15='BLOCK CAPTAIN'; STORY_TITLES.M16='STATIC'; STORY_TITLES.M17='YOUNGBLOODS'; STORY_TITLES.M18='QUIET BEFORE';
 var STORY4={lap:0,carT:0,carSub:0,leg:1,photoT:0,photos:0,made:0,threadT:0,threadSub:0,runner:null,cornerPt:null,
-  escapeT:0,swings:0,lastMeleeCd:0,stowT:0,lookT:0,lookSub:0,jumpPt:null,trunkCar:null,brandiSub:false,brandiTalked:false,
+  escapeT:0,swings:0,lastMeleeCd:0,stowT:0,lookT:0,lookSub:0,jumpPt:null,trunkCar:null,dinnerT:0,
   satT:0,satSub:0,lastX:0,lastZ:0,failGuard:false};
 var STORY4_KID={name:'Kid',voice:8,seed:23,talkCount:0,curX:0,curZ:0};
 var STORY4_STATIONS=['Dee','Rob','Grace'];
@@ -25975,8 +25954,8 @@ function story4TickM17(dt){
     return; }
 }
 /* ---------- M18 · QUIET BEFORE ---------- */
-function story4M18Start(){ STORY.stage='cs6'; STORY.t=0; STORY4.brandiSub=false; STORY4.brandiTalked=false;
-  /* CS-6 IMPLEMENTED 2026-12-19: the script's one slow camera moment — night pan of the circle/46 with the two DRAFTED lines only (unwritten dinner lines NOT invented); then dinner proceeds. Card flow remains as fallback. */
+function story4M18Start(){ STORY.stage='cs6'; STORY.t=0; STORY4.dinnerT=0;
+  /* CS-6 IMPLEMENTED 2026-12-19: the script's one slow camera moment — night pan of the circle/46 with the one DRAFTED line only (unwritten dinner lines NOT invented); then dinner proceeds. Card flow remains as fallback. */
   if(window.__CIN&&__CIN.play('CS6',function(){ STORY.stage='dinner'; })){ STORY.stage='cs6cine'; }
   else story4Card('CS-6','QUIET BEFORE');
   storyObj('Dinner at 46 — sit with everybody',null,null); }
@@ -25992,10 +25971,7 @@ function story4TickM18(dt){
   if(STORY.stage==='cs6cine'){ return; }
   if(STORY.stage==='cs6'){ STORY.t+=dt; if(STORY.t>2.6){ STORY.stage='dinner'; } return; }
   if(STORY.stage==='dinner'){
-    if(inside==='46'){ if(!STORY4.brandiSub){ STORY4.brandiSub=true;
-        subLine('Brandi: "Whatever\'s coming, it comes to a full house. Remember that when you\'re scared."',4600); }
-      if(P.y<1.2&&dlg.open)STORY4.brandiTalked=true;
-      if(STORY4.brandiTalked&&!dlg.open){ story4M18ArmCircle(); } }
+    if(inside==='46'&&P.y<1.2){ STORY4.dinnerT+=dt; if(STORY4.dinnerT>3){ story4M18ArmCircle(); } }
     return; }
   if(STORY.stage==='circle'){ var u=storyNpc('Unc'); if(u)misBeamAt(u.curX,u.curZ);
     if(u&&!inside&&storyDist(u.curX,u.curZ)<3.4){ storyFire('m18unc',function(){ storySay(u,[
@@ -26574,15 +26550,13 @@ var CIN_SCENES={
    {who:'LUCIAN',text:'You running everybody else\'s plays, Jo. When you gon\' run your own?'},
    {who:'JOSIAH',text:'I been thinking Cartel.'},
    {who:'LUCIAN',text:'Thinking ain\'t a business. *Be* one.'}]},
- CS4:{id:'CS4',title:'THE CARTEL\'S FIRST NIGHT',mission:'M12',trigger:'M12 at 46, after Brandi\'s rules',lines:[
-   {who:'BRANDI',text:'Business in my house follows my rules. Rule one: my house is not your business.'},
+ CS4:{id:'CS4',title:'THE CARTEL\'S FIRST NIGHT',mission:'M12',trigger:'M12 at 46',lines:[
    {who:'KAM',text:'We really doing this?'},
    {who:'JOSIAH',text:'We BEEN doing this. Now it\'s got a name.'}]},
  CS5:{id:'CS5',title:'THE TALK-DOWN',mission:'M17',trigger:'M17 gun beat (cornered, after the fight)',lines:[
    {who:'JOSIAH',text:'Put it down. You don\'t want your whole life to be the next ten seconds.'},
    {who:'KID',text:'Saturday, old head! ALL of us! Saturday!'}]},
  CS6:{id:'CS6',title:'QUIET BEFORE',mission:'M18',trigger:'M18 dinner at 46 \u2192 circle at night',lines:[
-   {who:'BRANDI',text:'Whatever\'s coming, it comes to a full house. Remember that when you\'re scared.'},
    {who:'UNC',text:'I sat on these steps twenty years, Jo. Ain\'t a Saturday yet that scared me.'}]},
  CS7:{id:'CS7',title:'THE TAKEOVER REVEAL',mission:'M19',trigger:'opens M19 Part 1',lines:[
    {who:'JOSIAH',text:'\u2026My steps. My circle. *My* Oak. Aight. Aight.'}]},
@@ -26629,16 +26603,16 @@ function cinShots(id){ var D=DOORS[0], dx=D.out[0], dz=D.out[1], px=P.x, pz=P.z,
     {d:3.6,f:[px-bx*3,cinGround(px,pz,1.7),pz-bz*3],t:[px-bx*2.6,cinGround(px,pz,1.65),pz-bz*2.6],l:[cx,1.2,cz],line:1},
     {d:4.2,f:[cx+3.2,cinGround(cx,cz,1.5),cz+2.6],t:[cx+2.4,cinGround(cx,cz,1.35),cz+1.9],l:[cx,1.15,cz],line:2}]; }
   if(id==='CS4')return [
-    {d:4.2,f:[dx-8,cinGround(dx-8,dz+9,2.6),dz+9],t:[dx-4,cinGround(dx-4,dz+5,2.1),dz+5],l:[dx,1.6,dz],line:0},
-    {d:3.4,f:[px+bx*3.4+1.5,cinGround(px,pz,1.8),pz+bz*3.4],t:[px+bx*3,cinGround(px,pz,1.75),pz+bz*3],l:[dx,1.5,dz],line:1},
-    {d:4.2,f:[px-bx*2.8,cinGround(px,pz,1.7),pz-bz*2.8],t:[px-bx*2.4,cinGround(px,pz,1.65),pz-bz*2.4],l:[px,1.45,pz],line:2}];
+    {d:4.2,f:[dx-8,cinGround(dx-8,dz+9,2.6),dz+9],t:[dx-4,cinGround(dx-4,dz+5,2.1),dz+5],l:[dx,1.6,dz]},
+    {d:3.4,f:[px+bx*3.4+1.5,cinGround(px,pz,1.8),pz+bz*3.4],t:[px+bx*3,cinGround(px,pz,1.75),pz+bz*3],l:[dx,1.5,dz],line:0},
+    {d:4.2,f:[px-bx*2.8,cinGround(px,pz,1.7),pz-bz*2.8],t:[px-bx*2.4,cinGround(px,pz,1.65),pz-bz*2.4],l:[px,1.45,pz],line:1}];
   if(id==='CS5'){ var cp2={x:px+6,z:pz+6}; try{ if(typeof STORY4!=='undefined'&&STORY4.cornerPt)cp2=STORY4.cornerPt; }catch(e){}
     return [
     {d:4.6,f:[px+bx*3,cinGround(px,pz,1.75),pz+bz*3],t:[px+bx*2.2,cinGround(px,pz,1.7),pz+bz*2.2],l:[cp2.x,1.3,cp2.z],line:0},
     {d:3.2,f:[px+bx*2.2-1.6,cinGround(px,pz,1.8),pz+bz*2.2+1.2],t:[px+bx*2,cinGround(px,pz,1.75),pz+bz*2],l:[cp2.x,1.2,cp2.z]}]; }
   if(id==='CS6')return [
-    {d:5,f:[circ.x-16,cinGround(circ.x-16,circ.z+14,4.5),circ.z+14],t:[circ.x-9,cinGround(circ.x-9,circ.z+8,3.2),circ.z+8],l:[dx,1.8,dz],line:0},
-    {d:5,f:[ux+5,cinGround(ux,uz,2.2),uz+5],t:[ux+3.4,cinGround(ux,uz,1.9),uz+3.4],l:[ux,1.4,uz],line:1},
+    {d:5,f:[circ.x-16,cinGround(circ.x-16,circ.z+14,4.5),circ.z+14],t:[circ.x-9,cinGround(circ.x-9,circ.z+8,3.2),circ.z+8],l:[dx,1.8,dz]},
+    {d:5,f:[ux+5,cinGround(ux,uz,2.2),uz+5],t:[ux+3.4,cinGround(ux,uz,1.9),uz+3.4],l:[ux,1.4,uz],line:0},
     {d:4.5,f:[circ.x+10,cinGround(circ.x+10,circ.z-6,5),circ.z-6],t:[circ.x+14,cinGround(circ.x+14,circ.z-10,6.5),circ.z-10],l:[circ.x,1.5,circ.z]}];
   if(id==='CS7')return [
     {d:4.6,f:[circ.x-14,cinGround(circ.x-14,circ.z+10,3.6),circ.z+10],t:[circ.x-7,cinGround(circ.x-7,circ.z+5,2.6),circ.z+5],l:[circ.x,1.3,circ.z]},
@@ -28893,7 +28867,7 @@ var CH_IDS={}; CH_MISSIONS.forEach(function(m){ CH_IDS[m.id]=m; });
 var CH_ORDER=['meet','m2','m3','m4','m5','m6'];
 var M2_SITE={x:-38, z:8, label:'the west end of Torlina Ct'};
 var M2_POSTS=[{x:-38,z:3},{x:-32,z:11},{x:-44,z:11}];
-var M2_PROTECT={Josiah:1, Unc:1, Larry:1, Kam:1, Kameron:1, Denise:1, 'Ms. Pearl':1, 'Mr. Freeman':1, Grace:1, Mom:1, Brandi:1, Lucian:1};
+var M2_PROTECT={Josiah:1, Unc:1, Larry:1, Kam:1, Kameron:1, Denise:1, 'Ms. Pearl':1, 'Mr. Freeman':1, Grace:1, Mom:1, Lucian:1};
 var PRECINCT={x:54, z:2, label:'the precinct lot'};
 var GAS_SITE={x:-1419.6, z:-96.4, label:'the Oak Fuel station'};
 var APT_PT={x:16.1, z:31.0, label:'28\u201330 Torlina Ct'};
