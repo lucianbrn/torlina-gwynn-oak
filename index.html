@@ -119,7 +119,7 @@ button{min-height:40px;cursor:pointer}
    viewport at about 460 stage px on its short side (--stW/--stH), so text stays readable and tap targets stay large.
    Screens: #bootAccount (black + account chip bottom-left) -> #bootSplash -> #bootSting (sirens + Bruckstar logo) ->
    #bootLegal1 -> #bootLegal2 -> [#bootSetup first boot] -> [#bootAlert corrupt save] -> #saMenu (San Andreas-style)
-   -> #bootLoadStory (friend cards) -> hand-off. */
+   -> #bootLoadStory (loading cards) -> hand-off. */
 #boot{--gvs:1;--stW:1280px;--stH:720px}
 .gvStage{position:absolute;left:50%;top:50%;width:var(--stW);height:var(--stH);transform:translate(-50%,-50%) scale(var(--gvs));transform-origin:50% 50%;overflow:hidden;font-family:var(--f-ui);color:#fff}
 #gvFade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:99}
@@ -261,7 +261,8 @@ button{min-height:40px;cursor:pointer}
 .gvCompact #saMsg{left:28px;width:calc(var(--stW) - 56px);font-size:19px;line-height:28px}
 .gvCompact .saIt{line-height:56px}
 .gvCompact #saList.small .saIt{font-size:21px;line-height:46px}
-/* 8 — Entering Story Mode: the owner's friend cards (cards.json), 10 s each, 1.5 s cross-fades, slow pan/zoom (OVERRIDES 3+4).
+/* 8 — Entering Story Mode: loading cards (cards.json) — protagonist card + cover art ONLY (owner order 2026-12-19:
+   friend cards/avatars do NOT belong in loading screens), 10 s each, 1.5 s cross-fades, slow pan/zoom (OVERRIDES 3+4).
    Pure CSS keyframes on opacity/transform: the cycle keeps running on the compositor even while the game's
    shader warm-up blocks the main thread. */
 #bootLoadStory{background:#000}
@@ -6802,7 +6803,7 @@ function showCaptionThen(fn){bootShow(null); $('captionText').textContent='GWYNN
    5 FIRST BOOT ONLY: setup (the old settings wizard, restyled in the calibration slot; #bootSetup, confirm = #wizNextBtn)
    6 alert, only for a damaged / old save (#bootAlert, accept = #btnTerms)
    7SA San Andreas-style main menu (#saMenu): owner's title-logo.webp unedited, Start Game / Options / Quit Game, menu.mp3
-   8 Entering Story Mode: the owner's friend cards (assets/boot/loading/cards.json), 10 s each, 1.5 s cross-fades, slow
+   8 Entering Story Mode: loading cards (assets/boot/loading/cards.json) — Josiah's card + the cover art only, 10 s each, 1.5 s cross-fades, slow
      pan/zoom, theme.mp3 — runs for the WHOLE load: the asset/LIVEFIX warm-up gate AND the first gameplay frames drawn behind it
    9 1 s QUARTIC_OUT to black, 0.3 s hold, 1.5 s fade-in on Josiah at the door of 46; HUD + control at the start of the fade.
    introVideoOn means "the boot UI owns input" (the game's key handlers return while it is true); it clears at the fade-in. */
@@ -6811,7 +6812,7 @@ var GV={phase:'account',phaseAt:0,acc:0,menuOn:false,sa:'top',saSel:0,saLock:0,s
   lsT0:0,lsN:0,loadStep:null,warmMs:null,l2At:0,stW:1280,stH:720,s:1,compact:false,lightIv:null};
 var GV_EASE={cubicIO:'cubic-bezier(.65,0,.35,1)',quartOut:'cubic-bezier(.25,1,.5,1)',sineOut:'cubic-bezier(.61,1,.88,1)',quadOut:'cubic-bezier(.5,1,.89,1)'};
 var GV_ACCOUNTS=[{name:'Josiah',pos:'78% 64%'},{name:'Guest',pos:'20% 22%'}]; /* avatars: crops of the court cover art (no faces) */
-var GV_LS_FALLBACK=['assets/panel-pool-night.webp','assets/panel-parking-night.webp','assets/panel-night-court.webp','assets/torlina-cover-16x9.webp']; /* only if cards.json is missing */
+var GV_LS_FALLBACK=['assets/boot/loading/card-josiah.webp','assets/torlina-cover-16x9.webp']; /* only if cards.json is missing — must agree with cards.json: protagonist card + cover art ONLY (owner order 2026-12-19: no friend cards/avatars in loading screens) */
 var GV_CARD_MS=10000, GV_XFADE_MS=1500, GV_WARM_FRAMES=3, GV_WARM_CAP_MS=300000;
 function gvPhase(p){GV.phase=p; GV.phaseAt=performance.now(); console.info('GTJ BOOT: '+p);}
 /* bootShow (above): bootShow('_black') keeps the boot layer up with every stage off */
