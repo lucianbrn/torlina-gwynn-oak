@@ -23267,7 +23267,7 @@ function wnDoBust(){ var fine=wnFineForStars(WN.stars);
   var paid=Math.min(fine,SAVE.cash); SAVE.cash-=paid; try{ syncMoney(); }catch(e){}
   if(curCar){ try{ exitCar(true,true); }catch(e){} }
   wnEndIncident('busted');
-  try{ fadeTeleport(54,2,2.8); }catch(e){ P.x=54; P.z=2; }
+  try{ fadeTeleport(-34,-711,2.8); }catch(e){ P.x=-34; P.z=-711; } /* REGION WAVE: bust release at Precinct 2, Windsor Mill Rd */
   toast('BUSTED — $'+paid+' fine. Released at the county precinct lot. Your description stays on file.');
   subLine('County Police: "We\'ll be seeing you, Jo."',3200); }
 function wnCurrentPresentationFull(){ var cur=wnPresentation(); return cur; }
@@ -23545,29 +23545,29 @@ function wn2BlockLayout(site){ var hw=site.halfW, ang=site.ang;
 /* ================= JOB 09 P2 — game layer ================= */
 var WN2={cops:[],copSeq:0,block:null,blockCd:0,blockT:0,radioQ:[],cctvQ:[],
   zone:null,wipeT:0,wiping:null,bustHold:0,planT:0,mgmtT:0,adopted:false,hintEl:null,now:0};
-var WN2_STATION={x:50,z:13,frontX:54,frontZ:2};      /* the (54,2) stand-in lot grows the building; the shipped bust teleport already lands at its front */
-var WN2_BAYS=[{x:59.5,z:9.5,ang:-Math.PI/2},{x:59.5,z:14.5,ang:-Math.PI/2},{x:59.5,z:19.5,ang:-Math.PI/2}];
+var WN2_STATION={x:-38,z:-700,frontX:-34,frontZ:-711}; /* REGION WAVE 2026-12-20: Precinct 2 moved to its real corridor — 6424 Windsor Mill Rd, 2.32 km NNW of 46 in reality; fabric-compressed onto the Windsor Mill Rd corridor by Liberty Rd (audit D2-14). The bust teleport lands at its front. */
+var WN2_BAYS=[{x:-47.5,z:-703.5,ang:Math.PI/2},{x:-47.5,z:-698.5,ang:Math.PI/2},{x:-47.5,z:-693.5,ang:Math.PI/2}]; /* impound bays on the station's WEST side (between Windsor Mill Rd and the building) */
 var WN2_ZONES=[
-  {id:'station',label:'County Precinct',x:50,z:13,r:34,terminal:[51.5,7.2],cams:[[57.5,5.5],[42.5,20.5]]},
+  {id:'station',label:'County Precinct 2 — Woodlawn',x:-38,z:-700,r:34,terminal:[-36.5,-705.8],cams:[[-30.5,-707.5],[-45.5,-692.5]]},
   {id:'core',label:'The Oak',x:0,z:-8,r:88,terminal:[7.6,-22.8],cams:[[24,-30],[-30,20],[12,44]]},
   {id:'gas',label:'OAK FUEL',x:-1425,z:-95,r:34,terminal:[-1424.7,-90.4],cams:[[-1418.5,-104]]},
   {id:'tysons',label:'Tysons Corner',x:3360,z:6640,r:210,terminal:[3124,6634],cams:[[3122,6632],[3402,6572],[3562,6652]]}]; /* GEO PHASE 3: zone + cams + terminal moved with the island (+1860,+5490) */
 function wn2Dist(x1,z1,x2,z2){ return Math.hypot(x1-x2,z1-z2); }
 function wn2SaveImpound(){ try{ if(!SAVE.impound)SAVE.impound={}; persistSave('impound'); }catch(e){} }
 
-/* ---------- the precinct: a real station on the (54,2) lot ----------
+/* ---------- the precinct: a real station on Windsor Mill Rd (REGION WAVE: was the (54,2) stand-in lot inside the complex) ----------
    Built at script time (before `started`), so the footprint lands in
    __WORLD_DATA before LIFE_NAV classifies and the colliders are live
    for every shipped system. Storefront/exterior only — no interior,
    no DOORS entry (DOORS stays exactly 5). The shipped BUSTED teleport
-   target (54, 2) is untouched: it is now the station's front apron. */
+   target is the station's front apron (frontX/frontZ). */
 (function(){
   var G=new THREE.Group(); G.name='Baltimore County Police — Gwynn Oak Precinct (Job 09 P2)'; world.add(G);
   function bx(w,h,d,mat,x,y,z){ return box(w,h,d,mat,x,y,z,G); }
   function tex(w,h,draw){ var cv=document.createElement('canvas'); cv.width=w; cv.height=h; var g=cv.getContext('2d'); draw(g,w,h);
     var t=new THREE.CanvasTexture(cv); if(THREE.SRGBColorSpace!==undefined)t.colorSpace=THREE.SRGBColorSpace; if(typeof qualityTexture==='function')qualityTexture(t); return t; }
   var CX=WN2_STATION.x, CZ=WN2_STATION.z, W=13, D=9;
-  window.__WORLD_DATA.buildings.push({i:91,osm:0,label:'BALTIMORE COUNTY POLICE — GWYNN OAK PRECINCT',addr:null,isHome:false,kind:'police-station',x:CX,z:CZ,rotY:0,L:W,W:D,front:[0,-1],faceCentre:[CX,CZ-D/2],frontSource:'p2build',entrances:[0],alignShiftPx:[0,0],alignScore:1,src:'job09-p2-2026-12-15'});
+  window.__WORLD_DATA.buildings.push({i:91,osm:0,label:'BALTIMORE COUNTY POLICE — PRECINCT 2 WOODLAWN (6424 WINDSOR MILL RD)',addr:null,isHome:false,kind:'police-station',x:CX,z:CZ,rotY:0,L:W,W:D,front:[0,-1],faceCentre:[CX,CZ-D/2],frontSource:'p2build',entrances:[0],alignShiftPx:[0,0],alignScore:1,src:'job09-p2-2026-12-15'});
   /* seat on the lot: sample the shipped surface at the corners (gas pattern) */
   var sc=[surfY(CX-W/2,CZ-D/2),surfY(CX+W/2,CZ-D/2),surfY(CX-W/2,CZ+D/2),surfY(CX+W/2,CZ+D/2)];
   var sHi=Math.max.apply(null,sc), sLo=Math.min.apply(null,sc), base=sHi-0.04;
@@ -23601,7 +23601,7 @@ function wn2SaveImpound(){ try{ if(!SAVE.impound)SAVE.impound={}; persistSave('i
   [-2.6,0,2.6].forEach(function(off){ var b=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,0.8,10),matNavy); b.position.set(CX+off,y0+0.4,FZ-1.6); b.castShadow=true; G.add(b); });
   /* sign band over the entrance (canvas, the gas-station pattern) */
   var signTex=tex(1024,128,function(g){ g.fillStyle='#12294d'; g.fillRect(0,0,1024,128); g.fillStyle='#f2f2f2'; g.font='900 58px Arial'; g.textAlign='center'; g.fillText('BALTIMORE COUNTY POLICE',512,58);
-    g.fillStyle='#d9a92c'; g.font='bold 30px Arial'; g.fillText('GWYNN OAK PRECINCT',512,104); });
+    g.fillStyle='#d9a92c'; g.font='bold 30px Arial'; g.fillText('PRECINCT 2 — WOODLAWN',512,104); });
   var signMats=[matNavy,matNavy,matNavy,matNavy,matNavy,new THREE.MeshBasicMaterial({map:signTex})];
   var sign=new THREE.Mesh(new THREE.BoxGeometry(9.6,1.0,0.24),signMats); sign.position.set(CX,y0+3.05,FZ-0.14); sign.castShadow=true; G.add(sign);
   addCollider(CX,CZ,W+0.4,D+0.4);
@@ -23610,26 +23610,26 @@ function wn2SaveImpound(){ try{ if(!SAVE.impound)SAVE.impound={}; persistSave('i
   [-3.4,3.4].forEach(function(off){ var pl=new THREE.PointLight(0xcfe0ff,0,13); pl.position.set(CX+off,y0+2.9,FZ-1.2); G.add(pl); frontLights.push(pl);
     var gs=new THREE.Sprite(LAMP_GLOW_MAT); gs.position.set(CX+off,y0+2.95,FZ-1.15); gs.scale.set(2.6,2.6,1); G.add(gs); });
   /* ---- impound lot: fenced bays on the station's east side ---- */
-  bx(7.4,0.07,15.4,concMat,59.6,sHi+0.015,14.6);                        /* impound pad */
+  bx(7.4,0.07,15.4,concMat,-47.6,sHi+0.015,-698.4);                    /* impound pad (west side) */
   var fenceMat=new THREE.MeshStandardMaterial({color:0x3a4046,roughness:0.5,metalness:0.7,transparent:true,opacity:0.55});
   function fenceRun(x,z,w,d){ var f=bx(w,1.9,d,fenceMat,x,sHi+0.95,z); f.castShadow=false;
     var rail=bx(w===0.24?0.3:w,0.07,d===0.24?0.3:d,matDark,x,sHi+1.93,z); rail.castShadow=false; }
-  fenceRun(59.6,21.6,6.2,0.24); fenceRun(59.6,7.6,6.2,0.24); fenceRun(62.6,14.6,0.24,14.2);
-  fenceRun(56.6,9.9,0.24,4.4); fenceRun(56.6,19.3,0.24,4.4);           /* west side, gate gap z 12.1..16.5 */
-  [[56.6,7.6],[62.6,7.6],[56.6,21.6],[62.6,21.6],[56.6,12.1],[56.6,16.5]].forEach(function(pp){ var p=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,2.0,8),poleMat); p.position.set(pp[0],sHi+1.0,pp[1]); G.add(p); });
-  addCollider(59.6,21.6,6.4,0.35); addCollider(59.6,7.6,6.4,0.35); addCollider(62.6,14.6,0.35,14.4);
-  addCollider(56.6,9.9,0.35,4.6); addCollider(56.6,19.3,0.35,4.6);
+  fenceRun(-47.6,-691.4,6.2,0.24); fenceRun(-47.6,-705.4,6.2,0.24); fenceRun(-50.6,-698.4,0.24,14.2);
+  fenceRun(-44.6,-703.1,0.24,4.4); fenceRun(-44.6,-693.7,0.24,4.4);     /* east side (station side), gate gap z -700.9..-696.5 */
+  [[-44.6,-705.4],[-50.6,-705.4],[-44.6,-691.4],[-50.6,-691.4],[-44.6,-700.9],[-44.6,-696.5]].forEach(function(pp){ var p=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,2.0,8),poleMat); p.position.set(pp[0],sHi+1.0,pp[1]); G.add(p); });
+  addCollider(-47.6,-691.4,6.4,0.35); addCollider(-47.6,-705.4,6.4,0.35); addCollider(-50.6,-698.4,0.35,14.4);
+  addCollider(-44.6,-703.1,0.35,4.6); addCollider(-44.6,-693.7,0.35,4.6);
   WN2_BAYS.forEach(function(b,i){ var s=bx(0.14,0.012,4.6,matNavy,b.x-1.15,sHi+0.06,b.z); s.castShadow=false; var s2=bx(0.14,0.012,4.6,matNavy,b.x+1.15,sHi+0.06,b.z); s2.castShadow=false; });
   var impTex=tex(512,96,function(g){ g.fillStyle='#7a1d1d'; g.fillRect(0,0,512,96); g.fillStyle='#fff'; g.font='900 52px Arial'; g.textAlign='center'; g.fillText('POLICE IMPOUND',256,62); });
   var impFace=new THREE.MeshBasicMaterial({map:impTex});
   var impSign=new THREE.Mesh(new THREE.BoxGeometry(3.4,0.62,0.1),[matDark,matDark,matDark,matDark,impFace,impFace]);
-  impSign.position.set(59.6,sHi+2.25,7.45); impSign.castShadow=true; G.add(impSign);
+  impSign.position.set(-47.6,sHi+2.25,-705.55); impSign.castShadow=true; G.add(impSign);
   setInterval(function(){ try{ var dk=(clockMin<390||clockMin>1130)?1:((clockMin<470||clockMin>1080)?0.5:0);
     frontLights.forEach(function(pl){ pl.intensity=22*dk; pl.visible=dk>0; }); }catch(e){} },700);
   window.__WN2_STATION={x:CX,z:CZ,base:base,top:top2,bays:WN2_BAYS};
   /* ---- clear the site: any parked car standing in the footprint or the
      impound bays is re-seated at the nearest free stall (shipped logic) ---- */
-  try{ var rects=[{x1:CX-W/2-1.2,x2:CX+W/2+1.2,z1:CZ-D/2-1.2,z2:CZ+D/2+1.2},{x1:56.2,x2:63.2,z1:7.0,z2:22.2}];
+  try{ var rects=[{x1:CX-W/2-1.2,x2:CX+W/2+1.2,z1:CZ-D/2-1.2,z2:CZ+D/2+1.2},{x1:-51.2,x2:-44.2,z1:-706.0,z2:-690.8}];
     cars.forEach(function(c){ if(!c||c.proxy||c.__pool)return;
       for(var ri=0;ri<rects.length;ri++){ var R=rects[ri];
         if(c.x>R.x1&&c.x<R.x2&&c.z>R.z1&&c.z<R.z2){ var st=freeStall(c.x,c.z,160,3.4);
@@ -23638,6 +23638,64 @@ function wn2SaveImpound(){ try{ if(!SAVE.impound)SAVE.impound={}; persistSave('i
   }catch(e){}
   console.log('JOB 09 P2: precinct built at ('+CX+','+CZ+'), impound bays '+WN2_BAYS.length+', bust front ('+WN2_STATION.frontX+','+WN2_STATION.frontZ+')');
 })();
+/* ---------- WOODLAWN HIGH SCHOOL — 1801 Woodlawn Dr (REGION WAVE 2026-12-20, audit D2-15) ----------
+   The finale's named institution, placed NW on the Windsor Mill corridor at
+   fabric-compressed distance (real: 2.03 km NW of 46). Exterior only — no
+   DOORS entry (DOORS stays exactly 5). M19/CS-7/CS-8 keep their complex
+   staging by canon (the takeover happens AT the complex; CS-8 stages the
+   Camaro in front of 46) — the school stands as the Woodlawn anchor. */
+(function(){
+  var G=new THREE.Group(); G.name='Woodlawn High School — 1801 Woodlawn Dr (Region Wave)'; world.add(G);
+  function bx(w,h,d,mat,x,y,z){ return box(w,h,d,mat,x,y,z,G); }
+  function tex(w,h,draw){ var cv=document.createElement('canvas'); cv.width=w; cv.height=h; var g=cv.getContext('2d'); draw(g,w,h);
+    var t=new THREE.CanvasTexture(cv); if(THREE.SRGBColorSpace!==undefined)t.colorSpace=THREE.SRGBColorSpace; if(typeof qualityTexture==='function')qualityTexture(t); return t; }
+  var CX=-44, CZ=-330;
+  window.__WORLD_DATA.buildings.push({i:92,osm:0,label:'WOODLAWN HIGH SCHOOL',addr:'1801 Woodlawn Dr',isHome:false,kind:'school',x:CX,z:CZ,rotY:Math.PI/2,L:46,W:15,front:[1,0],faceCentre:[CX+7.5,CZ],frontSource:'regionwave',entrances:[0],alignShiftPx:[0,0],alignScore:1,src:'region-wave-2026-12-20'});
+  window.__WORLD_DATA.buildings.push({i:93,osm:0,label:'WOODLAWN HIGH SCHOOL — GYMNASIUM',addr:'1801 Woodlawn Dr',isHome:false,kind:'school-gym',x:CX,z:-364,rotY:Math.PI/2,L:22,W:12,front:[1,0],faceCentre:[CX+6,-364],frontSource:'regionwave',entrances:[0],alignShiftPx:[0,0],alignScore:1,src:'region-wave-2026-12-20'});
+  var sc=[surfY(CX-7.5,CZ-23),surfY(CX+7.5,CZ-23),surfY(CX-7.5,CZ+23),surfY(CX+7.5,CZ+23)];
+  var sHi=Math.max.apply(null,sc), base=sHi-0.04;
+  var matGlass=new THREE.MeshStandardMaterial({map:WD_GLASS_TEX,color:0xbcc6cc,roughness:0.08,metalness:0.25,envMapIntensity:1.7});
+  var matDark=new THREE.MeshStandardMaterial({color:0x24272a,roughness:0.7,metalness:0.3});
+  var matRoof=new THREE.MeshStandardMaterial({color:0x33363a,roughness:0.9});
+  var matBand=new THREE.MeshStandardMaterial({color:0x7a2020,roughness:0.6,metalness:0.1});
+  var sf=bx(15.6,0.5,46.6,foundMat,CX,base-0.19,CZ); uvScaleBoxGeo(sf.geometry,15.6,0.5,46.6,foundMat.userData.uvTile);
+  var f1=3.8, f2=3.4, y0=base+0.06, top1=y0+f1, top2=top1+f2;
+  var w1=bx(15,f1,46,sidingMat,CX,y0+f1/2,CZ); uvScaleBoxGeo(w1.geometry,15,f1,46,sidingMat.userData.uvTile);
+  var w2=bx(14.5,f2,45.5,sidingMat,CX,top1+f2/2,CZ); uvScaleBoxGeo(w2.geometry,14.5,f2,45.5,sidingMat.userData.uvTile);
+  bx(15.24,0.28,46.24,matBand,CX,top1+0.02,CZ);                        /* maroon band between floors */
+  bx(15.3,0.24,46.3,matRoof,CX,top2+0.12,CZ);                         /* parapet cap */
+  bx(2.4,0.7,3.0,matDark,CX,top2+0.55,CZ-10); bx(1.6,0.5,2.0,matDark,CX,top2+0.45,CZ+12); /* roof plant */
+  /* east face (+x, toward Windsor Mill Rd): entrance + window strips */
+  var FX=CX+7.5;
+  [-16,-8,8,16].forEach(function(off){ bx(0.1,2.2,2.4,matGlass,FX+0.03,y0+1.55,CZ+off); });
+  [-14,0,14].forEach(function(off){ bx(0.1,1.1,2.8,matGlass,FX+0.28,top1+1.5,CZ+off); });
+  [-0.9,0.9].forEach(function(off){ bx(0.09,2.5,1.1,matGlass,FX+0.05,y0+1.31,CZ+off); }); /* entrance pair (visual only) */
+  bx(0.14,0.5,15,matDark,FX+0.04,y0+0.25,CZ);                          /* sill rail */
+  /* sign band over the entrance */
+  var signTex=tex(1024,128,function(g){ g.fillStyle='#4d1414'; g.fillRect(0,0,1024,128); g.fillStyle='#f2f2f2'; g.font='900 54px Arial'; g.textAlign='center'; g.fillText('WOODLAWN HIGH SCHOOL',512,58);
+    g.fillStyle='#e8c85a'; g.font='bold 28px Arial'; g.fillText('1801 WOODLAWN DR',512,102); });
+  var signMats=[matBand,matBand,matBand,matBand,new THREE.MeshBasicMaterial({map:signTex}),matBand];
+  var sign=new THREE.Mesh(new THREE.BoxGeometry(0.24,1.0,11),signMats); sign.position.set(FX+0.14,y0+3.1,CZ); sign.castShadow=true; G.add(sign);
+  addCollider(CX,CZ,15.4,46.4);
+  /* gymnasium block, north end */
+  var gsc=[surfY(CX-6,-375),surfY(CX+6,-375),surfY(CX-6,-353),surfY(CX+6,-353)];
+  var gBase=Math.max.apply(null,gsc)-0.04, gy0=gBase+0.06;
+  var gw=bx(12,6.2,22,sidingMat,CX,gy0+3.1,-364); uvScaleBoxGeo(gw.geometry,12,6.2,22,sidingMat.userData.uvTile);
+  bx(12.3,0.24,22.3,matRoof,CX,gy0+6.32,-364);
+  [-6,0,6].forEach(function(off){ bx(0.1,1.0,2.2,matGlass,CX+6.03,gy0+4.6,-364+off); });
+  addCollider(CX,-364,12.4,22.4);
+  /* parking lot south of the main block + front walk */
+  bx(30,0.07,20,concMat,CX,sHi+0.015,-282);
+  for(var si=0;si<8;si++){ var st=bx(0.14,0.012,4.6,matBand,CX-13+si*3.4,sHi+0.06,-286); st.castShadow=false; }
+  bx(3,0.06,40,concMat,CX+9.5,sHi+0.012,CZ);
+  /* flag pole + roadside sign board */
+  var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.07,7.5,8),poleMat); pole.position.set(CX+10.5,sHi+3.75,CZ+6); pole.castShadow=true; G.add(pole);
+  var bdTex=tex(512,160,function(g){ g.fillStyle='#f0ead8'; g.fillRect(0,0,512,160); g.fillStyle='#4d1414'; g.font='900 44px Arial'; g.textAlign='center'; g.fillText('WOODLAWN',256,62); g.fillText('HIGH SCHOOL',256,118); });
+  var bd=new THREE.Mesh(new THREE.BoxGeometry(0.18,1.1,3.2),[matDark,matDark,matDark,matDark,new THREE.MeshBasicMaterial({map:bdTex}),matDark]);
+  bd.position.set(-27.5,sHi+1.5,-318); bd.castShadow=true; G.add(bd);
+  console.log('REGION WAVE: Woodlawn HS built at ('+CX+','+CZ+')');
+})();
+
 /* ---------- CCTV camera props + footage terminals (per zone) ---------- */
 WN2.camMeshes=[];
 (function(){
@@ -25100,7 +25158,7 @@ document.addEventListener('keydown',function(e){
   if(!started||paused||curCar||inside)return;
   if(typeof dlg!=='undefined'&&dlg.open)return;
   if(F2_P.ticketTotal(SAVE)<=0)return;
-  if(Math.hypot(P.x-51.5,P.z-7.2)>2.6)return;
+  if(Math.hypot(P.x+36.5,P.z+705.8)>2.6)return; /* REGION WAVE: ticket terminal at Precinct 2 (-36.5,-705.8) */
   if(typeof wn2NearImpound==='function'&&wn2NearImpound())return;  /* an impounded car owns E here (WN2) */
   f2PayTickets();
  }catch(err){} },true);
@@ -29565,7 +29623,7 @@ try{ injectDOM(); }catch(e){}
    2. DEPARTMENTS + OFFICER REGISTRATION (V7): the design's
       recommended Option B — police academy, no rank gate, no fee —
       as a six-module playable chain anchored at the shipped
-      precinct-lot stand-in (54, 2): (1) Registration (department
+      precinct lot (Precinct 2, Windsor Mill Rd — REGION WAVE re-anchor): (1) Registration (department
       select + rules), (2) Radio basics, (3) Traffic stop,
       (4) Suspect handling, (5) Search exercise (descriptor BOLO,
       search-area circle only — never a blip on the suspect),
@@ -29765,9 +29823,9 @@ var X1_DEPTS=[
   {id:'fcpd', name:'Fairfax County Police Department', short:'Fairfax County PD', zone:'Fairfax County patrol'},
   {id:'vsp', name:'Virginia State Police', short:'Virginia State Police', zone:'Virginia roads and state response'}
 ];
-var X1_PRECINCT={x:54, z:2, label:'the precinct lot'};
-var X1_STOP_PT={x:62, z:12, label:'the training stop on the precinct road'};
-var X1_SUSPECT_PT={x:47, z:-8, label:'the training yard south of the precinct'};
+var X1_PRECINCT={x:-38, z:-700, label:'the precinct lot'}; /* REGION WAVE: Precinct 2, Windsor Mill Rd */
+var X1_STOP_PT={x:-30, z:-690, label:'the training stop on the precinct road'};
+var X1_SUSPECT_PT={x:-45, z:-710, label:'the training yard south of the precinct'};
 var X1_MODULES=[
   {id:'register', n:1, name:'Registration', desc:'At the precinct: pick a department and accept the officer rules.'},
   {id:'radio', n:2, name:'Radio Basics', desc:'At the precinct: run a dispatch radio check.'},
@@ -29859,7 +29917,7 @@ function xFindNpc(name){ var ns=gNpcs();
 var X1_ANCHORS={
   oak:{x:14, z:16, label:'The Oak — 46 Torlina Ct'},
   gas:{x:-1419.6, z:-96.4, label:'the Oak Fuel station'},
-  precinct:{x:54, z:2, label:'the precinct lot'}
+  precinct:{x:-38, z:-700, label:'the precinct lot'}
 };
 var X1_LEGS=[['oak','gas'],['oak','precinct'],['gas','oak'],['precinct','oak'],['gas','precinct'],['precinct','gas']];
 function xLegFor(completions){ return X1_LEGS[(completions|0)%X1_LEGS.length]; }
@@ -30004,7 +30062,7 @@ function xPanelRender(){
   }
   if(X1.tab==='police'){
     var P=x.police, D=P.department?xDept(P.department):null;
-    h+='<p class="onlxSub">Officer registration runs through the police academy at the precinct lot (54, 2). No fee, no rank gate. '+
+    h+='<p class="onlxSub">Officer registration runs through the police academy at the precinct lot (Precinct 2, 6424 Windsor Mill Rd). No fee, no rank gate. '+
       'Status: <b style="color:#fff">'+esc(P.status)+'</b>'+(D?' · '+esc(D.name):'')+(P.status==='REGISTERED'?' · Duty: <b style="color:#fff">'+esc(P.duty)+'</b>':'')+'</p>';
     if(P.status!=='REGISTERED'){
       if(!P.department){
@@ -30812,7 +30870,7 @@ var CH_ORDER=['meet','m2','m3','m4','m5','m6'];
 var M2_SITE={x:-38, z:8, label:'the west end of Torlina Ct'};
 var M2_POSTS=[{x:-38,z:3},{x:-32,z:11},{x:-44,z:11}];
 var M2_PROTECT={Josiah:1, Unc:1, Larry:1, Kam:1, Kameron:1, Denise:1, 'Ms. Pearl':1, 'Mr. Freeman':1, Grace:1, Mom:1, Lucian:1};
-var PRECINCT={x:54, z:2, label:'the precinct lot'};
+var PRECINCT={x:-38, z:-700, label:'the precinct lot'}; /* REGION WAVE: Precinct 2, Windsor Mill Rd */
 var GAS_SITE={x:-1419.6, z:-96.4, label:'the Oak Fuel station'};
 var APT_PT={x:16.1, z:31.0, label:'28\u201330 Torlina Ct'};
 var GARAGE_PT={x:62.0, z:25.6, label:'the Torlina Court Garages'};
@@ -33233,8 +33291,8 @@ var P5_CALL_OFFENCES=['disturbance','reckless','propdmg','vehicletheft','burglar
 var P5_ANCHORS=[ /* patrol incident anchors, Oak street grid — PROPOSED */
   {x:30,z:60},{x:-60,z:20},{x:90,z:-30},{x:-120,z:80},
   {x:150,z:120},{x:20,z:-70},{x:-40,z:-110},{x:200,z:40}];
-var P5_PRECINCT={x:54, z:2};        /* shipped Job 09 P2 station apron */
-var P5_WEIGHTS={x:60, z:10};        /* jail-yard weights spot by the station — PROPOSED */
+var P5_PRECINCT={x:-38, z:-700};     /* REGION WAVE: Precinct 2 station apron, Windsor Mill Rd */
+var P5_WEIGHTS={x:-32, z:-692};     /* jail-yard weights spot by the station — PROPOSED */
 /* V8 §6 Criminal Profile — PROPOSED deltas, bands verbatim */
 var P5_PROFILE_BANDS=[ {min:60,id:'Professional'}, {min:20,id:'Established'},
   {min:-19,id:'Neutral'}, {min:-59,id:'Notorious'}, {min:-100,id:'Irredeemable'} ];

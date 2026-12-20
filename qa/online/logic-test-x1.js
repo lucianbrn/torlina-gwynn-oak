@@ -216,7 +216,7 @@ ok(r.ok && X1.state().police.duty === 'OFF_DUTY', 'duty state persists OFF_DUTY'
 /* ---------- in-world prompt path: E at the precinct (fresh cadet state) ---------- */
 SAVE.online.x1.police = { status: 'UNREGISTERED', department: null, duty: 'OFF_DUTY', registeredAt: 0,
   academy: { done: {}, searchTarget: null, assessAttempts: 0, retryAfter: 0 } };
-P.x = 54; P.z = 2;
+P.x = -38; P.z = -700; /* REGION WAVE: Precinct 2, Windsor Mill Rd */
 tick(500);
 ok(els.get('onlxPrompt').style.display === 'block', 'academy prompt shows at the precinct');
 key('KeyE');

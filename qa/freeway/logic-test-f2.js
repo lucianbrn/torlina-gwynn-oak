@@ -109,7 +109,7 @@ ck(f2.indexOf('FW.setStop(true') >= 0 && f2.indexOf('FW.setStop(false') >= 0, 'F
 ck(f2.indexOf('__GTJ_RADAR') < 0 && f2.indexOf('minimap') < 0, 'NO cop blips: F2 never touches the radar/minimap');
 ck(f2.indexOf('WN.pursuers.push') >= 0 && f2.indexOf('wnSpawnResponse') >= 0, 'a run hands the unit to the shipped wanted system (cap enforced there)');
 ck(f2.indexOf('wnDoBust') >= 0, 'arrest outcomes resolve through the shipped BUSTED flow');
-ck(f2.indexOf('ticketPayAll') >= 0 && f2.indexOf('51.5') >= 0, 'tickets pay at the precinct terminal (51.5, 7.2)');
+ck(f2.indexOf('ticketPayAll') >= 0 && f2.indexOf('-36.5') >= 0 && f2.indexOf('705.8') >= 0, 'tickets pay at the precinct terminal (-36.5, -705.8) [REGION WAVE: Precinct 2, Windsor Mill Rd]');
 ck(f2.indexOf("ONL.active") >= 0, 'F2 stands down in Online (F4 scope)');
 ck((src.match(/DOORS\s*=\s*5/g) || []).length >= 0 && src.indexOf('F2-PURE-BEGIN') < src.indexOf('F2-PURE-END'), 'pure block well-formed');
 

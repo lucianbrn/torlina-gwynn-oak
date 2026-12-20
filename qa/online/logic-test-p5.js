@@ -236,7 +236,7 @@ console.log('== world B: stop/cite/arrest validation, dispatch call, BOLO hunt =
   ok(r.ok && r.stage === 'restraint', 'arrest begins restraint (compliant roll)');
   for (let i = 0; i < 14; i++) W.tick(250);
   ok(P5.state().enc && P5.state().enc.stage === 'cuffed', 'restraint completes at 3 s — cuffed');
-  W.P.x = 54; W.P.z = 2; /* walk the prisoner to the precinct */
+  W.P.x = -38; W.P.z = -700; /* walk the prisoner to the precinct (REGION WAVE: Windsor Mill Rd) */
   for (let i = 0; i < 300 && P5.state().enc; i++) W.tick(250);
   ok(P5.state().enc === null, 'escort reached the precinct — booked');
   ok(P5.state().duty.stats.arrests === 1, 'arrest recorded');
@@ -294,7 +294,7 @@ console.log('== world C: bust -> jail sentence, weights, bail; profile rules =='
   enterOnline(W);
   W.sandbox.__ONLINE.skipIntro(); /* genuine free-roam context for the profile differ */
   P1.earn(500000, 'test fund');
-  W.P.x = 54; W.P.z = 2;
+  W.P.x = -38; W.P.z = -700;
   W.wanted.stars = 4; W.wanted.bustT = 0.9;
   W.tick(1000); /* report lands on the profile while wanted */
   ok(P5.state().profile.score === -4, 'profile: 4-star report = assault on an officer, -4 (V8)');
@@ -303,7 +303,7 @@ console.log('== world C: bust -> jail sentence, weights, bail; profile rules =='
   const jail = P5.state().jail;
   ok(!!jail && jail.stars === 4 && jail.bail === 2500, 'playable jail started: 4-star sentence, $2,500 bail (V7 table)');
   ok(P5.state().jailStays === 1, 'jail stay recorded');
-  W.P.x = 60; W.P.z = 10; /* the weights spot */
+  W.P.x = -32; W.P.z = -692; /* the weights spot (REGION WAVE: moved with the station) */
   let cut = null;
   for (let i = 0; i < 5; i++) cut = P5.jailWeights();
   ok(cut.ok && cut.cutPct === 25, 'weights work cuts the sentence to the 25% cap');

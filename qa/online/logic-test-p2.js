@@ -197,7 +197,7 @@ W.tick(450);
 st2 = P2.state();
 ok(st2.cur === 'm4' && st2.stage === 0, 'M4 auto-starts after M3');
 ok(W.SAVE.phone.msgs.length === 3, 'job offer arrives by text (M3 unlock flag read)');
-W.P.x = 54; W.P.z = 2; W.tick(450);
+W.P.x = -38; W.P.z = -700; W.tick(450); /* REGION WAVE: Precinct 2, Windsor Mill Rd */
 ok(P2.state().stage === 1, 'M4 package picked up at the precinct');
 W.P.x = -1419.6; W.P.z = -96.4; W.tick(450);
 st2 = P2.state();
