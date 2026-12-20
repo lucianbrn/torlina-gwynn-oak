@@ -13375,6 +13375,7 @@ var AudioDept=(function(){
       }
     }catch(e){}
     engineFrame();
+    try{ engsampLoad(); }catch(e){} /* ENGSAMP: kick the recording preload as soon as audio is live (idempotent; no-ops until AC exists) */
     try{ engvFrame(); }catch(e){} /* JOB 07: ENGSYN voices tick per frame (player + world; engineFrame alone early-returns on foot) */
     listenerFrame(); try{ dopFrame(); }catch(e){} SND.spAcc+=dt; if(SND.spAcc>=1/15){ SND.spAcc=0; try{ spatialTick(); }catch(e){} } /* SND v2: listener + Doppler every frame, other emitters/chatter at 15 Hz */
     A.tickAcc+=dt;
@@ -14038,13 +14039,24 @@ var AudioDept=(function(){
      two looping 720° cycle buffers (firing-pulse train; lope pattern baked into one, even schedule in
      the other; crossfaded by engLopeAt) + saw body at firing frequency + crank-frequency sub sine +
      load noise (+ diesel clatter tap), through a shared waveshaper + lowpass onto the traffic bus.
+     V6 RETUNE (2026-12-19, owner playtest verdict "sounds like a bumblebee"): the v6 profile's raw saw
+     body at firing frequency through a wide-open lowpass read as thin insect buzz at cruise/WOT. v6 now
+     carries two extra profile fields — saw (0.42: saw-body gain scaler) and growl (0.85: a triangle osc
+     at firing frequency through the shaper+LP for low body) — plus bright 1.00->0.55 (LP cutoff nearly
+     halved), sub 0.60->1.00 (crank-frequency weight), lope 0.22->0.26 (still near-even), noise 0.38->0.34.
+     Other profiles omit saw/growl and run the original formulas untouched (defaults saw=1, growl=0).
+     ENGSAMP (2026-12-19, owner order: actual recordings): real licensed engine recordings
+     (assets/audio/engines/, sources + licenses in SOURCES.md there) play as two-loop sample voices
+     (idle loop + rev/load loop, playbackRate tied to rpm, crossfade by revs/load) for the v8cam / v6 /
+     i4 / diesel profiles whenever their buffers have decoded; ENGSYN synth remains the fallback for
+     every profile (and the only path for EV, which has no steady licensed recording).
      Audio only FOLLOWS the shipped engine state machine (car.engine — set by drive attempt / J alone);
      ENGSYN never starts or stops an engine. Simultaneous-voice hard cap: ENGV.MAX = 6 (1 player + the
      aiEngines world keep-list of 5). */
   /* ENGSYN-PURE-BEGIN — dependency-free (Math only); the Job 07 node suite extracts this block verbatim from the shipped file */
   var ENG_PROFILES={
     i4:{cyl:4,idle:780,red:6600,crank:210,crankS:0.55,lope:0.15,bright:1.30,sub:0.45,noise:0.30,clatter:0,whine:0,gain:0.70},
-    v6:{cyl:6,idle:720,red:6500,crank:200,crankS:0.60,lope:0.22,bright:1.00,sub:0.60,noise:0.38,clatter:0,whine:0,gain:0.80},
+    v6:{cyl:6,idle:720,red:6500,crank:200,crankS:0.60,lope:0.26,bright:0.55,sub:1.00,noise:0.34,clatter:0,whine:0,gain:0.85,saw:0.42,growl:0.85},
     v8cam:{cyl:8,idle:660,red:6400,crank:185,crankS:0.85,lope:1.00,bright:0.85,sub:1.00,noise:0.50,clatter:0,whine:0,gain:1.00},
     diesel:{cyl:6,idle:620,red:3400,crank:165,crankS:1.10,lope:0.30,bright:0.65,sub:0.85,noise:0.42,clatter:0.85,whine:0,gain:0.95},
     ev:{cyl:0,idle:0,red:11000,crank:0,crankS:0,lope:0,bright:1.50,sub:0,noise:0.10,clatter:0,whine:1.00,gain:0.38}
@@ -14096,6 +14108,30 @@ var AudioDept=(function(){
   var ENGV={list:[],bufs:{},MAX:6};
   function engDriveCurve(drive){ var n=256, c=new Float32Array(n); for(var i=0;i<n;i++){ var x=i/(n-1)*2-1; c[i]=(1+drive)*x/(1+drive*Math.abs(x)); } return c; }
   var ENG_CURVE=engDriveCurve(0.45);
+  /* ENGSAMP: recorded-loop config per profile. refIdle/refRev = the rpm each loop was recorded at
+     (playbackRate = rpmAbs/ref). gIdle/gRev = per-loop level trims (source loudness matching). */
+  var ENGSAMP_CFG={
+    v8cam:{idle:'v8cam-idle',rev:'v8cam-rev',refIdle:770,refRev:2050,gIdle:1.25,gRev:1.00},
+    v6:{idle:'v6-idle',rev:'v6-rev',refIdle:680,refRev:2950,gIdle:1.00,gRev:1.40},
+    i4:{idle:'i4-idle',rev:'i4-rev',refIdle:810,refRev:4800,gIdle:1.00,gRev:1.00},
+    diesel:{idle:'diesel-idle',rev:'diesel-rev',refIdle:850,refRev:1280,gIdle:1.00,gRev:1.30}
+  };
+  /* OWNER SWITCH — Lucian's Camaro recorded-engine set: 'v8cam' = the cammed-V8 recordings (DEFAULT,
+     his 2026-12-19 order), 'v6' = the real V6 recordings. Flip this one string to switch the Camaro.
+     (Its synth fallback profile stays the canon stock V6 either way.) */
+  var ENGSAMP_CAMARO='v8cam';
+  var ENGSAMP={bufs:{},failed:{},started:false};
+  function engsampKeyFor(key,car){ if(key==='v6'&&car&&/camaro/i.test(String(car.name||'')))return ENGSAMP_CAMARO; return key; }
+  function engsampLoad(){ if(ENGSAMP.started)return; if(typeof AC==='undefined'||!AC||!AC.decodeAudioData)return; ENGSAMP.started=true;
+    var au=document.createElement('audio'); var ext=(au.canPlayType&&au.canPlayType('audio/ogg; codecs="vorbis"'))?'ogg':'mp3';
+    Object.keys(ENGSAMP_CFG).forEach(function(k){ var c=ENGSAMP_CFG[k]; [c.idle,c.rev].forEach(function(nm){
+      fetch('assets/audio/engines/'+nm+'.'+ext).then(function(r){ if(!r.ok)throw new Error('http'); return r.arrayBuffer(); })
+      .then(function(ab){ return AC.decodeAudioData(ab); })
+      .then(function(buf){ ENGSAMP.bufs[nm]=buf; },function(){ ENGSAMP.failed[nm]=1; }); }); }); }
+  function engsampFor(key,car){ var k=engsampKeyFor(key,car), c=ENGSAMP_CFG[k]; if(!c)return null;
+    var bi=ENGSAMP.bufs[c.idle], br=ENGSAMP.bufs[c.rev]; if(!bi||!br)return null;
+    return {key:k,cfg:c,idleBuf:bi,revBuf:br}; }
+  ENGSAMP.stat=function(){ return {loaded:Object.keys(ENGSAMP.bufs),failed:Object.keys(ENGSAMP.failed),camaro:ENGSAMP_CAMARO}; };
   function engvBuf(key,lope){ var P=ENG_PROFILES[key]; if(!P||!P.cyl)return null; var ck=key+(lope?':lope':':smooth');
     if(ENGV.bufs[ck])return ENGV.bufs[ck];
     var smp=engCycleSamples(P,AC.sampleRate,lope?P.lope:0); if(!smp)return null;
@@ -14104,7 +14140,7 @@ var AudioDept=(function(){
   function engvTeardown(v){ if(!v||v._dead)return; v._dead=true;
     for(var i=0;i<v.nodes.length;i++){ var nd=v.nodes[i]; try{ if(nd.stop)nd.stop(); }catch(e){} try{ nd.disconnect(); }catch(e){} }
     var ix=ENGV.list.indexOf(v); if(ix>=0)ENGV.list.splice(ix,1); }
-  function engvStart(car,o){ o=o||{}; if(!A.ready){ if(!init())return null; }
+  function engvStart(car,o){ o=o||{}; if(!A.ready){ if(!init())return null; } engsampLoad();
     for(var i=ENGV.list.length-1;i>=0;i--){ if(ENGV.list[i].car===car)engvTeardown(ENGV.list[i]); } /* one voice per car, dying ones included */
     if(engvCount()>=ENGV.MAX){ var victim=null, vg=1e9; /* steal the quietest world voice; the player voice is never stolen */
       for(var j=0;j<ENGV.list.length;j++){ var w=ENGV.list[j]; if(w.player)continue; if(w.lastGain<vg){ vg=w.lastGain; victim=w; } }
@@ -14120,20 +14156,27 @@ var AudioDept=(function(){
       v.shaper.connect(v.lp); v.lp.connect(v.out);
       if(v.pan){ v.out.connect(v.pan); v.pan.connect(A.bus.traffic); v.nodes.push(v.pan); } else v.out.connect(A.bus.traffic);
       v.nodes.push(v.out,v.lp,v.shaper);
-      if(P.cyl>0){
+      var samp=engsampFor(key,car);
+      if(samp){ v.sample=samp; /* ENGSAMP voice: two recorded loops through the shared shaper+LP */
+        v.sIdle=AC.createBufferSource(); v.sIdle.buffer=samp.idleBuf; v.sIdle.loop=true;
+        v.gSIdle=gN(0); v.sIdle.connect(v.gSIdle); v.gSIdle.connect(v.shaper); v.sIdle.start(); v.nodes.push(v.sIdle,v.gSIdle);
+        v.sRev=AC.createBufferSource(); v.sRev.buffer=samp.revBuf; v.sRev.loop=true;
+        v.gSRev=gN(0); v.sRev.connect(v.gSRev); v.gSRev.connect(v.shaper); v.sRev.start(); v.nodes.push(v.sRev,v.gSRev);
+      } else if(P.cyl>0){
         v.srcLope=AC.createBufferSource(); v.srcLope.buffer=engvBuf(key,true); v.srcLope.loop=true;
         v.gLope=gN(0); v.srcLope.connect(v.gLope); v.gLope.connect(v.shaper); v.srcLope.start(); v.nodes.push(v.srcLope,v.gLope);
         v.srcSmooth=AC.createBufferSource(); v.srcSmooth.buffer=engvBuf(key,false); v.srcSmooth.loop=true;
         v.gSmooth=gN(0); v.srcSmooth.connect(v.gSmooth); v.gSmooth.connect(v.shaper); v.srcSmooth.start(); v.nodes.push(v.srcSmooth,v.gSmooth);
         v.saw=oN('sawtooth',80); v.gSaw=gN(0); v.saw.connect(v.gSaw); v.gSaw.connect(v.shaper); v.saw.start(); v.nodes.push(v.saw,v.gSaw);
         v.sub=oN('sine',30); v.gSub=gN(0); v.sub.connect(v.gSub); v.gSub.connect(v.lp); v.sub.start(); v.nodes.push(v.sub,v.gSub);
+        if(P.growl>0){ v.growl=oN('triangle',80); v.gGrowl=gN(0); v.growl.connect(v.gGrowl); v.gGrowl.connect(v.shaper); v.growl.start(); v.nodes.push(v.growl,v.gGrowl); } /* growl body (v6): triangle at firing freq, kept dark by the shared shaper+LP */
         if(P.clatter>0){ v.hp=fN('highpass',2400,0.7); v.gClat=gN(0); v.gLope.connect(v.hp); v.hp.connect(v.gClat); v.gClat.connect(v.lp); v.nodes.push(v.hp,v.gClat); }
       } else { /* EV: whine pair only — near-silent at standstill, pitch follows rpm */
         v.saw=oN('sine',40); v.gSaw=gN(0); v.saw.connect(v.gSaw); v.gSaw.connect(v.shaper); v.saw.start(); v.nodes.push(v.saw,v.gSaw);
         v.sub=oN('triangle',80); v.gSub=gN(0); v.sub.connect(v.gSub); v.gSub.connect(v.shaper); v.sub.start(); v.nodes.push(v.sub,v.gSub);
       }
-      v.noise=nzS('pink'); v.bp=fN('bandpass',800,0.6); v.gNoise=gN(0);
-      v.noise.connect(v.bp); v.bp.connect(v.gNoise); v.gNoise.connect(v.shaper); v.noise.start(); v.nodes.push(v.noise,v.bp,v.gNoise);
+      if(!samp){ v.noise=nzS('pink'); v.bp=fN('bandpass',800,0.6); v.gNoise=gN(0);
+        v.noise.connect(v.bp); v.bp.connect(v.gNoise); v.gNoise.connect(v.shaper); v.noise.start(); v.nodes.push(v.noise,v.bp,v.gNoise); }
       if(o.inCar&&P.crank>0){ /* crank -> catch -> settle, player car only (world cars are already running when heard) */
         v.phase='crank'; v.crankT=P.crankS; v.rpmAbs=P.crank;
         v.starter=oN('sine',640); v.gStarter=gN(0); v.starter.connect(v.gStarter); v.gStarter.connect(v.out); v.starter.start();
@@ -14161,11 +14204,18 @@ var AudioDept=(function(){
       var r01n=(P.red>P.idle)?clamp((v.rpmAbs-P.idle)/(P.red-P.idle),0,1):v.r01;
       var lope=engLopeAt(P,r01n);
       try{
+        if(v.sample){ var scfg=v.sample.cfg; /* ENGSAMP: rates follow rpm; idle loop hands over to the rev loop as revs/load rise */
+          v.sIdle.playbackRate.setTargetAtTime(engClamp(v.rpmAbs/scfg.refIdle,0.55,1.65),t,0.05);
+          v.sRev.playbackRate.setTargetAtTime(engClamp(v.rpmAbs/scfg.refRev,0.50,1.95),t,0.05);
+          var ixS=engClamp(1-(r01n-0.05)/0.40,0,1), rxS=engClamp((r01n-0.10)/0.45,0,1)*(0.45+0.55*v.load), dkS=(v.phase==='crank')?0.25:1;
+          v.gSIdle.gain.setTargetAtTime(0.85*ixS*(scfg.gIdle||1)*dkS,t,0.06);
+          v.gSRev.gain.setTargetAtTime(0.85*rxS*(scfg.gRev||1)*dkS,t,0.06); }
         if(v.srcLope){ var rt=v.rpmAbs/P.idle; v.srcLope.playbackRate.setTargetAtTime(rt,t,0.03); v.srcSmooth.playbackRate.setTargetAtTime(rt,t,0.03);
           v.gLope.gain.setTargetAtTime(0.85*(0.25+0.75*lope),t,0.05); v.gSmooth.gain.setTargetAtTime(0.85*(1-0.72*lope),t,0.05); }
-        if(v.saw){ if(P.cyl>0){ v.saw.frequency.setTargetAtTime(Math.max(20,v.rpmAbs/60*P.cyl/2),t,0.03); v.gSaw.gain.setTargetAtTime(0.05+0.30*r01n+0.25*v.load,t,0.06); }
+        if(v.saw){ if(P.cyl>0){ v.saw.frequency.setTargetAtTime(Math.max(20,v.rpmAbs/60*P.cyl/2),t,0.03); v.gSaw.gain.setTargetAtTime((0.05+0.30*r01n+0.25*v.load)*((P.saw!=null)?P.saw:1),t,0.06); }
           else { var wf=30+r01n*1250*(1+0.25*v.load); v.saw.frequency.setTargetAtTime(wf,t,0.05); v.gSaw.gain.setTargetAtTime(0.16*r01n+0.02,t,0.08);
             if(v.sub){ v.sub.frequency.setTargetAtTime(wf*2.02,t,0.05); v.gSub.gain.setTargetAtTime(0.05*r01n,t,0.08); } } }
+        if(v.growl){ v.growl.frequency.setTargetAtTime(Math.max(20,v.rpmAbs/60*P.cyl/2),t,0.03); v.gGrowl.gain.setTargetAtTime(P.growl*(0.10+0.16*v.load+0.10*r01n),t,0.06); }
         if(v.sub&&P.cyl>0){ v.sub.frequency.setTargetAtTime(Math.max(12,v.rpmAbs/60),t,0.03); v.gSub.gain.setTargetAtTime(P.sub*(0.10+0.10*lope+0.06*v.load),t,0.06); }
         if(v.gNoise){ v.bp.frequency.setTargetAtTime(500+2600*v.load+900*r01n,t,0.08); v.gNoise.gain.setTargetAtTime(P.noise*(0.03+0.30*v.load+0.10*r01n),t,0.08); }
         if(v.gClat)v.gClat.gain.setTargetAtTime(P.clatter*(0.20+0.25*v.load)*(v.phase==='crank'?1.3:1),t,0.05);
@@ -14429,11 +14479,11 @@ var AudioDept=(function(){
       worldAmb:{mode:T.worldAmb.mode||null,playing:!!T.worldAmb.playing,blobKB:T.worldAmb.blobKB||0,decodedS:T.worldAmb.decoded||0},wlHook:SND.wlN|0,policeResponses:SND.polResp|0,mem:{trims:SND.trims|0,deferred:SND.memDefer|0}}; };
   /* JOB 07: __AUDIO.state() — context state, active ENGSYN voices, the player car's profile + rpm */
   T.state=function(){ var pv=null, vs=[];
-    ENGV.list.forEach(function(v){ if(v._dead)return; var en={profile:v.key,phase:v.phase,rpm:Math.round(v.rpmAbs),r01:+v.r01.toFixed(2),player:!!v.player}; vs.push(en); if(v.player)pv=en; });
+    ENGV.list.forEach(function(v){ if(v._dead)return; var en={profile:v.key,phase:v.phase,rpm:Math.round(v.rpmAbs),r01:+v.r01.toFixed(2),player:!!v.player,src:v.sample?('sample:'+v.sample.key):'synth'}; vs.push(en); if(v.player)pv=en; });
     return {ctx:(typeof AC!=='undefined'&&AC)?AC.state:'none',ready:A.ready,
       synth:{cap:ENGV.MAX,voices:vs,player:pv},engine:{on:T.engine.on,rpm:T.engine.rpm,profile:pv?pv.profile:null},
       voices:T.voices,vols:SND.vol,inside:SND.inside,inCar:SND.inCar}; };
-  T.engsyn={profiles:ENG_PROFILES,classProfile:ENG_CLASS_PROFILE,pulses:engPulses,rpmAt:engRpmAt,lopeAt:engLopeAt,cycle:engCycleSamples,
+  T.engsyn={profiles:ENG_PROFILES,classProfile:ENG_CLASS_PROFILE,pulses:engPulses,rpmAt:engRpmAt,lopeAt:engLopeAt,cycle:engCycleSamples,sampCfg:ENGSAMP_CFG,sampStat:function(){ return ENGSAMP.stat(); },
     profileKey:function(c){ return engProfileKeyFor({name:c&&c.name,type:c&&c.type,pool:c&&c.__pool,cls:c&&c.__cls}); },
     voices:function(){ return ENGV.list.filter(function(v){ return !v._dead; }).map(function(v){ return {profile:v.key,phase:v.phase,rpm:Math.round(v.rpmAbs),player:!!v.player}; }); }};
   T.list=function(){ var ids={}; Object.keys(PROC_FOR).forEach(function(id){ ids[id]='proc:'+PROC_FOR[id][0]; }); Object.keys(LEGACY_FOR).forEach(function(id){ ids[id]=(ids[id]?ids[id]+'+':'')+'file'; });
