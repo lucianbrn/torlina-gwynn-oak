@@ -1714,20 +1714,20 @@ var deadT=0; // IV death: grey slow-mo, no "WASTED" word (bible §14)
 var carLookYaw=0, carLookPitch=0;
 var timeIdx=0, wxIdx=1; // dawn, overcast first boot; weather fronts still evolve during play
 var TIMES=[
- {id:'dawn',label:'Dawn',clock:'06:35 AM',sky:0x929897,fog:0x858b89,sun:0xc7bba8,sunI:1.02,amb:0.38,sunPos:[46,8.5,17],hemi:0.34,street:true,win:0.7}, // ESE az~105deg el~7deg (Council #6)
- {id:'morning',label:'Morning',clock:'09:24 AM',sky:0x9ba2a1,fog:0x8d9391,sun:0xd9d6cf,sunI:1.18,amb:0.48,sunPos:[-25,38,15],hemi:0.58,street:false,win:0.15},
- {id:'noon',label:'Noon',clock:'12:40 PM',sky:0xa2a8a7,fog:0x939997,sun:0xe0ded7,sunI:1.34,amb:0.52,sunPos:[5,55,10],hemi:0.64,street:false,win:0.05},
+ {id:'dawn',label:'Dawn',clock:'06:35 AM',sky:0x939ea6,fog:0x87919b,sun:0xc7bba8,sunI:1.02,amb:0.38,sunPos:[46,8.5,17],hemi:0.34,street:true,win:0.7}, // ESE az~105deg el~7deg (Council #6)
+ {id:'morning',label:'Morning',clock:'09:24 AM',sky:0x9caab2,fog:0x8b98a2,sun:0xd9d6cf,sunI:1.18,amb:0.48,sunPos:[-25,38,15],hemi:0.58,street:false,win:0.15},
+ {id:'noon',label:'Noon',clock:'12:40 PM',sky:0xa3aeb2,fog:0x93a1a9,sun:0xe0ded7,sunI:1.34,amb:0.52,sunPos:[5,55,10],hemi:0.64,street:false,win:0.05},
  {id:'golden',label:'Golden Hour',clock:'06:48 PM',sky:0xd89a69,fog:0xc09b79,sun:0xd88955,sunI:1.05,amb:0.44,sunPos:[42,13,-18],hemi:0.43,street:true,win:0.5},
  {id:'dusk',label:'Dusk',clock:'08:15 PM',sky:0x5a4a72,fog:0x6b5a72,sun:0xd97a4a,sunI:0.6,amb:0.4,sunPos:[45,6,-20],hemi:0.35,street:true,win:0.9},
  {id:'night',label:'Night',clock:'11:47 PM',sky:0x0d1420,fog:0x141c28,sun:0x9ab8ff,sunI:0.35,amb:0.22,sunPos:[-15,30,-25],hemi:0.18,street:true,win:1}
 ];
 var WEATHERS=[
- {id:'clear',label:'Clear',fogD:0.0035,rain:false,foggy:false,wet:0.15,thunder:false},
- {id:'overcast',label:'Overcast · GTA IV Grey',fogD:0.0085,rain:false,foggy:false,wet:0.35,thunder:false},
- {id:'drizzle',label:'Drizzle',fogD:0.0095,rain:true,foggy:false,wet:0.65,thunder:false},
- {id:'rain',label:'Rain',fogD:0.009,rain:true,foggy:false,wet:1,thunder:false},
+ {id:'clear',label:'Clear',fogD:0.0028,rain:false,foggy:false,wet:0.15,thunder:false}, /* GRAPHICS WAVE 1 (1D): haze retuned to the IV layered scale; only the Fog preset keeps its pea-soup identity */
+ {id:'overcast',label:'Overcast · GTA IV Grey',fogD:0.0045,rain:false,foggy:false,wet:0.35,thunder:false},
+ {id:'drizzle',label:'Drizzle',fogD:0.0055,rain:true,foggy:false,wet:0.65,thunder:false},
+ {id:'rain',label:'Rain',fogD:0.0055,rain:true,foggy:false,wet:1,thunder:false},
  {id:'fog',label:'Fog',fogD:0.028,rain:false,foggy:true,wet:0.5,thunder:false},
- {id:'storm',label:'Thunderstorm · Lightning',fogD:0.012,rain:true,foggy:false,wet:1,thunder:true}
+ {id:'storm',label:'Thunderstorm · Lightning',fogD:0.0075,rain:true,foggy:false,wet:1,thunder:true}
 ];
 var WSEED=20261202; function wrnd(){WSEED=(WSEED*16807)%2147483647; return WSEED/2147483647;}
 var clockMin=395, wanted=0, wantedSeen=0, searchR=60; // 06:35 start; 48 real min = 1 game day
@@ -1836,7 +1836,7 @@ function perfShake(k){var t=performance.now()*0.001; return 0.5*(0.62*Math.sin(t
    upload (Mesh.onBeforeRender runs before three uploads a material's textures; the warm-up pre-upload runs perfShrinkScene first).
    Colour maps keep their size. Already-uploaded textures are never touched. */
 var PERF_SHRINK_SLOTS=['normalMap','roughnessMap','metalnessMap','aoMap','displacementMap','bumpMap','clearcoatNormalMap','clearcoatRoughnessMap','specularIntensityMap','sheenRoughnessMap','anisotropyMap','iridescenceThicknessMap'], PERF_SHRUNK={n:0,savedMB:0};
-function perfShrinkMat(m){ var S=PERF_T.texNC|0; if(!S||!m||m.__perfShr===S)return 0; var n=0, pending=false;
+function perfShrinkMat(m){ var S=PERF_T.texNC|0; if(m&&m.userData&&m.userData.heroPBR){S=(PERF_TIER==='high')?2048:((PERF_TIER==='medium')?1024:S);} if(!S||!m||m.__perfShr===S)return 0; /* GRAPHICS WAVE 1 (1A): hero PBR sets keep 2048 (high) / 1024 (medium) instead of the tier non-colour cap; KTX2 twins are compressed textures and skip this shrink entirely */ var n=0, pending=false;
   for(var i=0;i<PERF_SHRINK_SLOTS.length;i++){ var t=m[PERF_SHRINK_SLOTS[i]]; if(!t||!t.isTexture||t.__perfShrunk||t.isDataTexture||t.isCompressedTexture||t.isRenderTargetTexture||t.isVideoTexture||t.isCubeTexture)continue;
     var im=t.image, w=im&&(im.width||0), h=im&&(im.height||0); if(!w||!h||im.complete===false){pending=true; continue;} if(w<=S&&h<=S)continue;
     var pr=renderer.properties.get(t); if(pr&&pr.__webglTexture)continue;
@@ -1906,10 +1906,11 @@ renderer.shadowMap.autoUpdate=false; renderer.shadowMap.needsUpdate=true;
 var lastShadowAt=-10;
 renderer.outputEncoding=THREE.sRGBEncoding; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=0.9;
 var scene=new THREE.Scene();
-scene.background=new THREE.Color(0xbfc3c3); scene.fog=new THREE.FogExp2(0xaeb3b1,0.007);
-/* The playable neighborhood spans under 260m; lowering the old 600m far plane also
-   clips disconnected interior sets during exterior play while retaining the full site. */
-var camera=new THREE.PerspectiveCamera(62,1,0.1,280);
+scene.background=new THREE.Color(0xb6c0c7); scene.fog=new THREE.FogExp2(0xa9b6be,0.0028); /* GRAPHICS WAVE 1 (1D): IV layered haze — blue-grey, ~0.0028 base (was pea-grey 0xaeb3b1 @ 0.007, a 280 m fog wall) */
+/* GRAPHICS WAVE 1 (1D): far plane 280 -> 1200 m. Regions stream and distant shells
+   already exist; the far plane is a clip, not a cull — the world spans kilometres
+   (Oak <-> Tysons) and the horizon must be skyline + haze, not a grey wall. */
+var camera=new THREE.PerspectiveCamera(62,1,0.1,1200);
 /* No PMREM env pass: keeps first load fast in software WebGL; ACES + sun/hemi carry the grade. */
 var hemi=new THREE.HemisphereLight(0xd2d5d3,0x393b37,0.55); scene.add(hemi); /* FACE FIX: 0.34 → 0.55 (applyEnv re-derives it from TIMES[].hemi each frame) */
 var sun=new THREE.DirectionalLight(0xd2c9ba,0.9); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); sun.shadow.bias=-0.0002; sun.shadow.normalBias=0.09; sun.shadow.camera.left=-60; sun.shadow.camera.right=60; sun.shadow.camera.top=60; sun.shadow.camera.bottom=-60; sun.shadow.camera.near=1; sun.shadow.camera.far=220; scene.add(sun); scene.add(sun.target); /* GRAPHICS PASS: was 512x512 over 180 m (0.35 m texel, the bible's headline bug) -> 2048 over a camera-centred 120 m span (5.9 cm texel); centring happens in envTick */
@@ -2198,6 +2199,9 @@ var PBR_DEFS={
   grass:{tile:[2.00,2.00],ns:0.7},
   bark:{tile:[2.20,2.20],ns:1.1}
 };
+var PBR_KTX2=null,PBR_KTX2_TRIED=false;
+function pbrKtx2(){ if(!PBR_KTX2_TRIED){ PBR_KTX2_TRIED=true; try{ if(THREE.KTX2Loader&&typeof renderer!=='undefined'&&renderer){ PBR_KTX2=new THREE.KTX2Loader(); PBR_KTX2.setTranscoderPath('assets/render/basis/'); PBR_KTX2.setWorkerLimit(2); PBR_KTX2.detectSupport(renderer); } }catch(e){ PBR_KTX2=null; } } return PBR_KTX2; }
+var HERO_PBR={asphalt:1,asphaltlot:1,asphaltworn:1,grass:1,brick:1,siding:1,concrete:1,roof:1};
 function pbrSet(name){
   var def=PBR_DEFS[name],base='assets/textures/'+name+'_',ld=new THREE.TextureLoader();
   /* SWEEP 2026-12-19: defs with mapsFrom share that set's normal/roughness/ao maps — fencewood/woodlight
@@ -2208,16 +2212,29 @@ function pbrSet(name){
   function one(kind,srgb){
     window.__PBR_TEX.total++;
     var src=(kind==='diffuse'?base:mapBase)+kind+'.webp';
-    var t=ld.load(src,function(){window.__PBR_TEX.loaded++; pbrCheck();},undefined,function(e){window.__PBR_TEX.failed++; modelLoadError('Building texture',src,e); pbrCheck();});
-    t.wrapS=t.wrapT=THREE.RepeatWrapping;
-    if(srgb&&THREE.SRGBColorSpace!==undefined)t.colorSpace=THREE.SRGBColorSpace;
-    if(kind==='ao')t.channel=0;
-    return qualityTexture(t);
+    function fin(t){ t.wrapS=t.wrapT=THREE.RepeatWrapping; if(srgb&&THREE.SRGBColorSpace!==undefined)t.colorSpace=THREE.SRGBColorSpace; if(kind==='ao')t.channel=0; return qualityTexture(t); }
+    /* GRAPHICS WAVE 1 (1A): KTX2-first loading. This bundle's KTX2Loader is fully
+       async (load() returns nothing; the transcoded texture arrives via onLoad), so
+       one() returns a placeholder texture immediately and swaps the real texture
+       into the material slot when it lands — the __pbrReady gate holds the loading
+       screen until every map has settled, so placeholders are never on screen.
+       On any KTX2 failure the WebP twin loads into the same slot instead. */
+    var slot={diffuse:'map',normal:'normalMap',roughness:'roughnessMap',ao:'aoMap'}[kind];
+    var settled=false;
+    function swapIn(nt){ fin(nt); nt.wrapS=ph.wrapS; nt.wrapT=ph.wrapT; if(m){ m[slot]=nt; m.needsUpdate=true; } }
+    function ok(){ if(settled)return; settled=true; window.__PBR_TEX.loaded++; pbrCheck(); }
+    function fail(e){ if(settled)return; settled=true; window.__PBR_TEX.failed++; modelLoadError('Building texture',src,e); pbrCheck(); }
+    function webpFallback(){ ld.load(src,function(t2){ swapIn(t2); ok(); },undefined,function(e){ fail(e); }); }
+    var ph=fin(new THREE.Texture());
+    var kx=pbrKtx2();
+    if(kx){ try{ kx.load(src.replace(/\.webp$/,'.ktx2'),function(kt){ swapIn(kt); ok(); },undefined,function(e){ webpFallback(); }); }catch(e){ webpFallback(); } }
+    else webpFallback();
+    return ph;
   }
   var m=new THREE.MeshStandardMaterial({map:one('diffuse',true),normalMap:one('normal',false),roughnessMap:one('roughness',false),aoMap:one('ao',false),roughness:1,metalness:0});
   if(def.tint)m.color.setHex(def.tint);
   if(def.ns)m.normalScale.set(def.ns,def.ns);
-  m.userData.uvTile={w:def.tile[0],h:def.tile[1],transpose:!!def.transpose};
+  m.userData.uvTile={w:def.tile[0],h:def.tile[1],transpose:!!def.transpose}; if(HERO_PBR[name])m.userData.heroPBR=1;
   return m;
 }
 /* Scale a BoxGeometry's UVs so one texture tile spans tile.w x tile.h METRES
@@ -2256,11 +2273,20 @@ var concPBR=pbrSet('concrete');
 var foundMat=concPBR.clone(); foundMat.color.setHex(0x8d8478);
 /* moisture-darkened base-course brick (bible §2.1) — same maps, weathered tint */
 var brickBaseMat=new THREE.MeshStandardMaterial({map:brickMat.map,normalMap:brickMat.normalMap,roughnessMap:brickMat.roughnessMap,aoMap:brickMat.aoMap,color:0xe2dfdd,roughness:1}); // GRAPHICS PACK SS3: brick base band vs the REBAKED brick — lands the photo's darkened base course (was 0x6b5d4f, near-black)
-brickBaseMat.userData.uvTile=brickMat.userData.uvTile;
+brickBaseMat.userData.uvTile=brickMat.userData.uvTile; brickBaseMat.userData.heroPBR=1;
 /* under-sill rain-streak decal (bible §0.4) — one shared gradient sprite */
 var streakMat=new THREE.MeshBasicMaterial({map:(function(){var cv=document.createElement('canvas');cv.width=64;cv.height=128;var g2=cv.getContext('2d');var gr=g2.createLinearGradient(0,0,0,128);gr.addColorStop(0,'rgba(26,20,14,0.55)');gr.addColorStop(1,'rgba(26,20,14,0)');g2.fillStyle=gr;g2.fillRect(0,0,64,128);return new THREE.CanvasTexture(cv);})(),transparent:true,depthWrite:false});
 /* long rain streaks off the eave / balcony lines — 70 years of runoff */
 var streakMatEave=new THREE.MeshBasicMaterial({map:(function(){var cv=document.createElement('canvas');cv.width=64;cv.height=256;var g2=cv.getContext('2d');var gr=g2.createLinearGradient(0,0,0,256);gr.addColorStop(0,'rgba(24,19,13,0.50)');gr.addColorStop(0.7,'rgba(24,19,13,0.18)');gr.addColorStop(1,'rgba(24,19,13,0)');g2.fillStyle=gr;g2.fillRect(0,0,64,256);return new THREE.CanvasTexture(cv);})(),transparent:true,depthWrite:false});
+/* GRAPHICS WAVE 1 (1C): per-building wear variants — 3 tints of the hero brick +
+   siding sets, assigned per building index in makeBuilding so no two adjacent
+   bars share the same wear. Clones share the hero textures (family macro and the
+   hero shrink cap follow the shared maps). */
+var SIDING_BASE=sidingMat;
+var brickMatB=brickMat.clone(); brickMatB.color.setHex(0xefe9df);
+var brickMatC=brickMat.clone(); brickMatC.color.setHex(0xc9ae97);
+var sidingMatB=sidingMat.clone(); sidingMatB.color.setHex(0xe9e4d8);
+var sidingMatC=sidingMat.clone(); sidingMatC.color.setHex(0xd8c9a8);
 /* === GROUND PASS — built ground materials (Lucian 2026-12-05: the satellite
    drape is deleted; the ground is geometry + PBR, satellite is reference only).
    asphalt_02 roads / aerial_asphalt_01 lots / worn_asphalt bulb+select pads /
@@ -2991,8 +3017,14 @@ function walk(w,d,x,z,clip){var sx=Math.max(1,Math.round(w/2)),sz=Math.max(1,Mat
 // Removed the old rectangular court loop sidewalks; the open route uses the road ribbon above.
 walk(12.6,19.5,-0.05,-40.7,function(x,z){return Math.abs(x-ROAD_DATA.pool.x)<3.5&&Math.abs(z-ROAD_DATA.pool.z)<6.3;}); // pool deck — S29: cells under the water are cut out (the basin + coping ring are built with the pool) — LAYOUT PASS: measured concrete apron component 12.6x19.5 (was 17x27)
 /* Road markings: centre dashes on entry + legs, arterial lane lines */
-var dashMat=new THREE.MeshBasicMaterial({color:0xd8c86a});
-for(var az=-150;az<152;az+=7){[104.5,110,115.5].forEach(function(ax){var d3=new THREE.Mesh(new THREE.PlaneGeometry(0.3,3.4),new THREE.MeshBasicMaterial({color:0xcccccc}));d3.rotation.x=-Math.PI/2;d3.position.set(ax,Math.min(surfY(ax,az-1.7),surfY(ax,az+1.7))+0.045,az);world.add(d3);});} /* HILLFIX EXPANSION: dashes were flat y=0.04 across a +15..-19 m hillside (floated up to 20 m / buried) — now seated at the lower end height so they never float */
+/* GRAPHICS WAVE 1 (1B): these arterial lane lines were ~129 individual MeshBasicMaterial
+   planes (plus a dead dashMat) — now ONE merged, lit, worn-paint mesh at the same
+   surveyed coordinates and seating rule. */
+(function(){ var pos=[],idx=[],n=0;
+  for(var az=-150;az<152;az+=7){ [104.5,110,115.5].forEach(function(ax){ var y=Math.min(surfY(ax,az-1.7),surfY(ax,az+1.7))+0.045;
+    pos.push(ax-0.15,y,az-1.7, ax+0.15,y,az-1.7, ax+0.15,y,az+1.7, ax-0.15,y,az+1.7); idx.push(n,n+2,n+1, n,n+3,n+2); n+=4; }); }
+  var g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setIndex(idx); g.computeVertexNormals();
+  var m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xd9d5c9,roughness:0.85,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})); m.receiveShadow=true; m.userData.noStaticBatch=true; m.name='GW1 arterial lane lines (merged)'; world.add(m); })(); /* HILLFIX EXPANSION: dashes were flat y=0.04 across a +15..-19 m hillside (floated up to 20 m / buried) — now seated at the lower end height so they never float */
 /* North end of entry: street barrier (the blank sign slab that stood here was removed 2026-12-05 per Lucian — invented signage) */
 var barrierMat=new THREE.MeshStandardMaterial({color:0xd86a1e,roughness:0.6});
 for(var bx=-6;bx<=6;bx+=3){box(2.4,1,0.6,barrierMat,bx,surfY(bx,-134)+0.5,-134);} /* HILLFIX EXPANSION: was fixed y=0.5 — floated ~1 m on the north hill */
@@ -3119,7 +3151,9 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
   var seed=99+((def?def.i:0)*7919); function srnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
   function gbox(w,h,d,mat,lx,ly,lz){var geo=new THREE.BoxGeometry(w,h,d); if(mat.userData&&mat.userData.uvTile)uvScaleBoxGeo(geo,w,h,d,mat.userData.uvTile); var m=new THREE.Mesh(geo,mat);m.position.set(lx,ly,lz);m.castShadow=true;m.receiveShadow=true;g.add(m);return m;}
   // per-building texture repeats so brick/shingle scale survives real 29-49 m lengths
-  var brick=brickMat, shin=shingleMat; // shared PBR materials — true scale lives in the geometry UVs
+  var __bvi=((def&&def.i!==undefined)?def.i:0)%3; if(__bvi<0)__bvi+=3;
+  var brick=[brickMat,brickMatB,brickMatC][__bvi], shin=shingleMat; // GRAPHICS WAVE 1 (1C): per-building wear variant — true scale lives in the geometry UVs
+  var sidingMat=[SIDING_BASE,sidingMatB,sidingMatC][__bvi]; // shadows the global inside this builder: dormer cheeks + panels take the same variant
   var creamMat=new THREE.MeshStandardMaterial({color:0xe6dcc0,roughness:0.85});
   var soffitMat=new THREE.MeshStandardMaterial({color:0xddd6d0,roughness:0.8}); // GRAPHICS PACK SS3: photo soffit is pale warm-neutral (was saturated yellow 0xf2dfae)
   var trimMat=trimPaintMat; // OWNER-SPOTTED 14c: stained/painted wood grain instead of a flat brown
@@ -3164,6 +3198,8 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
   gbox(L,3.5,W,brick,0,2.2,0);
   // cream eave fascia (thin band in the reference photo)
   gbox(L+0.75,0.22,W+0.75,soffitMat,0,4.01,0);
+  /* GRAPHICS WAVE 1 (1C): eave gutter runs + corner downspouts on every bar */
+  [-1,1].forEach(function(gs2){ gbox(L+0.30,0.10,0.14,gutterMat,0,3.93,gs2*(W/2+0.10)); [-1,1].forEach(function(gx2){ gbox(0.09,3.90,0.09,gutterMat,gx2*(L/2-0.32),1.97,gs2*(W/2+0.10)); }); });
   /* OWNER-SPOTTED 14d: K-style gutter run hung on the fascia (front + back), a downspout at each of the four
      corners (elbow in at the top, kick-out elbow + concrete splash block at the bottom) and one mid-run
      downspout per side on the long slabs. Cylinders, opaque, shared gutterMat -> merged by the static batcher. */
@@ -3442,6 +3478,50 @@ window.__WORLD_DATA.buildings.forEach(function(b){makeBuilding(b.x,b.z,b.rotY,b.
 })();
 (function(){for(var i=0;i<winMats.length;i++){var w=winMats[i]; if(w.home&&w.kind==='dormer'){w.lit=true; w.cool=true; w.mat.color.setHex(0xd7e4f2); w.mat.emissive.setHex(0xbdd2ea); break;}}})(); // Lucian's photo: one cool-white window upstairs at 46
 buildWindowBatches();
+/* GRAPHICS WAVE 1 (1C): real window units — one instanced frame + reveal + sill +
+   mullion set around every batched ground-floor window (the existing glass batch
+   stays as the back of the reveal), seeded window AC units, grime streaks under
+   sills. Adds 4 draw calls total. */
+function buildWindowUnits(){
+  var targets=[]; for(var i=0;i<winMats.length;i++){var w=winMats[i]; if(w.kind!=='dormer'&&w.matrix)targets.push(w);}
+  if(!targets.length)return;
+  function bx(list,w,h,d,x,y,z){ var g=new THREE.BoxGeometry(w,h,d); g.translate(x,y,z); list.push(g); }
+  var paint=[],dark=[];
+  bx(paint,1.26,0.11,0.11,0,0.555,0.045);
+  bx(paint,0.11,1.0,0.11,-0.575,0,0.045); bx(paint,0.11,1.0,0.11,0.575,0,0.045);
+  bx(paint,1.38,0.07,0.22,0,-0.615,0.06);
+  bx(paint,0.045,1.0,0.035,0,0,0.018); bx(paint,1.0,0.05,0.035,0,0,0.018);
+  bx(dark,1.02,0.035,0.10,0,0.4825,0.005); bx(dark,1.02,0.035,0.10,0,-0.4825,0.005);
+  bx(dark,0.035,0.93,0.10,-0.4925,0,0.005); bx(dark,0.035,0.93,0.10,0.4925,0,0.005);
+  var U=THREE.BufferGeometryUtils;
+  var paintMat=new THREE.MeshStandardMaterial({color:0xe9e2cf,roughness:0.55,metalness:0.04});
+  var darkMat=new THREE.MeshStandardMaterial({color:0x35302a,roughness:0.9,metalness:0});
+  var fm=new THREE.InstancedMesh(U.mergeGeometries(paint,false),paintMat,targets.length);
+  var dm=new THREE.InstancedMesh(U.mergeGeometries(dark,false),darkMat,targets.length);
+  var acList=[];
+  targets.forEach(function(w,i){ fm.setMatrixAt(i,w.matrix); dm.setMatrixAt(i,w.matrix);
+    if((i*2654435761>>>8)%100<36&&(w.kind==='front'||w.kind==='back'))acList.push(w); });
+  fm.frustumCulled=false; dm.frustumCulled=false; fm.receiveShadow=true;
+  fm.name='GW1 window frames'; dm.name='GW1 window reveals'; world.add(fm); world.add(dm);
+  var sm=new THREE.InstancedMesh(new THREE.PlaneGeometry(0.44,0.48),streakMat,targets.length);
+  var m4=new THREE.Matrix4(), st=new THREE.Matrix4();
+  targets.forEach(function(w,i){ m4.copy(w.matrix); st.makeTranslation(0,-0.76,-0.052); m4.multiply(st); sm.setMatrixAt(i,m4); });
+  sm.frustumCulled=false; sm.renderOrder=2; sm.name='GW1 sill streaks'; world.add(sm);
+  if(acList.length){
+    var acCv=document.createElement('canvas'); acCv.width=acCv.height=128; var ag=acCv.getContext('2d');
+    ag.fillStyle='#8f9296'; ag.fillRect(0,0,128,128); ag.fillStyle='#3c3f42'; for(var ly=14;ly<118;ly+=11)ag.fillRect(12,ly,104,5);
+    ag.strokeStyle='#6d7073'; ag.lineWidth=4; ag.strokeRect(4,4,120,120);
+    var acTex=new THREE.CanvasTexture(acCv); if(THREE.SRGBColorSpace!==undefined)acTex.colorSpace=THREE.SRGBColorSpace;
+    var am=new THREE.InstancedMesh(new THREE.BoxGeometry(0.62,0.50,0.52),new THREE.MeshStandardMaterial({map:acTex,roughness:0.6,metalness:0.35}),acList.length);
+    var dummy=new THREE.Object3D(), pos=new THREE.Vector3(), q4=new THREE.Quaternion(), fwd=new THREE.Vector3(), up=new THREE.Vector3(), nm=new THREE.Matrix4();
+    acList.forEach(function(w,i){ pos.setFromMatrixPosition(w.matrix); nm.copy(w.matrix); nm.setPosition(0,0,0); q4.setFromRotationMatrix(nm); fwd.set(0,0,1).applyQuaternion(q4); up.set(0,1,0).applyQuaternion(q4);
+      pos.addScaledVector(up,-(w.height/2+0.33)); pos.addScaledVector(fwd,0.30);
+      dummy.position.copy(pos); dummy.quaternion.copy(q4); dummy.scale.set(1,1,1); dummy.updateMatrix(); am.setMatrixAt(i,dummy.matrix); });
+    am.frustumCulled=false; am.castShadow=true; am.name='GW1 window AC units'; world.add(am);
+  }
+  window.__GW1=window.__GW1||{}; window.__GW1.windowUnits={frames:targets.length,acUnits:acList.length};
+}
+buildWindowUnits();
 /* === LAYOUT PASS — STALL SYSTEM rebuilt from features.json VERIFIED rows only
    (SATELLITE-INVENTORY S2.2, pitch 1.90): bulb arc 18 @ R14.5 - north row 24 -
    west-leg bays 60 - east bay 2x64 - west lot 65 (b5 front row + median B/C +
@@ -4816,6 +4896,124 @@ var G2TOTLEN=0; G2ROADS.forEach(function(R){ G2TOTLEN+=R.len; });
     var bg=new THREE.CircleGeometry(B.r+0.6,28); bg.rotateX(-Math.PI/2);
     var bm=new THREE.Mesh(bg,roadMat); bm.position.set(B.x,B.h+0.03,B.z); bm.receiveShadow=true; bm.userData.noStaticBatch=true; G2G.add(bm);
   });
+  /* GRAPHICS WAVE 1 (1B): road-marking SYSTEM + wear decals + curbs. Edge lines on
+     every G2 road and the G1 corridor, crosswalks + stop bars at G2 junctions, edge
+     lines + extruded curbs on the home-block streets (Torlina ribbon, Lafontaine Dr),
+     and a procedural wear-decal set scattered by road length/class. All merged:
+     the whole system adds 8 draw calls. Heights follow each road's own seating rule
+     so the satellite rebuild's re-routed data flows straight through. */
+  (function(){
+    var pos=[],idx=[],n=0, junctionCount=0;
+    function quad(x1,y1,z1,x2,y2,z2,x3,y3,z3,x4,y4,z4){ pos.push(x1,y1,z1,x2,y2,z2,x3,y3,z3,x4,y4,z4); idx.push(n,n+1,n+2, n,n+2,n+3); n+=4; }
+    function rquad(A,B,o1,o2,hf,sA,sB){
+      var a1x=A.x-A.tz*o1, a1z=A.z+A.tx*o1, a2x=A.x-A.tz*o2, a2z=A.z+A.tx*o2;
+      var b1x=B.x-B.tz*o1, b1z=B.z+B.tx*o1, b2x=B.x-B.tz*o2, b2z=B.z+B.tx*o2;
+      quad(a1x,hf(a1x,a1z,sA),a1z, a2x,hf(a2x,a2z,sA),a2z, b2x,hf(b2x,b2z,sB),b2z, b1x,hf(b1x,b1z,sB),b1z);
+    }
+    function bar(cx,cz,dx,dz,lx,lz,hl,hw,hf){
+      var x1=cx-dx*hl-lx*hw, z1=cz-dz*hl-lz*hw, x2=cx-dx*hl+lx*hw, z2=cz-dz*hl+lz*hw,
+          x3=cx+dx*hl+lx*hw, z3=cz+dz*hl+lz*hw, x4=cx+dx*hl-lx*hw, z4=cz+dz*hl-lz*hw;
+      quad(x1,hf(x1,z1),z1, x2,hf(x2,z2),z2, x3,hf(x3,z3),z3, x4,hf(x4,z4),z4);
+    }
+    /* G2 edge lines */
+    G2ROADS.forEach(function(R){
+      var hf=function(x,z,s){ var h=G2LANDH(x,z); return (h===null?G2PROFH(R,s):h)+R.lift+0.015; };
+      [-1,1].forEach(function(sd){ var o1=sd*(R.w-0.52), o2=sd*(R.w-0.39); if(o1>o2){var t=o1;o1=o2;o2=t;}
+        var prev=null, ps=0;
+        for(var s=0;s<=R.len;s+=8){ var p=G2POINT(R,s); if(prev)rquad(prev,p,o1,o2,hf,ps,s); prev=p; ps=s; }
+        if(ps<R.len-0.01){ var p2=G2POINT(R,R.len); rquad(prev,p2,o1,o2,hf,ps,R.len); }
+      });
+    });
+    /* G1 corridor edge lines */
+    (function(){ var hf=function(x,z,s){ var h=G1TERRAIN(x,z); return (h===null?G1PROFH(s):h)+0.045; };
+      [-1,1].forEach(function(sd){ var o1=sd*(4.7-0.52), o2=sd*(4.7-0.39); if(o1>o2){var t=o1;o1=o2;o2=t;}
+        var prev=null, ps=0;
+        for(var s=0;s<=G1LEN;s+=10){ var p=G1POINT(s); if(prev)rquad(prev,p,o1,o2,hf,ps,s); prev=p; ps=s; }
+      });
+    })();
+    /* Junctions: crosswalks + stop bars where G2 roads share an endpoint (6 m cluster) */
+    var clusters=[];
+    G2ROADS.forEach(function(R){ [0,1].forEach(function(end){ var p=end?R.pts[R.pts.length-1]:R.pts[0]; var found=null;
+      for(var ci=0;ci<clusters.length;ci++){ if(Math.hypot(clusters[ci].x-p[0],clusters[ci].z-p[1])<6){found=clusters[ci];break;} }
+      if(!found){ found={x:p[0],z:p[1],legs:[]}; clusters.push(found); }
+      var q=end?R.pts[R.pts.length-2]:R.pts[1];
+      var dx=p[0]-q[0], dz=p[1]-q[1], L=Math.hypot(dx,dz)||1;
+      found.legs.push({R:R,ax:dx/L,az:dz/L,s0:end?R.len:0});
+    }); });
+    clusters.forEach(function(C){ if(C.legs.length<2)return; junctionCount++;
+      C.legs.forEach(function(leg){ var R=leg.R, w=R.w;
+        var hf=function(x,z){ var h=G2LANDH(x,z); return (h===null?G2PROFH(R,leg.s0):h)+R.lift+0.018; };
+        var lx=-leg.az, lz=leg.ax;
+        var nb=Math.max(2,Math.floor((2*w-1.0)/1.1));
+        for(var bi=0;bi<nb;bi++){ var off=-((nb-1)*1.1)/2+bi*1.1;
+          bar(C.x+leg.ax*3.4+lx*off, C.z+leg.az*3.4+lz*off, leg.ax,leg.az, lx,lz, 1.3, 0.275, hf); }
+        var rx=leg.az, rz=-leg.ax, sgn=(rx*lx+rz*lz)>=0?1:-1;
+        bar(C.x+leg.ax*1.9+lx*sgn*(w/2), C.z+leg.az*1.9+lz*sgn*(w/2), leg.ax,leg.az, lx,lz, 0.2, (w-0.4)/2, hf);
+      });
+    });
+    /* Home-block streets: Torlina ribbon + Lafontaine edge lines */
+    (function(){ var hf=function(x,z){ return surfY(x,z)+0.03; };
+      for(var sd=-1;sd<=1;sd+=2){ var o1=sd*(3.0-0.47), o2=sd*(3.0-0.35); if(o1>o2){var t2=o1;o1=o2;o2=t2;}
+        for(var i=2;i<RIBBON_PTS.length-2;i+=2){
+          var A={x:RIBBON_PTS[i-2][0],z:RIBBON_PTS[i-2][1]}, B={x:RIBBON_PTS[i][0],z:RIBBON_PTS[i][1]}, C2={x:RIBBON_PTS[i+2][0],z:RIBBON_PTS[i+2][1]};
+          var dx=B.x-A.x, dz=B.z-A.z, L=Math.hypot(dx,dz)||1; A.tx=dx/L; A.tz=dz/L;
+          var ex=C2.x-B.x, ez=C2.z-B.z, L2=Math.hypot(ex,ez)||1; B.tx=ex/L2; B.tz=ez/L2;
+          rquad(A,B,o1,o2,hf,0,0); } }
+      var LX=ROAD_DATA.lafontaine[0][0];
+      for(var sd2=-1;sd2<=1;sd2+=2){ var oo1=sd2*(3.2-0.47), oo2=sd2*(3.2-0.35); if(oo1>oo2){var t3=oo1;oo1=oo2;oo2=t3;}
+        for(var z=-132;z<84;z+=8){ rquad({x:LX,z:z,tx:0,tz:1},{x:LX,z:z+8,tx:0,tz:1},oo1,oo2,hf,0,0); } }
+    })();
+    if(n){ var g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setIndex(idx); g.computeVertexNormals();
+      var m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xd9d5c9,roughness:0.85,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})); m.receiveShadow=true; m.userData.noStaticBatch=true; m.name='GW1 road markings (edge lines, crosswalks, stop bars)'; world.add(m); }
+    /* Wear decals: 5 procedural types, merged per type */
+    function dtex(kind){ var cv=document.createElement('canvas'); cv.width=cv.height=256; var g=cv.getContext('2d');
+      if(kind==='patch'){ g.fillStyle='rgba(22,22,24,0.55)'; g.fillRect(28,58,200,140); g.strokeStyle='rgba(10,10,10,0.6)'; g.lineWidth=5; g.strokeRect(28,58,200,140); }
+      else if(kind==='tar'){ g.strokeStyle='rgba(12,12,13,0.75)'; g.lineWidth=13; g.lineCap='round'; g.beginPath(); g.moveTo(8,140); for(var px=8;px<=248;px+=24)g.lineTo(px,140+Math.sin(px*0.11)*22+(wrnd()-0.5)*10); g.stroke(); }
+      else if(kind==='crack'){ g.strokeStyle='rgba(10,10,11,0.8)'; g.lineWidth=3; for(var b=0;b<5;b++){ var x=128,y=128,a=b/5*6.28+wrnd(); g.beginPath(); g.moveTo(x,y); for(var sg=0;sg<5;sg++){ a+=(wrnd()-0.5)*0.8; x+=Math.cos(a)*22; y+=Math.sin(a)*22; g.lineTo(x,y); } g.stroke(); } }
+      else if(kind==='manhole'){ g.fillStyle='rgba(30,30,33,0.9)'; g.beginPath(); g.arc(128,128,58,0,6.29); g.fill(); g.strokeStyle='rgba(70,70,74,0.9)'; g.lineWidth=5; g.beginPath(); g.arc(128,128,50,0,6.29); g.stroke(); g.beginPath(); g.arc(128,128,30,0,6.29); g.stroke(); }
+      else { var gr=g.createRadialGradient(128,128,6,128,128,110); gr.addColorStop(0,'rgba(14,13,12,0.62)'); gr.addColorStop(0.7,'rgba(14,13,12,0.30)'); gr.addColorStop(1,'rgba(14,13,12,0)'); g.fillStyle=gr; g.fillRect(0,0,256,256); }
+      return new THREE.CanvasTexture(cv); }
+    var D={}, decalTotal=0;
+    function decal(kind,cx,cz,ang,sx,sz,y){ var A=D[kind]||(D[kind]={pos:[],uv:[],idx:[],n:0});
+      var c=Math.cos(ang), s=Math.sin(ang), cs=[[-0.5,-0.5],[0.5,-0.5],[0.5,0.5],[-0.5,0.5]], uvs=[[0,0],[1,0],[1,1],[0,1]];
+      cs.forEach(function(cc,j){ var lx2=cc[0]*sx, lz2=cc[1]*sz; A.pos.push(cx+lx2*c-lz2*s, y, cz+lx2*s+lz2*c); A.uv.push(uvs[j][0],uvs[j][1]); });
+      A.idx.push(A.n,A.n+2,A.n+1, A.n,A.n+3,A.n+2); A.n+=4; decalTotal++; }
+    var kinds=['patch','tar','crack','manhole','oil'];
+    function dsize(kind){ return kind==='tar'?[3.2,0.6]:(kind==='patch'?[2.3,1.7]:(kind==='manhole'?[0.95,0.95]:(kind==='crack'?[1.9,1.9]:[1.7,1.3]))); }
+    G2ROADS.forEach(function(R){ var cnt=Math.floor(R.len/24);
+      for(var di=0;di<cnt;di++){ var s=10+wrnd()*(R.len-20); var p=G2POINT(R,s); var kind=kinds[(wrnd()*kinds.length)|0];
+        var lat=(wrnd()*2-1)*(R.w-1.1); var x=p.x-p.tz*lat, z=p.z+p.tx*lat; var h=G2LANDH(x,z); var y=(h===null?G2PROFH(R,s):h)+R.lift+0.02;
+        var sz=dsize(kind); decal(kind,x,z,Math.atan2(p.tx,p.tz)+(wrnd()-0.5)*0.6,sz[0],sz[1],y); } });
+    for(var di2=0;di2<30;di2++){ var rp=RIBBON_PTS[(wrnd()*RIBBON_PTS.length)|0]; var kind2=kinds[(wrnd()*kinds.length)|0]; var sz2=dsize(kind2);
+      decal(kind2,rp[0]+(wrnd()-0.5)*3,rp[1]+(wrnd()-0.5)*3,wrnd()*6.28,sz2[0],sz2[1],surfY(rp[0],rp[1])+0.035); }
+    kinds.forEach(function(kind){ var A=D[kind]; if(!A||!A.n)return;
+      var g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(A.pos,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(A.uv,2)); g.setIndex(A.idx); g.computeVertexNormals();
+      var m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:dtex(kind),transparent:true,roughness:0.96,metalness:0,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+      m.renderOrder=1; m.userData.noStaticBatch=true; m.name='GW1 road wear decals: '+kind; world.add(m); });
+    /* Curbs: extruded concrete strips along both home-block streets */
+    (function(){ var cp=[],cuv=[],cidx=[],cn=0;
+      function curbRun(pts,halfW){
+        for(var sd=-1;sd<=1;sd+=2){ var oc=sd*(halfW+0.09), prev=null;
+          pts.forEach(function(p){ var ix=p.x-p.tz*(oc-sd*0.08), iz=p.z+p.tx*(oc-sd*0.08), ox=p.x-p.tz*(oc+sd*0.08), oz=p.z+p.tx*(oc+sd*0.08);
+            var yb=surfY((ix+ox)/2,(iz+oz)/2)-0.05, yt=yb+0.17;
+            var cur=[ix,yb,iz, ix,yt,iz, ox,yt,oz, ox,yb,oz];
+            if(prev!==null){ var a=prev, b=cn;
+              cidx.push(a+1,b+1,b+2, a+1,b+2,a+2);
+              cidx.push(a+2,b+2,b+3, a+2,b+3,a+3);
+              cidx.push(a+0,b+0,b+1, a+0,b+1,a+1); }
+            for(var vi=0;vi<4;vi++){ cp.push(cur[vi*3],cur[vi*3+1],cur[vi*3+2]); cuv.push(cur[vi*3]/3,cur[vi*3+2]/3); }
+            prev=cn; cn+=4; });
+        } }
+      var tpts=[]; for(var i=2;i<RIBBON_PTS.length-2;i+=2){ var A=RIBBON_PTS[i-2],B=RIBBON_PTS[i],C=RIBBON_PTS[i+2]; var dx=C[0]-A[0],dz=C[1]-A[1],L=Math.hypot(dx,dz)||1; tpts.push({x:B[0],z:B[1],tx:dx/L,tz:dz/L}); }
+      curbRun(tpts,3.0);
+      var lpts=[], LX2=ROAD_DATA.lafontaine[0][0]; for(var z2=-132;z2<=84;z2+=3)lpts.push({x:LX2,z:z2,tx:0,tz:1});
+      curbRun(lpts,3.2);
+      if(cn){ var g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(cp,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(cuv,2)); g.setIndex(cidx); g.computeVertexNormals();
+        var curbMat=concPBR.clone(); curbMat.side=THREE.DoubleSide;
+        var m=new THREE.Mesh(g,curbMat); m.receiveShadow=true; m.userData.noStaticBatch=true; m.name='GW1 curbs (Torlina + Lafontaine)'; world.add(m); }
+      window.__GW1=window.__GW1||{}; window.__GW1.markings={paintQuads:n/4,junctions:junctionCount,decals:decalTotal,curbVerts:cn};
+    })();
+  })();
   /* streetlights on the arterials: poles+arms+heads merged, glow sprites live */
   var g2HeadMat=new THREE.MeshStandardMaterial({color:0x3a3f45,roughness:0.6,metalness:0.3,emissive:0xffd9a0,emissiveIntensity:0});
   var g2Glows=[], g2PoleGeos=[], g2HeadGeos=[];
@@ -7169,7 +7367,7 @@ function gvPlaceAtDoor(){var d=DOORS[0],bx=d.back[0]-d.out[0],bz=d.back[1]-d.out
   if((cx-d.out[0])*ax+(cz-d.out[1])*az<0){ax=-ax; az=-az;} var nx=-az,nz=ax; if((d.out[0]-cx)*nx+(d.out[1]-cz)*nz<0){nx=-nx; nz=-nz;}
   var gx=ax*0.985+nx*0.17, gz=az*0.985+nz*0.17; camYaw=Math.atan2(-gx,-gz); camPitch=0.26; camMode=0;
   try{if(typeof player!=='undefined'&&player){player.position.set(P.x,P.y,P.z); player.rotation.y=P.angle;}}catch(e){}
-  camera.up.set(0,1,0); camera.far=280; camera.updateProjectionMatrix();
+  camera.up.set(0,1,0); camera.far=1200; camera.updateProjectionMatrix();
   try{camera.position.set(P.x+Math.sin(camYaw)*5.9,P.y+1.62+camPitch*3.1,P.z+Math.cos(camYaw)*5.9); camera.lookAt(P.x,P.y+1.4,P.z);}catch(e){}
   try{applyEnv();}catch(e){}}
 function gvEnterGameplay(){if(GV.entered)return; GV.entered=true; GV.handoff=true; GV.loadStep='drawing'; clearTimeout(GV.lsTimer);
@@ -7421,7 +7619,7 @@ function zoomTick(dt){
     camera.quaternion.slerpQuaternions(zoomQ0,zoomQ1,e);
     /* BOOT V2: no HUD and no control at the settle — the load-in continues
        into the vignettes (first load) and the walk-in, which own the handoff. */
-    if(pose.settle>=1){zoomActive=false; camera.up.set(0,1,0); camera.far=280; camera.updateProjectionMatrix(); if(cloudGroup)cloudGroup.visible=false; applyEnv(); console.info('TORLINA ZOOM: settle complete — load-in continues'); if(GV&&GV.sky){gvSkyDone();} else loadInAfterZoom();}
+    if(pose.settle>=1){zoomActive=false; camera.up.set(0,1,0); camera.far=1200; camera.updateProjectionMatrix(); if(cloudGroup)cloudGroup.visible=false; applyEnv(); console.info('TORLINA ZOOM: settle complete — load-in continues'); if(GV&&GV.sky){gvSkyDone();} else loadInAfterZoom();}
     return;
   }
   camera.position.set(x,pose.alt,z);
@@ -12908,7 +13106,7 @@ function endVignette(){
   if(!vigActive)return;
   vigTeardownShot();
   vigActive=false; vigIdx=-1;
-  camera.far=280; camera.updateProjectionMatrix();
+  camera.far=1200; camera.updateProjectionMatrix();
   applyEnv();
   /* BOOT V2: completing the vignettes sets the one-time loadInSeen flag and
      hands straight to the walk-in. The old locPopupBig('Gwynn Oak',
@@ -15671,7 +15869,7 @@ console.info('TORLINA RENDER: three r'+THREE.REVISION+' · quality '+RQ+(SOFTWAR
       dumpster pads and bins. */
 (function(){
 "use strict";
-var WD={built:false,materials:{asphalt:0,concrete:0,grass:0},decals:{},litter:{},veg:{},notes:[],t0:performance.now()};
+var WD={built:false,materials:{asphalt:0,concrete:0,grass:0,brick:0,siding:0,roof:0},decals:{},litter:{},veg:{},notes:[],t0:performance.now()};
 window.__WORLD_DETAIL=WD;
 try{
 var ANISO=Math.max(1,Math.min(8,(renderer.capabilities&&renderer.capabilities.getMaxAnisotropy)?renderer.capabilities.getMaxAnisotropy():1));
@@ -15735,11 +15933,27 @@ var concreteMacro=texOf(macroCanvas(function(g){
   for(var k=0;k<36;k++)blob(g,rnd()*512,rnd()*512,14+rnd()*50,10+rnd()*40,rnd()*3.1,rnd()<0.6?'108,106,102':'140,138,134',0.18+rnd()*0.25);
   g.lineCap='round'; for(k=0;k<16;k++){g.strokeStyle='rgba(100,98,94,'+(0.12+rnd()*0.14)+')'; g.lineWidth=2+rnd()*5; g.beginPath(); var x=rnd()*512,y=rnd()*512; g.moveTo(x,y); g.lineTo(x+(rnd()-0.5)*60,y+40+rnd()*120); g.stroke();}
 }),false);
+var brickMacro=texOf(macroCanvas(function(g){
+  for(var k=0;k<40;k++)blob(g,rnd()*512,rnd()*512,26+rnd()*80,20+rnd()*60,rnd()*3.1,rnd()<0.5?'150,138,124':'104,96,88',0.16+rnd()*0.18);
+  for(k=0;k<12;k++)blob(g,rnd()*512,rnd()*512,10+rnd()*22,30+rnd()*70,rnd()*0.2,'88,80,72',0.20+rnd()*0.2);
+  for(k=0;k<20;k++)blob(g,rnd()*512,rnd()*512,14+rnd()*30,10+rnd()*22,rnd()*3.1,'168,158,146',0.12+rnd()*0.14);
+}),false);
+var sidingMacro=texOf(macroCanvas(function(g){
+  for(var k=0;k<44;k++)blob(g,rnd()*512,rnd()*512,22+rnd()*70,18+rnd()*54,rnd()*3.1,rnd()<0.5?'156,150,138':'116,118,110',0.15+rnd()*0.18);
+  for(k=0;k<16;k++)blob(g,rnd()*512,rnd()*512,6+rnd()*12,40+rnd()*90,0,'96,98,90',0.16+rnd()*0.18);
+}),false);
+var roofMacro=texOf(macroCanvas(function(g){
+  for(var k=0;k<42;k++)blob(g,rnd()*512,rnd()*512,24+rnd()*76,18+rnd()*56,rnd()*3.1,rnd()<0.5?'148,144,140':'100,98,96',0.18+rnd()*0.2);
+  for(k=0;k<10;k++)blob(g,rnd()*512,rnd()*512,12+rnd()*26,8+rnd()*18,rnd()*3.1,'76,74,72',0.25+rnd()*0.25);
+}),false);
 var FAM={
   asphalt:{id:'a',norm:asphaltDetailN,scale:1/2.2,str:0.85,macro:asphaltMacro,mscale:1/37,mamt:0.9},
   concrete:{id:'c',norm:concreteDetailN,scale:1/1.6,str:0.55,macro:concreteMacro,mscale:1/23,mamt:0.7},
-  grass:{id:'g',norm:null,scale:1,str:0,macro:grassMacro,mscale:1/41,mamt:1.0}
-};
+  grass:{id:'g',norm:null,scale:1,str:0,macro:grassMacro,mscale:1/41,mamt:1.0},
+  brick:{id:'b',norm:null,scale:1,str:0,macro:brickMacro,mscale:1/48,mamt:0.75},
+  siding:{id:'s',norm:null,scale:1,str:0,macro:sidingMacro,mscale:1/40,mamt:0.7},
+  roof:{id:'r',norm:null,scale:1,str:0,macro:roofMacro,mscale:1/55,mamt:0.8}
+}; /* GRAPHICS WAVE 1 (1A): facade families join the world-detail macro system (brick/siding/roof had none) */
 function wdInject(m,F){
   if(m.userData.__wd)return false; m.userData.__wd=F.id;
   var prev=m.onBeforeCompile, prevKey='';
@@ -15751,6 +15965,7 @@ function wdInject(m,F){
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWDP;').replace('#include <project_vertex>','#include <project_vertex>\nvWDP=(modelMatrix*vec4(transformed,1.0)).xyz;');
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWDP;\nuniform sampler2D uWDNorm;\nuniform float uWDScale;\nuniform float uWDStr;\nuniform sampler2D uWDMacro;\nuniform float uWDMacroScale;\nuniform float uWDMacroAmt;')
       .replace('#include <map_fragment>','#include <map_fragment>\n{ vec3 wdMac=texture2D(uWDMacro,vWDP.xz*uWDMacroScale).rgb; vec3 wdMac2=texture2D(uWDMacro,vWDP.xz*uWDMacroScale*2.9+vec2(0.31,0.57)).rgb; diffuseColor.rgb*=mix(vec3(1.0),wdMac*1.3+wdMac2*0.7,uWDMacroAmt); }');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n{ vec3 wdMacR=texture2D(uWDMacro,vWDP.xz*uWDMacroScale).rgb; roughnessFactor=clamp(roughnessFactor*mix(1.0-uWDMacroAmt*0.22,1.0+uWDMacroAmt*0.30,wdMacR.g),0.05,1.0); }'); /* GRAPHICS WAVE 1 (1A): the macro layer also modulates roughness — grime patches read rougher, worn patches smoother */
     if(F.norm)sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n{ float wdD=length(vWDP-cameraPosition); float wdUp=smoothstep(0.45,0.85,dot(nonPerturbedNormal,normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz))); float wdF=uWDStr*wdUp*(1.0-smoothstep(16.0,46.0,wdD)); if(wdF>0.001){ vec3 wdN=texture2D(uWDNorm,vWDP.xz*uWDScale).xyz*2.0-1.0; vec3 wdN2=texture2D(uWDNorm,vWDP.xz*uWDScale*0.21+vec2(0.5)).xyz*2.0-1.0; vec2 wdXY=(wdN.xy*0.7+wdN2.xy*0.3)*wdF; normal=normalize(normal+(viewMatrix*vec4(wdXY.x,0.0,wdXY.y,0.0)).xyz); } }');
   };
   m.customProgramCacheKey=function(){return prevKey+'|wd:'+F.id;};
@@ -15759,12 +15974,15 @@ function wdInject(m,F){
 (function(){
   var famOf=new Map();
   [roadMat,lotMat,wornMat].forEach(function(m){if(m.map)famOf.set(m.map,'asphalt');});
+  if(brickMat.map)famOf.set(brickMat.map,'brick');
+  if(sidingMat.map)famOf.set(sidingMat.map,'siding');
+  if(shingleMat.map)famOf.set(shingleMat.map,'roof');
   [concMat,concPBR,foundMat].forEach(function(m){if(m&&m.map)famOf.set(m.map,'concrete');});
   if(grassMat.map)famOf.set(grassMat.map,'grass');
   var seen={};
   function consider(m){if(!m||seen[m.uuid]||!m.map||!m.isMeshStandardMaterial)return; seen[m.uuid]=1; var f=famOf.get(m.map); if(!f)return; if(f==='concrete'&&m===foundMat)return; if(wdInject(m,FAM[f]))WD.materials[f]++;}
   scene.traverse(function(o){if(!o.isMesh)return; var ms=Array.isArray(o.material)?o.material:[o.material]; ms.forEach(consider);});
-  [roadMat,lotMat,wornMat,concMat,concPBR,grassMat].forEach(consider);
+  [roadMat,lotMat,wornMat,concMat,concPBR,grassMat,brickMat,sidingMat,shingleMat,brickBaseMat,trimPaintMat,phMat].forEach(consider);
 })();
 /* sidewalk concrete is a touch too white next to the brick: pull the dry tint down (WET_ROWS drives the live colour) */
 (function(){for(var i=0;i<WET_ROWS.length;i++){var r=WET_ROWS[i]; if(r.m===concMat){r.dry.setRGB(0.86,0.855,0.84); r.wet.multiplyScalar(0.9);}} applyWetness();})();
