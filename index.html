@@ -24368,6 +24368,568 @@ var FW={
 window.__FW=FW;
 /* ===================== end FREEWAY F1 ===================== */
 
+/* ===================== FREEWAY F2 — AI STATE TROOPERS (§3) =====================
+   Muse build 2026-12-19, on the F1 base (cc4ef88 line). Spec:
+   research/FREEWAY-ONLINE-DESIGN.md §3 + §7 Phase F2 + §8 numbers + DECISIONS
+   LOCKED. Troopers are a freeway-scoped layer ON the shipped Job 09 wanted
+   system — same SuspectProfile, same stars, same search rules. Standing law
+   held without exception: witness-gated reports (a trooper IS a witness —
+   the shipped ram-code precedent files directly), descriptors clear only by
+   counter-action, NO cop blips ever (F2 never hooks the map radar and
+   draws no marker of any kind), <=3 pursuers (enforced by the shipped
+   wnSpawnCop counter when F2 hands a unit to WN), spawns >=62 m off-screen
+   (posts are authored world objects, not spawns; WN tops up by its own law).
+   The pull-over rides the F1 hook: FW.setStop(true) is the only legal full
+   stop / car exit on a freeway (§2.1). Tickets live on the profile ledger
+   (SAVE.tickets) and are paid at the precinct terminal or at the window —
+   never by phone (DECISIONS LOCKED #3). F2 is story scope: when Online is
+   active the whole layer stands down (F4 owns Online semantics, the F1
+   precedent). Pure logic lives between the F2-PURE markers for the headless
+   harness (qa/freeway/logic-test-f2.js), the Job 07 / WN2_CORE precedent. */
+
+/*F2-PURE-BEGIN — dependency-free (Math only); the Job 07 extraction precedent */
+var F2_P={
+ LIMIT_MPH:55,          /* P6: freeway posted limit on the stubs */
+ CITE_OVER:12,          /* P7: citation class starts at limit+12 */
+ RECKLESS_OVER:25,      /* P8: reckless class at limit+25 */
+ SUSTAIN_S:2.5,         /* P7: the reading must hold this long inside the beam */
+ BEAM_M:120,            /* P7: beam reach along the road */
+ LAT_HALF:17,           /* beam lateral half-width: covers both lanes + median from any post */
+ STOP_WINDOW_S:20,      /* P11: lights -> stopped, or the stop converts to a run */
+ GATE_DELAY_MIN:6,      /* P12: a pursuer crosses a gate 6-10 s behind you */
+ GATE_DELAY_MAX:10,
+ ROTATE_S:600,          /* P13: post occupancy re-rolls about every 10 min */
+ SHOULDER_LAT:10.5,     /* |lateral| >= this (deck centre frame) = on the shoulder, not in a lane */
+ mph:function(ms){ return Math.abs(ms||0)*2.237; },   /* the game's own speedo factor (FW_P precedent) */
+ classFor:function(mph,limit){ var over=mph-(limit||55);
+   if(over>=25)return 'reckless'; if(over>=12)return 'citation'; return 'clean'; },
+ overFor:function(mph,limit){ return Math.round(mph-(limit||55)); },
+ /* P9/P10: citation $90 + $6/mph over; reckless $250 + $10/mph over */
+ fineFor:function(over,cls){ var o=Math.max(0,Math.round(over||0));
+   if(cls==='reckless')return 250+10*o; if(cls==='citation')return 90+6*o; return 0; },
+ /* radar sustain: accumulate only while the reading is valid; any break resets */
+ sustain:function(acc,valid,dt){ return valid?acc+dt:0; },
+ clocked:function(acc){ return acc>=2.5; },
+ /* beam + line of sight. A post watches a road that runs along one axis:
+    axis 'z' = road along z (lateral is x), axis 'x' = road along x (lateral
+    is z). roadC is the deck centre in the lateral coordinate. The beam is a
+    120 m slab centred on the post covering |lat| <= LAT_HALF around roadC —
+    a median gun reads both directions, like the real thing. LOS: a post may
+    carry ONE occluder line (the overpass pillar / trench wall): occ =
+    {axis:'z'|'x', at:n} — a target on the far side of the line from the post
+    is not seen, even inside the slab. */
+ beam:function(post,tx,tz){
+  var along, lat;
+  if(post.axis==='z'){ along=tz-post.z; lat=tx-post.roadC; }
+  else { along=tx-post.x; lat=tz-post.roadC; }
+  if(Math.abs(along)>120||Math.abs(lat)>17)return false;
+  if(post.occ){ var pp=(post.occ.axis==='z')?post.z:post.x, tp=(post.occ.axis==='z')?tz:tx;
+   if((post.occ.at-pp)*(tp-post.occ.at)>0)return false; }
+  return true; },
+ latOf:function(post,x,z){ return post.axis==='z'?(x-post.roadC):(z-post.roadC); },
+ onShoulder:function(post,x,z){ return Math.abs(F2_P.latOf(post,x,z))>=10.5; },
+ /* stop-compliance clock (P11): rests only on a proper shoulder stop;
+    1x while rolling over, 2x whenever he sits in a travel lane */
+ stopRate:function(stopped,inLane){ if(stopped&&!inLane)return 0; return inLane?2:1; },
+ /* deterministic occupancy (P13): 2-3 of the group's posts, re-rolled per
+    rotation index — same index, same set, on every machine (F4-ready) */
+ pickOccupied:function(ids,rotIdx,seed){
+  var n=ids.length; if(!n)return [];
+  var s=((seed||7)*7919+(rotIdx|0)*104729)>>>0;
+  function rnd(){ s=(s*1103515245+12345)&0x7fffffff; return s/0x7fffffff; }
+  var count=Math.min(n,2+(rnd()<0.5?1:0));
+  var pool=ids.slice();
+  for(var i=pool.length-1;i>0;i--){ var j=Math.floor(rnd()*(i+1)); var t=pool[i]; pool[i]=pool[j]; pool[j]=t; }
+  return pool.slice(0,count).sort();
+ },
+ gateDelay:function(r){ var v=6+((r==null?0.5:r)*4); return v<6?6:(v>10?10:v); },  /* P12 band, clamped */
+ /* ---- the ticket ledger (plain-state, the wn2Impound pattern: cash is the
+    caller's problem, so a failed payment never mutates the ledger) ---- */
+ ticketIssue:function(st,rec){ if(!st.tickets)st.tickets=[];
+  rec.id='T'+((st.ticketSeq=(st.ticketSeq||0)+1)); rec.paid=false;
+  st.tickets.unshift(rec); return rec; },
+ ticketUnpaid:function(st){ return (st.tickets||[]).filter(function(t){ return !t.paid; }); },
+ ticketTotal:function(st){ return F2_P.ticketUnpaid(st).reduce(function(a,t){ return a+(t.amount||0); },0); },
+ ticketPayAll:function(st,cash){ var tot=F2_P.ticketTotal(st);
+  if(tot<=0)return {ok:false,why:'none',total:0};
+  if((cash||0)<tot)return {ok:false,why:'cash',total:tot};
+  F2_P.ticketUnpaid(st).forEach(function(t){ t.paid=true; });
+  return {ok:true,total:tot}; }
+};
+/*F2-PURE-END*/
+
+/* ---------- authored posts (§3.2): median crossovers, an overpass shadow,
+   ramp merges, shoulders. Deck frames: I-95 runs along z at x=1200 (SB lane
+   1194.5, NB lane 1205.5, deck 1184-1216); I-495 runs along x at z=7450
+   (EB lane 7455.5, WB lane 7444.5, deck 7434-7466). Eyes only: no icon, no
+   blip, no warning — spotting the crossover car is the skill. ---------- */
+var F2_POSTS=[
+ {id:'i95-merge', grp:'i95', type:'merge',    axis:'z', roadC:1200, x:1213.5, z:1620, parkAng:0},
+ {id:'i95-med1',  grp:'i95', type:'median',   axis:'z', roadC:1200, x:1200,   z:2050, parkAng:Math.PI/2},
+ {id:'i95-med2',  grp:'i95', type:'median',   axis:'z', roadC:1200, x:1200,   z:4350, parkAng:Math.PI/2},
+ {id:'i95-med3',  grp:'i95', type:'median',   axis:'z', roadC:1200, x:1200,   z:5900, parkAng:Math.PI/2},
+ {id:'i95-ovp',   grp:'i95', type:'overpass', axis:'z', roadC:1200, x:1200,   z:7180, parkAng:Math.PI/2, occ:{axis:'z', at:7260}},
+ {id:'i495-med1', grp:'i495', type:'median',  axis:'x', roadC:7450, x:1980,   z:7450, parkAng:Math.PI/2},
+ {id:'i495-med2', grp:'i495', type:'median',  axis:'x', roadC:7450, x:2750,   z:7450, parkAng:Math.PI/2},
+ {id:'i495-sh1',  grp:'i495', type:'shoulder',axis:'x', roadC:7450, x:2350,   z:7462.5, parkAng:Math.PI},
+ {id:'i495-merge',grp:'i495', type:'merge',   axis:'x', roadC:7450, x:3330,   z:7462.5, parkAng:Math.PI}
+];
+var F2_GROUPS={ i95:['i95-merge','i95-med1','i95-med2','i95-med3','i95-ovp'],
+                i495:['i495-med1','i495-med2','i495-sh1','i495-merge'] };
+/* where a wanted gate-crosser is expected: the arrival stub's first exit —
+   the BOLO search circle centres there, not on the player (§3.5) */
+var F2_BOLO={ 'oak-tysons':{x:3300,z:7450}, 'tysons-oak':{x:1200,z:1560} };
+
+var F2={ P:F2_P, posts:F2_POSTS, units:[], stop:null, occ:{}, rotIdx:-1, rotT:0,
+ now:0, immuneT:0, gateHolds:[], _near:[], _lastCrossAt:0, promptEl:null, lastPrompt:'',
+ choice:null, started:false };
+function f2Post(id){ for(var i=0;i<F2_POSTS.length;i++)if(F2_POSTS[i].id===id)return F2_POSTS[i]; return null; }
+function f2Save(){ try{ if(!SAVE.f2||typeof SAVE.f2!=='object')SAVE.f2={flagged:false,lastRecklessMin:-999999}; return SAVE.f2; }catch(e){ return {flagged:false,lastRecklessMin:-999999}; } }
+function f2SegAt(x,z){
+ if(Math.abs(x-1200)<=46&&z>=1380&&z<=7520)return 'i95';
+ if(Math.abs(z-7450)<=46&&x>=1560&&x<=3720)return 'i495';
+ return null; }
+function f2DeckY(x,z){ try{ var dk=(typeof J3DECKAT==='function')?J3DECKAT(x,z):null;
+ if(dk!==null&&dk!==undefined)return dk; }catch(e){} try{ return groundH(x,z); }catch(e){ return 0; } }
+function f2PoseCar(c){ try{ c.g.position.set(c.x,f2DeckY(c.x,c.z)+0.01,c.z); c.g.rotation.y=c.ang; }catch(e){} }
+function f2Prompt(txt){ if(!F2.promptEl){ var d=document.createElement('div'); d.id='f2Prompt';
+  d.style.cssText='position:fixed;left:50%;bottom:19%;transform:translateX(-50%);z-index:62;display:none;pointer-events:none;text-align:center;background:rgba(8,10,14,.78);border:1px solid rgba(120,170,255,.55);border-radius:6px;padding:7px 16px;color:#fff;font-size:14px;font-weight:700;letter-spacing:.05em;';
+  document.body.appendChild(d); F2.promptEl=d; }
+ if(txt){ if(F2.lastPrompt!==txt){ F2.promptEl.textContent=txt; F2.lastPrompt=txt; } F2.promptEl.style.display='block'; }
+ else { F2.promptEl.style.display='none'; F2.lastPrompt=''; } }
+function f2Bar(u,on){ try{ if(u.rec&&u.rec.bar)u.rec.bar.userData.on=!!on; }catch(e){} }
+
+/* ---------- unit lifecycle ---------- */
+function f2SpawnUnit(post){ if(typeof BGLIFE==='undefined'||!BGLIFE.vehicle)return null;
+ var rec=null; try{ rec=BGLIFE.vehicle('police'); }catch(e){}
+ if(!rec||!rec.c)return null;
+ var c=rec.c; c.x=post.x; c.z=post.z; c.ang=post.parkAng; c.speed=0;
+ c.g.visible=true; if(c.__L)c.__L.state='parked';
+ if(rec.bar)rec.bar.userData.on=false;
+ f2PoseCar(c);
+ var u={post:post,rec:rec,c:c,state:'post',acc:0,peak:0,incident:null,coolT:0,abandonT:0};
+ F2.units.push(u); return u; }
+function f2FreeUnit(u){ var i=F2.units.indexOf(u); if(i>=0)F2.units.splice(i,1);
+ try{ if(u.rec)BGLIFE.freeVehicle(u.rec); }catch(e){} }
+function f2Rotate(){ F2.rotIdx++;
+ for(var g in F2_GROUPS){ F2.occ[g]=F2_P.pickOccupied(F2_GROUPS[g],F2.rotIdx,g==='i95'?11:23); }
+ for(var i=F2.units.length-1;i>=0;i--){ var u=F2.units[i];
+  if(u.state==='post'&&(F2.occ[u.post.grp]||[]).indexOf(u.post.id)<0)f2FreeUnit(u); } }
+function f2ManageUnits(seg){
+ var px=curCar?curCar.x:P.x, pz=curCar?curCar.z:P.z;
+ if(!seg){ for(var i=F2.units.length-1;i>=0;i--){ var u0=F2.units[i];
+   if(u0.state==='post'&&Math.hypot(u0.c.x-px,u0.c.z-pz)>700)f2FreeUnit(u0); } return; }
+ for(var j=F2.units.length-1;j>=0;j--){ var u=F2.units[j];
+  if(u.state==='post'&&Math.hypot(u.c.x-px,u.c.z-pz)>700)f2FreeUnit(u); }
+ for(var g in F2_GROUPS){ if(g!==seg)continue;
+  var occ=F2.occ[g]||[];
+  for(var k=0;k<occ.length;k++){ var post=f2Post(occ[k]); if(!post)continue;
+   if(Math.hypot(post.x-px,post.z-pz)>520)continue;
+   var have=false; for(var m=0;m<F2.units.length;m++)if(F2.units[m].post===post){ have=true; break; }
+   if(!have)f2SpawnUnit(post); } } }
+
+/* ---------- driving (the wnDriveCop seek pattern, F2-owned cars) ---------- */
+function f2DriveTo(u,tx,tz,maxV,dt){
+ var c=u.c, dx=tx-c.x, dz=tz-c.z, dd=Math.max(0.001,Math.hypot(dx,dz));
+ var wantAng=Math.atan2(dx,dz), da=wantAng-c.ang;
+ while(da>Math.PI)da-=2*Math.PI; while(da<-Math.PI)da+=2*Math.PI;
+ var turn=2.3*dt; c.ang+=Math.max(-turn,Math.min(turn,da));
+ var targV=maxV*(Math.abs(da)>1.1?0.35:1)*(dd<8?Math.max(0.12,dd/8):1);
+ var sp=(typeof u.dsp==='number')?u.dsp:0;
+ sp+=Math.max(-9*dt,Math.min(6.5*dt,targV-sp)); if(dd<1.2&&targV<1)sp=0;
+ u.dsp=sp;
+ var nx=c.x+Math.sin(c.ang)*sp*dt, nz=c.z+Math.cos(c.ang)*sp*dt;
+ try{ var rr=resolve(nx,nz,1.15); nx=rr.x; nz=rr.z; }catch(e){}
+ c.x=nx; c.z=nz; c.speed=sp;
+ f2PoseCar(c);
+ return dd; }
+function f2BehindPoint(dist){ var c=curCar; if(!c)return null;
+ var fx=Math.sin(c.ang), fz=Math.cos(c.ang);
+ return {x:c.x-fx*dist, z:c.z-fz*dist}; }
+
+/* ---------- radar (§3.3): clock the reading, then decide ---------- */
+function f2Clock(u){
+ var peak=u.peak, cls=F2_P.classFor(peak,F2_P.LIMIT_MPH), over=F2_P.overFor(peak,F2_P.LIMIT_MPH);
+ u.incident={cls:cls, over:over, mph:Math.round(peak), at:F2.now, post:u.post.id};
+ F2.lastClock=u.incident;
+ /* the trooper has your number: the vehicle line on the profile refreshes
+    whether or not he pulls out (§3.3) — a descriptor written by an officer
+    witness, cleared only by the shipped counter-actions */
+ try{ if(WN.profile&&curCar){ WN.profile.vehicleDesc=wnCarDesc(curCar); wnPersist(); } }catch(e){}
+ var d=curCar?Math.hypot(u.c.x-curCar.x,u.c.z-curCar.z):9999;
+ u.acc=0; u.peak=0;
+ var wanted=false; try{ wanted=WN.stars>0; }catch(e){}
+ if(curCar&&d<340&&!F2.stop&&!wanted&&f2SegAt(curCar.x,curCar.z)===u.post.grp){ u.state='pullout'; u.abandonT=0; }
+ else { u.coolT=180; }   /* filed, not chased: a clocking alone never starts a surface pursuit */
+}
+function f2Radar(u,dt){
+ if(!curCar||F2.immuneT>0||u.coolT>0){ u.acc=0; return; }
+ if(f2SegAt(curCar.x,curCar.z)!==u.post.grp){ u.acc=0; return; }
+ var inBeam=false, mph=0;
+ try{ inBeam=F2_P.beam(u.post,curCar.x,curCar.z); }catch(e){}
+ if(inBeam){ mph=F2_P.mph(curCar.speed); if(mph>u.peak)u.peak=mph; }
+ var valid=inBeam&&F2_P.classFor(mph,F2_P.LIMIT_MPH)!=='clean';
+ u.acc=F2_P.sustain(u.acc,valid,dt);
+ if(!valid&&u.acc===0)u.peak=0;
+ if(F2_P.clocked(u.acc))f2Clock(u);
+}
+
+/* ---------- the pull-over (§3.3, step by step) ---------- */
+function f2StartLights(u){
+ f2Bar(u,true);
+ u.state='stop';
+ var st={unit:u, phase:'lights', timer:0, lightsT:0, fastT:0, talkT:0, branch:null, ticket:null,
+         ped:null, pedPhase:'', chose:false, pcT:0, seg:u.post.grp};
+ F2.stop=st;
+ try{ subLine('State Police — lights on behind you. Pull to the shoulder and stop.',3600); }catch(e){}
+}
+function f2WindowPoint(){ var c=curCar; if(!c)return null;
+ var lx=Math.cos(c.ang), lz=-Math.sin(c.ang), fx=Math.sin(c.ang), fz=Math.cos(c.ang);
+ return {x:c.x+lx*1.8+fx*0.3, z:c.z+lz*1.8+fz*0.3}; }
+function f2SpawnPed(u){
+ var look={skin:0x8a5a3b,hair:0x14100a};
+ var cfg={name:'State Trooper',trait:'young',x:u.c.x,z:u.c.z,face:u.c.ang,beh:'walk',wx:u.c.x,wz:u.c.z,
+   top:0x1c2f57,pants:0x141c2c,skin:look.skin,hair:look.hair,hairStyle:'cap',shoes:0x111111,voice:4,when:'always'};
+ var n=null;
+ try{ var r=buildNPC(cfg); n=Object.assign({},cfg,r); }catch(e){ return null; }
+ n.idx=9500+Math.floor(Math.random()*400); n.seed=7000+n.idx*37; n.talkCount=0; n.lastKey=''; n.phase=(n.idx%7)*1.3;
+ n.homeX=u.c.x; n.homeZ=u.c.z; n.curX=u.c.x; n.curZ=u.c.z; n.startleT=0; n.talkTurn=false; n.passenger=false;
+ n.__hp=100; n.__cop=true; try{ n.__wnCall=WN2_CALL_SENTINEL; }catch(e){}
+ n.speed=1.5;
+ try{ n.g.position.set(u.c.x,f2DeckY(u.c.x,u.c.z),u.c.z); n.g.rotation.y=u.c.ang; }catch(e){}
+ npcs.push(n); return n; }
+function f2RemovePed(n){ if(!n)return;
+ var j=npcs.indexOf(n); if(j>=0)npcs.splice(j,1);
+ try{ scene.remove(n.g); }catch(e){} }
+function f2PedTo(n,tx,tz,sp){ if(!n)return; n.homeX=tx; n.homeZ=tz; n.wx=tx; n.wz=tz; n.speed=sp||1.5; }
+
+function f2CleanupStop(releaseFW){
+ var st=F2.stop; if(!st)return;
+ if(releaseFW){ try{ FW.setStop(false,''); }catch(e){} }
+ if(st.ped)f2RemovePed(st.ped);
+ f2Prompt(null); F2.choice=null; F2.stop=null; }
+function f2Release(){
+ var st=F2.stop; if(!st)return;
+ var u=st.unit;
+ try{ FW.setStop(false,''); }catch(e){}
+ if(st.ped){ f2PedTo(st.ped,u.c.x,u.c.z,1.7); st.pedPhase='return'; st.pedT=0; F2._returningPed=st.ped; }
+ f2Prompt(null); F2.choice=null; F2.stop=null;
+ u.state='return'; u.coolT=150; F2.immuneT=90; }
+
+/* running from a stop: the officer IS the witness (shipped ram precedent) —
+   the offence files directly, and the trooper's own car becomes a WN
+   pursuer: the same unit, driven by the shipped system from here on */
+function f2Run(u){
+ var st=F2.stop;
+ if(st&&st.ped)f2RemovePed(st.ped);
+ try{ FW.setStop(false,''); }catch(e){}
+ f2Prompt(null); F2.choice=null; F2.stop=null;
+ try{
+  if(!WN.incident)WN.incident={crimes:[],kills:0,t0:WN.now};
+  if(WN.incident.crimes.indexOf('reckless')<0)WN.incident.crimes.push('reckless');
+  WN.stars=Math.max(WN.stars,wnStarsForCrimes(WN.incident.crimes,WN.incident.kills));
+  if(WN.stars<1)WN.stars=1;
+  WN.knowledge='identified'; WN.lkp={x:wnPX(),z:wnPZ()}; WN.hot={x:wnPX(),z:wnPZ(),r:80};
+  WN.losT=0; wnPersist(); wnHudSync(true);
+ }catch(e){}
+ var i=F2.units.indexOf(u); if(i>=0)F2.units.splice(i,1);
+ var q=null;
+ try{ q={rec:u.rec,c:u.c,mode:'chase',wp:null,wpT:0,speed:Math.abs(u.dsp||0),searchPts:[],searchI:0,dwell:0,ramCd:0,_visual:true,svcT:0,__f2:true};
+  if(u.c.__L)u.c.__L.state='parked';
+  f2Bar(u,true);
+  WN.pursuers.push(q);
+  wnSpawnResponse();
+ }catch(e){}
+ try{ subLine('Dispatch: "Unit in pursuit — suspect vehicle fleeing a stop."',3200); }catch(e){}
+ return q; }
+
+/* contraband aboard THIS car: weapon-kind instances in its trunk (the M17
+   trunk gun is the shipped case) */
+function f2Contraband(){
+ try{ var st=cbSt(); if(!st||!curCar)return [];
+  var uid=(typeof cbCarUid==='function')?cbCarUid(curCar):null;
+  var t=(uid&&st.trunks[uid])||[];
+  return t.filter(function(u){ var i=st.instances[u]; return i&&i.kind==='weapon'; });
+ }catch(e){ return []; } }
+function f2Cue(aboard){
+ if(!aboard.length)return false;
+ try{ var sv=f2Save(); if(sv.flagged)return true;
+  if(WN.profile){ if(WN.profile.weaponDesc)return true;
+   if(WN.profile.vehicleDesc&&curCar&&WN.profile.vehicleDesc.key===wnCarKey(curCar))return true; }
+ }catch(e){}
+ return false; }
+
+function f2ArrestBeat(st,starsFloor,line){
+ st.branch='arrest'; st.talkT=0;
+ if(line){ try{ subLine('Trooper: "'+line+'"',3800); }catch(e){} }
+ if(starsFloor>0){ try{
+   if(!WN.incident)WN.incident={crimes:[],kills:0,t0:WN.now};
+   WN.stars=Math.max(WN.stars,starsFloor); WN.knowledge='identified';
+   WN.lkp={x:wnPX(),z:wnPZ()}; wnPersist(); wnHudSync(true); }catch(e){} } }
+function f2SearchResolve(st,searched){
+ var aboard=f2Contraband();
+ if(searched&&aboard.length){
+  try{ var s2=cbSt(), uid=cbCarUid(curCar);
+   aboard.slice().forEach(function(u2){ cbTrunkTake(s2,uid,u2); delete s2.instances[u2]; });
+   persistSave('combat'); }catch(e){}
+  try{ subLine('Trooper: "That\'s contraband. You\'re under arrest — hands where I can see them."',4000); }catch(e){}
+  f2ArrestBeat(st,2,'');
+  st.branch='arrest-seized'; return; }
+ if(searched){ try{ subLine('Trooper: "Trunk\'s clean. You\'re getting the ticket anyway."',3400); }catch(e){} }
+ f2IssueTicket(st); }
+function f2IssueTicket(st){
+ var u=st.unit, inc=u.incident||{cls:'citation',over:12};
+ var amount=F2_P.fineFor(inc.over,inc.cls);
+ var gMin=0; try{ gMin=(dayIdx*1440+clockMin)|0; }catch(e){}
+ var rec=F2_P.ticketIssue(SAVE,{amount:amount,cls:inc.cls,over:inc.over,post:u.post.id,seg:u.post.grp,at:Date.now(),gMin:gMin});
+ st.ticket=rec; st.talkT=0;
+ try{ persistSave('ticket'); }catch(e){}
+ if(inc.cls==='reckless'){ var sv=f2Save();
+  var repeat=sv.lastRecklessMin>0&&(gMin-sv.lastRecklessMin)<1440;
+  sv.lastRecklessMin=gMin; try{ persistSave('f2'); }catch(e){}
+  if(repeat){ f2ArrestBeat(st,1,'Second reckless in twenty-four hours. Step out of the car.');
+   st.branch='arrest-repeat'; return; } }
+ st.branch='ticket';
+ F2.choice={kind:'pay',stop:st};
+ try{ subLine('Trooper: "'+(inc.over)+' over the limit. That\'s $'+amount+' — pay it here, or it rides on your profile to the precinct."',4600); }catch(e){}
+}
+function f2ResolveTalk(st){
+ var stars=0; try{ stars=WN.stars; }catch(e){}
+ if(stars>0){ f2ArrestBeat(st,0,'Dispatch ran your plate — you\'re wanted. Hands on the wheel, do not move.');
+  st.branch='arrest-wanted'; return; }
+ var aboard=f2Contraband();
+ if(f2Cue(aboard)){ st.branch='search';
+  F2.choice={kind:'search',stop:st};
+  try{ subLine('Trooper: "I\'m going to need to look in your trunk. Open it, or we do this the long way."',4200); }catch(e){}
+  return; }
+ f2IssueTicket(st); }
+function f2Choice(kind,primary){
+ var ch=F2.choice; if(!ch)return false;
+ var st=ch.stop; if(!st||F2.stop!==st)return false;
+ F2.choice=null;
+ if(ch.kind==='search'){
+  if(primary){ f2SearchResolve(st,true); }
+  else { /* refusal: probable cause (a vehicle line that matches) searches
+            anyway after a beat; a clean refusal is released + flagged */
+   var pc=false; try{ pc=!!(WN.profile&&WN.profile.vehicleDesc&&curCar&&WN.profile.vehicleDesc.key===wnCarKey(curCar)); }catch(e){}
+   if(pc){ st.branch='search-pc'; st.pcT=0;
+    try{ subLine('Trooper: "Your plate\'s already on file — that\'s probable cause. Pop it."',3600); }catch(e){} }
+   else { var sv=f2Save(); sv.flagged=true; try{ persistSave('f2'); }catch(e){}
+    try{ if(curCar){ if(!WN.profile)WN.profile=wnNewProfile(); WN.profile.vehicleDesc=wnCarDesc(curCar); wnPersist(); } }catch(e){}
+    try{ subLine('Trooper: "Have it your way. Your car\'s flagged now — next stop starts hotter."',3800); }catch(e){}
+    st.branch='ticket'; f2IssueTicket(st); } }
+  return true; }
+ if(ch.kind==='pay'){
+  var rec=st.ticket;
+  if(primary&&rec){ if(SAVE.cash>=rec.amount){ SAVE.cash-=rec.amount; rec.paid=true;
+     try{ syncMoney(); }catch(e){}
+     try{ persistSave('ticket'); }catch(e){}
+     try{ subLine('Trooper: "Paid in full. Slow it down."',2600); }catch(e){} }
+   else { try{ toast('Can\'t cover $'+rec.amount+' — the ticket rides on your profile.'); }catch(e){} } }
+  f2Release(); return true; }
+ return false; }
+document.addEventListener('keydown',function(e){
+ try{ if(!F2.choice)return;
+  if(e.code==='KeyE'){ f2Choice(F2.choice.kind,true); }
+  else if(e.code==='KeyX'){ f2Choice(F2.choice.kind,false); }
+ }catch(err){} },true);
+
+/* ---------- the stop machine ---------- */
+function f2StopTick(dt){
+ var st=F2.stop; if(!st)return;
+ var u=st.unit;
+ if(!curCar){ /* bailed on foot mid-stop: the bust/run logic of Job 09 owns feet */
+  if(st.phase==='lights'||st.phase==='park'){ f2Run(u); } return; }
+ var spd=wnPSpeed(), stopped=spd<0.6;
+ /* drive-off detection: in 'lights' the driver may still be braking, so a
+    run is sustained speed well above stopping pace; once stopped phases
+    begin, any real speed is a run */
+ st.lightsT+=dt;
+ var runSpd=(st.phase==='lights')?16:6, runGrace=(st.phase==='lights')?2.5:0;
+ if(st.lightsT>runGrace&&spd>runSpd){ st.fastT+=dt; if(st.fastT>0.8){ f2Run(u); return; } }
+ else st.fastT=Math.max(0,st.fastT-dt*2);
+ if(st.phase==='lights'){
+  var inLane=!F2_P.onShoulder(u.post,curCar.x,curCar.z);
+  st.timer+=dt*F2_P.stopRate(stopped,inLane);
+  f2Prompt(stopped?(inLane?'STATE POLICE — MOVE TO THE SHOULDER':'STATE POLICE — STAY IN THE CAR'):'STATE POLICE — PULL OVER');
+  var bp=f2BehindPoint(9);
+  if(bp)f2DriveTo(u,bp.x,bp.z,Math.max(10,Math.abs(curCar.speed)+4),dt);
+  if(st.timer>=F2_P.STOP_WINDOW_S){ f2Run(u); return; }
+  if(stopped&&!inLane){ st.phase='park';
+   try{ FW.setStop(true,'trooper stop'); }catch(e){}
+   f2Prompt('STATE POLICE — STAY IN THE CAR'); }
+  return; }
+ if(st.phase==='park'){
+  var bp2=f2BehindPoint(8.5);
+  var dd=bp2?f2DriveTo(u,bp2.x,bp2.z,7,dt):0;
+  if(dd<1.8&&Math.abs(u.dsp||0)<0.7){ st.phase='walkup';
+   st.ped=f2SpawnPed(u); st.pedPhase='out';
+   f2Prompt(null); }
+  return; }
+ if(st.phase==='walkup'){
+  var wp=f2WindowPoint(); if(!wp){ f2Release(); return; }
+  st.walkT=(st.walkT||0)+dt;
+  if(st.ped&&st.walkT>12){ try{ st.ped.curX=wp.x; st.ped.curZ=wp.z;
+   st.ped.g.position.set(wp.x,f2DeckY(wp.x,wp.z)+0.02,wp.z); }catch(e){} }
+  if(st.ped){ f2PedTo(st.ped,wp.x,wp.z,1.5);
+   try{ st.ped.g.position.y=f2DeckY(st.ped.curX,st.ped.curZ)+0.02; }catch(e){}
+   var pd=Math.hypot(st.ped.curX-wp.x,st.ped.curZ-wp.z);
+   if(pd<1.5){ st.phase='talk'; st.talkT=0; f2ResolveTalk(st); } }
+  else { st.phase='talk'; st.talkT=0; f2ResolveTalk(st); }
+  return; }
+ if(st.phase==='talk'){
+  st.talkT+=dt;
+  if(st.branch==='search-pc'){ st.pcT+=dt;
+   if(st.pcT>2.5){ st.branch='search-done'; f2SearchResolve(st,true); } return; }
+  if(st.branch&&st.branch.indexOf('arrest')===0){
+   if(st.talkT>3.2){ var wasU=st.unit; f2CleanupStop(true);
+    try{ wnDoBust(); }catch(e){}
+    if(wasU){ wasU.state='return'; wasU.coolT=150; }
+    F2.immuneT=60; }
+   return; }
+  if(st.branch==='ticket'&&F2.choice&&F2.choice.kind==='pay'){
+   f2Prompt('[E] Pay $'+(st.ticket?st.ticket.amount:0)+' now · [X] Let it ride');
+   if(st.talkT>16){ F2.choice=null; f2Release(); }
+   return; }
+  if(st.branch==='search'&&F2.choice){
+   f2Prompt('[E] Open the trunk · [X] Refuse');
+   if(st.talkT>16){ F2.choice=null; /* silence is a refusal */
+    f2Choice('search',false); }
+   return; }
+  if(!F2.choice)f2Release();
+  return; }
+}
+
+/* ---------- gate crossing (§3.5): heat is never cleansed ---------- */
+function f2HoldPursuer(q){
+ var i=WN.pursuers.indexOf(q); if(i<0)return;
+ WN.pursuers.splice(i,1);
+ try{ q.c.g.visible=false; }catch(e){}
+ F2.gateHolds.push({q:q, at:F2.now+F2_P.gateDelay(Math.random())}); }
+function f2OnCross(gateId){
+ var q=null;
+ if(F2.stop){ q=f2Run(F2.stop.unit); if(q)f2HoldPursuer(q); }
+ else { for(var i=0;i<F2.units.length;i++){ if(F2.units[i].state==='pullout'){ q=f2Run(F2.units[i]); if(q)f2HoldPursuer(q); break; } } }
+ try{ if(WN.stars>0){
+  var bp=F2_BOLO[gateId];
+  if(!bp&&curCar){ var fx=Math.sin(curCar.ang), fz=Math.cos(curCar.ang);
+   bp={x:Math.round(curCar.x+fx*240), z:Math.round(curCar.z+fz*240)}; }
+  if(bp){ WN.hot={x:bp.x,z:bp.z,r:190}; WN.lkp={x:bp.x,z:bp.z};
+   if(WN.knowledge==='identified')WN.knowledge='searching';
+   WN.losT=0; wnHudSync(true);
+   toast('BOLO relayed ahead — they know the car, not the lane.'); }
+  for(var j=F2._near.length-1;j>=0;j--)f2HoldPursuer(F2._near[j]);
+ } }catch(e){}
+ F2._near=[]; }
+function f2GateTick(){
+ try{ if(FW.lastCross&&FW.lastCross.at!==F2._lastCrossAt){
+  F2._lastCrossAt=FW.lastCross.at; f2OnCross(FW.lastCross.gate); } }catch(e){}
+ for(var i=F2.gateHolds.length-1;i>=0;i--){ var h=F2.gateHolds[i];
+  if(F2.now<h.at)continue;
+  F2.gateHolds.splice(i,1);
+  try{ if(WN.stars>0&&curCar){ var bp=f2BehindPoint(110+i*30);
+    if(bp){ h.q.c.x=bp.x; h.q.c.z=bp.z; h.q.c.ang=curCar.ang; }
+    h.q.c.g.visible=true; h.q.mode='chase'; h.q._visual=false; h.q.wp=null;
+    WN.pursuers.push(h.q); f2PoseCar(h.q.c); }
+   else wnFreeCop(h.q); }catch(e){} }
+ try{ if(WN.stars>0){ F2._near=WN.pursuers.filter(function(q){
+   return q.mode!=='service'&&curCar&&Math.hypot(q.c.x-curCar.x,q.c.z-curCar.z)<95; }); }
+  else F2._near=[]; }catch(e){} }
+
+/* ---------- ticket payment at the precinct terminal (DECISIONS LOCKED #3:
+   the ledger is paid at a terminal or at the window — never by phone) ---- */
+function f2PayTickets(){
+ var res=F2_P.ticketPayAll(SAVE,SAVE.cash);
+ if(!res.ok){ if(res.why==='cash')toast('Tickets total $'+res.total+' — you have $'+SAVE.cash+'.');
+  return res; }
+ SAVE.cash-=res.total;
+ try{ syncMoney(); }catch(e){}
+ try{ persistSave('ticket'); }catch(e){}
+ toast('Tickets paid — $'+res.total+'. Your profile ledger is clear.');
+ return res; }
+document.addEventListener('keydown',function(e){
+ try{ if(e.code!=='KeyE'||e.repeat)return;
+  if(!started||paused||curCar||inside)return;
+  if(typeof dlg!=='undefined'&&dlg.open)return;
+  if(F2_P.ticketTotal(SAVE)<=0)return;
+  if(Math.hypot(P.x-51.5,P.z-7.2)>2.6)return;
+  if(typeof wn2NearImpound==='function'&&wn2NearImpound())return;  /* an impounded car owns E here (WN2) */
+  f2PayTickets();
+ }catch(err){} },true);
+
+/* ---------- stand-down (Online / cutscenes own the world) ---------- */
+function f2StandDown(){
+ if(F2.stop)f2CleanupStop(true);
+ for(var i=F2.units.length-1;i>=0;i--)f2FreeUnit(F2.units[i]);
+ for(var j=F2.gateHolds.length-1;j>=0;j--){ try{ wnFreeCop(F2.gateHolds[j].q); }catch(e){} }
+ F2.gateHolds.length=0; f2Prompt(null); }
+
+/* ---------- main loop (own rAF, the wnTick precedent) ---------- */
+var f2LastT=0;
+function f2Tick(){
+ requestAnimationFrame(f2Tick);
+ var nowMs=performance.now();
+ var dt=Math.min(0.05,(nowMs-(f2LastT||nowMs))/1000); f2LastT=nowMs;
+ try{
+  if(!started||paused)return;
+  var msOn=false; try{ msOn=!!(window.__MODE&&window.__MODE.current==='online'); }catch(e){}
+  if(msOn||(typeof ONL!=='undefined'&&ONL&&ONL.active)){ if(F2.units.length||F2.stop)f2StandDown(); return; }
+  if(window.__CIN&&__CIN.active&&__CIN.active())return;
+  F2.now+=dt;
+  if(F2.immuneT>0)F2.immuneT-=dt;
+  F2.rotT+=dt;
+  if(F2.rotIdx<0||F2.rotT>=F2_P.ROTATE_S){ F2.rotT=0; f2Rotate(); }
+  var seg=curCar?f2SegAt(curCar.x,curCar.z):null;
+  if(!F2.stop)f2ManageUnits(seg);
+  for(var i=F2.units.length-1;i>=0;i--){ var u=F2.units[i];
+   if(u.coolT>0)u.coolT-=dt;
+   if(u.state==='post')f2Radar(u,dt);
+   else if(u.state==='pullout'){
+    var bp=f2BehindPoint(15);
+    var dd=bp?f2DriveTo(u,bp.x,bp.z,Math.max(16,Math.abs(curCar?curCar.speed:0)+9),dt):999;
+    var pd=curCar?Math.hypot(u.c.x-curCar.x,u.c.z-curCar.z):999;
+    if(bp&&pd<30&&dd<26)f2StartLights(u);
+    else if(seg!==u.post.grp||pd>450){ u.abandonT+=dt;
+     if(u.abandonT>3){ if(u.incident&&u.incident.cls==='reckless'){ f2Run(u); }
+      else { u.state='return'; } } }
+    else u.abandonT=0; }
+   else if(u.state==='return'){
+    var rd=f2DriveTo(u,u.post.x,u.post.z,17,dt);
+    if(rd<2.2){ u.state='post'; u.dsp=0; u.c.speed=0; u.c.ang=u.post.parkAng; f2PoseCar(u.c); f2Bar(u,false); } } }
+  if(F2.stop)f2StopTick(dt);
+  if(F2._returningPed){ var rp=F2._returningPed; F2._returningPed.t=(F2._returningPed.t||0)+dt;
+   try{ rp.g.position.y=f2DeckY(rp.curX,rp.curZ)+0.02; }catch(e){}
+   if(F2._returningPed.t>7){ f2RemovePed(rp); F2._returningPed=null; } }
+  f2GateTick();
+ }catch(e){}
+}
+requestAnimationFrame(f2Tick);
+
+/* ---------- test hook (always-on precedent: __FW / __WANTED / __F2) ---------- */
+window.__F2={ P:F2_P, posts:F2_POSTS,
+ state:function(){ return { now:+F2.now.toFixed(1), rotIdx:F2.rotIdx,
+   occupied:JSON.parse(JSON.stringify(F2.occ)),
+   units:F2.units.map(function(u){ return {post:u.post.id,state:u.state,acc:+u.acc.toFixed(2),
+     incident:u.incident?{cls:u.incident.cls,over:u.incident.over,mph:u.incident.mph}:null,
+     x:Math.round(u.c.x),z:Math.round(u.c.z)}; }),
+   stop:F2.stop?{phase:F2.stop.phase,branch:F2.stop.branch,timer:+F2.stop.timer.toFixed(1),
+     ticket:F2.stop.ticket?{amount:F2.stop.ticket.amount,paid:F2.stop.ticket.paid}:null}:null,
+   lastClock:F2.lastClock||null, holds:F2.gateHolds.length,
+   unpaid:F2_P.ticketTotal(SAVE), flagged:f2Save().flagged,
+   stopState:(typeof FW!=='undefined')?FW.stopState:false }; },
+ tickets:function(){ return JSON.parse(JSON.stringify(SAVE.tickets||[])); },
+ payTickets:function(){ return f2PayTickets(); },
+ rotate:function(){ F2.rotT=0; f2Rotate(); return F2.occ; },
+ forceOccupy:function(id){ var post=f2Post(id); if(!post)return false;
+  var g=post.grp; if(!F2.occ[g])F2.occ[g]=[];
+  if(F2.occ[g].indexOf(id)<0)F2.occ[g].push(id);
+  for(var i=0;i<F2.units.length;i++)if(F2.units[i].post===post)return true;
+  return !!f2SpawnUnit(post); },
+ choice:function(primary){ if(!F2.choice)return false; return f2Choice(F2.choice.kind,!!primary); },
+ setImmune:function(s){ F2.immuneT=s||0; } };
+/* ===================== end FREEWAY F2 ===================== */
+
+
 /* ===================== TYSONS NF — NORTHERN FRONT DENSITY + LIVE POPULATION (2026-12-15) =====================
    Owner order 2026-12-15 20:06 ET: "finish every other part of the game" + explicit permission to
    steal Northern Front assets ("If you need to steal assets and code and maps and textures from
