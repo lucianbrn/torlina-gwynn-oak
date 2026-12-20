@@ -6408,37 +6408,64 @@ var CAR_DEFS={
    the handbrake locks the rear axle's lateral force away, counter-steer holds
    the angle, and grip comes back progressively as the car straightens. */
 var HANDLING={
- 'lexus-ls400':{top:150,accel:0.52,grip:0.42,steerSpd:0.32,steerLock:0.35,roll:0.72,soft:0.85,brake:0.48,launch:0.62,stab:0.82,wt:0.75,drive:'RWD'},
- 'lexus-es300h':{top:112,accel:0.48,grip:0.50,steerSpd:0.40,steerLock:0.42,roll:0.58,soft:0.78,brake:0.50,launch:0.55,stab:0.78,wt:0.55,drive:'FWD',eBoost:0.45,ts:0.25},
- 'lexus-lbx':{top:106,accel:0.38,grip:0.55,steerSpd:0.62,steerLock:0.60,roll:0.35,soft:0.42,brake:0.62,launch:0.58,stab:0.62,wt:0.40,drive:'FWD',eBoost:0.6,ts:0.3},
- 'lexus-nx350h':{top:124,accel:0.52,grip:0.55,steerSpd:0.55,steerLock:0.45,roll:0.65,soft:0.72,brake:0.55,launch:0.85,stab:0.68,wt:0.65,drive:'AWD',eBoost:0.55,ts:0.15},
- 'civic-typer':{top:140,accel:0.68,grip:0.78,steerSpd:0.90,steerLock:0.55,roll:0.18,soft:0.25,brake:0.72,launch:0.55,stab:0.55,wt:0.45,drive:'FWD',vtec:1,ts:0.05,liftK:2.6},
- 'explorer':{top:108,accel:0.55,grip:0.52,steerSpd:0.58,steerLock:0.40,roll:0.58,soft:0.68,brake:0.58,launch:0.45,stab:0.60,wt:0.64,drive:'FWD',ts:0.40}, /* EXPLORER TUNE 2026-12-15 (owner playtest: "way harder to drive"): ts 1.0->0.40 (was fleet max, 3.3x next car), steerSpd .48->.58, grip .48->.52, wt .70->.64 — still the soft big FWD SUV, no longer fighting the driver */
- 'ram-trx':{top:118,accel:0.95,grip:0.38,steerSpd:0.45,steerLock:0.40,roll:0.70,soft:0.85,brake:0.45,launch:0.95,stab:0.60,wt:0.85,drive:'AWD'},
- 'express-van':{top:100,accel:0.36,grip:0.28,steerSpd:0.20,steerLock:0.30,roll:0.90,soft:0.30,brake:0.40,launch:0.30,stab:0.25,wt:0.65,drive:'RWD'},
- 'camaro-lucians':{top:155,accel:0.68,grip:0.82,steerSpd:0.62,steerLock:0.60,roll:0.35,soft:0.42,brake:0.80,launch:0.45,stab:0.75,wt:0.50,drive:'RWD'}
+ 'lexus-ls400':{iv:'admiral',top:150,accel:0.52,grip:0.42,steerSpd:0.32,steerLock:0.35,roll:0.72,soft:0.85,brake:0.48,launch:0.62,stab:0.82,wt:0.75,drive:'RWD'},
+ 'lexus-es300h':{iv:'dilett',top:112,accel:0.48,grip:0.50,steerSpd:0.40,steerLock:0.42,roll:0.58,soft:0.78,brake:0.50,launch:0.55,stab:0.78,wt:0.55,drive:'FWD',eBoost:0.45,ts:0.25},
+ 'lexus-lbx':{iv:'blista',top:106,accel:0.38,grip:0.55,steerSpd:0.62,steerLock:0.60,roll:0.35,soft:0.42,brake:0.62,launch:0.58,stab:0.62,wt:0.40,drive:'FWD',eBoost:0.6,ts:0.3},
+ 'lexus-nx350h':{iv:'habanero',top:124,accel:0.52,grip:0.55,steerSpd:0.55,steerLock:0.45,roll:0.65,soft:0.72,brake:0.55,launch:0.85,stab:0.68,wt:0.65,drive:'AWD',eBoost:0.55,ts:0.15},
+ 'civic-typer':{iv:'typer',top:140,accel:0.68,grip:0.78,steerSpd:0.90,steerLock:0.55,roll:0.18,soft:0.25,brake:0.72,launch:0.55,stab:0.55,wt:0.45,drive:'FWD',vtec:1,ts:0.05,liftK:2.6},
+ 'explorer':{iv:'huntley',top:108,accel:0.55,grip:0.52,steerSpd:0.58,steerLock:0.40,roll:0.58,soft:0.68,brake:0.58,launch:0.45,stab:0.60,wt:0.64,drive:'FWD',ts:0.40}, /* EXPLORER TUNE 2026-12-15 (owner playtest: "way harder to drive"): ts 1.0->0.40 (was fleet max, 3.3x next car), steerSpd .48->.58, grip .48->.52, wt .70->.64 — still the soft big FWD SUV, no longer fighting the driver */
+ 'ram-trx':{iv:'trx',top:118,accel:0.95,grip:0.38,steerSpd:0.45,steerLock:0.40,roll:0.70,soft:0.85,brake:0.45,launch:0.95,stab:0.60,wt:0.85,drive:'AWD'},
+ 'express-van':{iv:'burrito',top:100,accel:0.36,grip:0.28,steerSpd:0.20,steerLock:0.30,roll:0.90,soft:0.30,brake:0.40,launch:0.30,stab:0.25,wt:0.65,drive:'RWD'},
+ 'camaro-lucians':{iv:'camaro',top:155,accel:0.68,grip:0.82,steerSpd:0.62,steerLock:0.60,roll:0.35,soft:0.42,brake:0.80,launch:0.45,stab:0.75,wt:0.50,drive:'RWD'}
 };
 /* generic traffic defaults, same sheet space (roughly the old archetype balance) */
 var HANDLING_ARCH={
- sedan:{top:118,accel:0.50,grip:0.50,steerSpd:0.45,steerLock:0.45,roll:0.55,soft:0.65,brake:0.55,launch:0.55,stab:0.65,wt:0.55,drive:'FWD'},
- suv:{top:110,accel:0.46,grip:0.46,steerSpd:0.44,steerLock:0.40,roll:0.60,soft:0.66,brake:0.55,launch:0.55,stab:0.58,wt:0.62,drive:'AWD'},
- coupe:{top:132,accel:0.62,grip:0.66,steerSpd:0.58,steerLock:0.55,roll:0.38,soft:0.45,brake:0.68,launch:0.50,stab:0.68,wt:0.50,drive:'RWD'},
- beater:{top:92,accel:0.36,grip:0.34,steerSpd:0.38,steerLock:0.42,roll:0.66,soft:0.55,brake:0.44,launch:0.42,stab:0.45,wt:0.58,drive:'FWD'},
- pickup:{top:112,accel:0.55,grip:0.40,steerSpd:0.42,steerLock:0.40,roll:0.68,soft:0.70,brake:0.48,launch:0.60,stab:0.55,wt:0.72,drive:'RWD'},
- van:{top:96,accel:0.34,grip:0.30,steerSpd:0.24,steerLock:0.32,roll:0.85,soft:0.35,brake:0.42,launch:0.34,stab:0.30,wt:0.62,drive:'RWD'}
+ sedan:{iv:'admiral',top:118,accel:0.50,grip:0.50,steerSpd:0.45,steerLock:0.45,roll:0.55,soft:0.65,brake:0.55,launch:0.55,stab:0.65,wt:0.55,drive:'FWD'},
+ suv:{iv:'huntley',top:110,accel:0.46,grip:0.46,steerSpd:0.44,steerLock:0.40,roll:0.60,soft:0.66,brake:0.55,launch:0.55,stab:0.58,wt:0.62,drive:'AWD'},
+ coupe:{iv:'comet',top:132,accel:0.62,grip:0.66,steerSpd:0.58,steerLock:0.55,roll:0.38,soft:0.45,brake:0.68,launch:0.50,stab:0.68,wt:0.50,drive:'RWD'},
+ beater:{iv:'emperor2',top:92,accel:0.36,grip:0.34,steerSpd:0.38,steerLock:0.42,roll:0.66,soft:0.55,brake:0.44,launch:0.42,stab:0.45,wt:0.58,drive:'FWD'},
+ pickup:{iv:'bobcat',top:112,accel:0.55,grip:0.40,steerSpd:0.42,steerLock:0.40,roll:0.68,soft:0.70,brake:0.48,launch:0.60,stab:0.55,wt:0.72,drive:'RWD'},
+ van:{iv:'burrito',top:96,accel:0.34,grip:0.30,steerSpd:0.24,steerLock:0.32,roll:0.85,soft:0.35,brake:0.42,launch:0.34,stab:0.30,wt:0.62,drive:'RWD'}
 };
 function drvClamp(v,a,b){return v<a?a:(v>b?b:v);}
 function drvSstep(x,e0,e1){var t=drvClamp((x-e0)/(e1-e0),0,1);return t*t*(3-2*t);}
+/* ===== PHYS-REBASE 2026-12-20 (owner: "outsource the car physics... take it from
+   real car racing games") — IVREF = GTA IV handling.dat lines, verbatim values
+   (source + field key + mapping transforms: research/PHYSICS-RACING-REFERENCE.md;
+   tire side cross-checked against Pacejka Magic Formula data: road tires peak
+   6-10 deg, longitudinal peak ~1.03x lateral). Fields per line:
+   mass kg, comZ, drive bias (1=FWD 0=RWD), Tf drive force, Tb brake force,
+   steering lock deg, TcMax peak, TcMin sliding floor, TcLat peak slip deg,
+   Sf suspension force, Su/Sl suspension travel limits. ===== */
+var IVREF={
+ admiral:{mass:1700,comZ:-0.20,bias:0.0,tf:0.17,tb:0.22,lock:35,tcMax:1.20,tcMin:0.95,tcLat:14.0,sf:1.6,su:0.15,sl:-0.16},
+ dilett:{mass:1400,comZ:-0.15,bias:1.0,tf:0.13,tb:0.20,lock:35,tcMax:1.25,tcMin:0.95,tcLat:14.0,sf:1.5,su:0.12,sl:-0.15},
+ blista:{mass:1400,comZ:-0.13,bias:1.0,tf:0.18,tb:0.30,lock:35,tcMax:1.50,tcMin:1.20,tcLat:14.0,sf:1.8,su:0.15,sl:-0.14},
+ habanero:{mass:2200,comZ:-0.18,bias:0.5,tf:0.15,tb:0.24,lock:35,tcMax:1.10,tcMin:0.85,tcLat:15.0,sf:1.6,su:0.15,sl:-0.15},
+ huntley:{mass:2900,comZ:-0.15,bias:0.5,tf:0.20,tb:0.20,lock:35,tcMax:1.15,tcMin:0.90,tcLat:14.5,sf:1.4,su:0.18,sl:-0.20},
+ trx:{mass:3500,comZ:-0.25,bias:0.5,tf:0.24,tb:0.25,lock:35,tcMax:1.10,tcMin:0.85,tcLat:17.0,sf:1.4,su:0.15,sl:-0.20}, /* FXT chassis, Tf power-matched to the real 702 hp TRX (documented composite) */
+ burrito:{mass:2500,comZ:-0.23,bias:0.0,tf:0.16,tb:0.20,lock:30,tcMax:1.15,tcMin:0.90,tcLat:13.0,sf:1.2,su:0.10,sl:-0.21},
+ comet:{mass:1450,comZ:-0.21,bias:0.2,tf:0.24,tb:0.34,lock:35,tcMax:1.50,tcMin:1.25,tcLat:12.5,sf:2.4,su:0.10,sl:-0.15},
+ emperor2:{mass:2100,comZ:-0.07,bias:0.0,tf:0.14,tb:0.15,lock:35,tcMax:1.05,tcMin:0.80,tcLat:13.0,sf:1.1,su:0.15,sl:-0.23},
+ bobcat:{mass:2500,comZ:-0.17,bias:0.0,tf:0.18,tb:0.19,lock:35,tcMax:1.10,tcMin:0.85,tcLat:16.0,sf:1.5,su:0.15,sl:-0.20},
+ typer:{mass:1400,comZ:-0.13,bias:1.0,tf:0.21,tb:0.34,lock:35,tcMax:1.50,tcMin:1.15,tcLat:12.5,sf:2.4,su:0.10,sl:-0.15}, /* BLISTA chassis + COMET brakes/springs (documented composite) */
+ camaro:{mass:1700,comZ:-0.14,bias:0.0,tf:0.21,tb:0.30,lock:35,tcMax:1.25,tcMin:0.95,tcLat:20.0,sf:1.1,su:0.14,sl:-0.23} /* DUKES muscle base + SULTAN brakes/rubber (documented composite) */
+};
+function ivDriveFromBias(b){ return b>=0.99?'FWD':(b<=0.01?'RWD':'AWD'); }
 function deriveSpec(H){
+ var R=IVREF[H.iv]||IVREF.admiral;
+ var muLat=R.tcMax*0.66, travel=R.su-R.sl, drv=ivDriveFromBias(R.bias);
  return {
-  topMS:H.top*0.215,                       /* sheet mph -> game m/s (drag equilibrium lands ~90% of this) */
-  a0:2.3+H.accel*5.6,                      /* peak engine accel, m/s^2 before the top-speed fade */
-  muLat:0.46+H.grip*0.62, muLong:0.52+H.grip*0.60,   /* PHYS-IV: peak grip slightly down (sedan .83->.77 / .85->.82 g) — character comes from the falloff, not the peak */
-  aP:0.21-H.grip*0.12, slideK:0.60+H.grip*0.14, /* PHYS-IV: slip angle at peak grip 8.6-11 deg on street cars (was 5-7 deg) / fraction kept fully sliding .62-.70 (was .73-.83) */
-  brakeDecel:3.6+H.brake*6.2, launch:H.launch,   /* PHYS-IV: sedan 8.2 -> 7.0 m/s^2 — braking takes space and planning again */
-  d0:0.46+(0.5-H.steerLock)*0.18, vRef:9+H.stab*8, steerRate:1.5+H.steerSpd*3.6, /* PHYS-IV: lock fades harder with speed (fade exponent 2.1 in driveStep); a slower, heavier rack */
-  roll:H.roll, soft:H.soft, wt:H.wt, drive:H.drive,
-  eBoost:H.eBoost||0, vtec:!!H.vtec, ts:H.ts||0, liftK:H.liftK||1
+  topMS:H.top*0.215,                       /* sheet mph -> game m/s (unchanged: IV's Tv is IV-scale; see research doc scope line) */
+  a0:R.tf*30*Math.pow(1500/R.mass,0.35),    /* IV drive force, mass-normalised */
+  muLat:muLat, muLong:muLat*1.03,          /* IV TcMax -> g; MF longitudinal/lateral ratio 1.03 */
+  aP:R.tcLat*(Math.PI/180)*0.72, slideK:(R.tcMin/R.tcMax)*0.92, /* IV peak-slip position scaled into the real-tire band (relative order kept); sliding floor from TcMin/TcMax */
+  brakeDecel:4.2+R.tb*11, launch:(H.launch!=null?H.launch:drvClamp(0.30+R.tf*1.7,0.3,0.95)),
+  d0:R.lock*(Math.PI/180)*0.85, vRef:9+H.stab*8, steerRate:1.6+H.steerSpd*3.4,
+  roll:drvClamp(1.02-R.sf*0.30+travel*0.55,0.18,0.92), soft:drvClamp(travel*2.2,0.2,1.0),
+  wt:drvClamp(0.42+(R.mass-1400)/6000+(0.25+R.comZ)*0.35,0.40,0.90), drive:drv,
+  eBoost:H.eBoost||0, vtec:!!H.vtec, ts:(H.ts!=null?H.ts:(drv==='FWD'&&R.tf>=0.17?0.30:0)),
+  liftK:H.liftK||(drv==='FWD'?1.9:(drv==='AWD'?1.3:1.0))
  };
 }
 function handlingIdFor(c){
@@ -6764,7 +6791,7 @@ var swStaticA=[-147,-18],swStaticB=[-133,-9],swStaticC=[-133,0]; // SATELLITE RE
    var tc=makeCar(placed,'Parked',CAR_PALETTE[(wrnd()*CAR_PALETTE.length)|0],st.x,st.z,st.ang); tc.stall=st; tc.locked=(wrnd()<0.3); tc.alarm=(added===5); added++;});
  window.__OCCUPANCY={cars:cars.length,added:added,preFill:preFill,target:LOT_TARGET};
 })();
-var curCar=null, shake=0, camAngLag=Math.PI;
+var curCar=null, shake=0, camAngLag=Math.PI, camRollK=0, kbS=0, kbT=0, kbB=0; /* PHYS-REBASE: camera roll ease + keyboard ramp state */
 var CAR_LOD_NEAR=80,CAR_LOD_NEAR_FLEET=220,lastCarLodAt=0; /* VEHICLES FIX (PLACEMENT V25, "no blocks"): the 3-box proxy was in plain view 36/60 m from the spawn door; kit 80 m, fleet GLBs never within the 220 m map (fog hides beyond ~150 m) */
 window.__CAR_LOD_STATE={detailed:0,reduced:0};
 function setCarLOD(c,full){
@@ -10146,6 +10173,11 @@ function frame(){
         var steerIn=0; if(keys['KeyA']||keys['ArrowLeft'])steerIn=1; if(keys['KeyD']||keys['ArrowRight'])steerIn=-1; if(Math.abs(joy.x)>0.25)steerIn=-joy.x; if(PAD.active&&Math.abs(PAD.steer)>0.01)steerIn=-PAD.steer; /* radial-deadzoned + rescaled in pollGamepad */
         if(!c.engine&&(throttle>0||brake>0||Math.abs(steerIn)>0.35||(PAD.active&&PAD.mag>0.3))){ if(window.__attemptStart)window.__attemptStart(c); }
         var handbrake=keys['Space']||(PAD.active&&PAD.hand);
+        /* PHYS-REBASE S4.4: digital keyboard inputs ramp to full over ~0.15 s (steer) / ~0.14 s (throttle/brake) — IV-weight inputs, no more instant lock; gamepad stick/triggers stay analogue (they snap the ramp state to their live value) */
+        if(PAD.active&&Math.abs(PAD.steer)>0.01)kbS=-PAD.steer; else if(Math.abs(joy.x)>0.25)kbS=-joy.x; else { var kbd=dt/0.15; kbS+=drvClamp(steerIn-kbS,-kbd,kbd); }
+        if(PAD.active&&PAD.throttle>0.1)kbT=PAD.throttle; else { var kbt=dt/0.14; kbT+=drvClamp(((keys['KeyW']||keys['ArrowUp']||joy.y<-0.25)?1:0)-kbT,-kbt,kbt); }
+        if(PAD.active&&PAD.brake>0.1)kbB=PAD.brake; else { var kbb=dt/0.14; kbB+=drvClamp(((keys['KeyS']||keys['ArrowDown']||joy.y>0.25)?1:0)-kbB,-kbb,kbb); }
+        throttle=kbT; brake=kbB; steerIn=kbS;
         if(c.coughT>0)c.coughT-=dt;
         if(smoking&&cabinHaze>0.65&&c.coughT<=0&&wrnd()<dt*0.3){c.coughT=1.1; if(!(window.AudioDept&&AudioDept.event('cough'))){beep(130,0.11,'sawtooth',0.14); setTimeout(function(){beep(110,0.13,'sawtooth',0.12);},150);} toast('😮‍💨 Coughing fit — coasting, no throttle…');}
         if(c.coughT>0)throttle=0; // cough-while-driving coast
@@ -10246,7 +10278,7 @@ function frame(){
         c.wheels.forEach(function(w,i){w.rotation.x+=(c.speed+(drvW.indexOf(i)>=0?wheelSpin:0))*dt*2.6; if(i>=2)w.rotation.y=c.steer*0.95;});
         if(wheelSpin>3.5){skidT-=dt; if(skidT<=0){skidT=0.07; var sd=(wrnd()<0.5?-0.7:0.7), axo=specC.drive==='FWD'?1.5:-1.5; puff(c.x+Math.sin(c.ang)*axo+Math.cos(c.ang)*sd,c.g.position.y+0.2,c.z+Math.cos(c.ang)*axo-Math.sin(c.ang)*sd,false);}}
         /* speed-sensitive FOV: 62 -> ~70 at top speed, eased; the frame's camera.fov line applies P.fovKick */
-        P.fovKick=(P.fovKick||0)+((8*Math.pow(Math.min(1,av/24),1.2))-(P.fovKick||0))*Math.min(1,dt*2.2);
+        P.fovKick=(P.fovKick||0)+((8*Math.pow(Math.min(1,av/24),1.2))-(P.fovKick||0))*Math.min(1,dt*2.2); P.__lf=(P.__lf||0)+(((dInfo.aLong>4)?1.7:0)-(P.__lf||0))*Math.min(1,dt*((dInfo.aLong>4)?7:2.5)); P.fovKick+=P.__lf; /* PHYS-REBASE S4.6: +1.7 deg FOV transient on hard launch (longitudinal accel > 4 m/s^2), on top of the kept +8 deg speed kick */
         c.sw.rotation.z=-c.steer*1.6;
         c.doorPivot.rotation.y+= ((c.doorOpen?-1.05:0)-c.doorPivot.rotation.y)*Math.min(1,dt*7);
         // brake / reverse / indicator lights
@@ -10276,9 +10308,14 @@ function frame(){
           }
         }
         else if(camMode===1){camera.position.set(c.x+Math.sin(c.ang)*0.2,c.g.position.y+1.19,c.z+Math.cos(c.ang)*0.2); var lx2=c.x+Math.sin(c.ang)*20, lz2=c.z+Math.cos(c.ang)*20; camera.lookAt(lx2,c.g.position.y+1.02,lz2);}
-        else{var dist=camMode===2?13:8.5; var da2=c.ang-camAngLag; while(da2>Math.PI)da2-=Math.PI*2; while(da2<-Math.PI)da2+=Math.PI*2; camAngLag+=da2*Math.min(1,dt*2.6); // lagging yaw
+        else{var dist=camMode===2?13:8.5; /* PHYS-REBASE S4.6: follow reference blends heading -> velocity direction (ang - slip), weight 0 below 2 deg slip -> 0.6 above 12 deg; yaw lag 2.6 -> 2.15/s (heavier IV chase) */
+          var slipA=c.slip||0, camW=0.6*drvSstep(Math.abs(slipA),0.035,0.21), camRef=c.ang-slipA*camW;
+          var da2=camRef-camAngLag; while(da2>Math.PI)da2-=Math.PI*2; while(da2<-Math.PI)da2+=Math.PI*2; camAngLag+=da2*Math.min(1,dt*2.15);
           var cx=c.x-Math.sin(camAngLag)*dist+Math.cos(camAngLag)*-1.3, cz=c.z-Math.cos(camAngLag)*dist-Math.sin(camAngLag)*-1.3; // offset slightly LEFT, low
-          camera.position.lerp(new THREE.Vector3(cx,c.g.position.y+2.57+(camMode===2?1.4:0),cz),Math.min(1,dt*5.4)); if(shake>0){camera.position.x+=perfShake(0)*shake;camera.position.y+=perfShake(1)*shake;shake-=dt;} /* PERF12-09:shake */ camera.lookAt(c.x+Math.sin(c.ang)*2,c.g.position.y+0.97,c.z+Math.cos(c.ang)*2);}
+          camera.position.lerp(new THREE.Vector3(cx,c.g.position.y+2.57+(camMode===2?1.4:0),cz),Math.min(1,dt*5.4)); if(shake>0){camera.position.x+=perfShake(0)*shake;camera.position.y+=perfShake(1)*shake;shake-=dt;} /* PERF12-09:shake */
+          var la2=2+Math.min(6,Math.abs(c.speed)*0.12); /* look-ahead: 2 m + speed*0.12, added part capped at +6 m */
+          camera.lookAt(c.x+Math.sin(c.ang)*la2,c.g.position.y+0.97,c.z+Math.cos(c.ang)*la2);
+          camRollK+=(((c.roll||0)*0.22)-camRollK)*Math.min(1,dt*3); camera.rotation.z+=camRollK; /* body-roll coupling x0.22, eased */}
         drawMap(c.x,c.z,c.ang);
       } else {
         /* --- WALK --- */
