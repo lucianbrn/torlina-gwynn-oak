@@ -3650,6 +3650,12 @@ function seatLongInStall(c,st){ /* call right after makeCar for a pickup/van par
   if(!vst)vst=nearestStall(57,0,300,function(st){ if(String(st.row).indexOf('east')!==0)return false; for(var t=0;t<TARGETS.length;t++){if(Math.hypot(TARGETS[t][0]-st.x,TARGETS[t][1]-st.z)<2.5)return false;} return true;}); /* CN-05: any east-bay stall clear of a registry target */
   if(!vst)vst=nearestStall(AX,AZ,300,function(st){ if(String(st.row).indexOf('westlot')!==0)return false; return RES.every(function(r){return Math.hypot(r.x-st.x,r.z-st.z)>=4.2&&!__cnSat(__cnLongBox(r),__cnObb(st.x,st.z,st.fx,st.fz,2.4,5.4));});}); /* last resort: beside the lineup */
   window.__VISITOR_STALL=vst; if(vst)RES.push(vst);
+  /* M1 FIX 2026-12-19: Josiah's 46 home stall (the M1 LINEUP_BAY) is reserved too. It was the one
+     named stall with no reservation, so any freeStall consumer (BGLIFE parkNow alt-parking, the
+     LIFE garage-drive-home fallback, registry parkCar) could legally take it whenever it stood
+     empty — and moveHomeCarAside empties it by design during M1 — parking a second car in the
+     player's space and blocking the drive-home park. Same remedy as the BOARD bay (line ~20555). */
+  var hs46=nearestStall(10.85,12.72,3); if(hs46&&RES.indexOf(hs46)<0)RES.push(hs46);
   window.__RESERVED_STALLS=RES;
 })();
 /* Leasing office — courtyard north-west, facing the north leg */
@@ -6433,6 +6439,7 @@ function parkCar(type,name,color,x,z,ang,maxD,clear){var lng=(type==='pickup'||t
 window.__parkCar=parkCar;
 var __homeStall=nearestStall(10.85,12.72,3)||{x:10.85,z:12.72,ang:1.87};
 var homeCar=makeCar('sedan','Sultan',0x2e5f8a,__homeStall.x,__homeStall.z,__homeStall.ang); // LAYOUT PASS: in a bulb-arc stall facing 46 — the default personal car until THE LINEUP is claimed (VEHICLES FIX: snapped to the registered arc stall)
+if(__homeStall.row)homeCar.stall=__homeStall; /* M1 FIX 2026-12-19: homeCar claims the 46 stall on the record — it was created stall-less, so stall-based systems treated the bay as unclaimed */
 var personalCar=homeCar; // MISSIONS PASS: claimLineupCar() moves this role to the claimed lineup car
 parkCar('coupe','Futo Coupe',0x9b1b22,-7.8,30.4,-0.3);             // bulb arc, SW side (arc stall #1)
 parkCar('suv','Huntley SUV',0x1c1e20,-62.5,-35.3,-Math.PI/2);      // west-leg bay (V03: was at z=-30, inside 43-45's west end wall)
@@ -6773,6 +6780,7 @@ function applySavedCarVisuals(){
   if(lc){
     personalCar=lc; lc.personal=true; lc.locked=false; window.__APPLIED_CAR_ID=SAVE.carId;
     if(homeCar!==lc&&Math.hypot(homeCar.x-LINEUP_BAY.x,homeCar.z-LINEUP_BAY.z)<3.4)moveHomeCarAside(); /* VEHICLES FIX V10: the test was inverted (moved the Sultan only when it was already away) -> the restored car spawned inside it */
+    if(homeCar!==lc&&Math.hypot(homeCar.x-LINEUP_BAY.x,homeCar.z-LINEUP_BAY.z)<3.4){ var swp={x:lc.x,z:lc.z,ang:lc.ang,stall:lc.stall}; homeCar.x=swp.x; homeCar.z=swp.z; homeCar.ang=swp.ang; homeCar.stall=swp.stall||null; homeCar.speed=0; seatCar(homeCar); if(__homeStall.row)lc.stall=__homeStall; } /* M1 FIX 2026-12-19: the aside search failed — swap the Sultan into the restored car's own stall instead of stacking the restored car on top of it in the bay */
     lc.x=LINEUP_BAY.x; lc.z=LINEUP_BAY.z; lc.ang=LINEUP_BAY.ang||1.87; lc.speed=0; seatCar(lc);
     return;
   }
@@ -11087,7 +11095,14 @@ function moveHomeCarAside(){
      (>= 4 m from the home bay, one empty stall from every car), seated with the 4-wheel fit. */
   /* never the arc stall at 46's own stoop (arc #17 is 1.4 m from the door-out spot: the player would step out of the interior into the car) */
   function notAtDoor(s){ try{ var d=DOORS[0]; return Math.hypot(s.x-d.out[0],s.z-d.out[1])>=4.5&&Math.hypot(s.x-d.back[0],s.z-d.back[1])>=4.0; }catch(e){ return true; } }
-  var st=freeStall(homeCar.x,homeCar.z,30,3.4,function(s){return s.row==='bulb-arc'&&notAtDoor(s)&&Math.hypot(s.x-LINEUP_BAY.x,s.z-LINEUP_BAY.z)>=4;});
+  /* M1 FIX 2026-12-19: first try the arc with the dawn-fill's TRUE-BOX test. freeStall's 3.4 m
+     centre rule + inflated overlap veto every arc stall near Larry's Ram (probe-verified on the
+     shipped layout: the bulb-arc search below returns null on every boot), exiling the Sultan to
+     the east rows — and on a lived-in save the widening searches can fail outright, leaving the
+     Sultan in the bay and M1's drive-home park impossible. */
+  var st=null, sbd=1e9;
+  (window.__STALLS||[]).forEach(function(s){ if(s.row!=='bulb-arc'||!notAtDoor(s))return; var dd=Math.hypot(s.x-LINEUP_BAY.x,s.z-LINEUP_BAY.z); if(dd<4||dd>=sbd)return; if(stallReservedConflict(s))return; if(parkOverlapAt(s.x,s.z,s.ang,CAR_DEFS.sedan.w,CAR_DEFS.sedan.l))return; sbd=dd; st=s; });
+  if(!st)st=freeStall(homeCar.x,homeCar.z,30,3.4,function(s){return s.row==='bulb-arc'&&notAtDoor(s)&&Math.hypot(s.x-LINEUP_BAY.x,s.z-LINEUP_BAY.z)>=4;});
   if(!st)st=freeStall(homeCar.x,homeCar.z,60,3.4,function(s){return notAtDoor(s)&&Math.hypot(s.x-LINEUP_BAY.x,s.z-LINEUP_BAY.z)>=4;});
   if(!st)st=freeStall(homeCar.x,homeCar.z,400,3.4,function(s){return notAtDoor(s)&&Math.hypot(s.x-LINEUP_BAY.x,s.z-LINEUP_BAY.z)>=4;}); /* CN-05 follow-up: any free stall rather than leaving the Sultan in THE LINEUP's bay */
   if(!st){console.warn('TORLINA VEHICLES: moveHomeCarAside found no free stall'); return;}
