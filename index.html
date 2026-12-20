@@ -3769,6 +3769,9 @@ var pool=(function(){var px=ROAD_DATA.pool.x,pz=ROAD_DATA.pool.z,dy=surfY(px,pz)
   var basin=new THREE.Mesh(new THREE.BoxGeometry(7.6,1.5,13.2),new THREE.MeshStandardMaterial({map:tileTex,color:0xdff3f6,roughness:0.35,metalness:0,side:THREE.BackSide})); basin.position.set(px,dy-0.75+0.02,pz); basin.receiveShadow=true; basin.name='pool basin (tiled, open top)'; world.add(basin);
   var w=new THREE.Mesh(new THREE.PlaneGeometry(7.6,13.2),new THREE.MeshStandardMaterial({color:0x2e8fb8,roughness:0.12,metalness:0,transparent:true,opacity:0.82,envMapIntensity:1.4})); w.rotation.x=-Math.PI/2; w.position.set(px,dy-0.15,pz); w.name='pool water'; world.add(w);
   [[0,-6.95,9.2,0.8],[0,6.95,9.2,0.8],[-4.2,0,0.8,13.2],[4.2,0,0.8,13.2]].forEach(function(c){var cb=box(c[2],0.12,c[3],concMat,px+c[0],dy+0.03,pz+c[1]); uvScaleBoxGeo(cb.geometry,c[2],0.12,c[3],concMat.userData.uvTile); cb.name='pool coping';});
+  /* MICRO-DETAIL #7 (sweep 2026-12-20): faint rust rings — under the ladder rails at the basin's south end, and on the deck at the pool house's toolbox corner */
+  var rustMat=new THREE.MeshBasicMaterial({color:0x8a4f26,transparent:true,opacity:0.38,depthWrite:false});
+  [[px-0.28,dy+0.096,pz+6.95,0.09,0.17],[px+0.28,dy+0.096,pz+6.95,0.09,0.17],[POOL_HOUSE.x+5.0,0,POOL_HOUSE.z+2.6,0.22,0.36]].forEach(function(r){ var ring=new THREE.Mesh(new THREE.RingGeometry(r[3],r[4],20),rustMat); ring.rotation.x=-Math.PI/2; ring.position.set(r[0],r[1]||(surfY(r[0],r[2])+0.02),r[2]); ring.renderOrder=1; world.add(ring); });
   return w;})(); /* measured 10.2x17.7 m water -> 7.6x13.2 in the game frame; the deck walk below is clipped under it */
 var phBase=demHeight(POOL_HOUSE.x,POOL_HOUSE.z);
 var phMat=sidingMat.clone(); phMat.color.setHex(0xfff4de); /* FINAL WORLD-DAY FIX WD-2: was an untextured flat cream box; now cream-tinted siding with framed windows + a door on the pool side */
@@ -4155,6 +4158,11 @@ window.__NORTH_ROAD=[[-38,-100],[62,-100]];
     else{geos.forEach(function(g3){var m3=new THREE.Mesh(g3,fm2); m3.castShadow=true; world.add(m3);});}
     perim(0.85).forEach(function(p){ if(isGap(p[0],p[1]))return; addCollider(cx+p[0],cz+p[1],1.15,1.15); });
     window.__CORRAL2={x:cx,z:cz,boards:geos.length};
+    /* MICRO-DETAIL #13: gates in the south gap — the left gate hangs open ~20 deg, the right gate is latched shut */
+    var gbase=demHeight(cx,cz+HD);
+    var hinge=new THREE.Group(); hinge.position.set(cx-0.85,gbase,cz+HD); world.add(hinge);
+    var gp=new THREE.Mesh(new THREE.BoxGeometry(0.85,1.9,0.05),fm2); gp.position.set(0.425,1.15,0); gp.castShadow=true; hinge.add(gp); hinge.rotation.y=-0.35;
+    var gp2=new THREE.Mesh(new THREE.BoxGeometry(0.85,1.9,0.05),fm2); gp2.position.set(cx+0.44,gbase+1.15,cz+HD); gp2.castShadow=true; world.add(gp2);
   })();
 
   /* ---- FRONT WALKS + REAR PATIO PLOTS per building ---- */
@@ -5013,6 +5021,20 @@ var G2TOTLEN=0; G2ROADS.forEach(function(R){ G2TOTLEN+=R.len; });
         var m=new THREE.Mesh(g,curbMat); m.receiveShadow=true; m.userData.noStaticBatch=true; m.name='GW1 curbs (Torlina + Lafontaine)'; world.add(m); }
       window.__GW1=window.__GW1||{}; window.__GW1.markings={paintQuads:n/4,junctions:junctionCount,decals:decalTotal,curbVerts:cn};
     })();
+  })();
+  /* MICRO-DETAIL #5 (sweep 2026-12-20): yellow curb paint along the Torlina ribbon, worn to grey in patches — worst at the bulb turning circle */
+  (function(){ if(typeof RIBBON_PTS==='undefined'||!RIBBON_PTS.length)return; var pos=[],col=[],idx=[],nv=0; var bulb=RIBBON_PTS[RIBBON_PTS.length-1];
+    var sd5=1234567; function srnd5(){ sd5=(Math.imul(sd5,1664525)+1013904223)>>>0; return sd5/4294967296; }
+    var yel=new THREE.Color(0xb99a26), gry=new THREE.Color(0x8b8d89);
+    for(var i=2;i<RIBBON_PTS.length;i+=2){ var A=RIBBON_PTS[i-2], B=RIBBON_PTS[i]; var dx=B[0]-A[0], dz=B[1]-A[1], L=Math.hypot(dx,dz)||1; var tx=dx/L, tz=dz/L;
+      [-1,1].forEach(function(sd){ var off=sd*3.09; var cA=[A[0]-tz*off,A[1]+tx*off], cB=[B[0]-tz*off,B[1]+tx*off];
+        var db=Math.hypot((cA[0]+cB[0])/2-bulb[0],(cA[1]+cB[1])/2-bulb[1]); var c=srnd5()<(db<26?0.55:0.25)?gry:yel; var br=0.85+srnd5()*0.3;
+        var yA=surfY(cA[0],cA[1])+0.126, yB=surfY(cB[0],cB[1])+0.126;
+        var quad=[[cA[0]-tz*0.08,cA[1]+tx*0.08,yA],[cA[0]+tz*0.08,cA[1]-tx*0.08,yA],[cB[0]+tz*0.08,cB[1]-tx*0.08,yB],[cB[0]-tz*0.08,cB[1]+tx*0.08,yB]];
+        quad.forEach(function(p){ pos.push(p[0],p[2],p[1]); col.push(c.r*br,c.g*br,c.b*br); });
+        idx.push(nv,nv+1,nv+2, nv,nv+2,nv+3); nv+=4; }); }
+    if(nv){ var g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('color',new THREE.Float32BufferAttribute(col,3)); g.setIndex(idx); g.computeVertexNormals();
+      var m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.9,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})); m.receiveShadow=true; m.userData.noStaticBatch=true; m.name='GW1 curb paint (worn yellow, Torlina)'; world.add(m); window.__GW1=window.__GW1||{}; window.__GW1.curbPaintQuads=nv/4; }
   })();
   /* streetlights on the arterials: poles+arms+heads merged, glow sprites live */
   var g2HeadMat=new THREE.MeshStandardMaterial({color:0x3a3f45,roughness:0.6,metalness:0.3,emissive:0xffd9a0,emissiveIntensity:0});
@@ -7747,8 +7769,9 @@ var PH=(function(){
   function textTone(){ ensureAudio(); if(!AC)return; beep(1318,0.08,'sine',0.09,0); beep(1760,0.12,'sine',0.09,0.1); }
   function vibrate(ms){ if(!PS.vib)return; el.classList.add('vib'); clearTimeout(vibT); vibT=setTimeout(function(){el.classList.remove('vib');},ms||450); try{if(navigator.vibrate)navigator.vibrate(Math.min(400,ms||200));}catch(e){} }
   function applyWall(){ scr.style.backgroundImage=WALLS[PS.wall].css; }
-  function batt(){ var m=((clockMin-360)+1440)%1440; return Math.max(0.12,1-m/1440*0.85); }
-  function bar(){ if(barT)barT.textContent=fmtClock(clockMin); var b=$('phBatF'); if(b){var lv=batt(); b.setAttribute('width',String(Math.round(16*lv))); b.setAttribute('fill',lv<0.2?'#e0312f':'#fff');} }
+  var battExtra=0; function battUse(){ battExtra=Math.min(0.3,battExtra+(Math.random()<0.22?0.02:0.01)); } /* MICRO-DETAIL #32: phone load (alerts, app use) drains the battery in uneven 1% steps with occasional 2% skips, not one smooth glide */
+  function batt(){ var m=((clockMin-360)+1440)%1440; var raw=Math.max(0.12,1-m/1440*0.85)-battExtra; return Math.max(0.05,Math.floor(raw*100)/100); }
+  function bar(){ if(barT)barT.textContent=fmtClock(clockMin+1); var b=$('phBatF'); if(b){var lv=batt(); b.setAttribute('width',String(Math.round(16*lv))); b.setAttribute('fill',lv<0.2?'#e0312f':'#fff');} } /* MICRO-DETAIL #35: the phone clock runs 1 minute fast, the way people set them */
   /* two-tone GTA V style icons, inline SVG */
   function ic(bg,inner){ return '<svg viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="'+bg+'"/>'+inner+'</svg>'; }
   var ICON={
@@ -7801,7 +7824,7 @@ var PH=(function(){
     appEl.querySelectorAll('.phIc').forEach(function(d){ d.onclick=function(){ var i=+d.getAttribute('data-i'); if(sel===i)openApp(vo[i]); else {sel=i; renderHome();} }; });
     appEl.querySelectorAll('.phQuick span').forEach(function(s){ s.onclick=function(){ quick(s.getAttribute('data-q')); }; });
   }
-  function openApp(name){ name=String(name||'').toUpperCase(); if(!modeAllows(name))return false; var a=defFor(name); if(!a)return false; cur=name; badges[name]=0; var i=visOrder().indexOf(name); if(i>=0)sel=i;
+  function openApp(name){ name=String(name||'').toUpperCase(); if(!modeAllows(name))return false; battUse(); var a=defFor(name); if(!a)return false; cur=name; badges[name]=0; var i=visOrder().indexOf(name); if(i>=0)sel=i;
     appEl.innerHTML='<div class="phTitle">'+(a.title||name)+'</div><div class="phBody" id="phBody"></div><div class="phSoft"><span>'+(a.soft||'⏎ Select')+'</span><span>⌫ Back</span></div>';
     try{ a.render($('phBody'),a); }catch(e){ var bb=$('phBody'); if(bb)bb.innerHTML='<div class="phMsg">'+name+' is not responding.</div>'; console.warn('iFruit app '+name,e); }
     if(a.onOpen){try{a.onOpen();}catch(e){}} return true; }
@@ -7874,7 +7897,7 @@ var PH=(function(){
       b.innerHTML='<div class="phWx">'+(WXSVG[W.id]||WXSVG.overcast)+'<div class="big">'+tempF(W)+'°</div><div class="lab">'+W.label.split(' · ')[0]+'</div><div class="lab" style="opacity:.7;margin-top:.3em">Gwynn Oak · '+DAYS[dayIdx]+' '+fmtClock(clockMin)+'</div>'+
         '<div class="nx"><b>NEXT</b> · '+nxt.label.split(' · ')[0]+' in about '+eta+' min<br><b>ROAD</b> · '+(W.wet>0.8?'Wet':W.wet>0.4?'Damp':'Dry')+' &nbsp; <b>WIND</b> · '+Math.round(5+(typeof windS==='number'?windS:0.6)*8)+' mph<br><b>LIGHT</b> · '+T.label+' &nbsp; <b>SUNRISE</b> · 06:35</div></div>'; }};
   /* ---------- notifications / badges ---------- */
-  function notify(text,ms){ try{toast(text);}catch(e){} if(notifEl){ notifEl.textContent=text; notifEl.classList.add('on'); clearTimeout(notifT); notifT=setTimeout(function(){notifEl.classList.remove('on');},ms||3200); } textTone(); vibrate(350); }
+  function notify(text,ms,contact){ try{toast(text);}catch(e){} if(notifEl){ notifEl.textContent=text; notifEl.classList.add('on'); clearTimeout(notifT); notifT=setTimeout(function(){notifEl.classList.remove('on');},ms||3200); } textTone(); battUse(); if(contact){ vibrate(110); setTimeout(function(){vibrate(110);},190); } else vibrate(350); } /* MICRO-DETAIL #33: texts from contacts buzz twice; system notices buzz once */
   function badge(app,n){ app=String(app||'').toUpperCase(); badges[app]=Math.max(0,n|0); if(open&&!cur)renderHome(); return badges[app]; }
   /* ---------- wiring ---------- */
   applyWall(); bar(); setInterval(function(){ if(open)bar(); },1000);
@@ -8277,7 +8300,7 @@ var PHB=(function(){
   };
   function text(from,bodyTxt,o){ o=o||{}; var p=PD(); var m={id:++p.seq,from:from,text:bodyTxt,when:Date.now(),day:dayIdx,clock:clockMin,me:!!o.me}; if(o.offer&&OFFERS[o.offer]){ m.offer=o.offer; m.text=OFFERS[o.offer].text; }
     p.msgs.push(m); if(p.msgs.length>80)p.msgs.splice(0,p.msgs.length-80);
-    if(!m.me){ bump('MESSAGES'); PH.notify('New message from '+from); if(!PH.isOpen()&&o.open!==false&&okUI()&&!call&&!dlg.open){ PH.open(); armAutoClose(); } }
+    if(!m.me){ bump('MESSAGES'); PH.notify('New message from '+from,null,true); if(!PH.isOpen()&&o.open!==false&&okUI()&&!call&&!dlg.open){ PH.open(); armAutoClose(); } }
     PH.refresh(); return m; }
   function offerText(from,key){ return text(from,'',{offer:key}); }
   var acT=null, acSnap='';
@@ -10556,13 +10579,13 @@ function envTick(dt){
   var _shT=(sun.shadow.camera.right-sun.shadow.camera.left)/sun.shadow.mapSize.x, /* PERF12-09:sunsnap */_shX=Math.round(camera.position.x/_shT)*_shT,_shZ=Math.round(camera.position.z/_shT)*_shT; sun.position.x+=_shX; sun.position.z+=_shZ; sun.target.position.set(_shX,0,_shZ); sun.target.updateMatrixWorld(); // GRAPHICS PASS: 120 m shadow span centred on the camera, snapped to the texel grid (bible SS1.3) so shadows don't shimmer as it moves
   hemi.intensity=(A.hemi+(B.hemi-A.hemi)*f)*(cloudy?0.95:1.0); amb.intensity=(cloudy?0.10:0.14)+(A.amb+(B.amb-A.amb)*f)*(cloudy?0.18:0.22); /* FACE FIX: matches applyEnv */
   var dark=(cm<390||cm>1130)?1:(cm<470||cm>1080)?0.5:0; // lamps on at dusk/dawn shoulders + night
-  streetLights.forEach(function(sl){var lightOn=dark>0&&sl.pooled;sl.lamp.material.color.setHex(dark>0?0xffd9a0:0x555a55); sl.light.visible=lightOn;sl.light.intensity=lightOn?26*dark:0;});
+  streetLights.forEach(function(sl,si){ if(sl.stag===undefined){sl.stag=2+((si*37)%19); sl.age=-1;} if(dark>0){ if(sl.age<0)sl.age=0; else sl.age+=dt; var ready=sl.age>=sl.stag; sl.lamp.material.color.setHex(ready?0xffd9a0:0x555a55); var lv=ready&&sl.pooled; var fl=1; if(lv&&si===5&&sl.age<60&&Math.random()<0.14)fl=0.3+Math.random()*0.3; sl.light.visible=lv; sl.light.intensity=lv?26*dark*fl:0; } else { sl.age=-1; sl.lamp.material.color.setHex(0x555a55); sl.light.visible=false; sl.light.intensity=0; } }); /* MICRO-DETAIL #19: streetlights stagger on 2-20 s apart at dusk (seeded per lamp) instead of switching as one; lamp #5 buzzes/flickers through its first minute */
   var nf=nightFactor(cm); nightApply(nf,dark);
   if(envCache.t<=0){envCache.t=0.5;
     gradeSkyDome(scene.background,scene.fog.color,W);
     var bucket=Math.floor(cm/60);
     applyWindowLife(cm, nf); // LIFE PASS: household window states (pack §4)
-    var hh=Math.floor(cm/60)%24, mn=Math.floor(cm%60), ap=hh>=12?'PM':'AM', h12=hh%12; if(h12===0)h12=12;
+    var hh=Math.floor((cm+1)/60)%24, mn=Math.floor((cm+1)%60), ap=hh>=12?'PM':'AM', h12=hh%12; if(h12===0)h12=12; /* MICRO-DETAIL #35: the phone clock runs 1 minute fast */
     $('phoneClock').textContent=String(h12).padStart(2,'0')+':'+String(mn).padStart(2,'0')+' '+ap+' · '+TIMES[timeIdx].label+' · '+W.label;
   }
 }
@@ -11189,9 +11212,10 @@ var SLIDER=null; // the Level 1 sliding glass door to the back deck — real, an
   F(0.95,0.85,2.6,0x5e4630,-5.0,0.43,-3.6); F(1.6,0.85,0.95,0x5e4630,-4.6,0.43,-6.0); // couch along the west wall + NW return
   F(0.5,0.55,0.5,0x8a6a4e,-5.2,0.28,-1.5); // side table at the west wall
   F(1.1,0.4,0.6,0x8a6a4e,-3.6,0.2,-3.6); // coffee table (fill — not sketched)
+  F(0.05,0.26,0.19,0x3a3f45,-3.28,0.53,-3.6); var __mag1=F(0.3,0.012,0.22,0xc23b2e,-3.62,0.415,-3.58); __mag1.rotation.y=0.06; var __mag2=F(0.3,0.012,0.22,0x2e5ea8,-3.61,0.428,-3.59); __mag2.rotation.y=-0.04; var __mag3=F(0.3,0.012,0.22,0xe8e2d4,-3.47,0.47,-3.6); __mag3.rotation.y=0.03; __mag3.rotation.z=0.17; // MICRO-DETAIL #12: magazine stack on the coffee table, top one leaning against a bookend block instead of sitting square
   F(0.45,0.4,1.8,0x2a2d33,5.25,0.2,-4.7); F(0.08,0.95,1.7,0x14181c,5.42,1.15,-4.7); // TV unit on the east wall
   F(1.7,0.75,1.05,0x8a6a4e,-0.7,0.38,0.7); // dining table, centre
-  F(0.45,0.6,0.45,0x5e4630,-1.25,0.3,-0.15); F(0.45,0.6,0.45,0x5e4630,-0.15,0.3,-0.15); F(0.45,0.6,0.45,0x5e4630,-1.25,0.3,1.55); F(0.45,0.6,0.45,0x5e4630,-0.15,0.3,1.55); // dining chairs
+  F(0.45,0.6,0.45,0x5e4630,-1.25,0.3,-0.15); F(0.45,0.6,0.45,0x5e4630,-0.15,0.3,-0.15); F(0.45,0.6,0.45,0x5e4630,-1.25,0.3,1.55); var __askewChair=F(0.45,0.6,0.45,0x5e4630,-0.03,0.3,1.64); __askewChair.rotation.y=0.12; // dining chairs — MICRO-DETAIL #10: one chair left askew (~7 deg, pulled ~10 cm out, as if the last person left in a hurry)
   F(0.6,0.9,3.6,0xd8d2c2,-5.15,0.45,3.4); F(2.0,0.9,0.6,0xd8d2c2,-3.9,0.45,6.15); // kitchen counters: west run + south run
   F(1.7,0.92,0.85,0xcfc8b8,-3.1,0.46,3.6); // kitchen island / peninsula
   F(0.75,1.9,0.7,0xb8bcc0,-5.05,0.95,5.9); // fridge (fill)
@@ -11199,6 +11223,7 @@ var SLIDER=null; // the Level 1 sliding glass door to the back deck — real, an
   F(1.3,2.05,0.06,0x86a8bc,-1.25,1.05,-6.44).material.transparent=true; SHELL46.g.children[SHELL46.g.children.length-1].material.opacity=0.45;
   var sp=F(1.3,2.05,0.06,0x9fc4d8,0.05,1.05,-6.44); sp.material.transparent=true; sp.material.opacity=0.5;
   F(2.7,0.08,0.12,0x3a3f45,-0.6,2.12,-6.44); F(2.7,0.07,0.12,0x3a3f45,-0.6,0.05,-6.44); // track head + sill
+  [-1.72,-1.06,-0.40,0.26].forEach(function(gx,gi){ var gm=F(0.62,0.078,0.13,[0x2a211a,0x271e16,0x241b12,0x21180e][gi],gx,0.052,-6.44); gm.material.transparent=true; gm.material.opacity=[0.10,0.18,0.28,0.40][gi]; }); // MICRO-DETAIL #3: slider track grime, darkening toward the east end where feet actually cross
   SLIDER={mesh:sp,baseX:0.05,open:0,target:0,snd:false};
   /* back deck — same house scene, no fade: platform + rails + steps down at the east end */
   var deckM=new THREE.MeshStandardMaterial({color:0x8a6a4e,roughness:0.9});
@@ -11250,7 +11275,7 @@ var CLOSET_MESHES=[];
 function refreshCloset(){CLOSET_MESHES.forEach(function(m,i){m.visible=outfitUnlocked(i);});}
 refreshCloset();
 var SHELL_LARRY=buildShell(440,0,9,11,{id:'larry',floor:0x6e5a44,wall:0xcfc4ae,sofa:0x2e4a2e});
-SHELL_LARRY.furn(1.9,0.5,1.4,0x5e4630,-2.6,0.25,-3.9); SHELL_LARRY.furn(0.8,0.8,0.5,0x8a2f2f,3.4,0.4,2.8); // bed + red toolbox chest
+SHELL_LARRY.furn(1.9,0.5,1.4,0x5e4630,-2.6,0.25,-3.9); SHELL_LARRY.furn(0.8,0.62,0.5,0x8a2f2f,3.4,0.31,2.8); var __tbLid=SHELL_LARRY.furn(0.84,0.18,0.54,0x7e2828,3.41,0.71,2.8); __tbLid.rotation.z=0.022; // bed + red toolbox chest — MICRO-DETAIL #11: the chest lid sits ~1 cm proud on one side
 var SHELL_STUDIO=buildShell(480,0,8.5,10.5,{id:'studio',floor:0x5e5040,wall:0xbfb49e,sofa:0x4a3a5e});
 SHELL_STUDIO.furn(1.9,0.45,1.4,0x3a3a4a,-2.4,0.23,-3.6); // alcove bed
 var INT_SMOKER=buildNPC({top:0x2a2d33,pants:0x2a2d33,skin:0x6e4526,hair:0x14100a,hairStyle:'cap',shoes:0x222222,smoker:true});
@@ -11279,6 +11304,8 @@ var DOORS=[
  {id:'studio',label:'16 Torlina Ct — Studio',out:[-65.1,28.1],inn:[483.2,3.4],back:[-62.8,30.4],cam:0.6},
  {id:'deluxe',label:'40 Torlina Ct — Deluxe 1BR',out:[46.02,108.41],inn:[523.2,4.2],back:[47.55,107.95],cam:3.4},
  {id:'pool',label:'Pool House',out:[POOL_HOUSE.x+6.6,POOL_HOUSE.z-0.2],inn:[562.5,1.2],back:[POOL_HOUSE.x+7.8,POOL_HOUSE.z-0.2],cam:3.14}]; /* PLACEMENT P27: door at the EAST gable on the deck, inside the pool fence (the old 'out' sat exactly on the fence line and 'back' teleported the player outside the fence) */
+(function(){ var py=surfY(9.7,8.3); var pkg=box(0.42,0.3,0.32,new THREE.MeshStandardMaterial({color:0x9a7a52,roughness:0.95}),9.7,py+0.15,8.3); pkg.rotation.y=0.3;
+  var shm=new THREE.MeshStandardMaterial({color:0x2a2d33,roughness:0.9}); var s1=box(0.27,0.09,0.11,shm,9.15,py+0.045,8.75); var s2=box(0.27,0.09,0.11,shm,9.44,py+0.045,8.82); s2.rotation.y=0.22; })(); /* MICRO-DETAIL #14: a package + one pair of shoes on one side of 46's stoop only — nothing mirrored */
 function fadeTeleport(x,z,cam){var f=$('fadeBlack'); f.style.opacity=1; setTimeout(function(){P.x=x; P.z=z; P.vx=0; P.vz=0; if(inside){P.y=0; P.vy=0;} /* MOM 12-10: walking in from 46's stoop (groundH 5.07 m at DOORS[0].out) kept the outdoor P.y, and floor46 (P.y>1.5 => 2.44) dropped Jo onto the L2 plane at the front door; interiors start on their ground floor */ if(cam!==undefined)camYaw=cam; player.position.set(x,0,z); setTimeout(function(){f.style.opacity=0;},120);},480);}
 /* IV bed save (bible §15): sleep at the safehouse bed = save + clock advances 6h + health restored */
 function sleepSave(){var f=$('fadeBlack'); f.style.opacity=1; setTimeout(function(){clockMin+=360; if(clockMin>=1440){clockMin-=1440; dayIdx=(dayIdx+1)%7;} health=100; SAVE.slept=(SAVE.slept||0)+1; persistSave('sleep'); applyEnv(); setTimeout(function(){f.style.opacity=0;},160); toast('Slept at 46 — six hours pass. Health restored, game saved.');},540);}
@@ -11290,7 +11317,7 @@ function intTick(dt,t){
   followTick(dt);
   if(SLIDER){var nearS=(inside==='46'&&Math.hypot(P.x-399.4,P.z+6.35)<1.7);
     SLIDER.target=nearS?1:0;
-    if(SLIDER.target!==SLIDER.open){var dirS=SLIDER.target>SLIDER.open?1:-1; SLIDER.open=Math.max(0,Math.min(1,SLIDER.open+dirS*dt*1.9)); SLIDER.mesh.position.x=SLIDER.baseX-SLIDER.open*1.22;
+    if(SLIDER.target!==SLIDER.open){var dirS=SLIDER.target>SLIDER.open?1:-1; var rateS=(SLIDER.open>0.44&&SLIDER.open<0.56)?0.55:1.9; SLIDER.open=Math.max(0,Math.min(1,SLIDER.open+dirS*dt*rateS)); SLIDER.mesh.position.x=SLIDER.baseX-SLIDER.open*1.22; /* MICRO-DETAIL #17: the panel hesitates at the worn spot mid-track, then continues */
       if(!SLIDER.snd){SLIDER.snd=true; beep(150,0.14,'sine',0.045); setTimeout(function(){beep(120,0.12,'sine',0.04);},110);}
       if(SLIDER.open===SLIDER.target)SLIDER.snd=false;}
     var passS=(inside==='46'&&SLIDER.open>0.55); SLIDER_COL.x1=passS?0:398.1; SLIDER_COL.x2=passS?0:400.7;}
@@ -12186,7 +12213,11 @@ function dressFleetCars(def){
 })();
 /* VEHICLES FIX V27: a car the player steps out of re-seats on the rendered lot surface with the 4-wheel fit (the driving
    loop had left it on one demHeight sample, up to 0.47 m off the lot plane). */
-(function(){ var _vehExit=exitCar; exitCar=function(silent){ var c=curCar; _vehExit.apply(this,arguments); if(c&&!curCar){ try{ c.roll=0; c.pitch=0; c.rollVel=0; c.pitchVel=0; seatCar(c); }catch(e){} } }; })();
+(function(){ var _vehExit=exitCar; exitCar=function(silent){ var c=curCar; _vehExit.apply(this,arguments); if(c&&!curCar){ try{ c.roll=0; c.pitch=0; c.rollVel=0; c.pitchVel=0; seatCar(c);
+  /* MICRO-DETAIL #28 (sweep 2026-12-20): suspension settle — after the player climbs out, the body rocks on its springs; the roll axis (driver's side, where the weight just left) settles a beat longer than pitch */
+  var bz=c.g.rotation.z, bx2=c.g.rotation.x, stT=0; var stIv=setInterval(function(){ stT+=0.05; if(curCar===c||stT>1.1){ c.g.rotation.z=bz; c.g.rotation.x=bx2; clearInterval(stIv); return; }
+    c.g.rotation.z=bz+0.030*Math.exp(-stT/0.42)*Math.cos(stT*11); c.g.rotation.x=bx2+0.014*Math.exp(-stT/0.18)*Math.cos(stT*14); },50);
+}catch(e){} } }; })();
 FLEET_DEFS.forEach(function(def){
   queueGLTF(def.file,'Fleet '+def.id,function(gltf){
     /* CARS-NIGHT FIX CN-04: the optimised NX GLB kept its high-res vertex normals on simplified triangles (area-weighted normal-to-face
@@ -14515,10 +14546,10 @@ var AudioDept=(function(){
       if(!samp){ v.noise=nzS('pink'); v.bp=fN('bandpass',800,0.6); v.gNoise=gN(0);
         v.noise.connect(v.bp); v.bp.connect(v.gNoise); v.gNoise.connect(v.shaper); v.noise.start(); v.nodes.push(v.noise,v.bp,v.gNoise); }
       if(o.inCar&&P.crank>0){ /* crank -> catch -> settle, player car only (world cars are already running when heard) */
-        v.phase='crank'; v.crankT=P.crankS; v.rpmAbs=P.crank;
+        v.phase='crank'; v.crankT=P.crankS*(0.55+Math.random()*0.6)*(((typeof clockMin!=='undefined')&&(clockMin<420||clockMin>1200))?1.2:1); v.rpmAbs=P.crank; /* MICRO-DETAIL #18: crank time varies with temperature/battery state instead of one fixed length per profile */
         v.starter=oN('sine',640); v.gStarter=gN(0); v.starter.connect(v.gStarter); v.gStarter.connect(v.out); v.starter.start();
-        try{ v.gStarter.gain.setValueAtTime(0.045,t); v.gStarter.gain.exponentialRampToValueAtTime(0.012,t+P.crankS);
-          v.starter.frequency.setValueAtTime(640,t); v.starter.frequency.exponentialRampToValueAtTime(390,t+P.crankS); }catch(e){}
+        try{ v.gStarter.gain.setValueAtTime(0.045,t); v.gStarter.gain.exponentialRampToValueAtTime(0.012,t+v.crankT);
+          v.starter.frequency.setValueAtTime(640,t); v.starter.frequency.exponentialRampToValueAtTime(390,t+v.crankT); }catch(e){}
         v.nodes.push(v.starter,v.gStarter);
       }
     }catch(e){ engvTeardown(v); return null; }
@@ -23587,6 +23618,10 @@ function wn2SaveImpound(){ try{ if(!SAVE.impound)SAVE.impound={}; persistSave('i
   [-3.4,0,3.4].forEach(function(off){ bx(2.4,1.1,0.1,matGlass,CX+off,top1+1.5,FZ-0.28); });
   [-0.55,0.55].forEach(function(off){ bx(1.0,2.5,0.09,matGlass,CX+off,y0+1.31,FZ-0.05); bx(0.05,0.05,0.44,matDark,CX+off+(off<0?0.32:-0.32),y0+1.3,FZ-0.11); }); /* door pair + pulls (visual only — NOT a DOORS entry) */
   bx(W,0.5,0.14,matDark,CX,y0+0.25,FZ-0.04);                           /* sill rail */
+  /* MICRO-DETAIL #8 (sweep 2026-12-20): entrance steps, centre of the tread polished where boots actually land */
+  var stepMat=new THREE.MeshStandardMaterial({color:0x6a6e72,roughness:0.85});
+  var polMat=new THREE.MeshStandardMaterial({color:0xa8adb2,roughness:0.32});
+  bx(3.0,0.14,0.5,stepMat,CX,y0-0.02,FZ-0.32); bx(3.0,0.07,0.34,stepMat,CX,y0-0.10,FZ-0.62); bx(1.1,0.145,0.46,polMat,CX,y0-0.015,FZ-0.32);
   /* entrance canopy on two posts + bollards */
   bx(4.6,0.16,2.0,matRoof,CX,y0+2.95,FZ-1.0);
   [-2.0,2.0].forEach(function(off){ var p=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,2.9,10),poleMat); p.position.set(CX+off,y0+1.45,FZ-1.85); p.castShadow=true; G.add(p); });
@@ -28580,6 +28615,7 @@ function ftEls(){
 function ftPlay(){
   var v=$('ftVideo'); if(!v||!FT.active)return;
   try{ v.muted=false; var pr=v.play(); if(pr&&pr.catch)pr.catch(function(){ var ov=$('ftCall'); if(ov)ov.classList.add('needAnswer'); }); }catch(e){ var ov2=$('ftCall'); if(ov2)ov2.classList.add('needAnswer'); }
+  try{ v.volume=0.12; setTimeout(function(){ try{ v.volume=1; }catch(e){} },200); }catch(e){} /* MICRO-DETAIL #23: the first 200 ms of call audio comes in clipped, like a phone speaker waking up */
 }
 function ftEnd(){
   if(!FT.active)return;
@@ -30981,7 +31017,7 @@ function pushText(from,text){
     p.unread.MESSAGES=(p.unread.MESSAGES|0)+1;
     var PH=window.__PHONE;
     if(PH){ try{ if(PH.badge)PH.badge('MESSAGES',p.unread.MESSAGES); }catch(e){}
-      try{ if(PH.notify)PH.notify('New message from '+from); }catch(e){}
+      try{ if(PH.notify)PH.notify('New message from '+from,null,true); }catch(e){}
       try{ if(PH.refresh)PH.refresh(); }catch(e){} }
     gameSave();
     return true;
