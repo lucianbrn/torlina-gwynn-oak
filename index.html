@@ -24951,6 +24951,619 @@ window.__F2={ P:F2_P, posts:F2_POSTS,
  setImmune:function(s){ F2.immuneT=s||0; } };
 /* ===================== end FREEWAY F2 ===================== */
 
+/* ===================== FREEWAY F3 — DUI CHECKPOINTS (§4) + ROLLING PATROL (§3.2) =====================
+   Muse build 2026-12-19, on the F2 base (7421885). Spec:
+   research/FREEWAY-ONLINE-DESIGN.md §4 (checkpoints, as re-anchored by
+   OWNER AMENDMENTS A2: window 22:00–03:00 every night — no weekdays exist,
+   A1 — 35% per eligible region-night, 90 min, P14–P17) + §3.2 (rolling
+   patrol, the fourth post type F2 left unbuilt) + §3.3 (the courtesy stop
+   only a pacing patrol can give). Standing law held without exception:
+   NO cop blips ever (F3 never hooks the map radar and draws no marker of
+   any kind — a checkpoint is found with your eyes, by its light bars,
+   ~250 m out, exactly like the real thing), <=3 pursuers (enforced by the
+   shipped wnSpawnResponse when F3 hands its cruisers to WN), descriptors
+   clear only by counter-action, heat never decays on a timer. Checkpoints
+   and patrols are a freeway layer ON the shipped Job 09 wanted system and
+   the shipped F2 trooper machinery — the patrol IS an F2 unit whose post
+   moves; its radar, pull-over, ticket and run paths are F2's own. A
+   checkpoint stop on a deck rides the same F1 hook as a trooper stop
+   (FW.setStop — the second legal full stop in the world, §4.3). F3 is
+   story scope: Online active = full stand-down (F4 owns Online sync).
+   Pure logic lives between the F3-PURE markers for the headless harness
+   (qa/freeway/logic-test-f3.js), the F1/F2 extraction precedent. */
+
+/*F3-PURE-BEGIN — dependency-free (Math only); the Job 07 extraction precedent */
+var F3_P={
+ WIN_START:1320,        /* A2/P14: eligible window opens 22:00 */
+ WIN_END:180,           /* A2/P14: ...and closes 03:00 (the looping day has no calendar, A1) */
+ CHANCE:0.35,           /* P14/DECISIONS LOCKED #5: 35% per eligible region-night */
+ DUR_MIN:90,            /* P14: a checkpoint lives 90 game minutes, then the cones are gone */
+ START_SPAN:210,        /* the 90 min must fit the 300 min window: start offset 0..210 after 22:00 */
+ K9_P:1/3,              /* P16: a K9 unit works about 1 in 3 checkpoints */
+ SERVE_S:7,             /* P15 queue pace, compressed to real seconds (~20 game-s per car at the shipped clock rate is unplayable; the queue still visibly moves) */
+ QUEUE_GAP:9.5,         /* m between queued cars */
+ CONE_ALONG:35,         /* the cone line: inside this |along| you are committed (§4.3) */
+ FUNNEL_ALONG:48,       /* cone lines run from the stop point out to here */
+ CORR_HALF:14,          /* funnel corridor half-width around the road centre */
+ BREACH_LAT:19,         /* |lat| beyond this inside the funnel = crossing the cone line (§4.3) */
+ REVERSE_D:58,          /* backing out past this distance after committing = running it (§4.5) */
+ RAM_MS:9,              /* crossing the stop plane faster than this (m/s) without stopping = ramming through */
+ STOP_D:8.5,            /* inside this distance, slow, queue clear = your stop begins */
+ APPROACH_D:130,        /* approach bookkeeping / queue spawn distance */
+ COURTESY_T:18,         /* s of clean pacing before a patrol may roll the courtesy dice (§3.3) */
+ COURTESY_P:0.30,       /* ...and the dice are loaded: most pacings end with him just driving on */
+ COURTESY_CD:300,       /* s between courtesy stops, world-wide (rare means rare) */
+ rng:function(seed){ var s=(seed>>>0)||1;
+  return function(){ s=(s*1103515245+12345)&0x7fffffff; return s/0x7fffffff; }; },
+ regionSeed:function(region){ var h=7; for(var i=0;i<region.length;i++)h=(h*31+region.charCodeAt(i))>>>0; return h; },
+ /* the looping day (A1): F3 keeps an absolute game-minute count, so a
+    "night" is the 22:00 -> 03:00 window, identified by the 22:00 that
+    opened it. nightId ticks over exactly at 22:00. */
+ nightIdAt:function(absMin){ return Math.floor((absMin+120)/1440); },
+ nightStartAbs:function(nightId){ return nightId*1440-120; },
+ inWindow:function(clockMin){ return clockMin>=1320||clockMin<180; },
+ /* one night, one plan per region — a pure function of (region, night):
+    same night, same plan, on every machine and every reload (F4-ready) */
+ planFor:function(region,nightId,siteCount){
+  var rnd=F3_P.rng((F3_P.regionSeed(region)*2654435761+(nightId|0)*104729)>>>0);
+  var active=rnd()<F3_P.CHANCE;
+  var site=siteCount>0?Math.floor(rnd()*siteCount):0;
+  var startOff=Math.floor(rnd()*(F3_P.START_SPAN+1));
+  var k9=rnd()<F3_P.K9_P;
+  return {active:active, site:site, startOff:startOff, k9:k9, nightId:nightId, region:region};
+ },
+ planActiveAt:function(plan,absMin){ if(!plan||!plan.active)return false;
+  var t0=F3_P.nightStartAbs(plan.nightId)+plan.startOff;
+  return absMin>=t0&&absMin<t0+F3_P.DUR_MIN; },
+ /* site frame: axis 'z' = road runs along z (along is z, lateral is x);
+    axis 'x' = road runs along x. roadC is the road centre in the lateral
+    coordinate; (x,z) is the stop point — where the officer stands. */
+ frame:function(site,x,z){ if(site.axis==='z')return {along:z-site.z, lat:x-site.roadC};
+  return {along:x-site.x, lat:z-site.roadC}; },
+ world:function(site,along,lat){ if(site.axis==='z')return {x:site.roadC+lat, z:site.z+along};
+  return {x:site.x+along, z:site.roadC+lat}; },
+ /* the travel lane for a direction of travel (right-hand traffic, matching
+    the shipped THRU lane table: I-95 SB (+z) rides roadC-5.5, I-495 EB
+    (+x) rides roadC+5.5) */
+ laneLat:function(site,dir){ var off=(site.axis==='x')?5.5:-5.5; return off*dir; },
+ inCorridor:function(fr){ return Math.abs(fr.lat)<=F3_P.CORR_HALF; },
+ crossedCone:function(fr){ return Math.abs(fr.along)<=F3_P.CONE_ALONG&&F3_P.inCorridor(fr); },
+ isBreach:function(fr){ return Math.abs(fr.lat)>F3_P.BREACH_LAT&&Math.abs(fr.along)<60; },
+ /* §4.5: running a checkpoint files the evasion line PLUS ONE for the
+    checkpoint itself — priced on top of whatever the incident already
+    carries, floored at 1, capped at the standing 6 */
+ runStars:function(base){ var s=(base|0)+1; return s<1?1:(s>6?6:s); },
+ /* patrol pacing: the courtesy clock accumulates only while the patrol is
+    genuinely pacing a clean driver; it bleeds off twice as fast */
+ paceStep:function(acc,pacing,dt){ return pacing?acc+dt:Math.max(0,acc-dt*2); },
+ courtesyReady:function(acc){ return acc>=F3_P.COURTESY_T; }
+};
+/*F3-PURE-END*/
+
+/* ---------- authored sites (§4.2: 3–4 per region, exit aprons + arterials).
+   Oak sites ride the freeway geometry the J3 build owns (causeway + the
+   Exit-1 spur + the south arterial toward the interchange ramps); Tysons
+   sites ride the I-495 apron by the connector, the connector itself, and
+   VA-7. Deck sites authorize their stop through FW.setStop, exactly like
+   a trooper's lights (§4.3: a checkpoint is the second legal full stop). */
+var F3_SITES={
+ oak:[
+  {id:'oak-causeway', axis:'z', roadC:110,  x:110,  z:430,  deck:true,  label:'the causeway'},
+  {id:'oak-spur',     axis:'z', roadC:610,  x:610,  z:1000, deck:true,  label:'the Exit 1 spur'},
+  {id:'oak-south',    axis:'x', roadC:144,  x:170,  z:144,  deck:false, label:'the south arterial'}
+ ],
+ tysons:[
+  {id:'ty-495',  axis:'x', roadC:7450, x:3200, z:7450, deck:true,  label:'the I-495 apron'},
+  {id:'ty-conn', axis:'z', roadC:3400, x:3400, z:7120, deck:true,  label:'the VA-123 connector'},
+  {id:'ty-va7',  axis:'x', roadC:6640, x:3400, z:6640, deck:false, label:'VA-7'}
+ ]};
+var F3_REGIONS=['oak','tysons'];
+
+var F3={ P:F3_P, cp:null, patrols:{}, respawnCd:{i95:0,i495:0}, courtesyCd:0,
+ absMin:-1, lastClock:-1, force:null, choice:null, started:false,
+ promptEl:null, lastPrompt:'', _retPed:null, now:0 };
+function f3Save(){ try{ if(!SAVE.f3||typeof SAVE.f3!=='object')SAVE.f3={absMin:-1,served:{}};
+ if(typeof SAVE.f3.absMin!=='number')SAVE.f3.absMin=-1;
+ if(!SAVE.f3.served||typeof SAVE.f3.served!=='object')SAVE.f3.served={};
+ return SAVE.f3; }catch(e){ return {absMin:-1,served:{}}; } }
+function f3NightId(){ return F3_P.nightIdAt(Math.max(0,F3.absMin)); }
+function f3Plan(region){
+ if(F3.force&&F3.force.region===region)return F3.force.plan;
+ var sv=f3Save(), nid=f3NightId();
+ var plan=F3_P.planFor(region,nid,(F3_SITES[region]||[]).length);
+ if(sv.served[region]===nid)plan.active=false;   /* consumed tonight (served or run) */
+ return plan; }
+function f3PlanLive(region){ var plan=f3Plan(region);
+ if(F3.force&&F3.force.region===region)return plan.active?plan:null;
+ return F3_P.planActiveAt(plan,F3.absMin)?plan:null; }
+function f3Prompt(txt){ if(!F3.promptEl){ var d=document.createElement('div'); d.id='f3Prompt';
+  d.style.cssText='position:fixed;left:50%;bottom:19%;transform:translateX(-50%);z-index:62;display:none;pointer-events:none;text-align:center;background:rgba(8,10,14,.78);border:1px solid rgba(255,170,90,.55);border-radius:6px;padding:7px 16px;color:#fff;font-size:14px;font-weight:700;letter-spacing:.05em;';
+  document.body.appendChild(d); F3.promptEl=d; }
+ if(txt){ if(F3.lastPrompt!==txt){ F3.promptEl.textContent=txt; F3.lastPrompt=txt; } F3.promptEl.style.display='block'; }
+ else { F3.promptEl.style.display='none'; F3.lastPrompt=''; } }
+
+/* ---------- props: cones, light plants, cruisers (eyes only — the light
+   bars are the announcement, §4.2; nothing here ever touches a map) ---- */
+function f3ConeGeo(){ if(!F3._coneGeo)F3._coneGeo=new THREE.CylinderGeometry(0.035,0.17,0.52,8);
+ return F3._coneGeo; }
+function f3ConeMat(){ if(!F3._coneMat)F3._coneMat=new THREE.MeshStandardMaterial({color:0xd8542e,roughness:0.7});
+ return F3._coneMat; }
+function f3BuildProps(cp){
+ var site=cp.site, g=new THREE.Group();
+ function put(mesh,along,lat,y){ var w=F3_P.world(site,along,lat);
+  mesh.position.set(w.x,f2DeckY(w.x,w.z)+(y||0),w.z); g.add(mesh); return mesh; }
+ /* two cone lines tapering from the open road to the funnel mouth */
+ for(var s=-1;s<=1;s+=2){ for(var a=-F3_P.FUNNEL_ALONG;a<=F3_P.FUNNEL_ALONG;a+=7.5){
+  var lat=s*(2.3+(Math.abs(a)/F3_P.FUNNEL_ALONG)*7.6);
+  put(new THREE.Mesh(f3ConeGeo(),f3ConeMat()),a,lat,0.26); } }
+ /* light plants: a pole, a hot head, one real PointLight each — the glow
+    you see at 250 m is the light bar's business; this is the work light */
+ cp.lights=[];
+ [-1,1].forEach(function(s,ix){
+  var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.08,3.4,6),
+   new THREE.MeshStandardMaterial({color:0x2a2d30,roughness:0.6,metalness:0.5}));
+  put(pole,ix?10:-6,s*8.2,1.7);
+  var head=new THREE.Mesh(new THREE.BoxGeometry(0.62,0.3,0.3),
+   new THREE.MeshBasicMaterial({color:0xfff0c4,toneMapped:false}));
+  var hw=F3_P.world(site,ix?10:-6,s*8.2);
+  head.position.set(hw.x,f2DeckY(hw.x,hw.z)+3.45,hw.z); g.add(head);
+  var pl=new THREE.PointLight(0xd8e6ff,1.15,36,1.6);
+  pl.position.copy(head.position); g.add(pl); cp.lights.push(pl); });
+ scene.add(g); cp.group=g;
+ /* cruisers at the side, bars lit; the K9 unit parks behind them */
+ cp.cruisers=[];
+ var nCr=cp.plan.k9?3:2;
+ for(var i=0;i<nCr;i++){
+  var rec=null; try{ rec=BGLIFE.vehicle('police'); }catch(e){}
+  if(!rec||!rec.c)continue;
+  var along=i===0?-5:(i===1?9:17), w2=F3_P.world(site,along,11.8);
+  rec.c.x=w2.x; rec.c.z=w2.z; rec.c.ang=(site.axis==='z'?Math.PI/2:-Math.PI/2)+0.35; rec.c.speed=0;
+  rec.c.g.visible=true; if(rec.c.__L)rec.c.__L.state='parked';
+  if(rec.bar)rec.bar.userData.on=true;
+  f2PoseCar(rec.c);
+  cp.cruisers.push({rec:rec,c:rec.c,k9:(cp.plan.k9&&i===nCr-1)}); }
+ /* two officers: one works the window, one watches the funnel mouth */
+ cp.officer=f3SpawnOfficer(site,6,10.2);
+ cp.officer2=f3SpawnOfficer(site,-26,-10.4);
+}
+function f3SpawnOfficer(site,along,lat){
+ var w=F3_P.world(site,along,lat);
+ var cfg={name:'Checkpoint Officer',trait:'young',x:w.x,z:w.z,face:site.axis==='z'?Math.PI:0,beh:'walk',wx:w.x,wz:w.z,
+  top:0x1c2f57,pants:0x141c2c,skin:0x8a5a3b,hair:0x14100a,hairStyle:'cap',shoes:0x111111,voice:4,when:'always'};
+ var n=null;
+ try{ var r=buildNPC(cfg); n=Object.assign({},cfg,r); }catch(e){ return null; }
+ n.idx=9700+Math.floor(Math.random()*250); n.seed=7000+n.idx*37; n.talkCount=0; n.lastKey=''; n.phase=(n.idx%7)*1.3;
+ n.homeX=w.x; n.homeZ=w.z; n.curX=w.x; n.curZ=w.z; n.startleT=0; n.talkTurn=false; n.passenger=false;
+ n.__hp=100; n.__cop=true; try{ n.__wnCall=WN2_CALL_SENTINEL; }catch(e){}
+ n.speed=1.5;
+ try{ n.g.position.set(w.x,f2DeckY(w.x,w.z),w.z); n.g.rotation.y=cfg.face; }catch(e){}
+ npcs.push(n); return n; }
+function f3PedTo(n,tx,tz,sp){ if(!n)return; n.homeX=tx; n.homeZ=tz; n.wx=tx; n.wz=tz; n.speed=sp||1.5; }
+function f3RemovePed(n){ if(!n)return; var j=npcs.indexOf(n); if(j>=0)npcs.splice(j,1);
+ try{ scene.remove(n.g); }catch(e){} }
+function f3Teardown(){
+ var cp=F3.cp; if(!cp)return;
+ if(cp.group){ try{ scene.remove(cp.group); }catch(e){} }
+ (cp.queue||[]).forEach(function(q){ try{ BGLIFE.freeVehicle(q.rec); }catch(e){} });
+ (cp.cruisers||[]).forEach(function(k){ try{ BGLIFE.freeVehicle(k.rec); }catch(e){} });
+ if(cp.officer)f3RemovePed(cp.officer);
+ if(cp.officer2)f3RemovePed(cp.officer2);
+ try{ FW.setStop(false,''); }catch(e){}
+ f3Prompt(null); F3.choice=null; F3.cp=null; }
+function f3Open(site,plan){
+ var cp={site:site, plan:plan, region:plan.region, phase:'idle', dir:0, committed:false,
+  queue:[], queueSpawned:false, served:false, talkT:0, branch:null, choiceT:0,
+  group:null, cruisers:[], officer:null, officer2:null, lights:[], prevAlong:0, fwStop:false};
+ F3.cp=cp; f3BuildProps(cp);
+ return cp; }
+
+/* ---------- the queue (§4.3: ambient cars ahead of you stop, talk, roll
+   on — the queue MOVES). Queue cars are BGLIFE sedans driven on the F2
+   unit driver; each is served in turn, then drives out through the
+   funnel and is freed down the road. ---------- */
+function f3SpawnQueue(cp){
+ var dir=cp.dir||1, site=cp.site, n=1+Math.floor(Math.random()*2);
+ for(var i=0;i<n;i++){
+  var rec=null; try{ rec=BGLIFE.vehicle(i%2?'hatch':'sedan'); }catch(e){}
+  if(!rec||!rec.c)continue;
+  var along=-dir*(7+i*F3_P.QUEUE_GAP), w=F3_P.world(site,along,F3_P.laneLat(site,dir));
+  rec.c.x=w.x; rec.c.z=w.z; rec.c.ang=site.axis==='z'?(dir>0?0:Math.PI):(dir>0?Math.PI/2:-Math.PI/2);
+  rec.c.speed=0; rec.c.g.visible=true; if(rec.c.__L)rec.c.__L.state='parked';
+  f2PoseCar(rec.c);
+  cp.queue.push({rec:rec,c:rec.c,dsp:0,state:'wait',t:i*F3_P.SERVE_S,along:along}); }
+ cp.queueSpawned=true; }
+function f3QueueTick(cp,dt){
+ var site=cp.site, dir=cp.dir||1, front=true;
+ for(var i=cp.queue.length-1;i>=0;i--){ var q=cp.queue[i];
+  if(q.state==='wait'){
+   if(front){ q.t-=dt; if(q.t<=0)q.state='go'; }
+   front=false; }
+  else if(q.state==='go'){
+   var tgt=F3_P.world(site,dir*150,F3_P.laneLat(site,dir));
+   f2DriveTo(q,tgt.x,tgt.z,13,dt);
+   var fr=F3_P.frame(site,q.c.x,q.c.z); q.along=fr.along;
+   if(Math.abs(fr.along)>130){ try{ BGLIFE.freeVehicle(q.rec); }catch(e){} cp.queue.splice(i,1); } } } }
+/* the player's stop may begin once every queued car has been waved
+   through the stop point (or driven off entirely) */
+function f3QueueClear(cp){ var dir=cp.dir||1;
+ return cp.queue.every(function(q){ return q.state==='go'&&(q.along||0)*dir>4; }); }
+
+/* ---------- the stop (§4.3/§4.4): resolution ties into the shipped
+   systems only — WN stars/profile, the F2 contraband read + ticket
+   ledger flag, wnDoBust for the arrest. Nothing new is invented. ------ */
+function f3Consume(region){ var sv=f3Save(); sv.served[region]=f3NightId();
+ try{ persistSave('f3'); }catch(e){} }
+function f3Release(){
+ var cp=F3.cp; if(!cp)return;
+ try{ FW.setStop(false,''); }catch(e){}
+ if(cp.officer){ var home=F3_P.world(cp.site,6,10.2);
+  f3PedTo(cp.officer,home.x,home.z,1.7); F3._retPed={n:cp.officer,t:0}; cp.officer=null; }
+ f3Prompt(null); F3.choice=null;
+ cp.phase='done'; cp.branch=null; }
+function f3ArrestBeat(cp,line){
+ cp.branch='arrest'; cp.talkT=0;
+ if(line){ try{ subLine('Officer: "'+line+'"',3800); }catch(e){} } }
+function f3SearchResolve(cp,searched){
+ var aboard=f2Contraband();
+ if(searched&&aboard.length){
+  try{ var s2=cbSt(), uid=cbCarUid(curCar);
+   aboard.slice().forEach(function(u2){ cbTrunkTake(s2,uid,u2); delete s2.instances[u2]; });
+   persistSave('combat'); }catch(e){}
+  try{ subLine('Officer: "That\'s contraband. You\'re under arrest — hands where I can see them."',4000); }catch(e){}
+  try{ if(!WN.incident)WN.incident={crimes:[],kills:0,t0:WN.now};
+   WN.stars=Math.max(WN.stars,2); WN.knowledge='identified';
+   WN.lkp={x:wnPX(),z:wnPZ()}; wnPersist(); wnHudSync(true); }catch(e){}
+  f3ArrestBeat(cp,''); cp.branch='arrest-seized'; return; }
+ if(searched){ try{ subLine('Officer: "Trunk\'s clean. You\'re free to go — drive safe."',3400); }catch(e){} }
+ cp.branch='wave'; cp.talkT=0; cp.talkDur=3.5; }
+function f3Resolve(cp){
+ var stars=0; try{ stars=WN.stars; }catch(e){}
+ if(stars>0){ f3ArrestBeat(cp,'Ran your plate — you\'re wanted. Hands on the wheel, do not move.');
+  cp.branch='arrest-wanted'; return; }
+ var aboard=f2Contraband();
+ var cue=aboard.length>0&&(cp.plan.k9||f2Cue(aboard));
+ if(cue){ cp.branch='search'; F3.choice={kind:'search',cp:cp}; cp.choiceT=0;
+  try{ subLine(cp.plan.k9?'K9 Officer: "The dog alerted on your car. I need to look in your trunk — open it, or we do this the long way."'
+                        :'Officer: "I\'m going to need to look in your trunk. Open it, or we do this the long way."',4200); }catch(e){}
+  return; }
+ /* minor lines: a vehicle descriptor that matches gets the plate run —
+    and a hit escalates to the search demand (§4.4); anything less is a
+    longer talk and a wave-through */
+ var vehMatch=false;
+ try{ vehMatch=!!(WN.profile&&WN.profile.vehicleDesc&&curCar&&WN.profile.vehicleDesc.key===wnCarKey(curCar)); }catch(e){}
+ if(vehMatch){ cp.branch='search'; F3.choice={kind:'search',cp:cp}; cp.choiceT=0;
+  try{ subLine('Officer: "Your plate comes back with a vehicle description on file. I need to look in the trunk — open it."',4200); }catch(e){}
+  return; }
+ var hasLines=false; try{ hasLines=wnProfileHasLines(WN.profile); }catch(e){}
+ var unpaid=0; try{ unpaid=F2_P.ticketTotal(SAVE); }catch(e){}
+ if(unpaid>0){ var sv=f2Save(); sv.flagged=true; try{ persistSave('f2'); }catch(e){}
+  try{ subLine('Officer: "You\'ve got $'+unpaid+' in unpaid tickets on your profile. Consider this a warning — the next stop starts hotter."',4600); }catch(e){}
+  cp.branch='wave'; cp.talkT=0; cp.talkDur=6; return; }
+ if(hasLines){ try{ subLine('Officer: "Evening. License and registration… all right. Keep it slow tonight."',4000); }catch(e){}
+  cp.branch='wave'; cp.talkT=0; cp.talkDur=7; return; }
+ try{ subLine('Officer: "Evening — license and registration. …You\'re all set. Have a good night."',3600); }catch(e){}
+ cp.branch='wave'; cp.talkT=0; cp.talkDur=5; }
+function f3Choice(kind,primary){
+ var ch=F3.choice; if(!ch||ch.cp!==F3.cp)return false;
+ var cp=ch.cp; F3.choice=null; f3Prompt(null);
+ if(ch.kind==='search'){
+  if(primary){ f3SearchResolve(cp,true); }
+  else { var pc=false;
+   try{ pc=!!(WN.profile&&WN.profile.vehicleDesc&&curCar&&WN.profile.vehicleDesc.key===wnCarKey(curCar)); }catch(e){}
+   if(pc){ cp.branch='search-pc'; cp.choiceT=0;
+    try{ subLine('Officer: "Your plate\'s already on file — that\'s probable cause. Pop it."',3600); }catch(e){} }
+   else { var sv=f2Save(); sv.flagged=true; try{ persistSave('f2'); }catch(e){}
+    try{ if(curCar){ if(!WN.profile)WN.profile=wnNewProfile(); WN.profile.vehicleDesc=wnCarDesc(curCar); wnPersist(); } }catch(e){}
+    try{ subLine('Officer: "Have it your way. Your car\'s flagged now — next stop starts hotter."',3800); }catch(e){}
+    cp.branch='wave'; cp.talkT=0; cp.talkDur=3.5; } }
+  return true; }
+ return false; }
+document.addEventListener('keydown',function(e){
+ try{ if(!F3.choice)return;
+  if(e.code==='KeyE')f3Choice(F3.choice.kind,true);
+  else if(e.code==='KeyX')f3Choice(F3.choice.kind,false);
+ }catch(err){} },true);
+
+/* ---------- running a checkpoint (§4.5): the loudest way to get hot.
+   The evasion line PLUS ONE, the description already read at the window
+   (the profile's vehicle line is written, knowledge identified), and the
+   checkpoint's own cruisers join the pursuit as the same units. -------- */
+function f3Run(){
+ var cp=F3.cp; if(!cp)return;
+ try{ FW.setStop(false,''); }catch(e){}
+ f3Prompt(null); F3.choice=null;
+ if(cp.officer)f3RemovePed(cp.officer);
+ if(cp.officer2)f3RemovePed(cp.officer2);
+ try{
+  if(!WN.incident)WN.incident={crimes:[],kills:0,t0:WN.now};
+  if(WN.incident.crimes.indexOf('reckless')<0)WN.incident.crimes.push('reckless');
+  var base=wnStarsForCrimes(WN.incident.crimes,WN.incident.kills);
+  WN.stars=Math.max(WN.stars,F3_P.runStars(base));
+  if(WN.stars<1)WN.stars=1;
+  WN.knowledge='identified';
+  if(curCar){ if(!WN.profile)WN.profile=wnNewProfile();
+   WN.profile.vehicleDesc=wnCarDesc(curCar); }
+  WN.lkp={x:wnPX(),z:wnPZ()}; WN.hot={x:wnPX(),z:wnPZ(),r:80}; WN.losT=0;
+  wnPersist(); wnHudSync(true);
+ }catch(e){}
+ var joined=0;
+ (cp.cruisers||[]).slice(0,2).forEach(function(k){
+  try{ if(k.c.__L)k.c.__L.state='parked';
+   if(k.rec.bar)k.rec.bar.userData.on=true;
+   WN.pursuers.push({rec:k.rec,c:k.c,mode:'chase',wp:null,wpT:0,speed:0,searchPts:[],searchI:0,dwell:0,ramCd:0,_visual:true,svcT:0,__f3:true});
+   joined++; }catch(e){} });
+ cp.cruisers=[];
+ try{ wnSpawnResponse(); }catch(e){}
+ try{ subLine('Dispatch: "Vehicle just ran the checkpoint on '+cp.site.label+' — all units, description follows."',3400); }catch(e){}
+ f3Consume(cp.region);
+ if(cp.group){ try{ scene.remove(cp.group); }catch(e){} }
+ (cp.queue||[]).forEach(function(q){ try{ BGLIFE.freeVehicle(q.rec); }catch(e){} });
+ F3.cp=null;
+ return joined; }
+
+/* ---------- the interaction machine ---------- */
+function f3CpTick(dt){
+ var cp=F3.cp; if(!cp)return;
+ var site=cp.site;
+ if(cp.phase==='done'){
+  if(!curCar||Math.hypot(curCar.x-site.x,curCar.z-site.z)>130)f3Teardown();
+  return; }
+ if(!curCar){
+  if(cp.phase==='committed'||cp.phase==='queuing'){ f3Run(); }
+  return; }
+ var fr=F3_P.frame(site,curCar.x,curCar.z);
+ var d=Math.hypot(fr.along,fr.lat), spd=wnPSpeed();
+ var vel=(site.axis==='z')?(curCar.pvz||0):(curCar.pvx||0);
+ if(cp.phase==='idle'){
+  if(d<F3_P.APPROACH_D&&Math.abs(fr.lat)<26){
+   cp.phase='approach';
+   if(!cp.queueSpawned){ cp.dir=(vel!==0?(vel>0?1:-1):(fr.along>0?-1:1)); f3SpawnQueue(cp); } }
+  return; }
+ if(cp.phase==='approach'){
+  if(F3_P.crossedCone(fr)&&Math.abs(vel)>0.5)cp.dir=vel>0?1:-1;
+  /* shoulder bypass (§4.5): crossing the stop plane OUTSIDE the funnel,
+     at speed, is going around it — a legal reroute turns off and never
+     crosses the plane alongside the cones */
+  if(cp.prevAlongA!==undefined&&Math.sign(fr.along)!==Math.sign(cp.prevAlongA)
+   &&Math.abs(fr.lat)>F3_P.CORR_HALF&&Math.abs(fr.lat)<34&&spd>5){ f3Run(); return; }
+  if(Math.abs(fr.along)>2)cp.prevAlongA=fr.along;
+  if(F3_P.crossedCone(fr)){ cp.phase='committed'; cp.committed=true; cp.prevAlong=fr.along;
+   try{ FW.setStop(true,'checkpoint'); }catch(e){} cp.fwStop=true;
+   try{ subLine('Checkpoint ahead — single file. Stay in line.',2600); }catch(e){} }
+  else if(d>150||Math.abs(fr.lat)>30){ cp.phase='idle';   /* the legal out, taken (§4.3) */
+   (cp.queue||[]).forEach(function(q){ try{ BGLIFE.freeVehicle(q.rec); }catch(e){} });
+   cp.queue=[]; cp.queueSpawned=false; }
+  f3QueueTick(cp,dt);
+  return; }
+ if(cp.phase==='committed'||cp.phase==='queuing'){
+  /* evasion, three shapes (§4.3/§4.5): cross the cone line, back out
+     against the queue, or ram the stop plane without stopping */
+  if(F3_P.isBreach(fr)){ f3Run(); return; }
+  if(d>F3_P.REVERSE_D){ f3Run(); return; }
+  if(cp.prevAlong!==0&&Math.sign(fr.along)!==Math.sign(cp.prevAlong)&&Math.abs(cp.prevAlong)<14&&spd>F3_P.RAM_MS){ f3Run(); return; }
+  if(Math.abs(fr.along)>2)cp.prevAlong=fr.along;
+  f3QueueTick(cp,dt);
+  cp.phase=f3QueueClear(cp)?'committed':'queuing';
+  if(f3QueueClear(cp)&&d<F3_P.STOP_D&&spd<0.6&&!F2.stop){
+   cp.phase='stopped'; cp.talkT=0;
+   f3Prompt(null);
+   try{ subLine('Officer: "Evening. License and registration, please."',3000); }catch(e){} }
+  else if(cp.phase==='queuing')f3Prompt('CHECKPOINT — WAIT FOR THE CAR AHEAD');
+  else f3Prompt('CHECKPOINT — PULL UP TO THE OFFICER');
+  return; }
+ if(cp.phase==='stopped'){
+  cp.talkT+=dt;
+  f3QueueTick(cp,dt);
+  var wp=f2WindowPoint();
+  if(cp.officer&&wp){ f3PedTo(cp.officer,wp.x,wp.z,1.5);
+   try{ cp.officer.g.position.y=f2DeckY(cp.officer.curX,cp.officer.curZ)+0.02; }catch(e){}
+   if(cp.talkT>12){ try{ cp.officer.curX=wp.x; cp.officer.curZ=wp.z;
+    cp.officer.g.position.set(wp.x,f2DeckY(wp.x,wp.z)+0.02,wp.z); }catch(e){} }
+   var pd=Math.hypot(cp.officer.curX-wp.x,cp.officer.curZ-wp.z);
+   if(pd<1.6){ cp.phase='talk'; cp.talkT=0; f3Resolve(cp); } }
+  else { cp.phase='talk'; cp.talkT=0; f3Resolve(cp); }
+  if(spd>6){ f3Run(); return; }
+  return; }
+ if(cp.phase==='talk'){
+  cp.talkT+=dt;
+  f3QueueTick(cp,dt);
+  if(spd>8&&cp.branch!=='wave'){ f3Run(); return; }   /* driving off mid-talk is a run — unless he already waved you on */
+  if(cp.branch==='search-pc'){ cp.choiceT+=dt;
+   if(cp.choiceT>2.5){ cp.branch='search-done'; f3SearchResolve(cp,true); } return; }
+  if(cp.branch==='search'&&F3.choice){
+   f3Prompt('[E] Open the trunk · [X] Refuse');
+   cp.choiceT+=dt;
+   if(cp.choiceT>16){ f3Choice('search',false); }   /* silence is a refusal */
+   return; }
+  if(cp.branch&&cp.branch.indexOf('arrest')===0){
+   if(cp.talkT>3.2){ var rg=cp.region; f3Teardown();
+    try{ wnDoBust(); }catch(e){}
+    f3Consume(rg); }
+   return; }
+  if(cp.branch==='wave'){
+   if(cp.talkT>=(cp.talkDur||5)){ f3Consume(cp.region); f3Release(); }
+   return; }
+  if(!F3.choice)f3Release();
+  return; }
+}
+
+/* ===================== ROLLING PATROL (§3.2, the fourth post type) =====
+   A patrol unit is an F2 unit whose post moves: it spawns through
+   f2SpawnUnit on a pseudo-post that rides on the car, so F2's own radar
+   (f2Radar reads the post), pull-over, ticket and run machinery all work
+   unchanged. F3 only drives it and owns the pacing game — including the
+   courtesy stop (§3.3), the one stop a parked post can never give you. */
+var F3_LANES={
+ i95:[{axis:'z',roadC:1200,lat:1194.5,dir:1,from:1500,to:7050},
+      {axis:'z',roadC:1200,lat:1205.5,dir:-1,from:1500,to:7050}],
+ i495:[{axis:'x',roadC:7450,lat:7455.5,dir:1,from:1600,to:3600},
+       {axis:'x',roadC:7450,lat:7444.5,dir:-1,from:1600,to:3600}]};
+function f3LaneFrame(lane,x,z){ return lane.axis==='z'?{along:z,lat:x}:{along:x,lat:z}; }
+function f3LanePoint(lane,along){ return lane.axis==='z'?{x:lane.lat,z:along}:{x:along,z:lane.lat}; }
+function f3SpawnPatrol(grp){
+ var lanes=F3_LANES[grp]; if(!lanes||!curCar)return null;
+ var pl=f3LaneFrame(lanes[0],curCar.x,curCar.z);
+ var lane=lanes[0], best=null;
+ for(var i=0;i<lanes.length;i++){ var L=lanes[i];
+  var behind=(pl.along-L.dir*430);
+  if(behind>L.from+30&&behind<L.to-30){ lane=L; best=behind; break; } }
+ if(best===null){ lane=lanes[1]; best=Math.max(lane.from+30,Math.min(lane.to-30,pl.along-lane.dir*430)); }
+ var pt=f3LanePoint(lane,best);
+ var post={id:'patrol-'+grp, grp:grp, type:'patrol', axis:lane.axis, roadC:lane.roadC,
+  x:pt.x, z:pt.z, parkAng:lane.axis==='z'?(lane.dir>0?0:Math.PI):(lane.dir>0?Math.PI/2:-Math.PI/2)};
+ var u=f2SpawnUnit(post);
+ if(!u)return null;
+ u.patrol={grp:grp,lane:lane,paceT:0,episode:false};
+ u.state='patrol';
+ F3.patrols[grp]=u;
+ return u; }
+function f3PatrolTick(dt){
+ for(var grp in F3_LANES){
+  var u=F3.patrols[grp];
+  if(F3.respawnCd[grp]>0)F3.respawnCd[grp]-=dt;
+  if(u&&(F2.units.indexOf(u)<0||u.state==='gone')){ F3.patrols[grp]=null; u=null;
+   F3.respawnCd[grp]=Math.max(F3.respawnCd[grp],60); }   /* converted to a pursuer: the post is empty for a while */
+  var seg=curCar?f2SegAt(curCar.x,curCar.z):null;
+  if(!u){
+   if(seg===grp&&F3.respawnCd[grp]<=0&&!F2.stop){ if(!f3SpawnPatrol(grp))F3.respawnCd[grp]=20; }
+   continue; }
+  if(u.state==='return'||u.state==='post'){   /* a finished stop hands the unit back: resume the roll */
+   u.post.x=u.c.x; u.post.z=u.c.z; u.state='patrol'; f2Bar(u,false);
+   if(!u.patrol)u.patrol={grp:grp,lane:F3_LANES[grp][0],paceT:0,episode:false}; }
+  if(u.state!=='patrol')continue;
+  var P=u.patrol, lane=P.lane;
+  u.post.x=u.c.x; u.post.z=u.c.z;   /* the beam rides on the car */
+  var uf=f3LaneFrame(lane,u.c.x,u.c.z);
+  var pf=curCar?f3LaneFrame(lane,curCar.x,curCar.z):null;
+  var gap=pf?(pf.along-uf.along)*lane.dir:9999;
+  var sameFlow=!!(pf&&seg===grp&&Math.abs(pf.lat-lane.lat)<8);
+  var pacing=sameFlow&&gap>12&&gap<60&&Math.abs(Math.abs(curCar.speed||0)-Math.abs(u.dsp||0))<3.5;
+  var playerClean=true, playerSlow=true;
+  try{ playerClean=WN.stars===0; }catch(e){}
+  try{ playerSlow=F2_P.classFor(F2_P.mph(curCar?curCar.speed:0),F2_P.LIMIT_MPH)==='clean'; }catch(e){}
+  P.paceT=F3_P.paceStep(P.paceT,pacing&&playerClean&&playerSlow,dt);
+  if(!pacing)P.episode=false;
+  if(F3_P.courtesyReady(P.paceT)&&!P.episode){
+   P.episode=true; P.paceT=0;
+   if(F3.courtesyCd<=0&&!F2.stop&&F2.immuneT<=0&&playerClean&&Math.random()<F3_P.COURTESY_P){
+    u.courtesy=true;
+    u.incident={cls:'courtesy',over:0,mph:Math.round(F2_P.mph(curCar.speed)),at:F2.now,post:u.post.id};
+    u.state='pullout'; F3.courtesyCd=F3_P.COURTESY_CD;
+    try{ subLine('A trooper has been pacing you — and now his lights are on.',3200); }catch(e){}
+    continue; } }
+  /* drive: pace the player when he is the traffic ahead; otherwise roll
+     the lane at just under the limit, like the real thing */
+  var tgtAlong, maxV=23.5;
+  if(sameFlow&&gap>-15&&gap<130){
+   var want=Math.abs(curCar.speed||0)+Math.max(-6,Math.min(7,(gap-30)*0.25));
+   maxV=Math.max(6,Math.min(31,want));
+   tgtAlong=uf.along+lane.dir*50;
+  } else tgtAlong=uf.along+lane.dir*60;
+  if((lane.dir>0&&tgtAlong>lane.to)||(lane.dir<0&&tgtAlong<lane.from))tgtAlong=uf.along;
+  var tp=f3LanePoint(lane,Math.max(lane.from,Math.min(lane.to,tgtAlong)));
+  f2DriveTo(u,tp.x,tp.z,maxV,dt);
+  f2Radar(u,dt);
+  /* keep the patrol in the player's world: too far or past the lane end,
+     it re-forms 430 m behind the player on a live lane */
+  var dP=curCar?Math.hypot(u.c.x-curCar.x,u.c.z-curCar.z):0;
+  var pastEnd=(lane.dir>0&&uf.along>lane.to-15)||(lane.dir<0&&uf.along<lane.from+15);
+  if(seg===grp&&curCar&&(dP>650||pastEnd)){
+   var pl2=f3LaneFrame(lane,curCar.x,curCar.z), na=pl2.along-lane.dir*430;
+   if(na<=lane.from+30||na>=lane.to-30){ P.lane=F3_LANES[grp][F3_LANES[grp][0]===lane?1:0];
+    lane=P.lane; na=Math.max(lane.from+30,Math.min(lane.to-30,f3LaneFrame(lane,curCar.x,curCar.z).along-lane.dir*430)); }
+   var np=f3LanePoint(lane,na);
+   u.c.x=np.x; u.c.z=np.z; u.c.ang=lane.axis==='z'?(lane.dir>0?0:Math.PI):(lane.dir>0?Math.PI/2:-Math.PI/2);
+   u.dsp=20; f2PoseCar(u.c); u.post.x=u.c.x; u.post.z=u.c.z; } } }
+
+/* the courtesy talk (§3.3): F2's resolver, wrapped — a courtesy-flagged
+   unit whose driver is genuinely clean gets the warning and the wave,
+   never a ticket. Anything else (stars up, a contraband cue) falls
+   through to the real resolver unchanged. */
+var f2ResolveTalkF3=f2ResolveTalk;
+f2ResolveTalk=function(st){
+ var u=st&&st.unit;
+ if(u&&u.courtesy){ u.courtesy=false;
+  var stars=0; try{ stars=WN.stars; }catch(e){}
+  var cue=false; try{ cue=f2Cue(f2Contraband()); }catch(e){}
+  if(stars===0&&!cue){ st.branch='courtesy'; st.talkT=0;
+   F2.choice={kind:'courtesy',stop:st};
+   try{ subLine('Trooper: "Evening. Saw you doing everything right back there — just a courtesy check. Have a good night."',4600); }catch(e){}
+   return; } }
+ return f2ResolveTalkF3(st); };
+document.addEventListener('keydown',function(e){
+ try{ if(e.code==='KeyE'&&F2.stop&&F2.stop.branch==='courtesy')f2Release();
+ }catch(err){} },true);
+
+/* ---------- stand-down (Online / cutscenes own the world) ---------- */
+function f3StandDown(){
+ if(F3.cp)f3Teardown();
+ for(var grp in F3.patrols){ var u=F3.patrols[grp];
+  if(u){ var i=F2.units.indexOf(u); if(i>=0)f2FreeUnit(u); F3.patrols[grp]=null; } }
+ f3Prompt(null); }
+
+/* ---------- main loop (own rAF, the F2 precedent) ---------- */
+var f3LastT=0;
+function f3Tick(){
+ requestAnimationFrame(f3Tick);
+ var nowMs=performance.now();
+ var dt=Math.min(0.05,(nowMs-(f3LastT||nowMs))/1000); f3LastT=nowMs;
+ try{
+  if(!started||paused)return;
+  var msOn=false; try{ msOn=!!(window.__MODE&&window.__MODE.current==='online'); }catch(e){}
+  if(msOn||(typeof ONL!=='undefined'&&ONL&&ONL.active)){
+   if(F3.cp||F3.patrols.i95||F3.patrols.i495)f3StandDown(); return; }
+  if(window.__CIN&&__CIN.active&&__CIN.active())return;
+  F3.now+=dt;
+  if(F3.courtesyCd>0)F3.courtesyCd-=dt;
+  /* absolute game-minute tracking (the night id rides on it) */
+  var sv=f3Save();
+  if(F3.absMin<0){ F3.absMin=sv.absMin>=0?sv.absMin:((dayIdx*1440+clockMin)|0); }
+  if(F3.lastClock>=0){ var dd=(clockMin-F3.lastClock+1440)%1440; if(dd>720)dd-=1440; F3.absMin+=dd; }
+  F3.lastClock=clockMin;
+  if(Math.abs(F3.absMin-sv.absMin)>5){ sv.absMin=F3.absMin; }
+  /* checkpoint lifecycle: one region's site can be up near the player */
+  if(!F3.cp){
+   for(var ri=0;ri<F3_REGIONS.length;ri++){ var rg=F3_REGIONS[ri];
+    var plan=f3PlanLive(rg); if(!plan)continue;
+    var site=F3_SITES[rg][plan.site]; if(!site)continue;
+    var px=curCar?curCar.x:P.x, pz=curCar?curCar.z:P.z;
+    var pd0=Math.hypot(px-site.x,pz-site.z);
+    /* never materialize a checkpoint on top of the player: inside 160 m
+       the funnel would already be around him when it appears */
+    if(pd0<750&&pd0>160){ plan.region=rg; f3Open(site,plan); break; } } }
+  else {
+   var plan2=f3PlanLive(F3.cp.region);
+   var busy=(F3.cp.phase==='talk'||F3.cp.phase==='stopped'||F3.cp.phase==='done');
+   if(!plan2&&!busy)f3Teardown();
+   else f3CpTick(dt); }
+  f3PatrolTick(dt);
+  if(F3._retPed){ var rp=F3._retPed; rp.t+=dt;
+   try{ rp.n.g.position.y=f2DeckY(rp.n.curX,rp.n.curZ)+0.02; }catch(e){}
+   if(rp.t>7){ f3RemovePed(rp.n); F3._retPed=null; } }
+ }catch(e){}
+}
+requestAnimationFrame(f3Tick);
+
+/* ---------- test hook (always-on precedent: __FW / __F2 / __F3) ---------- */
+window.__F3={ P:F3_P, sites:F3_SITES,
+ state:function(){ var sv=f3Save();
+  return { now:+F3.now.toFixed(1), clockMin:Math.round(clockMin), absMin:Math.round(F3.absMin),
+   nightId:f3NightId(), inWindow:F3_P.inWindow(clockMin),
+   plans:{ oak:f3Plan('oak'), tysons:f3Plan('tysons') },
+   cp:F3.cp?{site:F3.cp.site.id, phase:F3.cp.phase, branch:F3.cp.branch, k9:!!F3.cp.plan.k9,
+     queue:F3.cp.queue.length, cruisers:F3.cp.cruisers.length, dir:F3.cp.dir}:null,
+   patrols:{ i95:F3.patrols.i95?{state:F3.patrols.i95.state,paceT:+((F3.patrols.i95.patrol||{}).paceT||0).toFixed(1)}:null,
+             i495:F3.patrols.i495?{state:F3.patrols.i495.state,paceT:+((F3.patrols.i495.patrol||{}).paceT||0).toFixed(1)}:null },
+   courtesyCd:Math.round(F3.courtesyCd), served:sv.served }; },
+ plan:function(region,nightId){ return F3_P.planFor(region,nightId,(F3_SITES[region]||[]).length); },
+ forceSite:function(region,siteId,k9){ var sites=F3_SITES[region]||[];
+  for(var i=0;i<sites.length;i++){ if(sites[i].id===siteId){
+   F3.force={region:region, plan:{active:true,site:i,startOff:0,k9:!!k9,nightId:f3NightId(),region:region}};
+   return true; } } return false; },
+ clearForce:function(){ F3.force=null; if(F3.cp)f3Teardown(); return true; },
+ choice:function(primary){ if(!F3.choice)return false; return f3Choice(F3.choice.kind,!!primary); } };
+/* ===================== end FREEWAY F3 ===================== */
+
 
 /* ===================== TYSONS NF — NORTHERN FRONT DENSITY + LIVE POPULATION (2026-12-15) =====================
    Owner order 2026-12-15 20:06 ET: "finish every other part of the game" + explicit permission to
