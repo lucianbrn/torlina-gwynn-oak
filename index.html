@@ -6752,7 +6752,7 @@ function readStoredSave(){try{var s=JSON.parse(localStorage.getItem(SAVE_KEY)||'
 function saveExists(){return !!readStoredSave();}
 function persistSave(reason){try{var snap={v:1,reason:reason||'manual',when:Date.now(),save:JSON.parse(JSON.stringify(SAVE)),clockMin:clockMin,dayIdx:dayIdx,health:health,px:P.x,pz:P.z,outfit:outfitIdx}; localStorage.setItem(SAVE_KEY,JSON.stringify(snap)); SAVE_SNAP=snap; if(reason==='auto')console.info('TORLINA AUTOSAVE — mission passed'); return true;}catch(e){return false;}}
 function clearStoredSave(){try{localStorage.removeItem(SAVE_KEY);}catch(e){} SAVE_SNAP=null;}
-function applySaveData(s){Object.keys(s.save).forEach(function(k){SAVE[k]=s.save[k];}); clockMin=s.clockMin; dayIdx=s.dayIdx; health=s.health; exitCar(true); P.x=s.px; P.z=s.pz; P.y=0; P.vx=0; P.vz=0; if(typeof s.outfit==='number')applyOutfit(s.outfit); if(s.save&&s.save.fit&&window.__applyFitSlots)window.__applyFitSlots(s.save.fit); camMode=0; syncMoney(); refreshCloset(); applyEnv();}
+function applySaveData(s){Object.keys(s.save).forEach(function(k){SAVE[k]=s.save[k];}); clockMin=s.clockMin; dayIdx=s.dayIdx; health=s.health; exitCar(true,true); P.x=s.px; P.z=s.pz; P.y=0; P.vx=0; P.vz=0; if(typeof s.outfit==='number')applyOutfit(s.outfit); if(s.save&&s.save.fit&&window.__applyFitSlots)window.__applyFitSlots(s.save.fit); camMode=0; syncMoney(); refreshCloset(); applyEnv();}
 var pendingCarRestore=false, restoringCar=false;
 function applySavedCarVisuals(){
   if(!SAVE.carId)return;
@@ -7432,13 +7432,13 @@ $('btnResume').onclick=function(){paused=false;openPanel(null);};
 var SAVE_SNAP=null;
 $('btnSaveGame').onclick=function(){if(persistSave('manual'))toast('Saved — '+DAYS[dayIdx]+' '+fmtClock(clockMin)+', $'+SAVE.cash+'. Stored in this browser.'); else toast('Save failed — browser storage unavailable.');};
 $('btnLoadGame').onclick=function(){var s=readStoredSave(); if(!s){toast('No saved game in this browser yet.'); return;} SAVE_SNAP=s; pauseCeremony(function(){applySaveData(s); applySavedCarVisuals(); entryMode='load';});};
-$('btnRestart').onclick=function(){paused=false;openPanel(null);exitCar(true);P.x=DOORS[0].back[0];P.z=DOORS[0].back[1];P.y=groundH(P.x,P.z);P.vx=0;P.vz=0;player.position.set(P.x,P.y,P.z);toast('Back at 46 Torlina Ct');}; /* PLACEMENT P28 / D081: at 46's door (the old (17,50) was a lawn behind 28-30, 43 m away) */
+$('btnRestart').onclick=function(){paused=false;openPanel(null);exitCar(true,true);P.x=DOORS[0].back[0];P.z=DOORS[0].back[1];P.y=groundH(P.x,P.z);P.vx=0;P.vz=0;player.position.set(P.x,P.y,P.z);toast('Back at 46 Torlina Ct');}; /* PLACEMENT P28 / D081: at 46's door (the old (17,50) was a lawn behind 28-30, 43 m away) */
 $('btnNewGame').onclick=function(){var cf=$('newGameConfirm'); if(cf){cf.classList.add('on'); var y=$('btnNewGameYes'); if(y)y.focus();}}; /* GTA IV: New Game asks first */
 $('btnNewGameNo').onclick=function(){$('newGameConfirm').classList.remove('on');};
 $('btnNewGameYes').onclick=function(){$('newGameConfirm').classList.remove('on'); pauseCeremony(function(){resetSave(); clearStoredSave(); entryMode='new';});};
 /* GTA IV: New Game / Load Game from the pause menu re-run the load-in ceremony (fade to black -> stepped zoom onto 46 -> walk-in) instead of teleporting in place. */
 function pauseCeremony(apply){paused=false; openPanel(null); var fb=$('fadeBlack'); fb.style.opacity=1;
-  setTimeout(function(){ exitCar(true); if(inside){ if(window.__intCamSave!=null){camMode=window.__intCamSave; window.__intCamSave=null; if(camMode!==3)headG.visible=true;} inside=null; try{INT_LIGHTS.forEach(function(L){L.light.visible=false;}); INT_SMOKER.g.visible=false;}catch(e){}} if(mission){mission=null; misBeam.visible=false; objClear();} breakdown=null; if(pkgMesh){try{world.remove(pkgMesh);}catch(e){} pkgMesh=null;} GPS.active=false; GPS.pts=[];
+  setTimeout(function(){ exitCar(true,true); if(inside){ if(window.__intCamSave!=null){camMode=window.__intCamSave; window.__intCamSave=null; if(camMode!==3)headG.visible=true;} inside=null; try{INT_LIGHTS.forEach(function(L){L.light.visible=false;}); INT_SMOKER.g.visible=false;}catch(e){}} if(mission){mission=null; misBeam.visible=false; objClear();} breakdown=null; if(pkgMesh){try{world.remove(pkgMesh);}catch(e){} pkgMesh=null;} GPS.active=false; GPS.pts=[];
     apply(); applyEnv(); if(typeof lineupMarkers==='function')lineupMarkers(false); startLoadIn(); setTimeout(function(){fb.style.opacity=0;},420); },520);}
 function togglePhones(){ensureAudio(); headphones=!headphones; phonesG.visible=headphones; $('phone').classList.toggle('on',headphones||!!curCar); $('trackName').textContent=headphones?STATIONS[stationIdx].name:(curCar?'Car radio: '+STATIONS[stationIdx].name:'Headphones off'); $('stationName').textContent=headphones?STATIONS[stationIdx].sub+' · . next · , prev':'Press ↑ for headphones'; toast(headphones?(curCar?'🎧 Headphones ON — the car speakers play until you step out':'🎧 Headphones ON — '+STATIONS[stationIdx].name):'Headphones off'); if(typeof MUS!=='undefined'&&MUS)MUS.changed();}
 /* RADIO 12-09: next / previous go through the shared music engine (MUS: phone MUSIC app + every car radio, one now-playing state) */
@@ -8509,7 +8509,7 @@ function ownerComment(c,locked){
   npcs.forEach(function(n){if(!n.g.visible||n.passenger)return; var d=Math.hypot(n.curX-c.x,n.curZ-c.z); if(d<bd){bd=d; best=n;}});
   if(best&&wrnd()<0.65)subLine(best.name+': '+(locked?'"Locked for a reason, baby."':'"Yo — that\'s my car. Bring her back right."'),2800);
 }
-function exitCar(silent){if(!curCar)return; var c=curCar; npcs.forEach(function(n){if(n.passenger)setPassenger(n,false);}); if(c.carBottle)c.carBottle.visible=false; P.x=c.x+Math.cos(c.ang)*2.4; P.z=c.z-Math.sin(c.ang)*2.4; var r=resolve(P.x,P.z,0.45); P.x=r.x;P.z=r.z; c.doorOpen=1; setTimeout(function(){c.doorOpen=0;},650); curCar=null; setStandingPose(); player.position.set(P.x,0,P.z); player.rotation.set(0,P.angle,0); $('speedo').style.display='none'; if(!headphones)$('phone').classList.remove('on'); locPopup('Torlina Ct, Gwynn Oak'); if(!silent)toast('On foot — Torlina Ct');}
+function exitCar(silent,sys){if(!curCar)return; if(!sys&&typeof FW!=='undefined'&&FW&&!FW.canExit()){FW.refuseExit(); return;} /* F1 FREEWAY LAW (§2.1): no exit on freeway pavement — player paths are gated here; system paths (bust, respawn, save, missions) pass sys=true */ var c=curCar; npcs.forEach(function(n){if(n.passenger)setPassenger(n,false);}); if(c.carBottle)c.carBottle.visible=false; P.x=c.x+Math.cos(c.ang)*2.4; P.z=c.z-Math.sin(c.ang)*2.4; var r=resolve(P.x,P.z,0.45); P.x=r.x;P.z=r.z; c.doorOpen=1; setTimeout(function(){c.doorOpen=0;},650); curCar=null; setStandingPose(); player.position.set(P.x,0,P.z); player.rotation.set(0,P.angle,0); $('speedo').style.display='none'; if(!headphones)$('phone').classList.remove('on'); locPopup('Torlina Ct, Gwynn Oak'); if(!silent)toast('On foot — Torlina Ct');}
 function updateCarSys(){if(!curCar)return; var c=curCar; $('gearLine').textContent=(c.speed>0.5?'D':c.speed<-0.5?'R':'N')+' · Fuel '+Math.round(c.fuel)+'%'; $('carSys').textContent='Engine '+(c.engine?'ON':'OFF')+' · Lights '+(c.lights?'ON':'OFF')+' · '+(c.locked?'Locked':'Unlocked')+(c.haz?' · HAZARDS':'')+(c.indL?' · ◀ IND':'')+(c.indR?' · IND ▶':'')+(c.trunkOpen?' · Trunk/Hood open':'')+(c.windowDown?' · Window DOWN':'')+' · '+c.name;}
 function damageCar(c,amt){c.damage=Math.min(96,c.damage+amt);
   if(c===curCar&&amt>=7)health=Math.max(0,health-amt*0.55); // hard hits reach the driver — IV: no regen, sleep/food restore
@@ -8879,7 +8879,7 @@ var PAD_ACT={
   map:function(){ padPause('map'); }, pause:function(){ padPause(null); },
   horn:function(){ horn(); GP.hornT=performance.now(); },
   headlights:function(){ padKey('KeyH'); },
-  exitVehicle:function(){ if(!curCar)return; var c=curCar; c.engine=false; updateCarSys(); exitCar(); },
+  exitVehicle:function(){ if(!curCar)return; if(typeof FW!=='undefined'&&FW&&!FW.canExit()){ FW.refuseExit(); return; } /* F1: freeway refusal happens BEFORE the engine dies, so a refused exit never strands the car */ var c=curCar; c.engine=false; updateCarSys(); exitCar(); },
   stopExit:function(){ if(curCar)GP.stopExit=true; },
   exitEngineOn:function(){ if(curCar)exitCar(); },
   signalLeft:function(){ padKey('KeyK'); }, signalRight:function(){ padKey('KeyL'); },
@@ -9762,7 +9762,7 @@ function frame(){
          then you wake at home minus a medical fee (10% of cash, capped $100). */
       if(health<=0&&deadT<=0)deadT=3.4;
       if(deadT>0){deadT-=dt; dt*=0.24;
-        if(deadT<=0){exitCar(true); if(window.__intCamSave!=null){camMode=window.__intCamSave; window.__intCamSave=null; if(camMode!==3)headG.visible=true;} inside=null; P.x=7.82; P.z=11.09; P.y=0; P.vx=0; P.vz=0; health=55; var fee=Math.min(100,Math.round(SAVE.cash*0.1)); SAVE.cash-=fee; syncMoney(); toast('You wake up outside 46 Torlina — the hospital kept $'+fee+' of it. Weapons kept, dignity dented.');}}
+        if(deadT<=0){exitCar(true,true); if(window.__intCamSave!=null){camMode=window.__intCamSave; window.__intCamSave=null; if(camMode!==3)headG.visible=true;} inside=null; P.x=7.82; P.z=11.09; P.y=0; P.vx=0; P.vz=0; health=55; var fee=Math.min(100,Math.round(SAVE.cash*0.1)); SAVE.cash-=fee; syncMoney(); toast('You wake up outside 46 Torlina — the hospital kept $'+fee+' of it. Weapons kept, dignity dented.');}}
       if(csActive){
         csT+=dt; var cp=csT/9;
         $('csText').textContent=CS_LINES[Math.min(2,Math.floor(csT/3))];
@@ -9841,6 +9841,7 @@ function frame(){
         var surfMu=surfNow==='asphalt'?1:(surfNow==='sidewalk'?0.93:(surfNow==='pool deck'?0.85:0.55));
         if(W.wet>0.8)surfMu*=0.74; else if(W.wet>0.4)surfMu*=0.88; /* wet roads bleed grip (was a flat 0.72 step) */
         var dInfo=driveStep(c,{throttle:throttle,brake:brake,steer:Math.max(-1,Math.min(1,effSteer)),hand:!!handbrake,engine:!!(c.engine&&c.fuel>0),surfMu:surfMu,dmgK:(1-c.damage/160)},dt);
+        try{ if(window.__FW)window.__FW.floorStep(c); }catch(e){} /* F1 FREEWAY LAW (§2.1): the 12 mph rolling floor is applied to the physics state before position integration, so braking/handbrake can never take the car through it on freeway deck */
         var av=Math.abs(c.speed), wheelSpin=(c.spin||0)*9;
         if(c.engine&&c.fuel>0)c.fuel=Math.max(0,c.fuel-av*dt*0.012);
         var latAcc=dInfo.latAcc; /* what the body feels — feeds the roll spring below */
@@ -9917,6 +9918,7 @@ function frame(){
         if((Math.abs(c.slip||0)>0.17&&Math.abs(c.speed)>5)||(handbrake&&Math.abs(c.speed)>6)){skidT-=dt; if(skidT<=0){skidT=0.05; puff(c.x-Math.sin(c.ang)*1.6,c.g.position.y+0.22,c.z-Math.cos(c.ang)*1.6,false);}} /* tyre smoke scales with the drift state, not just the handbrake (the skid audio layer reads c.slip the same way) */
         $('mph').textContent=Math.round(Math.abs(c.speed)*2.237); updateCarSys();
         P.x=c.x;P.z=c.z;
+        try{ if(window.__FW)window.__FW.frame(c,dt); }catch(e){} /* F1: fade-gate crossing checks + tow/wreck rule + region tracking (FW section, after JOB 03) */
         /* seated Josiah rides in the driver seat — hands on the wheel, use-hand cycles to the mouth */
         var sLX=(typeof CABIN!=='undefined'&&CABIN)?CABIN.seatX(c):-0.44,sLZ=0.02,sCA=Math.cos(c.ang),sSA=Math.sin(c.ang); /* CABIN: the driver seat is the model's own (US left-hand drive +X; LBX right-hand drive; Concept centre seat) */
         player.position.set(c.x+sLX*sCA+sLZ*sSA,c.g.position.y+(c.__seatY!=null?c.__seatY:0.27),c.z-sLX*sSA+sLZ*sCA); player.rotation.set(0,c.ang,0);
@@ -11300,7 +11302,7 @@ function misTick(dt){
   if(m.tpl==='pullup'){
     if(m.stage==='togo'){
       if(pd(14,-118)<4.5){ // fade to the Camaro in the church lot, dawn — you ARE Lucian for this beat (PLACEMENT P23)
-        exitCar(true);
+        exitCar(true,true);
         if(!CAMARO){CAMARO=makeCar('coupe',"Camaro (Lucian's)",0x08090b,14,-124,0); CAMARO.locked=false; if(window.__CAMARO_GLB){if(attachGLB(CAMARO,window.__CAMARO_GLB)){window.__CAR_MODEL_READY['camaro-lucians']=true;}else{window.__CAR_MODEL_FAILED['camaro-lucians']=true;modelLoadError("Camaro (Lucian's)",'assets/models/camaro_2015/camaro_2015.glb','PULL UP vehicle could not attach; gloss-black fallback remains active');}}}
         CAMARO.x=14; CAMARO.z=-124; CAMARO.ang=0; CAMARO.speed=0; CAMARO.g.position.set(14,surfY(14,-124),-124); CAMARO.g.rotation.y=0; seatCar(CAMARO); /* VEHICLES FIX V21: 4-wheel seat on the church-lot asphalt */ /* PLACEMENT P23: parked INSIDE the church lot (asphalt, surfY-seated) — was on a lawn 9 m west of it */
         clockMin=395; timeIdx=0; applyEnv();
@@ -14939,7 +14941,7 @@ window.__POLISH=POLISH;
 window.__GPS=function(){return {active:GPS.active,pts:GPS.pts.length,dist:Math.round(GPS.dist),target:GPS.target,graphNodes:GPS_GRAPH?GPS_GRAPH.nodes.length:0};};
 window.__MISSION1=function(){return mission&&mission.tpl==='lineup'?mission.stage:(SAVE.lineupDone?'done':null);};
 window.__TORLINA__={validate:validateWorld,gate2:validateGate2,spotChecks:spotChecks,telemetry:telemetry,P:P,cars:cars,player:player,npcs:function(){return npcs;},save:function(){return SAVE;},mission:function(){return mission;},dlgPools:function(){return DLG_POOLS;},blackboard:function(){return BLACKBOARD;},gait:function(){return {state:P.gaitState,blend:+P.gaitBlend.toFixed(2),run:+P.runBlend.toFixed(2)};},state:function(){return {started:started,inCar:curCar?curCar.name:null,seated:seated,smoking:smoking,drinking:drinking,smokeMeter:Math.round(smokeMeter),drinkMeter:Math.round(drinkMeter),cabinHaze:+cabinHaze.toFixed(2),windowDown:curCar?curCar.windowDown:null,outfit:OUTFITS[outfitIdx].name,inside:inside,camMode:camMode,clock:Math.floor(clockMin),wx:WEATHERS[wxIdx].id};},start:function(){startGame();},finishLoad:finishLoad,personalCar:function(){return personalCar?personalCar.name:null;},claimIdx:function(i){var lc=lineupCars()[i||0]; if(!lc)return 'none'; P.x=lc.x+Math.cos(lc.ang)*3.4; P.z=lc.z-Math.sin(lc.ang)*3.4; tryEnterCar(lc); return curCar===lc?'in':'no';},enter:function(){var nc=nearestCar(); if(nc){nc.locked=false; enterCar(nc);} return !!curCar;},exit:function(){exitCar(true);},use:function(){toggleSmoke();},window:function(){if(curCar)curCar.windowDown=!curCar.windowDown;},outfit:function(i){applyOutfit(i);},
- fpFoot:function(){camMode=3; if(curCar)exitCar(true); if(OUTFITS[outfitIdx].use!=='smoke')applyOutfit(0); if(!smoking)toggleSmoke(); P.x=8; P.z=24; camYaw=-1.07; return 'fp-foot';},
+ fpFoot:function(){camMode=3; if(curCar)exitCar(true,true); if(OUTFITS[outfitIdx].use!=='smoke')applyOutfit(0); if(!smoking)toggleSmoke(); P.x=8; P.z=24; camYaw=-1.07; return 'fp-foot';},
  fpCar:function(){camMode=3; var nc=nearestCar(); if(!curCar&&nc){nc.locked=false; enterCar(nc);} if(curCar){curCar.engine=true;} if(!smoking)toggleSmoke(); return 'fp-car';},
  npcShot:function(){var n=npcs[1]; P.x=n.curX+1.6; P.z=n.curZ+1.6; camYaw=Math.atan2(-(n.curX-P.x),-(n.curZ-P.z)); talkTo(n); setTimeout(function(){if(dlg.open){clearInterval(dlg.timer); dlg.shown=Math.floor(dlg.lines[0].length/2); $('dlgText').textContent=dlg.lines[0].slice(0,dlg.shown);}},700); return 'npc-dialogue';},
  uncShot:function(){clockMin=1300; timeIdx=5; P.x=UNC.curX+1.8; P.z=UNC.curZ+1.2; SAVE.supplyUnlocked=false; talkTo(UNC); return 'unc-night';},
@@ -20165,7 +20167,7 @@ function carByName(q){ q=String(q||'').toLowerCase(); var list=(typeof cars!=='u
   if(!hit)list.forEach(function(c){ if(!hit&&String(c.name||'').toLowerCase().indexOf(q)>=0)hit=c; });
   return hit; }
 function qaCar(q){ var c=carByName(q); if(!c)return {err:'no car matching '+q};
-  if(curCar&&curCar!==c)exitCar(true);
+  if(curCar&&curCar!==c)exitCar(true,true);
   if(curCar!==c){ c.locked=false; c.alarm=false; c.alarmed=true; P.x=c.x+Math.cos(c.ang)*2.4; P.z=c.z-Math.sin(c.ang)*2.4; P.y=0; enterCar(c); }
   c.engine=true; c.fuel=Math.max(c.fuel||0,45); try{ updateCarSys(); }catch(e){}
   return info(); }
@@ -22905,7 +22907,7 @@ function wnEndIncident(reason){ WN.stars=0; WN.bustT=0;
   else if(reason==='left-area'||reason==='abandoned')toast('You lost them.'); }
 function wnDoBust(){ var fine=wnFineForStars(WN.stars);
   var paid=Math.min(fine,SAVE.cash); SAVE.cash-=paid; try{ syncMoney(); }catch(e){}
-  if(curCar){ try{ exitCar(true); }catch(e){} }
+  if(curCar){ try{ exitCar(true,true); }catch(e){} }
   wnEndIncident('busted');
   try{ fadeTeleport(54,2,2.8); }catch(e){ P.x=54; P.z=2; }
   toast('BUSTED — $'+paid+' fine. Released at the county precinct lot. Your description stays on file.');
@@ -24076,6 +24078,182 @@ setInterval(function(){ try{
 }catch(e){} },250);
 /* ===================== end JOB 03 ===================== */
 
+/* ===================== FREEWAY F1 — FREEWAY LAW + FADE GATES (2026-12-19) =====================
+   Spec: research/FREEWAY-ONLINE-DESIGN.md §1–§2, DECISIONS LOCKED 2026-12-19 (gates automatic
+   at speed; Vienna via Tysons). Phase F1 scope: story-mode freeway law + fade gates on the
+   CURRENT continuous map. The gate is a relocation seam at speed — the crossing packet (§1.4)
+   is carried whole (player, car, trunk, cash, wanted + SuspectProfile) and a gate NEVER
+   cleans heat — built so the seam becomes the true region-module boundary when the world
+   splits into loadable region modules. NO troopers (F2), NO checkpoints (F3), NO Online
+   changes (F4/F5): gate relays and the tow are suppressed while ONL.active (Online instance
+   semantics are F4's) and gates also hold while a cutscene runs.
+   Numbers are the §8 PROPOSED table: P1 rolling floor 12 mph · P2 tow fee $150 · P3 gate
+   speed 45 mph · P4 fade 0.8 s out / hold / 0.8 s in · arrival speed band 45–62 mph (§2.2).
+   Freeway surface = the Job 03 deck (J3DECKAT with ride height): causeway, ring, I-95,
+   I-495, VA-123 connector, stub. The VA-123 Vienna corridor (G4) is a surface arterial in
+   current geography: its gate pair is installed as seams (locked decision — Vienna via
+   Tysons), but freeway LAW does not extend onto it in F1; it becomes Vienna's freeway stub
+   when the module split re-authors it. Test hook (always-on precedent): window.__FW.
+   QA: qa/freeway/ (logic-test-f1.js extracts the PURE block; boot-f1.py drives the rig). */
+
+/*FW-PURE-BEGIN — dependency-free (Math/JSON only); the Job 07 extraction precedent */
+var FW_P={
+ FLOOR_MPH:12, GATE_MPH:45, TOW_FEE:150, DMG_DEAD:90,
+ ms:function(mph){ return mph/2.237; }, /* the game's own speedo factor: $('mph') = |speed| * 2.237 */
+ arrClamp:function(ms){ var lo=45/2.237, hi=62/2.237; return ms<lo?lo:(ms>hi?hi:ms); },
+ /* rolling floor: forward speed may not fall below it while the law applies. Velocity
+    direction is preserved (the whole vector scales so the heading component lands on F). */
+ floor:function(speed,pvx,pvz,apply){
+  if(!apply||!(speed>0))return {speed:speed,pvx:pvx,pvz:pvz};
+  var F=12/2.237; if(speed>=F)return {speed:speed,pvx:pvx,pvz:pvz};
+  var k=F/speed; return {speed:F,pvx:pvx*k,pvz:pvz*k};
+ },
+ /* plane gate: segment (px,pz)->(nx,nz) crosses the gate plane while travelling along the
+    gate's unit travel direction (dx,dz); the crossing point's lateral offset must be <= hw */
+ planeCross:function(px,pz,nx,nz,g){
+  var d0=(px-g.x)*g.dx+(pz-g.z)*g.dz, d1=(nx-g.x)*g.dx+(nz-g.z)*g.dz;
+  if(!(d0<0&&d1>=0))return false;
+  var lat=(nx-g.x)*(-g.dz)+(nz-g.z)*g.dx;
+  return Math.abs(lat)<=g.hw;
+ },
+ sCross:function(s0,s1,gs,dir){ return dir>0?(s0<gs&&s1>=gs):(s0>gs&&s1<=gs); },
+ packetEq:function(a,b){ return JSON.stringify(a)===JSON.stringify(b); }
+};
+/*FW-PURE-END*/
+
+var FW_GATES=[
+ /* Oak -> Tysons: I-95 S mainline, past the ring junction (the last Oak exit) and committed.
+    Arrival: I-495 E just past the junction curve, already at speed. */
+ {id:'oak-tysons', kind:'plane', x:1200, z:2400, dx:0, dz:1, hw:13, to:{x:1750,z:7450,ang:Math.PI/2}, region:'tysons', label:'TYSONS CORNER'},
+ /* Tysons -> Oak: I-495 W mainline. Arrival: I-95 N just north of the southbound gate plane
+    (the plane is one-directional, so arrivals can never re-trigger it). */
+ {id:'tysons-oak', kind:'plane', x:1750, z:7450, dx:-1, dz:0, hw:13, to:{x:1200,z:2320,ang:Math.PI}, region:'oak', label:'GWYNN OAK'},
+ /* Tysons <-> Vienna on the VA-123 S corridor (G4 arc-length s): the seam pair for the
+    locked via-Tysons routing. dir +1 = toward Vienna (s increasing). */
+ {id:'tysons-vienna', kind:'g4', s:1300, dir:1, toS:3300, region:'vienna', label:'VIENNA'},
+ {id:'vienna-tysons', kind:'g4', s:2950, dir:-1, toS:750, region:'tysons', label:'TYSONS CORNER'}
+];
+var FW_TOW=[ /* nearest ramp merge wins; the player wakes IN the car, rolling at the floor */
+ {x:110,z:235,ang:0,label:'the causeway merge'},
+ {x:1200,z:1560,ang:0,label:'the I-95 merge'},
+ {x:1700,z:7450,ang:Math.PI/2,label:'the I-495 merge'},
+ {x:3400,z:7400,ang:Math.PI,label:'the VA-123 merge'},
+ {g4s:300,label:'the VA-123 S merge'}
+];
+var FW={
+ P:FW_P, gates:FW_GATES,
+ stopState:false, stopWhy:'',   /* F2 PULL-OVER HOOK: a trooper's lights set this — the ONLY legal full stop / exit on a freeway (§2.1, §3.3) */
+ fading:false, lastCross:null, lastTow:null,
+ onFreeway:false, region:'oak',
+ _px:null, _pz:null, _towT:0, _refuseAt:0,
+ deckAt:function(c){ try{ if(!c||typeof J3DECKAT!=='function')return false; var ry=(c.g&&c.g.position)?c.g.position.y:undefined; return J3DECKAT(c.x,c.z,ry)!==null; }catch(e){ return false; } },
+ regionAt:function(x,z){
+  if(x>=J3TY.x0&&x<=J3TY.x1&&z>=J3TY.z0&&z<=J3TY.z1)return 'tysons';
+  if(typeof G4B!=='undefined'&&G4B&&x>=G4B.x0&&x<=G4B.x1&&z>=G4B.z0&&z<=G4B.z1)return 'vienna';
+  return 'oak';
+ },
+ canExit:function(){ if(!curCar)return true; if(FW.fading)return false; if(!FW.deckAt(curCar))return true; return FW.stopState; },
+ refuseExit:function(){ var now=performance.now(); if(now-FW._refuseAt<3000)return; FW._refuseAt=now; try{ toast('No getting out on the freeway — take an exit first.'); }catch(e){} },
+ setStop:function(on,why){ FW.stopState=!!on; FW.stopWhy=why||''; }, /* F2 calls this; F1 ships the state, not the trooper */
+ floorStep:function(c){
+  if(!c||c!==curCar)return;
+  if(FW.fading||FW.stopState)return;
+  if(window.__CIN&&__CIN.active&&__CIN.active())return;   /* a cutscene owns its staging */
+  if(!(c.engine&&c.fuel>0))return;                        /* a dead car coasts out — the tow rule owns it, the floor does not trap it */
+  if(!FW.deckAt(c))return;
+  var r=FW_P.floor(c.speed,c.pvx||0,c.pvz||0,true);
+  if(r.speed!==c.speed){ c.speed=r.speed; c.pvx=r.pvx; c.pvz=r.pvz; }
+ },
+ frame:function(c,dt){
+  if(!c||c!==curCar){ FW._px=null; FW._pz=null; return; }
+  FW.onFreeway=FW.deckAt(c);
+  var rg=FW.regionAt(c.x,c.z); if(FW.onFreeway&&rg==='oak')rg='freeway'; FW.region=rg;
+  var px=FW._px, pz=FW._pz;
+  if(px!==null&&!FW.fading&&FW._gateCheck(c,px,pz)){ FW._px=c.x; FW._pz=c.z; FW._towT=0; return; }
+  FW._px=c.x; FW._pz=c.z;
+  FW._towTick(c,dt);
+ },
+ _gateCheck:function(c,px,pz){
+  if(FW.stopState)return false;
+  if(!(c.speed>=FW_P.ms(FW_P.GATE_MPH)))return false;     /* P3: you must be traveling, not crawling */
+  if(typeof ONL!=='undefined'&&ONL&&ONL.active)return false; /* F4 owns Online gate/instance semantics */
+  if(window.__CIN&&__CIN.active&&__CIN.active())return false;
+  for(var i=0;i<FW_GATES.length;i++){ var g=FW_GATES[i];
+   if(g.kind==='plane'){ if(FW_P.planeCross(px,pz,c.x,c.z,g)){ FW.cross(g,c); return true; } }
+   else if(g.kind==='g4'){ if(typeof G4PROJ!=='function')continue;
+    var p0=G4PROJ(px,pz), p1=G4PROJ(c.x,c.z);
+    if(p0.d>16||p1.d>16)continue;
+    if(FW_P.sCross(p0.s,p1.s,g.s,g.dir)){ FW.cross(g,c); return true; }
+   }
+  }
+  return false;
+ },
+ /* the crossing packet (§1.4), snapshotted synchronously around the relocation so the
+    comparison isolates the seam itself: trunk, cash, profile, stars, car identity/condition */
+ packet:function(){
+  var c=curCar, pk={cash:SAVE.cash, onlineCash:(SAVE.online&&typeof SAVE.online.cash==='number')?SAVE.online.cash:null, trunks:null, profile:null, stars:null, knowledge:null, car:null};
+  try{ pk.trunks=SAVE.combat?JSON.parse(JSON.stringify(SAVE.combat.trunks||{})):null; }catch(e){}
+  try{ if(typeof WN!=='undefined'&&WN){ pk.stars=WN.stars; pk.knowledge=WN.knowledge; pk.profile=WN.profile?JSON.parse(JSON.stringify(WN.profile)):null; } }catch(e){}
+  if(c)pk.car={uid:(c.uid||null), name:c.name, damage:c.damage, fuel:c.fuel, plate:(c.plate||null)};
+  return pk;
+ },
+ cross:function(g,c){
+  FW.fading=true;
+  var f=$('fadeBlack'); if(f){ f.style.transition='opacity .8s'; f.style.opacity=1; }  /* P4: 0.8 s out */
+  var spd=FW_P.arrClamp(c.speed);   /* arrival speed = gate-exit speed, clamped to the arrival stub's safe band (§2.2) */
+  setTimeout(function(){
+   var before=FW.packet();
+   var tx,tz,tang;
+   if(g.kind==='g4'&&typeof G4POINT==='function'){ var pt=G4POINT(g.toS); tx=pt.x; tz=pt.z; tang=(g.dir>0)?Math.atan2(pt.tx,pt.tz):Math.atan2(-pt.tx,-pt.tz); }
+   else { tx=g.to.x; tz=g.to.z; tang=g.to.ang; }
+   c.x=tx; c.z=tz; c.ang=tang; c.steer=0; c.yawR=0; c.slip=0; c.speed=spd;
+   c.pvx=Math.sin(tang)*spd; c.pvz=Math.cos(tang)*spd;
+   try{ seatCar(c); }catch(e){}
+   try{ camAngLag=tang; }catch(e){}
+   P.x=c.x; P.z=c.z; FW._px=c.x; FW._pz=c.z; FW.region=g.region;
+   var after=FW.packet();
+   FW.lastCross={gate:g.id, at:Date.now(), identical:FW_P.packetEq(before,after), before:before, after:after};
+   try{ toast(g.label+' — through the gate, still rolling.'); }catch(e){}
+   setTimeout(function(){ if(f){ f.style.opacity=0; setTimeout(function(){ f.style.transition=''; },850); } FW.fading=false; },60); /* P4: 0.8 s back in, control live from the first visible frame */
+  },820);
+ },
+ _towTick:function(c,dt){
+  if(FW.fading||FW.stopState){ FW._towT=0; return; }
+  if(typeof ONL!=='undefined'&&ONL&&ONL.active){ FW._towT=0; return; }  /* F1 is story scope; F4 owns Online rescue */
+  if(!FW.onFreeway){ FW._towT=0; return; }
+  if(typeof WN!=='undefined'&&WN&&WN.stars>0){ FW._towT=0; return; }    /* wanted: NO tow out of heat — a freeway wreck under pursuit resolves as the bust (§2.1) */
+  var dead=(c.fuel<=0)||(c.damage>=FW_P.DMG_DEAD);   /* cannot proceed under power: empty tank, or damage at the shipped wreck band */
+  if(Math.abs(c.speed)<0.5&&dead){ FW._towT+=dt; if(FW._towT>=2.5)FW.doTow(c); }
+  else FW._towT=0;
+ },
+ doTow:function(c){
+  FW._towT=0; FW.fading=true;
+  var fee=Math.min(FW_P.TOW_FEE,SAVE.cash); SAVE.cash-=fee; try{ syncMoney(); }catch(e){}  /* P2; SAVE.cash is the active purse (the Online swap precedent wnDoBust follows) */
+  var best=null,bd=1e18,i;
+  for(i=0;i<FW_TOW.length;i++){ var tp=FW_TOW[i], pt=(tp.g4s!==undefined&&typeof G4POINT==='function')?G4POINT(tp.g4s):tp, d=Math.hypot(c.x-pt.x,c.z-pt.z); if(d<bd){ bd=d; best={tp:tp,pt:pt}; } }
+  var f=$('fadeBlack'); if(f)f.style.opacity=1;
+  setTimeout(function(){
+   var pt=best.pt, tang=(best.tp.g4s!==undefined)?Math.atan2(pt.tx,pt.tz):best.tp.ang, F=FW_P.ms(FW_P.FLOOR_MPH);
+   c.x=pt.x; c.z=pt.z; c.ang=tang; c.steer=0; c.yawR=0; c.slip=0; c.speed=F;
+   c.pvx=Math.sin(tang)*F; c.pvz=Math.cos(tang)*F;
+   if(c.fuel<12)c.fuel=12;                 /* limping tank: enough to reach an exit */
+   if(c.damage>=FW_P.DMG_DEAD)c.damage=70; /* limping engine; the cosmetic damage stays */
+   c.engine=true;
+   try{ seatCar(c); }catch(e){}
+   try{ camAngLag=tang; }catch(e){}
+   P.x=c.x; P.z=c.z; FW._px=c.x; FW._pz=c.z;
+   FW.lastTow={at:Date.now(), fee:fee, to:best.tp.label};
+   try{ toast('TOWED — $'+fee+'. Back rolling at '+best.tp.label+'.'); }catch(e){}
+   setTimeout(function(){ if(f)f.style.opacity=0; FW.fading=false; },350);
+  },520);
+ },
+ state:function(){ return {onFreeway:FW.onFreeway, region:FW.region, stopState:FW.stopState, fading:FW.fading, floorMph:FW_P.FLOOR_MPH, gateMph:FW_P.GATE_MPH, towFee:FW_P.TOW_FEE, canExit:FW.canExit(), lastCross:FW.lastCross?{gate:FW.lastCross.gate, identical:FW.lastCross.identical}:null, lastTow:FW.lastTow}; },
+ debugGate:function(i){ var g=FW_GATES[i||0]; if(g&&curCar){ FW.cross(g,curCar); return g.id; } return null; },
+ debugTow:function(){ if(curCar){ FW.doTow(curCar); return true; } return false; }
+};
+window.__FW=FW;
+/* ===================== end FREEWAY F1 ===================== */
+
 /* ===================== TYSONS NF — NORTHERN FRONT DENSITY + LIVE POPULATION (2026-12-15) =====================
    Owner order 2026-12-15 20:06 ET: "finish every other part of the game" + explicit permission to
    steal Northern Front assets ("If you need to steal assets and code and maps and textures from
@@ -24959,7 +25137,7 @@ function storyFail(id,why){ var S=storySave(); if(STORY.activeId!==id)return fal
   if(STORY.pkg){ try{world.remove(STORY.pkg);}catch(e){} STORY.pkg=null; }
   if(mission&&mission.tpl==='story')mission=null;
   misBeam.visible=false; objClear();
-  if(curCar){ try{exitCar(true);}catch(e){} }
+  if(curCar){ try{exitCar(true,true);}catch(e){} }
   var cp=STORY.checkpoint||{x:DOORS[0].out[0],z:DOORS[0].out[1]};
   fadeTeleport(cp.x,cp.z);
   toast('Mission failed — '+(why||'back to the checkpoint.'));
@@ -26736,7 +26914,7 @@ function cinPlay(id,cb,opts){ opts=opts||{};
   var def=CIN_SCENES[id]; if(!def)return false;
   if(cinSeen(id)&&!opts.force){ if(cb)cb(); return true; } /* already seen: never replay, never block the mission */
   if(def.lite)return cinPlayLite(id,cb,opts);
-  if(curCar){ try{ exitCar(true); }catch(e){} }
+  if(curCar){ try{ exitCar(true,true); }catch(e){} }
   cinMarkSeen(id); /* at START: a mid-scene reload can never retrigger or soft-lock */
   CIN.active=true; CIN.id=id; CIN.t=0; CIN.shotIdx=-1; CIN.cb=cb||null; CIN.onlyLines=opts.lines||null;
   try{ CIN.shots=cinShots(id); }catch(e){ CIN.shots=[]; }
