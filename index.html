@@ -1688,6 +1688,12 @@ function $(id){return document.getElementById(id)}
 var started=false, paused=false;
 var keys={}, camYaw=0.44, camPitch=0.32, camMode=0; // camera behind spawn, looking NNW at the 46 door (downhill end of the slab) across the cul-de-sac
 var SAVE={carId:null,cash:247,missionsDone:[],talks:{},supplyUnlocked:false,smokeSupply:2,chainStep:0,poolIdx:0,larryDone:false,larryMissions:0,driveTime:0,breakdownArmed:false,uncMet:false,found:{},borrowedCar:null,profile:'JOSIAH',playSec:0,pullupDone:false,pullupStarted:false,lineupDone:false,npcMem:{},typeHintSeen:false,combat:null,story:{done:{},active:null,decision:null,ch1Done:false,m5Pinged:false,m1Intro:false}};
+/* ===== MODE SEPARATION (2026-12-19, GTA V model - research/GTA5-MODE-SEPARATION-SPEC.md): a mode is a
+   LOAD, not a layer. __MODE.current is set once per load (boot mode select / Online entry) and read by the
+   phone profiles, the save-v2 namespaces and the HUD profiles. 'story' is the default load. ===== */
+window.__MODE={current:'story',pending:null,booted:false,
+  is:function(m){return window.__MODE.current===m;},
+  purse:function(){ if(window.__MODE.current==='online'){ var o=SAVE.online; return o?(o.cash|0):0; } return SAVE.cash|0; }};
 /* Boot/wizard settings (session-only, like everything in this build) */
 var SETTINGS={done:false,minimap:'dynamic',textSize:'medium',subtitles:true,bright:1.0};
 /* BOOT PASS: first-boot state persists across page loads (wizard done, intro seen, wizard choices) */
@@ -6897,17 +6903,17 @@ addEventListener('keydown',function(e){if(!(gateOpen&&introVideoOn&&GV.phase==='
   if(c==='Enter'||c==='NumpadEnter'||c==='Space'){e.preventDefault(); e.stopImmediatePropagation(); if(!e.repeat)startGatePass('key');}
   else if(c==='KeyQ'||c==='KeyE'||c==='ArrowLeft'||c==='ArrowRight'){e.preventDefault(); e.stopImmediatePropagation(); if(!e.repeat)gvAccSwitch(c==='KeyQ'||c==='ArrowLeft'?-1:1);}},true);
 /* ---------- settings shared by the setup screen and Options ---------- */
-var wizSel={lang:'English',minimap:SETTINGS.minimap==='always'?'Always On':'Dynamic',textSize:SETTINGS.textSize[0].toUpperCase()+SETTINGS.textSize.slice(1),subtitles:SETTINGS.subtitles?'On':'Off'};
+var wizSel={lang:'English',minimap:SETTINGS.minimap==='always'?'Always On':'Dynamic',textSize:SETTINGS.textSize[0].toUpperCase()+SETTINGS.textSize.slice(1),subtitles:SETTINGS.subtitles?'On':'Off',modePref:(function(){try{var p=localStorage.getItem('gtj-mode-pref'); return p==='online'?'Online':(p==='story'?'Story':'Ask');}catch(e){return 'Ask';}})()};
 function applySettings(){SETTINGS.minimap=wizSel.minimap==='Dynamic'?'dynamic':'always'; SETTINGS.textSize=wizSel.textSize.toLowerCase(); SETTINGS.subtitles=(wizSel.subtitles==='On'); document.body.classList.remove('tsz-s','tsz-l'); if(SETTINGS.textSize==='small')document.body.classList.add('tsz-s'); if(SETTINGS.textSize==='large')document.body.classList.add('tsz-l'); syncAudioTab(); persistBootStore();}
 function syncAudioTab(){var a=$('audMiniState'); if(a)a.textContent=SETTINGS.minimap==='dynamic'?'Dynamic':'Always On'; var b=$('audSubState'); if(b)b.textContent=SETTINGS.subtitles?'On':'Off'; var c2=$('audTextState'); if(c2)c2.textContent=SETTINGS.textSize[0].toUpperCase()+SETTINGS.textSize.slice(1);}
 function termsCheck(){} /* the terms checkbox gate is gone from the boot path (spec change 9) */
 if(SETTINGS.textSize==='small')document.body.classList.add('tsz-s'); if(SETTINGS.textSize==='large')document.body.classList.add('tsz-l');
-var GV_SU=[{k:'minimap',l:'Navigation Experience',o:['Dynamic','Always On']},{k:'textSize',l:'UI Text Size',o:['Small','Medium','Large']},{k:'subtitles',l:'Subtitles',o:['On','Off']},
+var GV_SU=[{k:'minimap',l:'Navigation Experience',o:['Dynamic','Always On']},{k:'textSize',l:'UI Text Size',o:['Small','Medium','Large']},{k:'subtitles',l:'Subtitles',o:['On','Off']},{k:'modePref',l:'Start in',o:['Ask','Story','Online']},
   {k:'vol',l:'Volume',min:0,max:100,step:10},{k:'bright',l:'Brightness',min:55,max:140,step:5}];
 function suVal(r){if(r.k==='vol'){var v=$('vol'); return v?+v.value:70;} if(r.k==='bright')return Math.round((SETTINGS.bright||1)*100); return wizSel[r.k];}
 function suFmt(r){var v=suVal(r); return r.k==='vol'?v+'%':String(v);}
 function gvSetVol(v){var e=$('vol'); if(e){e.value=v; try{e.dispatchEvent(new Event('input',{bubbles:true}));}catch(x){}} var e2=$('vol2'); if(e2)e2.value=v; if(menuMusicWanted){menuMusicBase=(v/100)*0.5; var m=$('menuMusic'); if(m)m.volume=menuMusicBase;}}
-function suChange(i,d){var r=GV_SU[i]; if(!r)return; if(r.o){var j=r.o.indexOf(wizSel[r.k]); j=(j+d+r.o.length)%r.o.length; wizSel[r.k]=r.o[j]; try{applySettings();}catch(e){}}
+function suChange(i,d){var r=GV_SU[i]; if(!r)return; if(r.o){var j=r.o.indexOf(wizSel[r.k]); j=(j+d+r.o.length)%r.o.length; wizSel[r.k]=r.o[j]; if(r.k==='modePref'){try{localStorage.setItem('gtj-mode-pref',wizSel.modePref.toLowerCase());}catch(e){}} try{applySettings();}catch(e){}}
   else{var v=suVal(r),nv=Math.max(r.min,Math.min(r.max,v+d*r.step)); if(nv===v){gvTick('error'); return;} if(r.k==='vol')gvSetVol(nv); else {SETTINGS.bright=nv/100; persistBootStore();}}
   gvTick('move'); suRender();}
 /* ---------- 5: first-boot SETUP (calibration slot); reopened from Options as Display Calibration ---------- */
@@ -6978,7 +6984,7 @@ function gvFadeLegals(){gvPhase('legalOut'); gvFadeTo(1,1,GV_EASE.quartOut);
 var SA_HEAD={start:'Start Game',options:'Options',confirmNew:'New Game',confirmDel:'Delete Game',deleted:'Delete Game',confirmQuit:'Quit Game'};
 var SA_MSG={confirmNew:'Are you sure you want to start a new game? All current game progress will be lost. Proceed?',confirmDel:'Are you sure you wish to delete this save file?',deleted:'Delete Successful. Select OK to continue.',confirmQuit:'Are you sure you want to quit the game?'};
 function saItems(page){var has=saveExists();
-  if(page==='top')return [{t:'Start Game',a:'start'},{t:'Options',a:'options'},{t:'Quit Game',a:'quit'}];
+  if(page==='top')return [{t:'Start Game',a:'start'},{t:'GTA DMV Online',a:'online'},{t:'Options',a:'options'},{t:'Quit Game',a:'quit'}];
   if(page==='start'){var l=[]; if(has)l.push({t:'Resume',a:'resume'}); l.push({t:'New Game',a:'new'}); if(has)l.push({t:'Delete Game',a:'delete'}); return l;}
   if(page==='confirmNew'||page==='confirmDel'||page==='confirmQuit')return [{t:'No',a:'no'},{t:'Yes',a:'yes'}];
   if(page==='deleted')return [{t:'OK',a:'ok'}];
@@ -7014,7 +7020,7 @@ function saAct(a){if(performance.now()<GV.saLock)return; var n=GV.saItems.length
   if(a==='ok'){saActivate(); return;}
   if(a==='back')saBack();}
 function saBack(silent){var p=GV.sa; if(p==='top')return; if(!silent)gvTick('back');
-  if(p==='start'||p==='options'||p==='confirmQuit')saGo('top',p==='start'?0:(p==='options'?1:2));
+  if(p==='start'||p==='options'||p==='confirmQuit')saGo('top',p==='start'?0:(p==='options'?2:3));
   else saGo('start',0);}
 function saActivate(){var it=GV.saItems[GV.saSel]; if(!it||GV.phase!=='menu')return; var p=GV.sa;
   if(it.a==='opt'){suChange(it.i,1); saGo('options',GV.saSel); return;}
@@ -7024,6 +7030,7 @@ function saActivate(){var it=GV.saItems[GV.saSel]; if(!it||GV.phase!=='menu')ret
   else if(it.a==='resume')saLeave('resume'); else if(it.a==='new'){if(saveExists())saGo('confirmNew',0); else saLeave('new');}
   else if(it.a==='delete')saGo('confirmDel',0); else if(it.a==='no')saBack(true); else if(it.a==='ok')saGo('start',0);
   else if(it.a==='calib'){GV.saLock=performance.now()+99999; gvFadeTo(1,0.25); setTimeout(function(){gvSetup('options'); gvFadeTo(0,0.4);},270);}
+  else if(it.a==='online'){if(window.__MODE)window.__MODE.pending='online'; if(window.__ONLINE&&window.__ONLINE.open)window.__ONLINE.open();}
   else if(it.a==='yes'){if(p==='confirmNew')saLeave('new'); else if(p==='confirmDel'){clearStoredSave(); saGo('deleted',0);} else if(p==='confirmQuit')saQuit();}}
 /* leaving to load: the item blinks once, 1 s QUARTIC_OUT to black, menu.mp3 fades with it, then the story load */
 function saLeave(kind){GV.saLock=performance.now()+99999; var el=$('saList').children[GV.saSel]; if(el){el.classList.add('blink'); setTimeout(function(){el.classList.remove('blink');},100);}
@@ -7055,7 +7062,7 @@ function gvPadStart(){if(gvPadIv)return; gvPadIv=setInterval(function(){if(GV.en
     for(var k in st){if(st[k]&&!gvPadPrev[k])gvAct(k); gvPadPrev[k]=st[k];} break;}}catch(e){}},90);}
 gvPadStart();
 /* ---------- story start (save continue / new game) ---------- */
-function gvStartStory(){var s=readStoredSave();
+function gvStartStory(){if(window.__MODE&&window.__MODE.pending!=='online'){window.__MODE.current='story'; window.__MODE.booted=true;} var s=readStoredSave();
   if(s){entryMode='continue'; applySaveData(s); pendingCarRestore=true; console.info('GTJ BOOT: Story Mode — continuing the stored save ('+DAYS[s.dayIdx]+' '+fmtClock(s.clockMin)+', $'+s.save.cash+')');}
   else{entryMode='new'; resetSave(); clearStoredSave(); if(!BOOT_STORE.introSeen){BOOT_STORE.introSeen=true; introJustPlayed=true; persistBootStore();} console.info('GTJ BOOT: Story Mode — new game');}
   try{gvPlaceAtDoor();}catch(e){} /* control starts at the door of 46: the warm-up and the nearest-light cap centre on it */
@@ -7452,6 +7459,19 @@ var PH=(function(){
   var el=$('phone'), scr=$('phScreen'), appEl=$('phApp'), barT=$('phTime'), notifEl=$('phNotif'), tabEl=$('phoneTab');
   var open=false, cur=null, sel=0, badges={}, apps={}, notifT=null, vibT=null, TIMING={save:1400};
   var order=['CONTACTS','MESSAGES','INTERNET','SNAPMATIC','QUICK SAVE','SETTINGS','MUSIC','MAP','WEATHER'];
+  /* MODESEP (2026-12-19): per-mode phone profiles. An app lives in 'story', 'online' or 'both';
+     renderHome shows only the active mode's apps - absent, never greyed out. CONTACTS / MESSAGES
+     exist in BOTH modes as different apps (story cast + story threads vs the Online roster +
+     Online messages): the Online def registers under name+'#online' and defFor() picks by mode. */
+  var appModes={};
+  var MODE_STORY_ONLY={'QUICK SAVE':1,'INTERNET':1};
+  var MODE_BOTH={'CONTACTS':1,'MESSAGES':1,'SNAPMATIC':1,'SETTINGS':1,'MUSIC':1,'MAP':1,'WEATHER':1,'911':1};
+  var MODE_ONLINE_ONLY={'ONLINE':1,'PROPS':1,'TUSK':1,'DISPATCH':1,'PROFILE':1,'CUSTOMS':1,'ARENA':1,'MULTIPLAYER':1,'BANK':1,'JOBS':1};
+  function curMode(){ try{ if(window.__MODE&&window.__MODE.current)return window.__MODE.current; }catch(e){} try{ if(typeof onlActive==='function'&&onlActive())return 'online'; }catch(e){} return 'story'; }
+  function modeOf(name){ if(appModes[name])return appModes[name]; if(MODE_ONLINE_ONLY[name])return 'online'; if(MODE_BOTH[name])return 'both'; if(MODE_STORY_ONLY[name])return 'story'; return 'story'; }
+  function modeAllows(name){ var m=modeOf(name); return m==='both'||m===curMode(); }
+  function visOrder(){ return order.filter(function(n){ return modeAllows(n); }); }
+  function defFor(name){ if(curMode()==='online'&&apps[name+'#online'])return apps[name+'#online']; return apps[name]; }
   var PS={ring:0,vib:true,wall:0}; try{var _p=JSON.parse(localStorage.getItem('torlina-phone-v1')||'null'); if(_p){PS.ring=(_p.ring|0)%3; PS.vib=_p.vib!==false; PS.wall=(_p.wall|0)%3;}}catch(e){}
   function savePS(){try{localStorage.setItem('torlina-phone-v1',JSON.stringify(PS));}catch(e){}}
   var WALLS=[{name:'iFruit Night',css:'url(assets/ui/phone/wallpaper.webp)'},{name:'DMV Blue',css:'linear-gradient(170deg,#1d3a5c,#0b1420 55%,#05080c)'},{name:'Copper Dusk',css:'linear-gradient(165deg,#5a2e1a,#2a1a14 45%,#0a0a0c)'}];
@@ -7475,7 +7495,11 @@ var PH=(function(){
     'SETTINGS':ic('#6b7178','<g fill="#fff"><rect x="29" y="8" width="6" height="12"/><rect x="29" y="44" width="6" height="12"/><rect x="8" y="29" width="12" height="6"/><rect x="44" y="29" width="12" height="6"/><rect x="29" y="8" width="6" height="12" transform="rotate(45 32 32)"/><rect x="29" y="44" width="6" height="12" transform="rotate(45 32 32)"/><rect x="8" y="29" width="12" height="6" transform="rotate(45 32 32)"/><rect x="44" y="29" width="12" height="6" transform="rotate(45 32 32)"/><circle cx="32" cy="32" r="15"/></g><circle cx="32" cy="32" r="7" fill="#6b7178"/>'),
     'MUSIC':ic('#8a4fc9','<path d="M26 44V18l22-5v26" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><ellipse cx="20" cy="45" rx="7" ry="5" fill="#fff"/><ellipse cx="42" cy="40" rx="7" ry="5" fill="#fff"/>'),
     'MAP':ic('#e8dcc0','<path d="M10 16l15-5 14 5 15-5v37l-15 5-14-5-15 5z" fill="#fff" stroke="#8a7a5a" stroke-width="2"/><path d="M25 11v37M39 16v37" stroke="#8a7a5a" stroke-width="2"/><path d="M14 30c8-6 14 6 22 0s10-2 14 0" fill="none" stroke="#2f7fd0" stroke-width="3"/><circle cx="32" cy="24" r="4" fill="#c87e4e"/>'),
-    'WEATHER':ic('#4aa3df','<circle cx="24" cy="24" r="10" fill="#f0c850"/><path d="M22 46h24a8 8 0 0 0 0-16 11 11 0 0 0-21 3 6.5 6.5 0 0 0-3 13z" fill="#fff"/>')
+    'WEATHER':ic('#4aa3df','<circle cx="24" cy="24" r="10" fill="#f0c850"/><path d="M22 46h24a8 8 0 0 0 0-16 11 11 0 0 0-21 3 6.5 6.5 0 0 0-3 13z" fill="#fff"/>'),
+    'BANK':ic('#1f7a4d','<path d="M10 25L32 11l22 14z" fill="#fff"/><rect x="14" y="29" width="6" height="14" fill="#fff"/><rect x="24" y="29" width="6" height="14" fill="#fff"/><rect x="34" y="29" width="6" height="14" fill="#fff"/><rect x="44" y="29" width="6" height="14" fill="#fff"/><rect x="10" y="46" width="44" height="5" fill="#fff"/>'),
+    'JOBS':ic('#c96a1e','<rect x="12" y="22" width="40" height="28" rx="4" fill="#fff"/><path d="M24 22v-4a8 8 0 0 1 16 0v4" fill="none" stroke="#fff" stroke-width="4"/><rect x="12" y="32" width="40" height="5" fill="#c96a1e"/>'),
+    'ONLINE':ic('#7a1fa2','<circle cx="32" cy="32" r="19" fill="none" stroke="#fff" stroke-width="4"/><circle cx="32" cy="32" r="6" fill="#fff"/>'),
+    'MULTIPLAYER':ic('#2f7fd0','<circle cx="24" cy="26" r="8" fill="#fff"/><circle cx="42" cy="26" r="8" fill="#fff" opacity=".7"/><path d="M8 50c0-9 7-14 16-14s16 5 16 14z" fill="#fff"/><path d="M38 37c8 1 14 5 14 13H40c0-6-1-10-2-13z" fill="#fff" opacity=".7"/>')
   };
   var WXSVG={
     clear:'<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="13" fill="#f0c850"/><g stroke="#f0c850" stroke-width="4" stroke-linecap="round"><path d="M32 6v8M32 50v8M6 32h8M50 32h8M13 13l6 6M45 45l6 6M13 51l6-6M45 19l6-6"/></g></svg>',
@@ -7505,30 +7529,31 @@ var PH=(function(){
   function useLabel(){ try{ return OUTFITS[outfitIdx].use==='drink'?'DRINK':'SMOKE'; }catch(e){ return 'SMOKE'; } }
   function setStation(i){ if(window.__MUSIC){ window.__MUSIC.set(i); return; } stationIdx=((i%3)+3)%3; if(!headphones&&!curCar){headphones=true; phonesG.visible=true;} $('trackName').textContent=STATIONS[stationIdx].name; $('stationName').textContent=STATIONS[stationIdx].sub; toast('♪ '+STATIONS[stationIdx].name); }
   /* ---------- screens ---------- */
-  function renderHome(){ cur=null; var h='<div class="phGrid">';
-    order.forEach(function(n,i){ var b=badges[n]|0; h+='<div class="phIc'+(i===sel?' sel':'')+'" data-i="'+i+'">'+(ICON[n]||ic('#555','<circle cx="32" cy="32" r="14" fill="#fff"/>'))+'<span>'+n+'</span>'+(b?'<em class="phBadge">'+(b>9?'9+':b)+'</em>':'')+'</div>'; });
+  function renderHome(){ cur=null; var vo=visOrder(); if(sel>=vo.length)sel=Math.max(0,vo.length-1); var h='<div class="phGrid">';
+    vo.forEach(function(n,i){ var b=badges[n]|0; h+='<div class="phIc'+(i===sel?' sel':'')+'" data-i="'+i+'">'+(ICON[n]||ic('#555','<circle cx="32" cy="32" r="14" fill="#fff"/>'))+'<span>'+n+'</span>'+(b?'<em class="phBadge">'+(b>9?'9+':b)+'</em>':'')+'</div>'; });
     h+='</div><div class="phQuick"><span data-q="smoke">X · '+useLabel()+'</span><span data-q="win">R · Window</span></div><div class="phSoft"><span>⏎ Open</span><span>⌫ Close</span></div>';
     appEl.innerHTML=h;
-    appEl.querySelectorAll('.phIc').forEach(function(d){ d.onclick=function(){ var i=+d.getAttribute('data-i'); if(sel===i)openApp(order[i]); else {sel=i; renderHome();} }; });
+    appEl.querySelectorAll('.phIc').forEach(function(d){ d.onclick=function(){ var i=+d.getAttribute('data-i'); if(sel===i)openApp(vo[i]); else {sel=i; renderHome();} }; });
     appEl.querySelectorAll('.phQuick span').forEach(function(s){ s.onclick=function(){ quick(s.getAttribute('data-q')); }; });
   }
-  function openApp(name){ name=String(name||'').toUpperCase(); var a=apps[name]; if(!a)return false; cur=name; badges[name]=0; var i=order.indexOf(name); if(i>=0)sel=i;
+  function openApp(name){ name=String(name||'').toUpperCase(); if(!modeAllows(name))return false; var a=defFor(name); if(!a)return false; cur=name; badges[name]=0; var i=visOrder().indexOf(name); if(i>=0)sel=i;
     appEl.innerHTML='<div class="phTitle">'+(a.title||name)+'</div><div class="phBody" id="phBody"></div><div class="phSoft"><span>'+(a.soft||'⏎ Select')+'</span><span>⌫ Back</span></div>';
     try{ a.render($('phBody'),a); }catch(e){ var bb=$('phBody'); if(bb)bb.innerHTML='<div class="phMsg">'+name+' is not responding.</div>'; console.warn('iFruit app '+name,e); }
     if(a.onOpen){try{a.onOpen();}catch(e){}} return true; }
-  function refresh(){ if(!open)return; if(cur){ var a=apps[cur]; var b=$('phBody'); if(a&&b){ try{a.render(b,a);}catch(e){} } } else renderHome(); bar(); }
+  function refresh(){ if(!open)return; if(cur){ var a=defFor(cur); var b=$('phBody'); if(a&&b){ try{a.render(b,a);}catch(e){} } } else renderHome(); bar(); }
   function openPhone(app){ if(!started)return; ensureAudio(); if(!open){ open=true; el.classList.add('up'); document.body.classList.add('phoneUp'); if(tabEl)tabEl.style.display='none'; ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].forEach(function(k){keys[k]=false;}); }
     bar(); if(app)openApp(app); else renderHome(); }
   function close(){ if(!open)return; open=false; cur=null; el.classList.remove('up','vib'); document.body.classList.remove('phoneUp'); if(tabEl)tabEl.style.display=''; }
   /* key(code,e): true = consumed. Called from the capture listener and from the gamepad poll (synthetic {code}). */
   function key(code,e){ if(!open)return false; e=e||{code:code};
     if(code==='Escape'){close(); return true;}
-    if(cur){ var a=apps[cur], r=false; try{ r=a.onKey?a.onKey(e):false; }catch(x){ console.warn('iFruit onKey',x); } if(r)return true; if(code==='Backspace')renderHome(); return true; }
+    if(cur){ var a=defFor(cur), r=false; try{ r=a.onKey?a.onKey(e):false; }catch(x){ console.warn('iFruit onKey',x); } if(r)return true; if(code==='Backspace')renderHome(); return true; }
+    var vo=visOrder();
     if(code==='ArrowLeft'){ if(sel%3>0){sel--; renderHome();} return true; }
-    if(code==='ArrowRight'){ if(sel%3<2){sel++; renderHome();} return true; }
+    if(code==='ArrowRight'){ if(sel%3<2&&sel+1<vo.length){sel++; renderHome();} return true; }
     if(code==='ArrowUp'){ if(sel>=3){sel-=3; renderHome();} return true; }
-    if(code==='ArrowDown'){ if(sel<6){sel+=3; renderHome();} else close(); return true; }
-    if(code==='Enter'){ openApp(order[sel]); return true; }
+    if(code==='ArrowDown'){ if(sel+3<vo.length){sel+=3; renderHome();} else close(); return true; }
+    if(code==='Enter'){ openApp(vo[sel]); return true; }
     if(code==='Backspace'){ close(); return true; }
     return true; }
   var PK={ArrowUp:1,ArrowDown:1,ArrowLeft:1,ArrowRight:1,Enter:1,NumpadEnter:1,Backspace:1,Escape:1};
@@ -7594,8 +7619,12 @@ var PH=(function(){
   var _ns=nextStation; nextStation=function(){ _ns.apply(this,arguments); refresh(); };
   var _pv=prevStation; prevStation=function(){ _pv.apply(this,arguments); refresh(); };
   var API={open:function(app){openPhone(app);}, close:close, isOpen:function(){return open;}, key:function(c){ return key(c,{code:c,pad:true}); }, goApp:function(n){ if(!open)openPhone(); return openApp(n); }, badge:badge, notify:notify,
-    registerApp:function(name,def){ name=String(name).toUpperCase(); var a=apps[name]||{}; for(var k in def)a[k]=def[k]; a.title=a.title||name.charAt(0)+name.slice(1).toLowerCase(); apps[name]=a; if(order.indexOf(name)<0)order.push(name); if(open&&cur===name)openApp(name); return a; },
-    home:function(){ if(open)renderHome(); }, refresh:refresh, timing:TIMING, current:function(){return cur;}, ring:playRing, vibrate:vibrate, settings:PS, apps:apps, order:order, list:mkList};
+    registerApp:function(name,def,modes){ name=String(name).toUpperCase(); var key=name;
+      if(modes){ var mo=(modes.indexOf('online')>=0&&modes.indexOf('story')<0)?'online':((modes.indexOf('story')>=0&&modes.indexOf('online')<0)?'story':'both');
+        if(mo==='online'&&apps[name]&&(name==='CONTACTS'||name==='MESSAGES')){ key=name+'#online'; appModes[name]='both'; }
+        else appModes[name]=mo; }
+      var a=apps[key]||{}; for(var k in def)a[k]=def[k]; a.title=a.title||name.charAt(0)+name.slice(1).toLowerCase(); apps[key]=a; if(order.indexOf(name)<0)order.push(name); if(open&&cur===name)openApp(name); return a; },
+    home:function(){ if(open)renderHome(); }, visOrder:visOrder, modeOf:modeOf, curMode:curMode, refresh:refresh, timing:TIMING, current:function(){return cur;}, ring:playRing, vibrate:vibrate, settings:PS, apps:apps, order:order, list:mkList};
   window.__PHONE=API; return API;
 })();
 /* ===== RADIO — ONE SHARED MUSIC ENGINE (12-14): phone music + nine live stations + car-specific defaults =====
@@ -27349,6 +27378,7 @@ function menuTopVisible(){
 }
 function wireMenuItem(){
   var L=$('saList'); if(!L||!menuTopVisible())return;
+  for(var i=0;i<L.children.length;i++)if(L.children[i].textContent==='GTA DMV Online')return; /* MODESEP: the SA menu now carries a native Online item */
   for(var i=0;i<L.children.length;i++)if(L.children[i].id==='onlMenuItem')return;
   var d=document.createElement('div'); d.className='saIt'; d.id='onlMenuItem'; d.setAttribute('role','button');
   var s=document.createElement('span'); s.textContent='GTA DMV Online'; d.appendChild(s);
@@ -27407,6 +27437,7 @@ function enterWorld(){
   var firstLoad=!o.introSeen&&!(o.missions&&o.missions.gasrun&&o.missions.gasrun.done)&&!(o.sessions|0);
   ONL.entryKind=firstLoad?'first':'return';
   ONL.active=true; ONL.pendingEnter=false; ONL.enteredAt=nowMs();
+  try{ if(window.__MODE){ window.__MODE.current='online'; window.__MODE.pending=null; } document.body.classList.add('mode-online'); document.body.classList.remove('mode-story'); }catch(e){}
   ONL.storyCash=S.cash; S.cash=o.cash|0; gMoney();
   o.sessions=(o.sessions|0)+1;
   ONL.session={id:'onl-'+Date.now(), t0:Date.now(), mode:'online', transport:'local-single-session'};
@@ -27436,6 +27467,7 @@ function enterWorld(){
 function exitOnline(){
   if(!ONL.active)return;
   endRide(false);
+  try{ if(window.__MODE){ window.__MODE.current='story'; window.__MODE.pending=null; } document.body.classList.remove('mode-online'); document.body.classList.add('mode-story'); }catch(e){}
   purseRestore();
   gameSave();
   ONL.active=false;
@@ -27846,7 +27878,7 @@ window.__ONLINE={
   state:function(){ var o=null; try{ o=onlSave(); }catch(e){}
     var S=gSAVE();
     return {active:ONL.active, unlocked:isOnlineUnlocked(), storyComplete:onlStoryComplete(),
-      character:o?o.character:null, onlineCash:o?o.cash:0, liveCash:S?S.cash:null,
+      character:o?o.character:null, onlineCash:o?o.cash:0, liveCash:S?S.cash:null, storyCash:ONL.active?ONL.storyCash:null,
       session:ONL.session, missionStage:ONL.mission.stage,
       gasrun:o?o.missions.gasrun:null, gasSite:ONL_GAS_SITE,
       introSeen:o?!!o.introSeen:false, entryKind:ONL.entryKind,
@@ -34417,5 +34449,169 @@ window.__ONLINE_P7={
 
 
 
+<script id="modesep">
+/*__MODESEP_START__*/
+/* ================================================================
+   MODE SEPARATION (2026-12-19) - GTA V model: a mode is a LOAD, not
+   a layer (research/GTA5-MODE-SEPARATION-SPEC.md). Runtime half of
+   spec steps 2-4 (step 1, the phone profiles, lives in the PH block):
+   - SAVE v2: gwynn-oak-save-v2 - one blob, two SEALED namespaces
+     (story / online) + shared. The migrator relies on the purse
+     guardian invariant (a persisted legacy blob's cash = the STORY
+     purse) and, mid-session, on __ONLINE.state().storyCash. It never
+     guesses money across economies. Legacy keys stay as the fallback
+     for one release.
+   - The v2 writer computes the purse split itself, so no save - at
+     any moment, in any mode - can persist one mode's money into the
+     other mode's namespace. The blob guardian is no longer load-
+     bearing for correctness of the v2 blob.
+   - Online phone: BANK + JOBS promoted to first-class apps; Online
+     CONTACTS / MESSAGES instances (Online roster, separate store).
+   - Init gating: story missions cannot start in an Online load.
+   - HUD profile: body.mode-online / body.mode-story classes.
+   ================================================================ */
+(function(){
+'use strict';
+var MS_KEY='gwynn-oak-save-v2', MS_FROM=null;
+function $(id){ return document.getElementById(id); }
+function msPref(){ try{ return localStorage.getItem('gtj-mode-pref')||'ask'; }catch(e){ return 'ask'; } }
+if(window.__MODE){ window.__MODE.pref=function(v){ if(v){ try{ localStorage.setItem('gtj-mode-pref',String(v).toLowerCase()); }catch(e){} } return msPref(); }; }
+
+/* ---------------- save v2: sealed namespaces + migrator ---------------- */
+function msOnlineState(){ try{ var A=window.__ONLINE; if(A&&A.state)return A.state(); }catch(e){} return null; }
+function msSplit(src,meta){
+  var S=JSON.parse(JSON.stringify(src||{}));
+  var st=msOnlineState(), active=!!(st&&st.active);
+  var liveCash=(typeof S.cash==='number')?S.cash:0;
+  var storyCash=active?((typeof st.storyCash==='number')?st.storyCash:liveCash):liveCash;
+  var onlineCash=active?liveCash:((S.online&&typeof S.online.cash==='number')?S.online.cash:0);
+  var story={}, online=null;
+  Object.keys(S).forEach(function(k){ if(k!=='online')story[k]=S[k]; });
+  story.cash=storyCash;
+  if(S.online&&typeof S.online==='object'){ online=S.online; online.cash=onlineCash; }
+  return {v:2, game:'GRAND THEFT DMV', migratedFrom:MS_FROM||undefined, when:Date.now(),
+    story:story, online:online, shared:{modePref:msPref()},
+    clockMin:meta.clockMin, dayIdx:meta.dayIdx, health:meta.health, px:meta.px, pz:meta.pz, outfit:meta.outfit};
+}
+function msMeta(snap){ return {
+  clockMin:(snap&&typeof snap.clockMin==='number')?snap.clockMin:(typeof clockMin==='number'?clockMin:395),
+  dayIdx:(snap&&typeof snap.dayIdx==='number')?snap.dayIdx:(typeof dayIdx==='number'?dayIdx:2),
+  health:(snap&&typeof snap.health==='number')?snap.health:(typeof health==='number'?health:100),
+  px:(snap&&typeof snap.px==='number')?snap.px:(typeof P!=='undefined'?P.x:0),
+  pz:(snap&&typeof snap.pz==='number')?snap.pz:(typeof P!=='undefined'?P.z:0),
+  outfit:(snap&&typeof snap.outfit==='number')?snap.outfit:(typeof outfitIdx==='number'?outfitIdx:0)}; }
+function msWrite(src,meta){ try{ localStorage.setItem(MS_KEY,JSON.stringify(msSplit(src,meta))); return true; }catch(e){ return false; } }
+
+var _msPersist=(typeof persistSave==='function')?persistSave:null;
+if(_msPersist){ persistSave=function(reason){
+  var r=_msPersist.apply(this,arguments);
+  try{ if(typeof SAVE!=='undefined'&&SAVE)msWrite(SAVE,msMeta(null)); }catch(e){}
+  return r; }; }
+
+var _msRead=(typeof readStoredSave==='function')?readStoredSave:null;
+if(_msRead){ readStoredSave=function(){
+  try{ var raw=localStorage.getItem(MS_KEY);
+    if(raw){ var b=JSON.parse(raw);
+      if(b&&b.story&&typeof b.story==='object'){
+        var flat=JSON.parse(JSON.stringify(b.story));
+        if(b.online&&typeof b.online==='object')flat.online=b.online;
+        try{ if(typeof LOOP!=='undefined'&&LOOP&&LOOP.defaults)LOOP.defaults(flat); }catch(e){}
+        return {v:2, game:'GRAND THEFT DMV', reason:'v2-namespaces', when:b.when||Date.now(), save:flat,
+          clockMin:b.clockMin, dayIdx:b.dayIdx, health:b.health, px:b.px, pz:b.pz, outfit:b.outfit};
+      } }
+  }catch(e){}
+  var s=_msRead.apply(this,arguments);
+  if(s&&s.save&&typeof s.save==='object'){ MS_FROM=s.migrated?'gtj-save-v2':'gwynn-oak-save-v1';
+    try{ var blob=msSplit(s.save,msMeta(s)); localStorage.setItem(MS_KEY,JSON.stringify(blob));
+      console.info('MODESEP SAVE: migrated legacy save -> '+MS_KEY+' (story $'+blob.story.cash+', online $'+(blob.online?blob.online.cash:0)+')'); }catch(e){} }
+  return s; }; }
+
+var _msClear=(typeof clearStoredSave==='function')?clearStoredSave:null;
+if(_msClear){ clearStoredSave=function(){ try{ localStorage.removeItem(MS_KEY); }catch(e){} return _msClear.apply(this,arguments); }; }
+
+/* per-mode reset: Online character only - the story namespace is untouched */
+if(window.__MODE){ window.__MODE.resetOnline=function(){
+  try{ var S=(window.__TORLINA__&&window.__TORLINA__.save)?window.__TORLINA__.save():null; if(!S)return false;
+    S.online={v:1, devUnlock:false, character:null, cash:0, missions:{gasrun:{done:false,completions:0}}, lastPos:null, sessions:0, introSeen:false, lastLogout:null};
+    if(typeof persistSave==='function')persistSave('online-reset');
+    return true; }catch(e){ return false; } };
+  window.__MODE.saveInfo=function(){ try{ var b=JSON.parse(localStorage.getItem(MS_KEY)||'null'); if(!b)return null;
+    return {key:MS_KEY, storyCash:b.story?b.story.cash:null, onlineCash:b.online?b.online.cash:null, migratedFrom:b.migratedFrom||null}; }catch(e){ return null; } }; }
+
+/* ---------------- init gating: no story missions in an Online load ---------------- */
+if(typeof storyStart==='function'){ var _msStoryStart=storyStart;
+  storyStart=function(id){ if(window.__MODE&&window.__MODE.current==='online')return false; return _msStoryStart.apply(this,arguments); }; }
+
+/* ---------------- loading pill: per-mode card title ---------------- */
+if(typeof gvLoadingScreen==='function'){ var _msLS=gvLoadingScreen;
+  gvLoadingScreen=function(){ try{ var lt=$('lsText'); if(lt)lt.textContent=(window.__MODE&&(window.__MODE.pending==='online'||window.__MODE.current==='online'))?'Entering Online':'Entering Story Mode'; }catch(e){} return _msLS.apply(this,arguments); }; }
+
+/* ---------------- Online phone: BANK + JOBS + Online CONTACTS/MESSAGES ---------------- */
+function msOnl(){ try{ var t=window.__TORLINA__; var S=t&&t.save?t.save():null; if(!S)return null;
+  if(!S.online||typeof S.online!=='object')S.online={}; return S.online; }catch(e){ return null; } }
+try{
+  var PH=window.__PHONE;
+  if(PH&&PH.registerApp&&PH.list){
+    PH.registerApp('BANK', PH.list(function(){
+      var P1=window.__ONLINE_P1, st=null; try{ st=P1?P1.state():null; }catch(e){}
+      var bal=st?(st.bank|0):0, cash=st?(st.cash|0):0;
+      var rows=[{label:'Maze Bank - Online account', sub:'Gwynn Oak branch', val:'$'+bal},
+                {label:'Cash on hand', sub:'Online purse - never the story purse', val:'$'+cash}];
+      if(P1&&cash>0)rows.push({label:'Deposit all cash', sub:'Move $'+cash+' to the bank', action:function(){ try{ P1.bank.deposit(cash); }catch(e){} }});
+      if(P1&&bal>0)rows.push({label:'Withdraw all', sub:'Move $'+bal+' to cash', action:function(){ try{ P1.bank.withdraw(bal); }catch(e){} }});
+      if(P1&&cash>=100)rows.push({label:'Deposit $100', sub:'Cash to bank', action:function(){ try{ P1.bank.deposit(100); }catch(e){} }});
+      if(P1&&bal>=100)rows.push({label:'Withdraw $100', sub:'Bank to cash', action:function(){ try{ P1.bank.withdraw(100); }catch(e){} }});
+      return rows;
+    },{title:'Bank', soft:'Select'}), ['online']);
+    PH.registerApp('JOBS', PH.list(function(){
+      var rows=[], A=window.__ONLINE, st=null; try{ st=A?A.state():null; }catch(e){}
+      rows.push({label:'GAS RUN', sub:'Josiah - intro job'+(st&&st.gasrun&&st.gasrun.done?' - done, replayable':''), av:'G', avBg:'#c96a1e',
+        action:function(){ try{ if(A)A.startMission('gasrun'); }catch(e){} }});
+      try{ var P2=window.__ONLINE_P2;
+        if(P2){ var pst=P2.state();
+          P2.missions().forEach(function(m){ rows.push({label:m.title, sub:(m.giver||'Job')+' - $'+(m.pay||0)+(pst&&pst.done&&pst.done[m.id]?' - done':''), av:'J', avBg:'#2f7fd0',
+            action:function(){ try{ P2.start(m.id); }catch(e){} }}); });
+          if(pst&&pst.invite)rows.push({label:'Invite received', sub:'Chain invite - code '+pst.invite.code, av:'!', avBg:'#7a1fa2'});
+        } }catch(e){}
+      rows.push({label:'Session & invites', sub:'Open GTA DMV ONLINE', av:'O', avBg:'#7a1fa2', action:function(){ try{ PH.goApp('ONLINE'); }catch(e){} }});
+      return rows;
+    },{title:'Jobs', soft:'Start'}), ['online']);
+    PH.registerApp('CONTACTS', PH.list(function(){
+      return [
+        {label:'Josiah', sub:'Contact - he lives here; you are not him', av:'J', avBg:'#3fa34d'},
+        {label:'Gwynn Oak Precinct', sub:'Service - duty roster in DISPATCH', av:'P', avBg:'#2f7fd0'},
+        {label:'DMV', sub:'Service - plates, fines, impound', av:'D', avBg:'#c96a1e'},
+        {label:'Mechanic', sub:'Service - vehicle delivery', av:'M', avBg:'#6b7178'}
+      ];
+    },{title:'Contacts', soft:'Select'}), ['online']);
+    PH.registerApp('MESSAGES', PH.list(function(){
+      var o=msOnl(), ms=(o&&o.msgs&&o.msgs.length)?o.msgs:null;
+      if(!ms)return [{label:'No messages', sub:'Online session and job messages land here - story texts stay on the story phone'}];
+      return ms.slice(-20).reverse().map(function(m){ return {label:String(m.from||'Online'), sub:String(m.body||'')}; });
+    },{title:'Messages', soft:'Select'}), ['online']);
+  }
+}catch(e){}
+
+/* ---------------- HUD profile + startup preference ---------------- */
+try{ var css=document.createElement('style'); css.id='modesepCss';
+  css.textContent='body.mode-online #misCard{display:none!important}';
+  document.head.appendChild(css);
+  document.body.classList.add('mode-story');
+  setInterval(function(){ try{ var on=!!(window.__MODE&&window.__MODE.current==='online');
+    document.body.classList.toggle('mode-online',on); document.body.classList.toggle('mode-story',!on); }catch(e){} },800);
+}catch(e){}
+var MS_ROUTED=false;
+setInterval(function(){
+  if(MS_ROUTED)return;
+  try{
+    if(msPref()!=='online')return;
+    if(typeof GV==='undefined'||GV.phase!=='menu'||GV.sa!=='top')return;
+    for(var i=0;i<GV.saItems.length;i++){ if(GV.saItems[i].a==='online'){ MS_ROUTED=true; GV.saSel=i; if(typeof saActivate==='function')saActivate(); return; } }
+  }catch(e){}
+},600);
+console.info('MODESEP: GTA V mode separation live - phone profiles, boot mode select, save v2 namespaces ('+MS_KEY+'), init gating.');
+})();
+/*__MODESEP_END__*/
+</script>
 </body></body>
 </html>
