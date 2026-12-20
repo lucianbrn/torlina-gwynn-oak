@@ -73,6 +73,13 @@ button{min-height:40px;cursor:pointer}
 #cutscene.cine #csText{text-transform:none;letter-spacing:.04em;font-size:19px;background:rgba(0,0,0,.45);padding:10px 16px}
 #cutscene p{position:absolute;bottom:13vh;left:0;right:0;text-align:center;z-index:3;color:#fff;font-family:var(--f-ui);font-weight:600;font-size:17px;letter-spacing:.3em;text-transform:uppercase;margin:0;padding:0 16px;text-shadow:0 1px 4px #000}
 #btnSkip{position:absolute;top:12.5vh;right:14px;z-index:4;background:rgba(0,0,0,.7);color:#eee;border:1px solid #555;padding:9px 14px}
+/* DEFECTS PASS 2026-12-19 (D1-D3): ONE structural suppression for every cinematic layer.
+   While body.gv-cine is set, the whole gameplay HUD (cash/bars, minimap, objective,
+   phone, speedo, prompts) is hidden and the combat weapon card / crosshair are
+   display:none (!important beats cbHudSync's inline display writes). #misCard and
+   the #cutscene letterbox itself are NOT HUD and stay visible. */
+body.gv-cine #hud{visibility:hidden!important}
+body.gv-cine #cbHud,body.gv-cine #cbX,body.gv-cine #touch{display:none!important}
 #topRight{position:absolute;top:10px;right:12px;text-align:right}
 #stars{font-size:19px;letter-spacing:3px;color:#fff;text-shadow:0 1px 3px #000;min-height:24px}
 #stars .off{color:rgba(255,255,255,.35)}
@@ -10935,6 +10942,18 @@ function buildShell(ox,oz,W,D,plan){
     iw(6.7,H,0.15,-2.15,H/2,D/2); iw(3.1,H,0.15,3.95,H/2,D/2);
   }else{iw(W,H,0.15,0,H/2,-D/2); iw(W,H,0.15,0,H/2,D/2);}
   iw(0.15,H,D,-W/2,H/2,0); iw(0.15,H,D,W/2,H/2,0); // continuous side walls; 46 has actual front and slider openings
+  /* DEFECTS PASS 2026-12-19 (S1 + micro-detail): the shells shipped with NO ceiling, so the
+     'mottled cloud-noise ceiling' in the playtest frames was the sky dome over the 2.44 m
+     walls. Give every non-46 shell a real plaster ceiling (46's ceilings/L2 slab come from
+     int46.js). Each plan gets a slightly different tint, and a worn entry scuff patch whose
+     offset/opacity vary per shell — no two units finished quite alike. */
+  if(plan.id!=='46'){
+    var ceilTint={larry:0xe7dfcf,studio:0xdfd6c4,deluxe:0xece5d6,pool:0xe2e8e2}[plan.id]||0xe9e4d8;
+    var ceil=new THREE.Mesh(new THREE.PlaneGeometry(W,D),new THREE.MeshStandardMaterial({color:ceilTint,roughness:1}));
+    ceil.rotation.x=Math.PI/2; ceil.position.y=H-0.02; ceil.receiveShadow=true; g.add(ceil);
+    var scuff=new THREE.Mesh(new THREE.PlaneGeometry(Math.min(2.2,W*0.32),0.72),new THREE.MeshBasicMaterial({color:0x171208,transparent:true,opacity:0.10+((ox%3)*0.025),depthWrite:false}));
+    scuff.rotation.x=-Math.PI/2; scuff.position.set((ox%2?-0.35:0.3),0.035,D/2-0.62); g.add(scuff);
+  }
   if(!plan.noView){var view=new THREE.Mesh(new THREE.PlaneGeometry(W*0.62,1.5),new THREE.MeshBasicMaterial({map:VIEWTEX})); view.position.set(0,1.45,D/2-0.09); view.rotation.y=Math.PI; g.add(view);} // glazed slider end — dawn over the courtyard
   // WET-CORE KIT: galley kitchen (counters both walls + pass counter) + bath (tub/toilet/vanity) + mech
   if(!plan.bare){
@@ -10947,7 +10966,7 @@ function buildShell(ox,oz,W,D,plan){
   // LIVING: sofa + TV + dining set at the glazed end
   furn(2.2,0.85,0.95,plan.sofa,-1.2,0.43,D/2-1.6); furn(1.6,1.0,0.12,0x14181c,0.9,0.9,D/2-0.5); furn(1.5,0.75,0.95,0x8a6a4e,1.8,0.38,D/2-2.2);
   }
-  var li=new THREE.PointLight(0xffd9a0,0.9,11); li.position.set(0,2.1,1); g.add(li); INT_LIGHTS.push({light:li,plan:plan.id});
+  var li=new THREE.PointLight(0xffd9a0,0.86+((ox%4)*0.035),11); li.position.set(((ox%5)-2)*0.22,2.08,1+((ox%3)*0.18)); g.add(li); INT_LIGHTS.push({light:li,plan:plan.id}); /* micro-detail: bulb placement/brightness drift per unit */
   return {g:g,iw:iw,furn:furn,W:W,D:D,ox:ox,oz:oz};
 }
 var SHELL46=buildShell(400,0,11,13,{id:'46',floor:0x7a6a52,wall:0xd8cfb8,sofa:0x5e4630,bare:true,noView:true});
@@ -15062,11 +15081,14 @@ window.__TORLINA__={validate:validateWorld,gate2:validateGate2,spotChecks:spotCh
  larryShot:function(){SAVE.breakdownArmed=false; triggerBreakdown(homeCar); return 'breakdown';},
  interiorShot:function(){enterInterior(DOORS[0]); return 'interior-46';},
  entryShot:function(){if(inside!=='46')enterInterior(DOORS[0]); setTimeout(function(){P.x=402.2; P.z=5.6; P.y=0; camMode=3; camYaw=-0.58; camPitch=0.35; player.position.set(P.x,P.y,P.z);},700); return 'entry-46-bathroom-right-stairs-beyond';},
- livingShot:function(){if(inside!=='46')enterInterior(DOORS[0]); setTimeout(function(){P.x=397.2; P.z=1.2; P.y=0; camMode=3; camYaw=0.15; camPitch=0.3; player.position.set(P.x,P.y,P.z);},700); return 'living-46-toward-slider-deck';},
- kitchenShot:function(){if(inside!=='46')enterInterior(DOORS[0]); setTimeout(function(){P.x=399.3; P.z=0.7; P.y=0; camMode=3; camYaw=2.3; camPitch=0.3; player.position.set(P.x,P.y,P.z);},700); return 'kitchen-46-from-dining-table';},
+ livingShot:function(){if(inside!=='46')enterInterior(DOORS[0]); setTimeout(function(){P.x=403.6; P.z=-0.5; P.y=0; camMode=3; camYaw=1.08; camPitch=0.5; player.position.set(P.x,P.y,P.z);},700); return 'living-46-east-vantage-couch-tv-slider';}, /* D4 FIX 2026-12-19: old spot stared at the free-standing wall 2.2 m ahead with an up-tilt; new vantage east of that wall looks WNW across couch + folding table + TV diagonal, gentle down-tilt (camPitch .5) */
+ kitchenShot:function(){if(inside!=='46')enterInterior(DOORS[0]); setTimeout(function(){P.x=398.4; P.z=3.1; P.y=0; camMode=3; camYaw=2.34; camPitch=0.5; player.position.set(P.x,P.y,P.z);},700); return 'kitchen-46-inside-sw-counters-fridge';}, /* D4 FIX 2026-12-19: old spot was in the DINING area facing the kitchen's blank north wall (doorway is at its west end); new vantage stands inside the kitchen NE corner looking SW across the south/west counter runs + fridge */
  stairsShot:function(){if(inside!=='46')enterInterior(DOORS[0]); setTimeout(function(){P.x=403.55; P.z=3.4; P.y=0; camMode=3; camYaw=0; camPitch=0.55; player.position.set(P.x,P.y,P.z);},700); return 'stairs-46-east-side';},
  hallwayShot:function(){if(inside!=='46')enterInterior(DOORS[0]); setTimeout(function(){P.x=403.9; P.z=0.0; P.y=2.44; camMode=3; camYaw=1.57; camPitch=0.3; player.position.set(P.x,P.y,P.z);},700); return 'hallway-46-L2';},
  closetShot:function(){if(inside!=='46')enterInterior(DOORS[0]); setTimeout(function(){P.x=398.2; P.z=-2.2; P.y=2.44; camMode=3; camYaw=0.8; camPitch=0.35; player.position.set(P.x,P.y,P.z);},700); return 'josiahs-room-bunk-desk-dresser';},
+ larryShellShot:function(){window.__intCamSave=camMode; camMode=3; inside='larry'; INT_LIGHTS.forEach(function(L){L.light.visible=(L.plan==='larry');}); INT_SMOKER.g.visible=false; P.x=443.2; P.z=3.6; P.y=0; camYaw=0.69; camPitch=0.5; player.position.set(P.x,P.y,P.z); return 'larry-shell-from-door-nw-kitchen-bed';}, /* D5 FIX 2026-12-19: dev hook bypasses the player-facing lock (mirrors enterInterior side effects); from the door point looking NW across kitchen + bed instead of at the near south wall */
+ studioShellShot:function(){window.__intCamSave=camMode; camMode=3; inside='studio'; INT_LIGHTS.forEach(function(L){L.light.visible=(L.plan==='studio');}); INT_SMOKER.g.visible=true; P.x=483.2; P.z=3.4; P.y=0; camYaw=0.68; camPitch=0.5; player.position.set(P.x,P.y,P.z); return 'studio-shell-from-door-nw-kitchen-bed';},
+ deluxeShellShot:function(){window.__intCamSave=camMode; camMode=3; inside='deluxe'; INT_LIGHTS.forEach(function(L){L.light.visible=(L.plan==='deluxe');}); INT_SMOKER.g.visible=false; P.x=523.2; P.z=4.2; P.y=0; camYaw=0.26; camPitch=0.5; player.position.set(P.x,P.y,P.z); return 'deluxe-shell-from-door-n-bed-wd';},
  sliderShot:function(){if(inside!=='46')enterInterior(DOORS[0]); setTimeout(function(){P.x=399.4; P.z=-5.0; P.y=0; camMode=3; camYaw=0; camPitch=0.3; player.position.set(P.x,P.y,P.z);},700); return 'slider-46-open-to-deck';},
  typeTalk:function(txt){var n=npcs.find(function(x){return x.g.visible&&!x.passenger;}); if(!n)return 'no-npc'; P.x=n.curX+1.5; P.z=n.curZ+1.5; talkTo(n); clearInterval(dlg.timer); dlg.li=dlg.lines.length-1; dlg.shown=dlg.lines[dlg.li].length; $('dlgText').textContent=dlg.lines[dlg.li]; dlgFinish(); $('dlgInput').value=txt||'where can i find weed'; sendTyped(); return 'typed-to-'+n.name+': '+JSON.stringify(SAVE.npcMem[n.name]||{});},
  npcMem:function(){return SAVE.npcMem;},
@@ -25947,14 +25969,15 @@ function storyTickM4(dt){ var mq=storyNpc('Marquis');
 function storyM5Start(){ STORY.stage='call'; }
 function storyTickM5(dt){
   if(STORY.stage==='call'){ storyFire('m5call',function(){ toast('📱 Incoming call — Kam');
-      storySay(STORY_KAM,[
+      var __m5dlg=function(){ storySay(STORY_KAM,[
       'They in my trunk. Lower lot. You want \'em, go get \'em — consider it cardio.',
       'My headphones. In YOUR trunk.',
       'Borrowed \'em. You welcome — they got a whole tour of the lower lot.'],
       ['KAM','JOSIAH','KAM'],function(){ STORY.sayFor=null; STORY.stage='trunk';
         subLine('Josiah reaches for his music out of habit — nothing. Liked Songs: LOCKED.',3600);
         var kc=storyKamCar(); if(kc)storyObj('Get Kam\'s headphones — his car, lower lot (E at the rear for the trunk)',kc.x,kc.z);
-        else storyObj('Get Kam\'s headphones — his car, lower lot (E at the rear for the trunk)',null,null); }); }); return; }
+        else storyObj('Get Kam\'s headphones — his car, lower lot (E at the rear for the trunk)',null,null); }); };
+      if(window.__FT&&__FT.incoming('kam',__m5dlg))return; __m5dlg(); }); return; }
   if(STORY.stage==='trunk'){ var kc2=storyKamCar(); if(kc2){ misBeamAt(kc2.x,kc2.z); STORY.objPt={x:kc2.x,z:kc2.z}; }
     if(storyPhonesTaken()){ subLine('Josiah: "There he is. *There\'s* Jo."',3600); storyComplete('M5'); } return; }
 }
@@ -26186,6 +26209,7 @@ function story3TickM12(dt){ var l=storyNpc('Larry');
       'She\'s all yours, Larry.',
       'Fluids, belts, tires, spare. A business don\'t break down on the clock, Jo. Not on my watch.'],
       ['LARRY','JOSIAH','LARRY'],function(){ STORY.sayFor=null; story3Stage('tee');
+        try{ if(window.__FT)__FT.incoming('tee'); }catch(e){} /* FACETIME WIRING 2026-12-19: Tee's M12 launch call — inert until facetime-tee.mp4 exists */
         var t=storyNpc('Tee'); if(t)storyPin(t); storyObj('Roles — see Tee at the court',t?t.homeX:3.9,t?t.homeZ:35.6); }); }); } return; }
   if(STORY.stage==='tee'){ var t2=storyNpc('Tee'); if(t2)misBeamAt(t2.curX,t2.curZ);
     if(t2&&!inside&&storyDist(t2.curX,t2.curZ)<2.8){ storyFire('m12tee',function(){ storySay(t2,[
@@ -26453,7 +26477,8 @@ function storyTickM6(dt){ var l=storyNpc('Larry');
       if(STORY.pkg){ try{world.remove(STORY.pkg);}catch(e){} STORY.pkg=null; }
       toast('🧰 Toolbox in hand.');
       subLine('Lil Tone: "Woodlawn boys said it was a joke, man. Said everything over here\'s a joke."',3600);
-      STORY.stage='return'; storyPin(l); storyObj('Bring the toolbox back to Larry',l.homeX,l.homeZ); } return; }
+      STORY.stage='return'; storyPin(l); storyObj('Bring the toolbox back to Larry',l.homeX,l.homeZ);
+      try{ if(window.__FT)__FT.incoming('larry'); }catch(e){} /* FACETIME WIRING 2026-12-19: Larry's mid-M6 check-in — inert until facetime-larry.mp4 exists */ } return; }
   if(STORY.stage==='return'){ if(l)misBeamAt(l.curX,l.curZ);
     if(l&&!inside&&storyDist(l.curX,l.curZ)<3.2){ storyFire('m6return',function(){ storySay(l,[
       'That\'s her. Every socket home.',
@@ -27218,10 +27243,13 @@ storyComplete=function(id){ var r=_s5StoryComplete(id);
     setTimeout(function(){ var f=$('fadeBlack'); if(f){ f.style.opacity=1; setTimeout(function(){ f.style.opacity=0; },1500); }
       /* CS-8 IMPLEMENTED 2026-12-19 (finale sequencing per script proposal: takeover first, this scene after): the Camaro is staged in front of 46, window down, Lucian never gets out; all 8 lines verbatim, his 3 canon lines in order; the Camaro stays parked at 46 after. */
       var staged=false;
-      try{ if(window.__CIN){ var pt8=__CIN.camaroPt(); __CIN.stageCamaro(pt8.x,pt8.z,0);
-        P.x=pt8.x+1.9; P.z=pt8.z+0.4; P.vx=0; P.vz=0; if(typeof player!=='undefined'&&player)player.position.set(P.x,P.y,P.z);
-        staged=__CIN.play('CS8',function(){ toast('The Camaro stays at 46. It\'s yours to borrow — take care of it.'); }); } }catch(e){}
-      if(!staged)misCardShow('CS-8','THE CAMARO',4200); },3900); }
+      var playCS8=function(){
+        try{ if(window.__CIN){ var pt8=__CIN.camaroPt(); __CIN.stageCamaro(pt8.x,pt8.z,0);
+          P.x=pt8.x+1.9; P.z=pt8.z+0.4; P.vx=0; P.vz=0; if(typeof player!=='undefined'&&player)player.position.set(P.x,P.y,P.z);
+          staged=__CIN.play('CS8',function(){ toast('The Camaro stays at 46. It\'s yours to borrow — take care of it.'); }); } }catch(e){}
+        if(!staged)misCardShow('CS-8','THE CAMARO',4200); };
+      /* FACETIME WIRING 2026-12-19: Lucian's call lands BEFORE CS-8 plays; the scene starts when the call ends. */
+      if(!(window.__FT&&__FT.incoming('lucian',playCS8)))playCS8(); },3900); }
   return r; };
 function s5OfferFor(n){ if(mission||dlg.open||!n)return null;
   if(n.name==='Denise'&&storyState('M19')==='offered')return {tpl:'story',storyId:'M19',title:'WOODLAWN TAKEOVER',giver:n};
@@ -27597,12 +27625,13 @@ function cinPlay(id,cb,opts){ opts=opts||{};
   if(!CIN.shots.length){ CIN.active=false; if(cb)cb(); return true; }
   CIN.camPos=null; CIN.lookCur=null;
   var cs=$('cutscene'); if(cs){ cs.className='pre cine'; cs.style.display='block'; void cs.offsetWidth; cs.classList.remove('pre'); cs.classList.add('barsIn'); }
+  try{ document.body.classList.add('gv-cine'); }catch(e){}
   CIN.oldSkip=$('btnSkip')?$('btnSkip').onclick:null;
   if($('btnSkip'))$('btnSkip').onclick=function(){ cinSkip(); };
   var fb=$('fadeBlack'); if(fb){ fb.style.opacity=1; setTimeout(function(){ fb.style.opacity=0; },450); }
   return true; }
 function cinPlayLite(id,cb,opts){ /* CS-2: letterbox over LIVE gameplay — the M1 drive loop keeps running */
-  cinMarkSeen(id); CIN.lite=true; CIN.id=id;
+  cinMarkSeen(id); CIN.lite=true; CIN.id=id; try{ document.body.classList.add('gv-cine'); }catch(e){}
   var cs=$('cutscene'); if(cs){ cs.className='pre cine'; cs.style.display='block'; void cs.offsetWidth; cs.classList.remove('pre'); cs.classList.add('barsIn'); }
   cinSetText('');
   CIN.oldSkip=$('btnSkip')?$('btnSkip').onclick:null;
@@ -27610,12 +27639,12 @@ function cinPlayLite(id,cb,opts){ /* CS-2: letterbox over LIVE gameplay — the 
   clearTimeout(CIN.liteT); CIN.liteT=setTimeout(function(){ cinEndLite(cb); },7000);
   return true; }
 function cinEndLite(cb){ if(!CIN.lite)return; CIN.lite=false; clearTimeout(CIN.liteT);
-  var cs=$('cutscene'); if(cs){ cs.classList.add('barsOut'); setTimeout(function(){ cs.style.display='none'; cs.className=''; },820); }
+  var cs=$('cutscene'); if(cs){ cs.classList.add('barsOut'); setTimeout(function(){ cs.style.display='none'; cs.className=''; try{ document.body.classList.remove('gv-cine'); }catch(e){} },820); }
   if($('btnSkip'))$('btnSkip').onclick=CIN.oldSkip; cinRestoreText(); if(cb)cb(); }
 function cinSkip(){ if(CIN.lite){ return; } if(!CIN.active)return; cinFinish(); }
 function cinFinish(){ if(!CIN.active)return; CIN.active=false;
   var cs=$('cutscene'); if(cs){ cs.classList.remove('barsIn'); cs.classList.add('barsOut');
-    setTimeout(function(){ cs.style.display='none'; cs.className=''; },820); }
+    setTimeout(function(){ cs.style.display='none'; cs.className=''; try{ document.body.classList.remove('gv-cine'); }catch(e){} },820); }
   if($('btnSkip'))$('btnSkip').onclick=CIN.oldSkip;
   cinRestoreText();
   var cb=CIN.cb; CIN.cb=null; CIN.id=null; CIN.shots=[];
@@ -27646,6 +27675,122 @@ window.__CIN={ play:cinPlay, skip:cinSkip, active:function(){ return CIN.active|
   seen:cinSeen, scenes:CIN_SCENES, frame:cinFrame,
   stageCamaro:cinStageCamaro, camaroPt:cinCamaroPt };
 window.__CIN_FRAME=function(dt){ return cinFrame(dt); };
+/* ===================== DEFECTS PASS 2026-12-19 — CINEMATIC HUD WATCHER (D1-D3) =====================
+   The explicit calls in cinPlay/cinPlayLite/cinFinish/cinEndLite cover the CIN runner; this
+   watcher covers every OTHER letterbox path that shares #cutscene (boot cold-open csActive,
+   CH1 finale) plus any future one: whenever the letterbox is displayed, csActive is set, or
+   CIN reports active, body.gv-cine is on; otherwise it is off. One structural rule, no
+   per-scene patches. */
+(function(){
+  function gvCineSync(){
+    var on=false, cs=$('cutscene');
+    try{
+      if(typeof csActive!=='undefined'&&csActive)on=true;
+      if(window.__CIN&&__CIN.active&&__CIN.active())on=true;
+      if(cs&&cs.style.display==='block')on=true;
+    }catch(e){}
+    try{ document.body.classList.toggle('gv-cine',!!on); }catch(e){}
+  }
+  try{
+    var csEl=$('cutscene');
+    if(csEl&&window.MutationObserver){ var mo=new MutationObserver(gvCineSync); mo.observe(csEl,{attributes:true,attributeFilter:['style','class']}); }
+  }catch(e){}
+  if(typeof setInterval==='function')setInterval(gvCineSync,120);
+  window.__GVCINE={sync:gvCineSync,on:function(){ try{return document.body.classList.contains('gv-cine');}catch(e){return false;} }};
+})();
+
+/* ===================== FACETIME WIRING 2026-12-19 (per GEN-V2-NOTES) =====================
+   phone.incomingCall(caller): a <video> overlay bound to the phone screen (#phScreen),
+   9:16 crop-to-fill (object-fit:cover), plays the caller's gen-v2 clip, then returns
+   control via onDone. Skip/dismiss: Skip button, End button, or E / Enter / Esc while the
+   call is up. Seen-flag per call in SAVE.story.ftSeen (set at call START, same rule as
+   cinMarkSeen, so a mid-call reload never retriggers). Callers with no shipped video
+   (larry, tee) return false and change nothing — their triggers are wired but inert.
+   A 25 s ring timeout and any video error also end the call cleanly (no soft-locks). */
+var FT_CALLS={
+  kam:   {name:'Kam',   src:'assets/facetime/facetime-kam.mp4'},
+  lucian:{name:'Lucian',src:'assets/facetime/facetime-lucian.mp4'},
+  larry: {name:'Larry', src:null},
+  tee:   {name:'Tee',   src:null}
+};
+var FT={active:false,caller:null,onDone:null,ringT:null,guardT:null};
+function ftSave(){ var S=null; try{ S=storySave(); }catch(e){} if(!S){ SAVE.story=SAVE.story||{}; S=SAVE.story; } if(!S.ftSeen||typeof S.ftSeen!=='object')S.ftSeen={}; return S; }
+function ftSeen(id){ return !!ftSave().ftSeen[id]; }
+function ftEls(){
+  var scr=$('phScreen'); if(!scr)return null;
+  var ov=$('ftCall');
+  if(!ov){
+    var st=document.createElement('style'); st.id='ftCss';
+    st.textContent='#ftCall{position:absolute;inset:0;z-index:8;display:none;background:#050607}#ftCall.on{display:block}'
+      +'#ftVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}'
+      +'#ftHead{position:absolute;top:0;left:0;right:0;z-index:2;padding:26px 10px 14px;text-align:center;color:#fff;font:600 15px var(--f-ui);letter-spacing:.06em;text-shadow:0 1px 4px #000;background:linear-gradient(rgba(0,0,0,.55),transparent)}'
+      +'#ftHead small{display:block;font-weight:400;font-size:11px;opacity:.85;margin-top:2px}'
+      +'#ftSkip{position:absolute;top:24px;right:8px;z-index:3;min-height:30px;padding:4px 9px;background:rgba(0,0,0,.55);color:#eee;border:1px solid #666;border-radius:6px;font:600 11px var(--f-ui)}'
+      +'#ftBar2{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:16px 0 12px;text-align:center;background:linear-gradient(transparent,rgba(0,0,0,.6))}'
+      +'#ftEnd{min-height:38px;padding:8px 22px;border:0;border-radius:20px;background:#e0312f;color:#fff;font:700 13px var(--f-ui)}'
+      +'#ftAnswer{display:none;position:absolute;left:50%;top:58%;transform:translateX(-50%);z-index:3;min-height:42px;padding:10px 26px;border:0;border-radius:22px;background:#3fa34d;color:#fff;font:700 14px var(--f-ui)}'
+      +'#ftCall.needAnswer #ftAnswer{display:block}';
+    document.head.appendChild(st);
+    ov=document.createElement('div'); ov.id='ftCall';
+    ov.innerHTML='<video id="ftVideo" playsinline preload="auto"></video>'
+      +'<div id="ftHead"><span id="ftName">FaceTime</span><small id="ftSub">incoming FaceTime…</small></div>'
+      +'<button id="ftSkip" type="button">Skip ▸</button>'
+      +'<button id="ftAnswer" type="button">Answer</button>'
+      +'<div id="ftBar2"><button id="ftEnd" type="button">End</button></div>';
+    scr.appendChild(ov);
+    $('ftSkip').onclick=function(ev){ if(ev)ev.stopPropagation(); ftEnd(); };
+    $('ftEnd').onclick=function(ev){ if(ev)ev.stopPropagation(); ftEnd(); };
+    $('ftAnswer').onclick=function(ev){ if(ev)ev.stopPropagation(); ftPlay(); };
+    $('ftVideo').addEventListener('ended',function(){ ftEnd(); });
+    $('ftVideo').addEventListener('error',function(){ if(FT.active)ftEnd(); },true);
+  }
+  return ov;
+}
+function ftPlay(){
+  var v=$('ftVideo'); if(!v||!FT.active)return;
+  try{ v.muted=false; var pr=v.play(); if(pr&&pr.catch)pr.catch(function(){ var ov=$('ftCall'); if(ov)ov.classList.add('needAnswer'); }); }catch(e){ var ov2=$('ftCall'); if(ov2)ov2.classList.add('needAnswer'); }
+}
+function ftEnd(){
+  if(!FT.active)return;
+  FT.active=false; clearTimeout(FT.ringT); clearTimeout(FT.guardT);
+  var v=$('ftVideo'); if(v){ try{ v.pause(); }catch(e){} v.removeAttribute('src'); try{ v.load(); }catch(e){} }
+  var ov=$('ftCall'); if(ov){ ov.classList.remove('on','needAnswer'); ov.style.display='none'; }
+  try{ if(window.__PHONE&&__PHONE.isOpen&&__PHONE.isOpen())__PHONE.close(); }catch(e){}
+  var cb=FT.onDone; FT.onDone=null; FT.caller=null;
+  if(cb){ try{ cb(); }catch(e){} }
+}
+function ftIncoming(id,onDone){
+  var def=FT_CALLS[id]; if(!def)return false;
+  if(!def.src)return false;               /* wired but inert until the video exists */
+  if(FT.active)return false;
+  try{ if(window.__MODE&&__MODE.current&&__MODE.current()==='online')return false; }catch(e){}
+  if(ftSeen(id))return false;
+  var S=ftSave(); S.ftSeen[id]=true; try{ persistSave('facetime'); }catch(e){}
+  var ov=ftEls(); if(!ov)return false;
+  FT.active=true; FT.caller=id; FT.onDone=onDone||null;
+  try{ var PH=window.__PHONE; if(PH){ if(PH.notify)PH.notify('📹 FaceTime — '+def.name); if(PH.ring)PH.ring(); if(PH.vibrate)PH.vibrate(600); if(PH.open)PH.open(); } }catch(e){}
+  var nm=$('ftName'); if(nm)nm.textContent=def.name;
+  var sb=$('ftSub'); if(sb)sb.textContent='incoming FaceTime…';
+  ov.classList.remove('needAnswer'); ov.style.display='block'; ov.classList.add('on');
+  var v=$('ftVideo'); v.src=def.src;
+  clearTimeout(FT.ringT);
+  FT.ringT=setTimeout(function(){ if(!FT.active)return; var sb2=$('ftSub'); if(sb2)sb2.textContent='FaceTime'; ftPlay(); },900); /* a beat of ring before the face appears */
+  clearTimeout(FT.guardT);
+  FT.guardT=setTimeout(function(){ ftEnd(); },25000); /* unanswered / stuck calls fall through to the mission */
+  return true;
+}
+if(typeof addEventListener==='function')addEventListener('keydown',function(e){
+  if(!FT.active)return;
+  if(e.code==='KeyE'||e.code==='Enter'||e.code==='NumpadEnter'||e.code==='Escape'){
+    e.preventDefault(); e.stopImmediatePropagation();
+    var ov=$('ftCall');
+    if(ov&&ov.classList.contains('needAnswer')&&(e.code==='Enter'||e.code==='NumpadEnter')){ ov.classList.remove('needAnswer'); ftPlay(); return; }
+    ftEnd();
+  }
+},true);
+window.__FT={incoming:ftIncoming,end:ftEnd,seen:ftSeen,active:function(){return FT.active;},calls:FT_CALLS};
+/* ===================== end FACETIME WIRING ===================== */
+
 /* ===================== end CUTSCENES ===================== */
 
 

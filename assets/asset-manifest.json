@@ -2650,49 +2650,6 @@
     40
    ]
   },
-  "assets/models/people/mix/brandi.glb": {
-   "cls": "npc",
-   "lods": [
-    "assets/models/people/mix/brandi.lod0.glb",
-    "assets/models/people/mix/brandi.lod1.glb",
-    "assets/models/people/mix/brandi.lod2.glb"
-   ],
-   "geo": [
-    "meshopt",
-    "meshopt",
-    "meshopt"
-   ],
-   "tris": [
-    24969,
-    12479,
-    4992
-   ],
-   "draws": [
-    2,
-    2,
-    2
-   ],
-   "texMB": [
-    1.67,
-    0.92,
-    0.17
-   ],
-   "bytes": [
-    558480,
-    352460,
-    150576
-   ],
-   "center": [
-    0,
-    0.882,
-    0.034
-   ],
-   "radius": 1.222,
-   "switchM": [
-    15,
-    40
-   ]
-  },
   "assets/models/people/mix/chris.glb": {
    "cls": "npc",
    "lods": [
