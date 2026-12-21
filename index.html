@@ -24278,14 +24278,15 @@ function J3HEIGHT(x,z,ry){
   var g1h=(typeof G1HEIGHT==='function')?G1HEIGHT(x,z):null; if(g1h!==null)return g1h; /* GEO PHASE 1: Rolling Rd corridor land */
   var g2h=(typeof G2HEIGHT==='function')?G2HEIGHT(x,z):null; if(g2h!==null)return g2h; /* GEO PHASE 2: Oak build-out land */
   var g4h=(typeof G4HEIGHT==='function')?G4HEIGHT(x,z):null; if(g4h!==null)return g4h; /* GEO PHASE 4: Vienna island + VA-123 S corridor land */
-  var g5h=(typeof G5HEIGHT==='function')?G5HEIGHT(x,z,ry):null; if(g5h!==null)return g5h; /* GEO PHASE 5: Security Blvd bridge (stacked over the causeway) — answers only when the rider's height selects the bridge deck */
+  var g5h=(typeof G5HEIGHT==='function')?G5HEIGHT(x,z,ry):null; if(g5h!==null)return g5h;
+  var g6h=(typeof G6HEIGHT==='function')?G6HEIGHT(x,z):null; if(g6h!==null)return g6h; /* GEO PHASE 6: Southeast DC island + DC-295 corridor land */ /* GEO PHASE 5: Security Blvd bridge (stacked over the causeway) — answers only when the rider's height selects the bridge deck */
   var h=null;
   if(x>=J3TY.x0&&x<=J3TY.x1&&z>=J3TY.z0&&z<=J3TY.z1)h=tysonsSurf(J3TYOFF.dx-x,z-J3TYOFF.dz); /* FLIP: world->local (mirrored) */
   var dk=J3DECKAT(x,z,ry); if(dk!==null)h=(h===null)?dk:Math.max(h,dk);
   if(h!==null)return h;
   return J3SEA-0.35; /* open water */
 }
-function J3ASPHALT(x,z,m){ m=m||0; if(typeof G1ASPHALT==='function'&&G1ASPHALT(x,z,m))return true; /* GEO PHASE 1 hook */ if(typeof G2ASPHALT==='function'&&G2ASPHALT(x,z,m))return true; /* GEO PHASE 2 hook */ if(typeof G4ASPHALT==='function'&&G4ASPHALT(x,z,m))return true; /* GEO PHASE 4 hook */ if(!J3SEG)return false;
+function J3ASPHALT(x,z,m){ m=m||0; if(typeof G1ASPHALT==='function'&&G1ASPHALT(x,z,m))return true; /* GEO PHASE 1 hook */ if(typeof G2ASPHALT==='function'&&G2ASPHALT(x,z,m))return true; /* GEO PHASE 2 hook */ if(typeof G4ASPHALT==='function'&&G4ASPHALT(x,z,m))return true; /* GEO PHASE 4 hook */ if(typeof G6ASPHALT==='function'&&G6ASPHALT(x,z,m))return true; /* GEO PHASE 6 hook */ if(!J3SEG)return false;
   for(var i=0;i<J3SEG.length;i++){ var s=J3SEG[i]; if(j3PtSeg(x,z,[s[0],s[1]],[s[3],s[4]]).d<=s[6]+m)return true; }
   var lx=J3TYOFF.dx-x, lz=z-J3TYOFF.dz; /* FLIP: Tysons roads are local (mirrored) */
   for(var j=0;j<J3TYROADS.length;j++){ var R=J3TYROADS[j]; if(Math.abs(lx-R[0])<=R[2]/2+m&&Math.abs(lz-R[1])<=R[3]/2+m)return true; }
@@ -24295,6 +24296,7 @@ function J3SURFACE(x,z){
   if(J3ASPHALT(x,z,0))return 'asphalt';
   if(Math.abs(x-(J3TYOFF.dx-1560))<=200&&Math.abs(z-(1255+J3TYOFF.dz))<=100)return 'asphalt'; /* mall pad (G3: world) */
   if(typeof G4B!=='undefined'&&x>=G4B.x0&&x<=G4B.x1&&z>=G4B.z0&&z<=G4B.z1)return 'grass'; /* GEO PHASE 4: Vienna island */
+  if(typeof G6B!=='undefined'&&x>=G6B.x0&&x<=G6B.x1&&z>=G6B.z0&&z<=G6B.z1)return 'grass'; /* GEO PHASE 6: Southeast DC island */
   if(x>=J3TY.x0&&x<=J3TY.x1&&z>=J3TY.z0&&z<=J3TY.z1)return 'grass';
   return null;
 }
@@ -24674,7 +24676,11 @@ var FW_GATES=[
  /* Tysons <-> Vienna on the VA-123 S corridor (G4 arc-length s): the seam pair for the
     locked via-Tysons routing. dir +1 = toward Vienna (s increasing). */
  {id:'tysons-vienna', kind:'g4', s:1300, dir:1, toS:3300, region:'vienna', label:'VIENNA'},
- {id:'vienna-tysons', kind:'g4', s:2950, dir:-1, toS:750, region:'tysons', label:'TYSONS CORNER'}
+ {id:'vienna-tysons', kind:'g4', s:2950, dir:-1, toS:750, region:'tysons', label:'TYSONS CORNER'},
+ /* Southeast DC (GEO PHASE 6): plane gates on the DC-295 leg's straight N-S stretch.
+    Arrivals land clear of the opposing plane; a crossing never cleanses heat (F1 law). */
+ {id:'oak-dc', kind:'plane', x:-1200, z:8760, dx:0, dz:1, hw:14, to:{x:-1200,z:9440,ang:0}, region:'dc', label:'WASHINGTON DC'},
+ {id:'dc-oak', kind:'plane', x:-1200, z:9280, dx:0, dz:-1, hw:14, to:{x:-1200,z:8180,ang:Math.PI}, region:'oak', label:'GWYNN OAK'}
 ];
 var FW_TOW=[ /* nearest ramp merge wins; the player wakes IN the car, rolling at the floor */
  {x:110,z:235,ang:0,label:'the causeway merge'},
@@ -24693,6 +24699,7 @@ var FW={
  regionAt:function(x,z){
   if(x>=J3TY.x0&&x<=J3TY.x1&&z>=J3TY.z0&&z<=J3TY.z1)return 'tysons';
   if(typeof G4B!=='undefined'&&G4B&&x>=G4B.x0&&x<=G4B.x1&&z>=G4B.z0&&z<=G4B.z1)return 'vienna';
+  if(typeof G6B!=='undefined'&&G6B&&x>=G6B.x0&&x<=G6B.x1&&z>=G6B.z0&&z<=G6B.z1)return 'dc'; /* GEO PHASE 6 */
   return 'oak';
  },
  canExit:function(){ if(!curCar)return true; if(FW.fading)return false; if(!FW.deckAt(curCar))return true; return FW.stopState; },
@@ -24901,13 +24908,17 @@ var F2_POSTS=[ /* GEOGRAPHY FLIP 2026-12-21: freeway posts mirrored E-W with the
  {id:'i495-med1', grp:'i495', type:'median',  axis:'x', roadC:7450, x:-1980,   z:7450, parkAng:-Math.PI/2},
  {id:'i495-med2', grp:'i495', type:'median',  axis:'x', roadC:7450, x:-2750,   z:7450, parkAng:-Math.PI/2},
  {id:'i495-sh1',  grp:'i495', type:'shoulder',axis:'x', roadC:7450, x:-2350,   z:7462.5, parkAng:Math.PI},
- {id:'i495-merge',grp:'i495', type:'merge',   axis:'x', roadC:7450, x:-3330,   z:7462.5, parkAng:Math.PI}
+ {id:'i495-merge',grp:'i495', type:'merge',   axis:'x', roadC:7450, x:-3330,   z:7462.5, parkAng:Math.PI},
+ /* GEO PHASE 6: the DC-295 leg is an I-95 continuation — its posts join grp i95 */
+ {id:'i95-dc-merge',grp:'i95', type:'merge',   axis:'z', roadC:-1200, x:-1213.5, z:8120, parkAng:0},
+ {id:'i95-dc-med',  grp:'i95', type:'median',   axis:'z', roadC:-1200, x:-1200,   z:9050, parkAng:-Math.PI/2}
 ];
-var F2_GROUPS={ i95:['i95-merge','i95-med1','i95-med2','i95-med3','i95-ovp'],
+var F2_GROUPS={ i95:['i95-merge','i95-med1','i95-med2','i95-med3','i95-ovp','i95-dc-merge','i95-dc-med'],
                 i495:['i495-med1','i495-med2','i495-sh1','i495-merge'] };
 /* where a wanted gate-crosser is expected: the arrival stub's first exit —
    the BOLO search circle centres there, not on the player (§3.5) */
-var F2_BOLO={ 'oak-tysons':{x:-3300,z:7450}, 'tysons-oak':{x:-1200,z:1560} };
+var F2_BOLO={ 'oak-tysons':{x:-3300,z:7450}, 'tysons-oak':{x:-1200,z:1560},
+ 'oak-dc':{x:-1080,z:10200}, 'dc-oak':{x:-1200,z:1560} }; /* GEO PHASE 6 gates */
 
 var F2={ P:F2_P, posts:F2_POSTS, units:[], stop:null, occ:{}, rotIdx:-1, rotT:0,
  now:0, immuneT:0, gateHolds:[], _near:[], _lastCrossAt:0, promptEl:null, lastPrompt:'',
@@ -24915,7 +24926,7 @@ var F2={ P:F2_P, posts:F2_POSTS, units:[], stop:null, occ:{}, rotIdx:-1, rotT:0,
 function f2Post(id){ for(var i=0;i<F2_POSTS.length;i++)if(F2_POSTS[i].id===id)return F2_POSTS[i]; return null; }
 function f2Save(){ try{ if(!SAVE.f2||typeof SAVE.f2!=='object')SAVE.f2={flagged:false,lastRecklessMin:-999999}; return SAVE.f2; }catch(e){ return {flagged:false,lastRecklessMin:-999999}; } }
 function f2SegAt(x,z){
- if(Math.abs(x+1200)<=46&&z>=1380&&z<=7520)return 'i95';
+ if(Math.abs(x+1200)<=46&&z>=1380&&z<=9950)return 'i95'; /* GEO PHASE 6: leg extended over the DC-295 corridor */
  if(Math.abs(z-7450)<=46&&x>=-3720&&x<=-1560)return 'i495';
  return null; }
 function f2DeckY(x,z){ try{ var dk=(typeof J3DECKAT==='function')?J3DECKAT(x,z):null;
@@ -25463,6 +25474,13 @@ var F3_SITES={
   {id:'ty-495',  axis:'x', roadC:7450, x:-3200, z:7450, deck:true,  label:'the I-495 apron'},
   {id:'ty-conn', axis:'z', roadC:-3400, x:-3400, z:7120, deck:true,  label:'the VA-123 connector'},
   {id:'ty-va7',  axis:'x', roadC:6640, x:-3400, z:6640, deck:false, label:'VA-7'}
+ ],
+ /* GEO PHASE 6: Southeast DC sites AUTHORED but INERT — 'dc' is deliberately NOT in
+    F3_REGIONS in this build (the Vienna precedent); activation is a one-line follow-up. */
+ dc:[
+  {id:'dc-295',  axis:'z', roadC:-1200, x:-1200, z:9050,  deck:false, label:'the DC-295 median'},
+  {id:'dc-penn', axis:'x', roadC:10460, x:-800,  z:10460, deck:false, label:'Pennsylvania Ave'},
+  {id:'dc-scap', axis:'z', roadC:-1120, x:-1120, z:10620, deck:false, label:'South Capitol St'}
  ]};
 var F3_REGIONS=['oak','tysons'];
 
@@ -26718,6 +26736,537 @@ window.__GEO5={hw:function(){return null;},he:function(){return null;},
   deckAt:function(x,z,ry){ return (typeof J3DECKAT==='function')?J3DECKAT(x,z,ry):null; },
   select:G5SELECT, tagged:G5.tagged, rects:G5.rects, meshes:G5.meshes, err:G5.err};
 /* ===================== end GEO PHASE 5 ===================== */
+/* ===================== GEO PHASE 6 — SOUTHEAST DC (DC EXPANSION MAP 1) =====================
+   Owner order 2026-12-20 17:42 ET: add DC — "southeast dc" + "a rich part too" +
+   "only 2 dc maps". DC IS CAPPED AT EXACTLY 2 MAPS; this is Map 1. Design:
+   research/DC-EXPANSION-DESIGN.md (both maps; Georgetown is Map 2, a later build).
+   Southeast DC = the city east of the Anacostia River: the river is the island's
+   WEST edge (dredged channel cut), Pennsylvania Ave SE crosses it on the Sousa
+   Bridge causeway to a barriered Buzzard Point far bank (dressing, not a gate),
+   South Capitol St is the N-S spine the freeway leg lands on, MLK Jr Ave SE is
+   the diagonal main street, and the ballpark mass sits by the river on S Capitol.
+   Connection: the GEO PHASE 5 I-95 S trench stub at (-1200,7950) is RETIRED
+   (barrier + collider + UNDER CONSTRUCTION sign removed at runtime below) and
+   the mainline continues as a surface freeway-grade leg, signed DC-295, ~2.0 km
+   to the island head — the G4 surface-corridor pattern, with F1 plane gates
+   (oak-dc / dc-oak) on its straight stretch; a crossing never cleanses heat.
+   Integration = the codebase's own pattern: G6HEIGHT / G6ASPHALT are consulted
+   by J3HEIGHT / J3ASPHALT / J3SURFACE through one-line hooks (G1/G2/G4
+   precedent); everything else is runtime registration (J3RECTS / J3NET /
+   J3EXITS / __MAPS), shipped systems only (THRU lanes, makeCar parked fill,
+   peds walkers, buildNPC standing cast). F2: two posts join the i95 group on
+   the leg + BOLO entries for both gates; F3: sites authored for 'dc' but the
+   region is NOT activated in F3_REGIONS (Vienna precedent). DOORS untouched
+   (still exactly 5). Probe: window.__GEO6. */
+
+/*GEO6-PURE-BEGIN*/
+var G6B={x0:-2050,x1:-350,z0:9850,z1:11050}; /* Southeast DC island bounds (world; includes the Buzzard Point far bank) */
+var G6ROAD=[[-1200,7960],[-1200,8600],[-1190,9300],[-1130,9750],[-1050,9900]]; /* DC-295 corridor centreline: trench stub end -> South Capitol head */
+var G6CUM=[0];
+for(var g6ci=1;g6ci<G6ROAD.length;g6ci++)G6CUM.push(G6CUM[g6ci-1]+Math.hypot(G6ROAD[g6ci][0]-G6ROAD[g6ci-1][0],G6ROAD[g6ci][1]-G6ROAD[g6ci-1][1]));
+var G6LEN=G6CUM[G6CUM.length-1];
+function g6Smooth(t){ t=Math.max(0,Math.min(1,t)); return t*t*(3-2*t); }
+function g6ProjOn(pts,cum,x,z){ var bd=1e18, bs=0, bp=null;
+  for(var i=0;i<pts.length-1;i++){ var ax=pts[i][0], az=pts[i][1], bx=pts[i+1][0], bz=pts[i+1][1];
+    var dx=bx-ax, dz=bz-az, q=dx*dx+dz*dz, t=q?Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/q)):0;
+    var px=ax+dx*t, pz=az+dz*t, dd=(x-px)*(x-px)+(z-pz)*(z-pz);
+    if(dd<bd){ bd=dd; bs=cum[i]+Math.sqrt(q)*t; bp={x:px,z:pz,tx:q?dx/Math.sqrt(q):0,tz:q?dz/Math.sqrt(q):1}; } }
+  bp.d=Math.sqrt(bd); bp.s=bs; return bp; }
+function g6CumOf(pts){ var c=[0]; for(var i=1;i<pts.length;i++)c.push(c[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1])); return c; }
+function G6PROJ(x,z){ return g6ProjOn(G6ROAD,G6CUM,x,z); }
+function G6POINT(s){ s=Math.max(0,Math.min(G6LEN,s));
+  var i=1; while(i<G6CUM.length-1&&G6CUM[i]<s)i++;
+  var a=G6ROAD[i-1], b=G6ROAD[i], seg=G6CUM[i]-G6CUM[i-1], t=seg?(s-G6CUM[i-1])/seg:0;
+  var dx=b[0]-a[0], dz=b[1]-a[1], L=Math.hypot(dx,dz)||1;
+  return {x:a[0]+dx*t, z:a[1]+dz*t, tx:dx/L, tz:dz/L}; }
+var G6CHAN=[[-1850,9850],[-1820,10050],[-1790,10400],[-1780,11050]]; /* Anacostia River channel centreline */
+var G6CHANCUM=g6CumOf(G6CHAN);
+var G6BRIDGE=[[-1990,10410],[-1080,10455]]; /* Sousa Bridge causeway segment (Pennsylvania Ave) */
+function dcRawBase(x,z){
+  var h=2.6+1.0*Math.sin(x*0.009+1.3)*Math.cos(z*0.011+0.4)+0.6*Math.sin(x*0.019+0.6)*Math.sin(z*0.016+2.1)+0.3*Math.sin(x*0.041+2.4)*Math.cos(z*0.035+1.2);
+  var dx=Math.max(-2000-x,0,x+400), dz=Math.max(9900-z,0,z-11000), d=Math.sqrt(dx*dx+dz*dz);
+  var t=Math.min(1,d/100), s=t*t*(3-2*t);
+  h=h-26*s;
+  /* the river: bed dives below the sea inside the channel band — except under the
+     Sousa Bridge causeway segment, which holds plateau height (Vienna pattern) */
+  var pc=g6ProjOn(G6CHAN,G6CHANCUM,x,z), dChan=pc.d;
+  var ax=G6BRIDGE[0][0], az=G6BRIDGE[0][1], bx=G6BRIDGE[1][0], bz=G6BRIDGE[1][1];
+  var vx=bx-ax, vz=bz-az, wx=x-ax, wz=z-az, tt=Math.max(0,Math.min(1,(wx*vx+wz*vz)/(vx*vx+vz*vz)));
+  var dSeg=Math.hypot(x-(ax+vx*tt),z-(az+vz*tt));
+  var kC=0; if(dSeg<8)kC=1; else if(dSeg<18)kC=1-(dSeg-8)/10; /* causeway hold: full under the deck, gone 18 m out */
+  var dEff=dChan+(95-dChan)*kC;
+  if(dEff<78){ var w=g6Smooth(1-Math.max(0,dEff-26)/52); h+=(-24-h)*w; }
+  return h; }
+var G6VROADS=[ /* Southeast DC streets: [id, centreline pts, halfWidth] */
+  {id:'scapitol', pts:[[-1050,9900],[-1080,10200],[-1120,10500],[-1160,10850],[-1180,11030]], w:7},
+  {id:'penn',     pts:[[-1990,10410],[-1620,10430],[-1080,10455],[-700,10495],[-400,10525]], w:6.5},
+  {id:'mlk',      pts:[[-1150,10150],[-950,10400],[-780,10700],[-650,10980]], w:6},
+  {id:'goodhope', pts:[[-950,10400],[-700,10300],[-450,10220]], w:4.5},
+  {id:'wst',      pts:[[-1300,10680],[-980,10700],[-700,10730]], w:4},
+  {id:'riverwalk',pts:[[-1690,9950],[-1650,10250],[-1620,10600],[-1600,10980]], w:4.5} ];
+G6VROADS.forEach(function(R){ R.cum=g6CumOf(R.pts); R.len=R.cum[R.cum.length-1]; });
+function dcGround(x,z){ var h=dcRawBase(x,z);
+  for(var i=0;i<G6VROADS.length;i++){ var R=G6VROADS[i], pr=g6ProjOn(R.pts,R.cum,x,z);
+    if(pr.d>=R.w+16)continue;
+    var t=dcRawBase(pr.x,pr.z), w=g6Smooth(1-Math.max(0,pr.d-R.w)/16);
+    h+=(t-h)*w; }
+  return h; }
+function dcSurf(x,z){ var h=dcGround(x,z);
+  for(var i=0;i<G6VROADS.length;i++){ var R=G6VROADS[i], pr=g6ProjOn(R.pts,R.cum,x,z); if(pr.d<=R.w)return h+0.045; }
+  return h; }
+var G6ENDH=dcGround(-1050,9900); /* corridor profile lands exactly on South Capitol's head */
+var G6PROF=[[0,-4],[300,-3.4],[700,-1.6],[1200,0.6],[1700,2.0],[G6LEN,G6ENDH]];
+function G6PROFH(s){ if(s<=G6PROF[0][0])return G6PROF[0][1];
+  for(var i=0;i<G6PROF.length-1;i++){ var a=G6PROF[i], b=G6PROF[i+1];
+    if(s<=b[0]){ var t=(s-a[0])/((b[0]-a[0])||1), u=t*t*(3-2*t); return a[1]+(b[1]-a[1])*u; } }
+  return G6PROF[G6PROF.length-1][1]; }
+function G6TERRAIN(x,z){ /* DC-295 corridor land (G4 pattern); null = not corridor land */
+  if(typeof G6B==='undefined'||typeof G6ROAD==='undefined')return null; /* hoisted fn, data not yet initialized on early build calls */
+  if(x>=G6B.x0&&x<=G6B.x1&&z>=G6B.z0&&z<=G6B.z1)return null; /* island rules inside its bounds */
+  var pr=G6PROJ(x,z); if(pr.d>36)return null;
+  var h=G6PROFH(pr.s);
+  if(pr.d>24)h+=(-21.5-h)*g6Smooth((pr.d-24)/10); /* land strip falls to the sea at its edges */
+  return h; }
+function G6ASPHALT(x,z,m){ m=m||0;
+  if(typeof G6ROAD==='undefined'||typeof G6VROADS==='undefined')return false; /* hoisted fn guard */
+  var pr=G6PROJ(x,z); if(pr.d<=9.2+m)return true;
+  if(x>=G6B.x0-20&&x<=G6B.x1+20&&z>=G6B.z0-20&&z<=G6B.z1+20){
+    for(var i=0;i<G6VROADS.length;i++){ var R=G6VROADS[i], pv=g6ProjOn(R.pts,R.cum,x,z); if(pv.d<=R.w+m)return true; } }
+  return false; }
+function G6HEIGHT(x,z){ /* surface oracle for Southeast DC + the DC-295 corridor */
+  if(typeof G6B==='undefined'||typeof G6VROADS==='undefined')return null; /* hoisted fn guard */
+  if(x>=G6B.x0&&x<=G6B.x1&&z>=G6B.z0&&z<=G6B.z1)return dcSurf(x,z);
+  var t=G6TERRAIN(x,z); if(t===null)return null;
+  if(G6ASPHALT(x,z,0))return t+0.03;
+  return t; }
+/*GEO6-PURE-END*/
+
+var G6={lanes:0,parked:0,peds:0,npcs:0,signs:0,bldgs:0,trees:0,draws:0,retired:0,err:[]};
+window.__GEO6G=G6;
+(function(){
+  var seed=41713; function rnd(){ seed=(seed*1103515245+12345)&0x7fffffff; return seed/0x7fffffff; }
+  var G6G=new THREE.Group(); G6G.name='GEO PHASE 6 — Southeast DC + DC-295 corridor'; world.add(G6G);
+  function along(pts,cum,s){ s=Math.max(0,Math.min(cum[cum.length-1],s));
+    var i=1; while(i<cum.length-1&&cum[i]<s)i++;
+    var a=pts[i-1], b=pts[i], seg=cum[i]-cum[i-1], t=seg?(s-cum[i-1])/seg:0;
+    var dx=b[0]-a[0], dz=b[1]-a[1], L=Math.hypot(dx,dz)||1;
+    return {x:a[0]+dx*t, z:a[1]+dz*t, tx:dx/L, tz:dz/L}; }
+  function offPt(p,off){ return {x:p.x-p.tz*off, z:p.z+p.tx*off}; } /* off>0 = right of heading (the G1/G3 convention) */
+
+  /* ---- runtime registration: clamp rects, nav net, exit + map registry ---- */
+  try{
+    for(var li=0;li<G6ROAD.length-1;li++){ var a=G6ROAD[li], b=G6ROAD[li+1];
+      J3RECTS.push([Math.min(a[0],b[0])-24,Math.max(a[0],b[0])+24,Math.min(a[1],b[1])-24,Math.max(a[1],b[1])+24]); }
+    J3RECTS.push([G6B.x0,G6B.x1,G6B.z0,G6B.z1]);
+    J3NET.nodes.dc1=[-1200,8600]; J3NET.nodes.dc2=[-1190,9300]; J3NET.nodes.dcHead=[-1050,9900]; J3NET.nodes.dcCtr=[-1080,10455];
+    J3NET.edges.push(['i95sEnd','dc1'],['dc1','dc2'],['dc2','dcHead'],['dcHead','dcCtr']);
+    var has3=false; J3EXITS.forEach(function(e){ if(e.exit===3)has3=true; });
+    if(!has3)J3EXITS.push({exit:3,map:'dc',label:'Washington DC — Southeast',at:[-1200,8760]});
+    if(window.__MAPS&&window.__MAPS.list){
+      if(window.__MAPS.order.indexOf('dc')<0)window.__MAPS.order.push('dc');
+      window.__MAPS.list.dc={name:'Washington DC — Southeast',exit:3,status:'live',
+        shoreline:'plateau island — Anacostia River channel cut W, Sousa Bridge causeway to Buzzard Point',
+        connections:[{via:'I-95 S -> DC-295 (South Capitol St) from the Oak / I-495 junction',to:'freeway'}],
+        spawn:[-1050,9960],build:'geoPhase6',
+        npcSet:[{name:'ambient-live',spawnPoints:[[-960,10410],[-1090,10480],[-1660,10350]],note:'G6 live: peds walkers + buildNPC standing cast + makeCar parked fill + THRU traffic'}]};
+    }
+  }catch(e){ G6.err.push('registry: '+(e&&e.message)); }
+
+  /* ---- retire the GEO PHASE 5 trench stub: barrier + collider + sign ----
+     The stub end at (-1200,7958) was the mainline's dead end; DC-295 drives
+     through it now. Meshes are found by world position (the G5 barrier boxes
+     and the j3Sign post/panel), the collider by its centre. */
+  try{
+    for(var ci=colliders.length-1;ci>=0;ci--){ var cc=colliders[ci], cx=(cc.x1+cc.x2)/2, cz=(cc.z1+cc.z2)/2;
+      if(Math.abs(cx+1200)<1&&Math.abs(cz-7958)<1){ colliders.splice(ci,1); G6.retired++; } }
+    var kill=[];
+    world.traverse(function(o){ if(!o.isMesh)return; var wp=new THREE.Vector3(); o.getWorldPosition(wp);
+      if(Math.abs(wp.x+1200)<=7.5&&Math.abs(wp.z-7958)<=2.5)kill.push(o);
+      else if(Math.abs(wp.x+1208)<=3&&Math.abs(wp.z-7900)<=3)kill.push(o); });
+    kill.forEach(function(o){ if(o.parent)o.parent.remove(o); G6.retired++; });
+  }catch(e){ G6.err.push('retire: '+(e&&e.message)); }
+
+  /* ---- water extension (the G4 sea plane stops at x -650; DC's east shore needs its own) ---- */
+  var wgeo=new THREE.PlaneGeometry(2400,3600); wgeo.rotateX(-Math.PI/2);
+  var wm=new THREE.Mesh(wgeo,J3WATERMAT); wm.position.set(-1150,J3SEA-0.12,9550); wm.userData.noStaticBatch=true; G6G.add(wm);
+
+  /* ---- DC-295 corridor: land strip, ASPHALT ribbon, edge lines, dashes, lights, signs ---- */
+  (function(){
+    var offs=[-34,-25,-13,-5,0,5,13,25,34], pos=[], uv=[], idx=[], rows=0;
+    for(var s=0;s<=G6LEN-10;s+=8){ var p=G6POINT(s); rows++;
+      offs.forEach(function(o){ var vx=p.x-p.tz*o, vz=p.z+p.tx*o, vy=G6TERRAIN(vx,vz);
+        if(vy===null)vy=G6PROFH(s); pos.push(vx,vy-0.04,vz); uv.push(s/9,o/9); }); }
+    for(var r=1;r<rows;r++)for(var c=1;c<offs.length;c++){ var a2=(r-1)*offs.length+(c-1), b2=a2+offs.length; idx.push(a2,b2,a2+1, b2,b2+1,a2+1); }
+    var g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    g.setIndex(idx); g.computeVertexNormals();
+    var m=new THREE.Mesh(g,grassMat); m.receiveShadow=true; m.userData.noStaticBatch=true; G6G.add(m);
+  })();
+  function ribbon(ptsFn,sMax,step,off,mat,lift,yFn){
+    var pos=[], uv=[], idx=[], n=0;
+    for(var s=0;s<=sMax;s+=step){ var p=ptsFn(s);
+      var lx=p.x-p.tz*off, lz=p.z+p.tx*off, rx=p.x+p.tz*off, rz=p.z-p.tx*off;
+      pos.push(lx,yFn(lx,lz,s)+lift,lz, rx,yFn(rx,rz,s)+lift,rz); uv.push(s/9,0, s/9,1); n++; }
+    var pe=ptsFn(sMax);
+    var lx2=pe.x-pe.tz*off, lz2=pe.z+pe.tx*off, rx2=pe.x+pe.tz*off, rz2=pe.z-pe.tx*off;
+    pos.push(lx2,yFn(lx2,lz2,sMax)+lift,lz2, rx2,yFn(rx2,rz2,sMax)+lift,rz2); uv.push(sMax/9,0, sMax/9,1); n++;
+    for(var k=1;k<n;k++){ var a=(k-1)*2; idx.push(a,a+1,a+2, a+1,a+3,a+2); }
+    var g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    g.setIndex(idx); g.computeVertexNormals();
+    var m=new THREE.Mesh(g,mat); m.receiveShadow=true; m.userData.noStaticBatch=true; G6G.add(m); return m; }
+  function ribbonOff(ptsFn,s0,s1,step,cOff,halfW,mat,lift,yFn){
+    var pos=[], uv=[], idx=[], n=0;
+    for(var s=s0;s<=s1;s+=step){ var p=ptsFn(s);
+      var cx=p.x-p.tz*cOff, cz=p.z+p.tx*cOff;
+      pos.push(cx-p.tz*halfW,yFn(cx-p.tz*halfW,cz+p.tx*halfW,s)+lift,cz+p.tx*halfW, cx+p.tz*halfW,yFn(cx+p.tz*halfW,cz-p.tx*halfW,s)+lift,cz-p.tx*halfW);
+      uv.push(s/9,0, s/9,1); n++; }
+    for(var k=1;k<n;k++){ var a=(k-1)*2; idx.push(a,a+1,a+2, a+1,a+3,a+2); }
+    var g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    g.setIndex(idx); g.computeVertexNormals();
+    var m=new THREE.Mesh(g,mat); m.receiveShadow=true; m.userData.noStaticBatch=true; G6G.add(m); return m; }
+  function g6RoadY(x,z,s){ if(x>=G6B.x0&&x<=G6B.x1&&z>=G6B.z0&&z<=G6B.z1)return dcGround(x,z);
+    var t=G6TERRAIN(x,z); return (t===null?G6PROFH(s):t); }
+  ribbon(G6POINT,G6LEN,5,9.2,roadMat,0.03,g6RoadY);
+  var edgeMat=new THREE.MeshStandardMaterial({color:0xd9d5c9,roughness:0.85});
+  ribbonOff(G6POINT,10,G6LEN-10,10,-8.7,0.22,edgeMat,0.045,g6RoadY);
+  ribbonOff(G6POINT,10,G6LEN-10,10,8.7,0.22,edgeMat,0.045,g6RoadY);
+  /* centre dashes */
+  (function(){
+    var pos=[], idx=[], n=0;
+    for(var s=42;s<G6LEN-6;s+=14){ var p=G6POINT(s+1.5), cx=p.x, cz=p.z;
+      [[-1.5,-0.11],[1.5,-0.11],[1.5,0.11],[-1.5,0.11]].forEach(function(c){ var vx=cx+p.tx*c[0]-p.tz*c[1], vz=cz+p.tz*c[0]+p.tx*c[1]; pos.push(vx,g6RoadY(vx,vz,s+1.5)+0.05,vz); });
+      idx.push(n,n+1,n+2, n,n+2,n+3); n+=4; }
+    var g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setIndex(idx); g.computeVertexNormals();
+    var m=new THREE.Mesh(g,edgeMat); m.userData.noStaticBatch=true; G6G.add(m);
+  })();
+  /* corridor streetlights (G4 pattern) */
+  var g6HeadMat=new THREE.MeshStandardMaterial({color:0x3a3f45,roughness:0.6,metalness:0.3,emissive:0xffd9a0,emissiveIntensity:0});
+  var g6Glows=[];
+  for(var ls=90;ls<G6LEN-40;ls+=90){ var lp=G6POINT(ls), side=(Math.round(ls/90)%2)?1:-1;
+    var lx=lp.x-lp.tz*11*side, lz=lp.z+lp.tx*11*side, ly=G6TERRAIN(lx,lz); if(ly===null)ly=G6PROFH(ls);
+    var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.11,6.4,10),poleMat);
+    pole.position.set(lx,ly+3.2,lz); pole.castShadow=true; G6G.add(pole);
+    var arm=new THREE.Mesh(new THREE.BoxGeometry(0.08,0.08,1.7),poleMat);
+    arm.position.set(lx+lp.tz*0.8*side,ly+6.35,lz-lp.tx*0.8*side); arm.rotation.y=Math.atan2(lp.tx,lp.tz)+Math.PI/2; G6G.add(arm);
+    var head=new THREE.Mesh(new THREE.BoxGeometry(0.24,0.09,0.6),g6HeadMat);
+    head.position.set(lx+lp.tz*1.55*side,ly+6.32,lz-lp.tx*1.55*side); head.rotation.y=Math.atan2(lp.tx,lp.tz)+Math.PI/2; G6G.add(head);
+    var gs=new THREE.Sprite(LAMP_GLOW_MAT); gs.position.set(lx+lp.tz*1.55*side,ly+6.2,lz-lp.tx*1.55*side); gs.scale.set(2.8,2.8,1); gs.visible=false; G6G.add(gs); g6Glows.push(gs);
+  }
+  setInterval(function(){ try{
+    var dk=(clockMin<390||clockMin>1130)?1:((clockMin<470||clockMin>1080)?0.5:0);
+    g6HeadMat.emissiveIntensity=2.4*dk;
+    g6Glows.forEach(function(g){ g.visible=dk>0; });
+  }catch(e){} },700);
+  j3Sign(['DC-295 SOUTH','Washington DC','Southeast'], -1214,8560,Math.PI);
+  j3Sign(['EXIT 3','WASHINGTON DC'], -1214,8620,Math.PI);
+
+  /* ---- Southeast island: terrain, roads (conformed ribbons), bridge rails, lights, trees ---- */
+  var tg=new THREE.PlaneGeometry(1700,1200,136,96); tg.rotateX(-Math.PI/2);
+  var pa=tg.attributes.position;
+  for(var i=0;i<pa.count;i++){ pa.setY(i,dcGround(pa.getX(i)-1200,pa.getZ(i)+10450)); }
+  tg.computeVertexNormals(); uvGround(tg,1700,1200,grassMat.userData.uvTile);
+  var tm=new THREE.Mesh(tg,grassMat); tm.position.set(-1200,0,10450); tm.receiveShadow=true; tm.userData.noStaticBatch=true; G6G.add(tm);
+  G6VROADS.forEach(function(R){
+    ribbon(function(s){ return along(R.pts,R.cum,s); },R.len,4,R.w,roadMat,0.045,function(x,z){ return dcGround(x,z); });
+  });
+  /* Sousa Bridge rails: penn's arc-length over the channel */
+  (function(){ var PENN=G6VROADS[1];
+    var s0=g6ProjOn(PENN.pts,PENN.cum,-1920,10414).s, s1=g6ProjOn(PENN.pts,PENN.cum,-1560,10432).s;
+    ribbonOff(function(s){ return along(PENN.pts,PENN.cum,s); },s0,s1,6,-6.2,0.14,J3RAILMAT,0.55,function(x,z){ return dcGround(x,z); });
+    ribbonOff(function(s){ return along(PENN.pts,PENN.cum,s); },s0,s1,6,6.2,0.14,J3RAILMAT,0.55,function(x,z){ return dcGround(x,z); });
+  })();
+  /* centre dashes on the three main streets */
+  [G6VROADS[0],G6VROADS[1],G6VROADS[2]].forEach(function(R){
+    var pos=[], idx=[], n=0;
+    for(var s=30;s<R.len-6;s+=12){ var p=along(R.pts,R.cum,s+1.75), cx=p.x, cz=p.z;
+      [[-1.75,-0.09],[1.75,-0.09],[1.75,0.09],[-1.75,0.09]].forEach(function(c){ var vx=cx+p.tx*c[0]-p.tz*c[1], vz=cz+p.tz*c[0]+p.tx*c[1]; pos.push(vx,dcGround(vx,vz)+0.06,vz); });
+      idx.push(n,n+1,n+2, n,n+2,n+3); n+=4; }
+    var g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setIndex(idx); g.computeVertexNormals();
+    var m=new THREE.Mesh(g,edgeMat); m.userData.noStaticBatch=true; G6G.add(m);
+  });
+  /* island streetlights (Tysons pattern: merged poles + always-lit heads) */
+  (function(){ var poleGeos=[], headGeos=[];
+    function lamp(x,z){ var gy=dcGround(x,z); var pg=new THREE.CylinderGeometry(0.08,0.1,7.6,6); pg.translate(x,gy+3.8,z); poleGeos.push(pg);
+      var hg=new THREE.BoxGeometry(0.3,0.12,1.8); hg.translate(x,gy+7.6,z); headGeos.push(hg); }
+    [G6VROADS[0],G6VROADS[1],G6VROADS[2],G6VROADS[5]].forEach(function(R){
+      for(var s=26;s<R.len-10;s+=55){ var p=along(R.pts,R.cum,s), side=(Math.round(s/55)%2)?1:-1, q=offPt(p,(R.w+2.2)*side); lamp(q.x,q.z); } });
+    var tpg=j3Merge(poleGeos); if(tpg){ var mm2=new THREE.Mesh(tpg,J3RAILMAT); mm2.userData.noStaticBatch=true; G6G.add(mm2); }
+    var thg=j3Merge(headGeos); if(thg){ var mh=new THREE.Mesh(thg,new THREE.MeshBasicMaterial({color:0xffd9a0})); mh.userData.noStaticBatch=true; G6G.add(mh); }
+  })();
+
+  /* ---- buildings: rowhouses, corner stores, churches, metro, ballpark, riverfront ---- */
+  var G6BLDG=[]; /* {x,z,r} keep-out for trees */
+  function signTex(lines,cw,ch){ var cv=document.createElement('canvas'); cv.width=cw; cv.height=ch; var g=cv.getContext('2d');
+    g.fillStyle='#17130e'; g.fillRect(0,0,cw,ch); g.strokeStyle='#d8cfc0'; g.lineWidth=4; g.strokeRect(4,4,cw-8,ch-8);
+    g.fillStyle='#f2ead8'; g.textAlign='center'; g.textBaseline='middle';
+    lines.forEach(function(t,i){ var fs=Math.min(ch*0.52,Math.floor(cw*0.92/Math.max(1,t.length)*1.55)); g.font='bold '+fs+'px Arial, sans-serif'; g.fillText(t,cw/2,ch*(i+0.5)/lines.length); });
+    var tx=new THREE.CanvasTexture(cv); tx.anisotropy=4; return tx; }
+  function g6Bldg(x,z,w,d,h,mat,ry,sign,glassBand,roof){
+    var gy=dcGround(x,z), grp=new THREE.Group();
+    var body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); body.position.y=h/2; body.castShadow=true; body.receiveShadow=true; body.userData.noStaticBatch=true; grp.add(body);
+    var par=new THREE.Mesh(new THREE.BoxGeometry(w+0.6,0.5,d+0.6),mat); par.position.y=h+0.18; par.userData.noStaticBatch=true; grp.add(par);
+    if(glassBand){ var gb=new THREE.Mesh(new THREE.BoxGeometry(w+0.08,h*0.3,d+0.08),glassMat); gb.position.y=h*0.52; gb.userData.noStaticBatch=true; grp.add(gb); }
+    if(roof==='gable'){ var rf=new THREE.Mesh(new THREE.ConeGeometry(Math.hypot(w,d)/2*0.92,h*0.55,4),new THREE.MeshStandardMaterial({color:0x4a3430,roughness:0.9}));
+      rf.position.y=h+h*0.27; rf.rotation.y=Math.PI/4; rf.scale.z=d/w; rf.castShadow=true; rf.userData.noStaticBatch=true; grp.add(rf); }
+    if(sign){ var tx=signTex([sign],512,Math.max(32,Math.round(512*1.6/Math.max(6,w))));
+      var sm=new THREE.Mesh(new THREE.PlaneGeometry(Math.min(w*0.92,15),1.6),new THREE.MeshStandardMaterial({map:tx,roughness:0.6,emissive:0xffffff,emissiveIntensity:0.30,emissiveMap:tx}));
+      sm.position.set(0,h*0.78,d/2+0.06); sm.userData.noStaticBatch=true; grp.add(sm); G6.signs++; }
+    grp.position.set(x,gy,z); grp.rotation.y=ry; G6G.add(grp);
+    addCollider(x,z,Math.min(w,d)*0.85,Math.min(w,d)*0.85);
+    G6BLDG.push({x:x,z:z,r:Math.max(w,d)*0.72}); G6.bldgs++;
+    return grp; }
+  function frontage(R,s,side,off,w,d,h,mat,sign,glass){ var p=along(R.pts,R.cum,s), q=offPt(p,off*side);
+    return g6Bldg(q.x,q.z,w,d,h,mat,Math.atan2(side*p.tz,-side*p.tx),sign,glass); } /* front (+z local) faces the road */
+  var SCAP=G6VROADS[0], PENN=G6VROADS[1], MLK=G6VROADS[2], GH=G6VROADS[3], WST=G6VROADS[4], RW=G6VROADS[5];
+  /* brick tints for the rowhouse fabric */
+  var brick2=new THREE.MeshStandardMaterial({color:0x8a5a40,roughness:0.9});
+  var brick3=new THREE.MeshStandardMaterial({color:0x6e4630,roughness:0.9});
+  var creamMat=new THREE.MeshStandardMaterial({color:0xbfae90,roughness:0.85});
+  var rowMats=[brickMat,brick2,brick3,creamMat];
+  /* attached rowhouses: the signature SE fabric — units shoulder to shoulder,
+     a stoop on the front of every third */
+  function rowHouses(R,s0,s1,side,off){
+    for(var s=s0;s<=s1;s+=8.6){ var p=along(R.pts,R.cum,s), q=offPt(p,off*side);
+      var h=7+rnd()*2.4, grp=g6Bldg(q.x,q.z,7.6,9,h,rowMats[(s/8.6|0)%rowMats.length],Math.atan2(side*p.tz,-side*p.tx),null,false);
+      if(((s/8.6)|0)%3===0){ var st=new THREE.Mesh(new THREE.BoxGeometry(1.8,0.55,1.3),concMat);
+        st.position.set(0,0.27,5.1); st.userData.noStaticBatch=true; grp.add(st);
+        var pr=new THREE.Mesh(new THREE.BoxGeometry(2.4,0.14,1.7),concMat);
+        pr.position.set(0,2.6,5.0); pr.userData.noStaticBatch=true; grp.add(pr); } } }
+  rowHouses(MLK,30,290,1,11.5); rowHouses(MLK,40,300,-1,11.5);
+  rowHouses(GH,40,240,1,10.5); rowHouses(GH,50,230,-1,10.5);
+  rowHouses(WST,40,240,1,10); rowHouses(WST,55,250,-1,10);
+  rowHouses(PENN,760,1080,1,12); rowHouses(PENN,770,1090,-1,12);
+  /* corner stores + institutions on the main streets */
+  frontage(MLK,120,1,13,13,9,5.5,brickMat,'CORNER STORE');
+  frontage(MLK,205,-1,13,12,9,5.5,concMat,'CARRYOUT');
+  frontage(MLK,330,1,13,13,9,6,brick2,'LIQUOR & FOOD',true);
+  frontage(MLK,430,-1,13,11,8,5,brickMat,'BARBER SHOP');
+  frontage(PENN,700,1,13.5,14,9,5.5,concMat,'BEAUTY SUPPLY');
+  frontage(PENN,880,-1,13,13,9,5.5,brickMat,'PIZZA & WINGS',true);
+  frontage(SCAP,300,1,14,15,10,6,brickMat,'FIRE STATION');
+  frontage(SCAP,520,-1,13.5,14,9,5.5,concMat,'AUTO PARTS');
+  frontage(WST,120,-1,11,13,9,5,brick3,'ELEMENTARY SCHOOL');
+  /* Anacostia Metro station on MLK at Good Hope: long low box + green pylon */
+  (function(){ var st=frontage(MLK,262,1,15,20,10,4.2,concMat,'ANACOSTIA STATION');
+    var py=new THREE.Mesh(new THREE.BoxGeometry(0.5,5.4,0.5),new THREE.MeshStandardMaterial({color:0x1d7a3a,roughness:0.6}));
+    py.position.set(8,2.7,6); py.userData.noStaticBatch=true; st.add(py); })();
+  /* churches: gable + spire */
+  function church(R,s,side,sign){ var grp=frontage(R,s,side,12,12,10,7.5,brickMat,sign,false);
+    grp.children[0].geometry.dispose();
+    var rf=new THREE.Mesh(new THREE.ConeGeometry(8.6,4.6,4),new THREE.MeshStandardMaterial({color:0x3c3430,roughness:0.9}));
+    rf.position.y=7.5+2.3; rf.rotation.y=Math.PI/4; rf.scale.z=10/12; rf.castShadow=true; rf.userData.noStaticBatch=true; grp.add(rf);
+    var tw=new THREE.Mesh(new THREE.BoxGeometry(1.7,5.2,1.7),brickMat); tw.position.set(3.6,10,3.4); tw.userData.noStaticBatch=true; grp.add(tw);
+    var sp=new THREE.Mesh(new THREE.ConeGeometry(1.5,3.2,4),new THREE.MeshStandardMaterial({color:0x2c2622,roughness:0.9}));
+    sp.position.set(3.6,14.2,3.4); sp.rotation.y=Math.PI/4; sp.userData.noStaticBatch=true; grp.add(sp); }
+  church(WST,170,1,'BAPTIST CHURCH');
+  church(GH,150,1,'AME CHURCH');
+  /* mid-rise apartments on Penn east + Navy Yard riverfront blocks */
+  frontage(PENN,560,1,20,20,15,15,concMat,null,true);
+  frontage(PENN,640,-1,20,19,14,17,brickMat,null,true);
+  frontage(RW,240,1,17,20,14,19,glassMat,null,false);
+  frontage(RW,420,1,17,18,13,15,concMat,null,true);
+  frontage(RW,600,1,17,21,14,21,glassMat,null,false);
+  /* the ballpark: one big stadium mass on South Capitol by the river */
+  (function(){ var bx=-1330, bz=10860, gy=dcGround(bx,bz);
+    var pad=new THREE.Mesh(new THREE.CircleGeometry(74,28),new THREE.MeshStandardMaterial({color:0x3f4145,roughness:0.95}));
+    pad.rotation.x=-Math.PI/2; pad.position.set(bx,gy+0.03,bz); pad.userData.noStaticBatch=true; G6G.add(pad);
+    var bowl=new THREE.Mesh(new THREE.CylinderGeometry(56,62,15,24),concMat);
+    bowl.position.set(bx,gy+7.5,bz); bowl.castShadow=true; bowl.userData.noStaticBatch=true; G6G.add(bowl);
+    var rim=new THREE.Mesh(new THREE.CylinderGeometry(59,59,2.2,24),new THREE.MeshStandardMaterial({color:0x5a2e28,roughness:0.8}));
+    rim.position.set(bx,gy+16,bz); rim.userData.noStaticBatch=true; G6G.add(rim);
+    var tx=signTex(['BALLPARK'],512,96);
+    var sm=new THREE.Mesh(new THREE.PlaneGeometry(24,4.5),new THREE.MeshStandardMaterial({map:tx,roughness:0.6,emissive:0xffffff,emissiveIntensity:0.35,emissiveMap:tx}));
+    sm.position.set(bx+60,gy+11,bz); sm.rotation.y=Math.PI/2; sm.userData.noStaticBatch=true; G6G.add(sm); G6.signs++;
+    [[-46,-46],[46,-46],[-46,46],[46,46]].forEach(function(o){ var px=bx+o[0], pz=bz+o[1];
+      var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.3,27,8),poleMat);
+      pole.position.set(px,gy+13.5,pz); pole.userData.noStaticBatch=true; G6G.add(pole);
+      var hd=new THREE.Mesh(new THREE.BoxGeometry(3.4,1.6,0.3),new THREE.MeshBasicMaterial({color:0xf5efdd}));
+      hd.position.set(px,gy+27.5,pz); hd.lookAt(bx,gy+10,bz); hd.userData.noStaticBatch=true; G6G.add(hd); });
+    addCollider(bx,bz,100,100); G6BLDG.push({x:bx,z:bz,r:76}); G6.bldgs++;
+  })();
+  /* Buzzard Point far bank: two warehouse silhouettes + the barriered bridge end */
+  g6Bldg(-1965,10320,26,16,9,concMat,0.3,null,false);
+  g6Bldg(-1955,10580,22,14,8,concMat,-0.2,null,false);
+  (function(){ var bx=-1952, bz=10413, gy=dcGround(bx,bz), bm=new THREE.MeshStandardMaterial({color:0xd8542e,roughness:0.7});
+    [-5,0,5].forEach(function(o){ var b=new THREE.Mesh(new THREE.BoxGeometry(0.5,1.05,4.6),bm);
+      b.position.set(bx+o,gy+0.55,bz); b.userData.noStaticBatch=true; G6G.add(b); });
+    addCollider(bx,bz,15,1.4); })();
+  /* Anacostia Park pavilion on the riverwalk */
+  (function(){ var gx=-1655, gz=10335, gy=dcGround(gx,gz);
+    var floor=new THREE.Mesh(new THREE.CircleGeometry(3.4,20),J3CONC); floor.rotation.x=-Math.PI/2; floor.position.set(gx,gy+0.05,gz); floor.userData.noStaticBatch=true; G6G.add(floor);
+    for(var k=0;k<6;k++){ var an=k/6*Math.PI*2, post=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,2.4,6),J3RAILMAT);
+      post.position.set(gx+Math.cos(an)*2.6,gy+1.2,gz+Math.sin(an)*2.6); post.userData.noStaticBatch=true; G6G.add(post); }
+    var roof=new THREE.Mesh(new THREE.ConeGeometry(3.9,1.5,8),new THREE.MeshStandardMaterial({color:0x37473c,roughness:0.8}));
+    roof.position.set(gx,gy+3.15,gz); roof.castShadow=true; roof.userData.noStaticBatch=true; G6G.add(roof);
+    G6BLDG.push({x:gx,z:gz,r:5});
+  })();
+  /* trees (deterministic scatter; the riverfront park band gets double tries) */
+  (function(){ var trunkGeos=[], canGeos=[];
+    for(var ti=0;ti<420&&canGeos.length<110;ti++){
+      var tx,tz;
+      if(ti%2===0){ tx=-1760+rnd()*180; tz=G6B.z0+40+rnd()*1120; } /* park strip along the bank */
+      else { tx=G6B.x0+40+rnd()*1620; tz=G6B.z0+40+rnd()*1120; }
+      if(G6ASPHALT(tx,tz,4))continue;
+      var bad=false; for(var bi=0;bi<G6BLDG.length;bi++){ if(Math.hypot(tx-G6BLDG[bi].x,tz-G6BLDG[bi].z)<G6BLDG[bi].r+3){ bad=true; break; } }
+      if(bad)continue;
+      var gy2=dcGround(tx,tz); if(gy2<0.4)continue;
+      var th=2.6+rnd()*1.6;
+      var tg2=new THREE.CylinderGeometry(0.14,0.2,th,5); tg2.translate(tx,gy2+th/2,tz); trunkGeos.push(tg2);
+      var cg=new THREE.IcosahedronGeometry(1.9+rnd()*1.1,1); cg.translate(tx,gy2+th+1.7,tz); canGeos.push(cg); G6.trees++; }
+    if(trunkGeos.length){ var tgm=j3Merge(trunkGeos); if(tgm){ var mt=new THREE.Mesh(tgm,J3BARKMAT); mt.userData.noStaticBatch=true; G6G.add(mt); }
+      var cgm=j3Merge(canGeos); if(cgm){ var mc=new THREE.Mesh(cgm,J3LEAFMAT); mc.userData.noStaticBatch=true; G6G.add(mc); } }
+  })();
+  /* street-name signs (small, G4 pattern) */
+  function g6Sign(lines,x,z,ry){ var gy=dcGround(x,z);
+    var cv=document.createElement('canvas'); cv.width=512; cv.height=128; var g=cv.getContext('2d');
+    g.fillStyle='#0b4d2e'; g.fillRect(0,0,512,128); g.strokeStyle='#e8e8e2'; g.lineWidth=7; g.strokeRect(7,7,498,114);
+    g.fillStyle='#f2f2ec'; g.textAlign='center'; g.font='900 52px Arial';
+    lines.forEach(function(t,i){ g.fillText(t,256,64+(i-(lines.length-1)/2)*56); });
+    var tx=new THREE.CanvasTexture(cv); if(THREE.SRGBColorSpace!==undefined)tx.colorSpace=THREE.SRGBColorSpace; if(typeof qualityTexture==='function')qualityTexture(tx);
+    var fm=new THREE.MeshBasicMaterial({map:tx});
+    var back=new THREE.MeshStandardMaterial({color:0x24402e,roughness:0.7});
+    var panel=new THREE.Mesh(new THREE.BoxGeometry(3.4,0.85,0.07),[fm,fm,back,back,back,back]);
+    var post=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,2.6,8),poleMat);
+    post.position.set(x,gy+1.3,z); post.castShadow=true; G6G.add(post);
+    panel.position.set(x,gy+2.85,z); panel.rotation.y=ry; panel.castShadow=true; G6G.add(panel); G6.signs++; }
+  g6Sign(['WASHINGTON DC'],-1062,9935,-2.9);
+  g6Sign(['SOUTH CAPITOL ST'],-1066,10260,-2.95);
+  g6Sign(['PENNSYLVANIA AVE SE'],-760,10530,-1.35);
+  g6Sign(['MLK JR AVE SE'],-985,10330,-2.3);
+  g6Sign(['GOOD HOPE RD'],-760,10340,-1.85);
+  g6Sign(['ANACOSTIA'],-1680,10380,1.35);
+  g6Sign(['SOUSA BRIDGE'],-1560,10470,-1.5);
+
+  /* ---- moving traffic: THRU lanes on the corridor + the main streets ---- */
+  try{ var TT=window.__THRU;
+    if(TT&&TT.lanes){
+      function thruRoad(pts,off,name){ for(var i=0;i<pts.length-1;i++){ var a=pts[i], b=pts[i+1];
+          var dx=b[0]-a[0], dz=b[1]-a[1], L=Math.hypot(dx,dz)||1, tx=dx/L, tz=dz/L, rx=-tz, rz=tx;
+          TT.lanes.push({n:name+' F',a:[a[0]+rx*off,a[1]+rz*off],b:[b[0]+rx*off,b[1]+rz*off]});
+          TT.lanes.push({n:name+' R',a:[b[0]-rx*off,b[1]-rz*off],b:[a[0]-rx*off,a[1]-rz*off]});
+          G6.lanes+=2; } }
+      thruRoad(G6ROAD,5.5,'DC295');
+      thruRoad(SCAP.pts,3.8,'SCAPITOL');
+      thruRoad(PENN.pts,3.6,'PENN');
+      thruRoad(MLK.pts,3.4,'MLK');
+    } else G6.err.push('lanes: window.__THRU unavailable');
+  }catch(e){ G6.err.push('lanes: '+(e&&e.message)); }
+
+  /* ---- parked fill: shipped makeCar fleet along the main streets ---- */
+  var TYPES=['sedan','suv','coupe','beater','sedan','suv'], TI=0;
+  function parkAt(x,z,ang){ try{ var c=makeCar(TYPES[TI++%TYPES.length],'Parked — Southeast DC',CAR_PALETTE[(rnd()*CAR_PALETTE.length)|0],x,z,ang);
+    if(c){ c.locked=(rnd()<0.55); G6.parked++; } }catch(e){} }
+  function parkSide(R,s0,s1,step,off,side){ for(var s=s0;s<=s1;s+=step){ if(rnd()<0.3)continue;
+      var p=along(R.pts,R.cum,s), q=offPt(p,off*side);
+      parkAt(q.x,q.z,Math.atan2(p.tx,p.tz)+(side>0?0:Math.PI)); } }
+  parkSide(MLK,35,560,11,9.2,1); parkSide(MLK,40,560,11,9.2,-1);
+  parkSide(PENN,700,1090,12,10,1); parkSide(PENN,706,1090,12,10,-1);
+  parkSide(SCAP,60,600,12,10.4,1); parkSide(SCAP,66,600,12,10.4,-1);
+
+  /* ---- walking population: the shipped peds system, Southeast routes ---- */
+  var PEDCOLS=[0x74553a,0x39536b,0x5d3a54,0x2f4f4f,0x8a3324,0x36454f,0x6b3a2a,0x445544,0x584a68,0x715c1f];
+  function makePed(r,i){
+    var g=new THREE.Group(); scene.add(g);
+    var cm=new THREE.MeshStandardMaterial({color:PEDCOLS[i%PEDCOLS.length],roughness:0.9});
+    var b=new THREE.Mesh(new THREE.BoxGeometry(0.55,0.95,0.3),cm); b.position.y=1.05; b.castShadow=true; g.add(b);
+    var h=new THREE.Mesh(new THREE.BoxGeometry(0.36,0.4,0.36),new THREE.MeshStandardMaterial({color:0x8a6248,roughness:0.7})); h.position.y=1.75; g.add(h);
+    var lm=new THREE.MeshStandardMaterial({color:0x22242a,roughness:0.9});
+    var l1=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.62,0.2),lm); l1.position.set(-0.14,0.32,0); g.add(l1);
+    var l2=l1.clone(); l2.position.x=0.14; g.add(l2);
+    var um=new THREE.Mesh(new THREE.ConeGeometry(0.85,0.3,8),new THREE.MeshStandardMaterial({color:0x2a2d33,roughness:0.6})); um.position.y=2.45; um.visible=false; g.add(um);
+    var flip=(i%2===1);
+    var p={g:g,um:um, x:flip?r[2]:r[0], z:flip?r[3]:r[1], tx:flip?r[0]:r[2], tz:flip?r[1]:r[3],
+           ox:flip?r[2]:r[0], oz:flip?r[3]:r[1], sp:0.9+rnd()*0.5, wait:0, ph:rnd()*6, dc:true};
+    g.position.set(p.x,groundH(p.x,p.z),p.z);
+    peds.push(p); G6.peds++;
+  }
+  function pedRoute(R,s0,s1,off){ var a=offPt(along(R.pts,R.cum,s0),off), b=offPt(along(R.pts,R.cum,s1),off); return [a.x,a.z,b.x,b.z]; }
+  [pedRoute(MLK,20,560,-8.6), pedRoute(MLK,30,570,8.6), pedRoute(PENN,690,1100,9.4),
+   pedRoute(SCAP,20,640,-9.6), pedRoute(RW,30,560,7.6), pedRoute(GH,15,300,-7)
+  ].forEach(function(r,i){ makePed(r,i); if(i%2===0)makePed(r,i+4); });
+
+  /* ---- standing cast: buildNPC (TYNF pattern) ---- */
+  var STAND=[
+    {name:'Carryout Owner',x:-962,z:10388,face:-2.3,top:0x8a3324,pants:0x2a2d33,skin:0x9a6a42,hair:0x2a1c10,hairStyle:'bun',shoes:0x111111,voice:6,trait:'auntie'},
+    {name:'Bus Driver',x:-1092,z:10482,face:0.8,top:0x3a4a5e,pants:0x3f3a30,skin:0xc9a184,hair:0x4a3a28,hairStyle:'cap',shoes:0x2a1f14,voice:2,trait:'oldtimer'},
+    {name:'Church Usher',x:-1005,z:10690,face:-0.9,top:0x2e6e8e,pants:0x2e2a3a,skin:0x8a5a3b,hair:0x14100a,hairStyle:'curls',shoes:0xf2f2f2,voice:7,trait:'young'},
+    {name:'Deacon',x:-905,z:10448,face:2.2,top:0x445544,pants:0x1c1e24,skin:0x6e4526,hair:0x14100a,hairStyle:'cap',shoes:0x111111,voice:4,trait:'carguy'},
+    {name:'Barber',x:-920,z:10430,face:-2.9,top:0x7a3a5e,pants:0x2e2a3a,skin:0xb98a64,hair:0x3a2a18,hairStyle:'bun',shoes:0x333333,voice:5,trait:'auntie'},
+    {name:'Ballpark Vendor',x:-1215,z:10835,face:1.4,top:0xb06a2e,pants:0x181818,skin:0x7a4e2e,hair:0x0e0a06,hairStyle:'cap',shoes:0xf2f2f2,voice:3,trait:'young'}
+  ];
+  STAND.forEach(function(cfg,i){ try{ cfg.beh='loiter'; cfg.when='most';
+      var r=buildNPC(cfg); var n=Object.assign({},cfg,r); n.idx=npcs.length; n.seed=11300+i*149;
+      n.talkCount=0; n.lastKey=''; n.phase=i*1.31; n.homeX=cfg.x; n.homeZ=cfg.z; n.curX=cfg.x; n.curZ=cfg.z;
+      n.startleT=0; n.talkTurn=(i%2===0); n.passenger=false; n.dc=true;
+      n.g.position.set(cfg.x,groundH(cfg.x,cfg.z),cfg.z); n.g.rotation.y=cfg.face; npcs.push(n); G6.npcs++;
+    }catch(e){ G6.err.push('npc '+i+': '+(e&&e.message)); } });
+
+  /* ---- minimap: corridor + Southeast streets via the chained radar hook (roads only) ---- */
+  (function(){ var prev=window.__GTJ_RADAR;
+    window.__GTJ_RADAR=function(mm,fx,fz,ph,R,k){ if(prev){ try{ prev(mm,fx,fz,ph,R,k); }catch(e){} }
+      try{ if(!mm.canvas||mm.canvas.id!=='minimap')return;
+        mm.save(); mm.strokeStyle='rgba(208,212,208,0.92)'; mm.lineWidth=7.5*k; mm.lineJoin='round'; mm.lineCap='round';
+        function draw(pts){ mm.beginPath();
+          pts.forEach(function(p,i){ var cx=R+(p[0]-fx)*k, cy=R+(p[1]-fz)*k; if(i===0)mm.moveTo(cx,cy); else mm.lineTo(cx,cy); });
+          mm.stroke(); }
+        draw(G6ROAD);
+        G6VROADS.forEach(function(Rd){ draw(Rd.pts); });
+        mm.restore();
+      }catch(e){} };
+  })();
+
+  /* ---- zone HUD + toast + visibility gate (J3 pattern, own div) ---- */
+  var G6HUD=document.createElement('div'); G6HUD.id='g6hud';
+  G6HUD.style.cssText='position:fixed;left:50%;bottom:15%;transform:translateX(-50%);background:rgba(8,10,12,.72);color:#f2f2f2;padding:.45em 1.1em;border-radius:6px;font:600 15px Arial,sans-serif;letter-spacing:.12em;display:none;z-index:60;pointer-events:none;border:1px solid rgba(255,255,255,.25);text-align:center';
+  document.body.appendChild(G6HUD);
+  var G6ZONE='';
+  setInterval(function(){ try{
+    if(typeof P==='undefined'||!P)return;
+    var px=curCar?curCar.x:P.x, pz=curCar?curCar.z:P.z;
+    G6G.visible=Math.hypot(px+1200,pz-10450)<2800;
+    var zone='', txt='';
+    if(px>=G6B.x0&&px<=G6B.x1&&pz>=G6B.z0&&pz<=G6B.z1){ zone='dc'; txt='WASHINGTON DC — SOUTHEAST';
+      var bd=1e18, bn='';
+      G6VROADS.forEach(function(R){ var pr=g6ProjOn(R.pts,R.cum,px,pz); if(pr.d<bd){ bd=pr.d; bn=R.id; } });
+      if(bn==='scapitol')txt+=' — SOUTH CAPITOL ST';
+      else if(bn==='penn')txt+=' — PENNSYLVANIA AVE SE';
+      else if(bn==='mlk')txt+=' — MLK JR AVE SE';
+      else if(bn==='goodhope')txt+=' — GOOD HOPE RD';
+      else if(bn==='wst')txt+=' — W ST SE';
+      else if(bn==='riverwalk')txt+=' — ANACOSTIA RIVERWALK';
+    } else { var pr2=G6PROJ(px,pz); if(pr2.d<16&&pz>7950&&pz<9850){ zone='dc295'; txt='DC-295 · SOUTH CAPITOL CONNECTOR'; } }
+    if(zone!==G6ZONE){ G6ZONE=zone;
+      if(zone==='dc')toast('WASHINGTON DC — SOUTHEAST · ANACOSTIA'); }
+    if(txt){ G6HUD.textContent=txt; G6HUD.style.display='block'; } else G6HUD.style.display='none';
+  }catch(e){} },250);
+
+  var dc6=0; G6G.traverse(function(o){ if(o.isMesh)dc6++; }); G6.draws=dc6;
+  console.log('GEO PHASE 6: Southeast DC built — corridor '+Math.round(G6LEN)+' m, island 1700x1200, '+G6.bldgs+' buildings, '+G6.parked+' parked, '+G6.peds+' peds, '+G6.npcs+' npcs, '+G6.lanes+' THRU lanes, retired '+G6.retired+' stub pieces, '+dc6+' draws'+(G6.err.length?(' ERRORS: '+G6.err.join('; ')):''));
+})();
+/* GEO PHASE 6 probe: measured route Oak -> DC centre over the shipped chains
+   (causeway + ring + wspur + I-95 S + trench) + the G6 corridor + South Capitol,
+   against the freeway cruise pace (22.8 m/s, the GEO3 convention). */
+window.__GEO6=(function(){
+  function plen(pts,a,b){ var s=0; for(var i=a;i<b;i++)s+=Math.hypot(pts[i+1][0]-pts[i][0],pts[i+1][1]-pts[i][1]); return s; }
+  var R=J3CHAINS.ring, bi=0, bd=1e18, i;
+  for(i=0;i<R.length;i++){ var d=Math.hypot(R[i][0]+390,R[i][1]-1150); if(d<bd){ bd=d; bi=i; } }
+  var ringLeg=Math.min(plen(R,0,bi),plen(R,0,R.length-1)-plen(R,0,bi));
+  var I95=J3CHAINS.i95, i95b=0; for(i=0;i<I95.length;i++){ if(I95[i][1]>=7150){ i95b=i; break; } }
+  var scapToCtr=g6ProjOn(G6VROADS[0].pts,G6VROADS[0].cum,-1080,10455).s;
+  var route=plen(J3CHAINS.causeway,0,J3CHAINS.causeway.length-1)+ringLeg+plen(J3CHAINS.wspur,0,J3CHAINS.wspur.length-1)
+    +plen(I95,0,i95b)+plen(J3CHAINS.i95s,0,J3CHAINS.i95s.length-1)+G6LEN+scapToCtr;
+  return {bounds:G6B,corridorLen:Math.round(G6LEN),routeOakDC:Math.round(route),routeMinAtCruise:Math.round(route/22.8/60*100)/100,
+    heightAt:G6HEIGHT, asphaltAt:G6ASPHALT, counts:G6};
+})();
+/* ===================== end GEO PHASE 6 ===================== */
+
 
 
 /* ===================== MISSIONS — STORY FRAMEWORK + CHAPTER 1 (2026-12-15) =====================
