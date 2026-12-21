@@ -129,7 +129,7 @@ ok(W.SAVE.cash === 777, 'story purse sentinel intact before Online entry (777)')
 enterOnline(W);
 W.tick(400); W.tick(500);
 ok(ON.state().active === true, 'Online active after entry');
-ok(W.SAVE.cash === (W.SAVE.online.cash | 0), 'live purse is the Online purse while active (lanes separate)');
+ok(W.SAVE.cash === 777 && (W.SAVE.online.cash | 0) === 10000, 'sealed lanes: story purse untouched (777), Online purse in its namespace (10,000)');
 
 /* catalog shape: 9 listings, 7 of them Phase 3 */
 const cat = X1.listings();
@@ -138,7 +138,7 @@ ok(cat.filter(l => l.p3).length === 7, '7 listings flagged p3');
 
 /* fund + rank gates at rank 1 */
 P1.earn(3000000, 'test fund');
-W.SAVE.cash = 50000; /* the live purse (Phase 1 model: SAVE.cash is live, online.cash mirrors) */
+W.SAVE.online.cash = 50000; /* the Online purse (sealed model: cash-on-hand lives in SAVE.online.cash) */
 let r = X1.buy('gar-22-24');
 ok(!r.ok && r.why === 'rank', 'rank-1 account refused the R3 garage');
 r = X1.buy('house-dogwood');
@@ -149,10 +149,10 @@ ok(!r.ok && r.why === 'not-owned', 'interior entry refused when not owned');
 /* rank 8 exactly: T(8) = 25*7*10 = 1750 */
 P1.awardRP(1750, 'test');
 ok(P1.state().rank === 8, 'rank 8 after 1,750 RP');
-let bank0 = W.SAVE.online.bank | 0, cash0 = W.SAVE.cash | 0;
+let bank0 = W.SAVE.online.bank | 0, cash0 = W.SAVE.online.cash | 0;
 r = X1.buy('apt-sec-mid');
 ok(r.ok, 'Security Blvd Mid-Rise bought');
-ok((W.SAVE.online.bank | 0) === bank0 - 120000 && (W.SAVE.cash | 0) === cash0, 'bank-first: bank debited exactly $120,000, cash untouched');
+ok((W.SAVE.online.bank | 0) === bank0 - 120000 && (W.SAVE.online.cash | 0) === cash0, 'bank-first: bank debited exactly $120,000, cash untouched');
 let st = P3.state();
 let rec = st.properties.find(p => p.id === 'apt-sec-mid');
 ok(!!rec && rec.appraisal === 120000, 'fresh record appraises at purchase price');
@@ -167,10 +167,10 @@ r = P3.buyUpgrade('gar-22-24', 'functional', 'garagePlus');
 ok(!r.ok && r.why === 'rank' && r.need === 10, 'garagePlus refused at rank 8 (needs R10)');
 
 /* bank-first split: bank 10,000 + live cash covers the rest of $45,000 */
-W.SAVE.online.bank = 10000; W.SAVE.cash = 50000;
+W.SAVE.online.bank = 10000; W.SAVE.online.cash = 50000;
 r = X1.buy('apt-28-30');
 ok(r.ok, 'split purchase succeeds (bank $10,000 + cash $35,000)');
-ok((W.SAVE.online.bank | 0) === 0 && (W.SAVE.cash | 0) === 15000, 'split exact: bank drained first, then $35,000 cash');
+ok((W.SAVE.online.bank | 0) === 0 && (W.SAVE.online.cash | 0) === 15000 && W.SAVE.cash === 777, 'split exact: bank drained first, then $35,000 cash; story purse untouched');
 
 /* fill to the 8-slot cap with mixed types, then refuse the 9th */
 P1.earn(5000000, 'test fund 2');

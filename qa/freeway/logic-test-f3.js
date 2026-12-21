@@ -128,5 +128,25 @@ ck(f3.indexOf('SAVE.f3') >= 0 || f3.indexOf('f3Save') >= 0, 'night state persist
 const f2 = src.slice(src.indexOf('FREEWAY F2'), src.indexOf('end FREEWAY F2'));
 ck(src.indexOf('end FREEWAY F2') < src.indexOf('FREEWAY F3'), 'F3 loads after F2 (same scope, wrap order holds)');
 
+/* --- LEFTOVERS PASS: dc + georgetown activation --- */
+ck(src.indexOf("var F3_REGIONS=['oak','tysons','dc','georgetown']") >= 0,
+   'activation: F3_REGIONS includes dc + georgetown (leftovers pass)');
+ck(f3.indexOf('ticketIssue') < 0 && f3.indexOf('f2IssueTicket') < 0,
+   'no ticket is EVER issued inside the F3 block (checkpoints read the ledger, they never write it)');
+['dc', 'georgetown'].forEach(function (rg) {
+  const p1 = P.planFor(rg, 77, 3), p2 = P.planFor(rg, 77, 3);
+  ck(JSON.stringify(p1) === JSON.stringify(p2), rg + ': same region+night -> identical plan (purity)');
+  ck(p1.region === rg && p1.nightId === 77, rg + ': plan carries its region + nightId');
+  let sOk = true, act = 0; const M = 2000;
+  for (let n = 0; n < M; n++) { const p = P.planFor(rg, n, 3);
+    if (p.site < 0 || p.site > 2) sOk = false;
+    if (p.active) act++; }
+  ck(sOk, rg + ': site index always within its 3 authored sites');
+  const fr = act / M;
+  ck(fr > 0.30 && fr < 0.40, rg + ': active fraction ~35% over 2000 nights (got ' + fr.toFixed(3) + ')');
+});
+ck(src.indexOf("dc:[") > src.indexOf('F3_SITES') && src.indexOf("georgetown:[") > src.indexOf('F3_SITES'),
+   'dc + georgetown site tables are authored in F3_SITES');
+
 console.log('F3 LOGIC: ' + pass + ' pass, ' + fail + ' fail');
 process.exit(fail ? 1 : 0);

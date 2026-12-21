@@ -94,31 +94,32 @@ ok(!!ON, 'onlinejs API present');
 ok(!!X1, 'onlinex1 API present');
 ok(!!els.get('onlxChip'), 'services chip injected');
 
-/* ---------- enter Online (hustler: $500 online purse) ---------- */
+/* ---------- enter Online (hustler lane: $10,000 Online purse, sealed namespaces) ---------- */
 saList.children = [menuItem('Resume', () => { startedFlag = true; }), menuItem('New Game')];
 const ch = ON.createCharacter('hustler', 1);
 ok(!!ch, 'character created');
 ON.open(); tick(400); tick(400); /* tick 1 clicks Resume, tick 2 runs enterWorld */
 ok(ON.state().active === true, 'Online active after entry');
-ok(SAVE.cash === 500, 'live purse swapped to Online purse ($500)');
+ok(SAVE.online.cash === 10000, 'Online purse holds the hustler lane stake ($10,000) in its own namespace');
+ok(SAVE.cash === 777, 'story purse untouched by Online entry (sealed — no swap)');
 let st = X1.state();
 ok(st && st.active === true, 'x1 sees the active session');
-ok(st.purse === 500, 'x1 purse reads the Online purse');
+ok(st.purse === 10000, 'x1 purse reads the Online purse');
 
 /* ---------- properties: funds guard, purchase, ownership ---------- */
 let r = X1.buy('apt-28-30');
-ok(!r.ok && r.why === 'funds', 'apartment purchase blocked on funds at $500');
+ok(!r.ok && r.why === 'funds', 'apartment purchase blocked on funds at $10,000');
 X1.purse.credit(50000);
-ok(X1.state().purse === 50500, 'credit lands in the Online purse');
-ok(SAVE.cash === 50500, 'live SAVE.cash is the Online purse while active');
+ok(X1.state().purse === 60000, 'credit lands in the Online purse');
+ok(SAVE.cash === 777, 'story purse still untouched after Online credit (sealed)');
 r = X1.buy('apt-28-30');
 ok(r.ok === true, 'apartment bought at the $45,000 band low end');
-ok(X1.state().purse === 5500, 'purse debited exactly $45,000');
+ok(X1.state().purse === 15000, 'purse debited exactly $45,000');
 ok(X1.state().slotsUsed === 1, 'one property slot used');
 r = X1.buy('apt-28-30');
 ok(!r.ok && r.why === 'owned', 'double purchase refused');
 r = X1.buy('gar-22-24');
-ok(!r.ok && r.why === 'funds', 'garage purchase blocked on funds at $5,500');
+ok(!r.ok && r.why === 'funds', 'garage purchase blocked on funds at $15,000');
 X1.purse.credit(40000);
 r = X1.buy('gar-22-24');
 ok(r.ok === true, 'standalone garage bought at the $35,000 band low end');

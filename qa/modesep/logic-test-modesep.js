@@ -5,10 +5,14 @@
    - CONTACTS / MESSAGES resolve to per-mode defs (story def vs #online def)
    - openApp refuses apps outside the active mode
    - save v2 migrator: legacy gtj blob -> gwynn-oak-save-v2 with story/online
-     purses preserved EXACTLY (guardian invariant: blob cash = story purse)
+     purses preserved EXACTLY (legacy invariant: blob cash = story purse)
    - save v2 fast path: namespaces merge back to the flat runtime shape
-   - mid-Online persist: the split is computed from state().storyCash, so a
-     save written during an Online session can never cross the purses
+   - mid-Online persist: SEALED purses (leftovers pass) — SAVE.cash IS the
+     story purse and SAVE.online.cash IS the Online purse in every mode, so
+     the split is a plain copy and a save written at any moment, in any mode,
+     can never cross the purses
+   - init isolation: storyStart AND the generic startMission engine refuse
+     in an Online load and in a boot whose destination is Online (pending)
    - storyStart is gated off in an Online load; the loading pill is per-mode */
 const fs = require('fs');
 const vm = require('vm');
@@ -80,6 +84,7 @@ const ctx = {
   },
   clearStoredSave: function () { delete store['gtj-save-v2']; delete store['gwynn-oak-save-v1']; },
   storyStart: function (id) { return 'started:' + id; },
+  startMission: function (off) { return 'sm-started'; },
   gvLoadingScreen: function () { return 'ls'; },
   __MODE: { current: 'story', pending: null, booted: false },
   __ONLINE: null
@@ -139,6 +144,13 @@ ctx.__MODE.current = 'online';
 ok(ctx.storyStart('M1') === false, 'storyStart gated OFF in an Online load');
 ctx.__MODE.current = 'story';
 ok(ctx.storyStart('M1') === 'started:M1', 'storyStart works in a story load');
+ok(ctx.startMission({ tpl: 'ch1' }) === 'sm-started', 'startMission works in a story load');
+ctx.__MODE.pending = 'online';
+ok(ctx.storyStart('M1') === false, 'storyStart gated OFF while a boot is bound for Online (pending)');
+ok(ctx.startMission({ tpl: 'ch1' }) === false, 'startMission gated OFF while a boot is bound for Online (pending)');
+ctx.__MODE.current = 'online'; ctx.__MODE.pending = null;
+ok(ctx.startMission({ tpl: 'ch1' }) === false, 'startMission gated OFF in an Online load');
+ctx.__MODE.current = 'story';
 ctx.__MODE.pending = 'online';
 ctx.gvLoadingScreen();
 ok(els['lsText'].textContent === 'Entering Online', 'loading pill reads Entering Online for an Online load');
@@ -173,12 +185,12 @@ ok(snap && snap.clockMin === 800 && snap.pz === 10, 'v2 read: world meta restore
 
 /* ---------------- mid-Online persist split ---------------- */
 Object.keys(store).forEach(k => delete store[k]);
-ctx.SAVE = { cash: 333, online: { cash: 900, bank: 50 } }; /* live cash is the ONLINE purse mid-session */
-ctx.__ONLINE = { state: () => ({ active: true, storyCash: 777 }) };
+ctx.SAVE = { cash: 777, online: { cash: 333, bank: 50 } }; /* sealed: SAVE.cash IS the story purse, SAVE.online.cash the Online purse */
+ctx.__ONLINE = { state: () => ({ active: true }) };
 ctx.persistSave('test');
 let b = JSON.parse(store['gwynn-oak-save-v2'] || 'null');
-ok(b && b.story.cash === 777, 'mid-online persist: story namespace gets storyCash 777, not the live 333');
-ok(b && b.online.cash === 333, 'mid-online persist: online namespace gets the live purse 333');
+ok(b && b.story.cash === 777, 'mid-online persist: story namespace gets the story purse 777');
+ok(b && b.online.cash === 333, 'mid-online persist: online namespace gets the Online purse 333');
 ctx.__ONLINE = { state: () => ({ active: false, storyCash: null }) };
 ctx.SAVE = { cash: 444, online: { cash: 333, bank: 50 } };
 ctx.persistSave('test');

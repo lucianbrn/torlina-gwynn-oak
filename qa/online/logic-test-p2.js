@@ -124,7 +124,7 @@ const mlist = ON.missions();
 ok(mlist.length === 6 && mlist.some(m => m.id === 'm4'), '__ONLINE.missions() lists Gas Run + 5 chain missions');
 enterOnline(W);
 ok(ON.state().active === true, 'Online active after entry');
-ok(W.SAVE.cash !== 777 && W.SAVE.cash === (W.SAVE.online.cash | 0), 'live purse swapped to the Online purse (lane purse, Phase 1 retune scale)');
+ok(W.SAVE.cash === 777 && (W.SAVE.online.cash | 0) === 10000, 'sealed lanes: story purse untouched (777), Online purse holds the lane stake (Phase 1 retune scale)');
 W.tick(450);
 let st2 = P2.state();
 ok(st2 && st2.next === 'meet' && !st2.complete, 'chain starts at the First Meeting');

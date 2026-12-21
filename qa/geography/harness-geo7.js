@@ -89,7 +89,7 @@ ok(G7SEG(-2200,8200)===null,'island interior maps to no freeway segment');
   ok(src.indexOf("id:'"+id+"'")>=0,'F2 post present: '+id); });
 ok(src.indexOf('georgetown:[')>=0,'F3 georgetown sites authored');
 var fr=/var F3_REGIONS=\[[^\]]*\]/.exec(src);
-ok(fr&&fr[0].indexOf('georgetown')<0,"F3_REGIONS does not activate 'georgetown' in this build");
+ok(fr&&fr[0].indexOf('georgetown')>=0,"F3_REGIONS activates 'georgetown' (LEFTOVERS PASS item 3: authored sites went live)");
 ok(src.indexOf("return 'georgetown'")>=0,'regionAt knows georgetown');
 ok(src.indexOf('__GEO7')>=0,'__GEO7 probe present');
 

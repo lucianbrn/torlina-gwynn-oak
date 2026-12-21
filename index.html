@@ -1700,7 +1700,12 @@ var SAVE={carId:null,cash:247,missionsDone:[],talks:{},supplyUnlocked:false,smok
    phone profiles, the save-v2 namespaces and the HUD profiles. 'story' is the default load. ===== */
 window.__MODE={current:'story',pending:null,booted:false,
   is:function(m){return window.__MODE.current===m;},
-  purse:function(){ if(window.__MODE.current==='online'){ var o=SAVE.online; return o?(o.cash|0):0; } return SAVE.cash|0; }};
+  /* SEALED PURSES (leftovers pass, spec C4): SAVE.cash is ALWAYS the story
+     purse; SAVE.online.cash is ALWAYS the Online purse. No swap, no guardian.
+     Shared systems charge the ACTIVE mode's purse through purse()/purseSet(). */
+  purse:function(){ if(window.__MODE.current==='online'){ var o=SAVE.online; return o?(o.cash|0):0; } return SAVE.cash|0; },
+  purseSet:function(v){ v=v|0; if(window.__MODE.current==='online'){ var o=SAVE.online; if(o)o.cash=v; } else SAVE.cash=v; },
+  purseAdd:function(n){ window.__MODE.purseSet(window.__MODE.purse()+(n|0)); }};
 /* Boot/wizard settings (session-only, like everything in this build) */
 var SETTINGS={done:false,minimap:'dynamic',textSize:'medium',subtitles:true,bright:1.0};
 /* BOOT PASS: first-boot state persists across page loads (wizard done, intro seen, wizard choices) */
@@ -10191,7 +10196,7 @@ function frame(){
          then you wake at home minus a medical fee (10% of cash, capped $100). */
       if(health<=0&&deadT<=0)deadT=3.4;
       if(deadT>0){deadT-=dt; dt*=0.24;
-        if(deadT<=0){exitCar(true,true); if(window.__intCamSave!=null){camMode=window.__intCamSave; window.__intCamSave=null; if(camMode!==3)headG.visible=true;} inside=null; P.x=7.82; P.z=11.09; P.y=0; P.vx=0; P.vz=0; health=55; var fee=Math.min(100,Math.round(SAVE.cash*0.1)); SAVE.cash-=fee; syncMoney(); toast('You wake up outside 46 Torlina — the hospital kept $'+fee+' of it. Weapons kept, dignity dented.');}}
+        if(deadT<=0){exitCar(true,true); if(window.__intCamSave!=null){camMode=window.__intCamSave; window.__intCamSave=null; if(camMode!==3)headG.visible=true;} inside=null; P.x=7.82; P.z=11.09; P.y=0; P.vx=0; P.vz=0; health=55; var fee=Math.min(100,Math.round(purseNow()*0.1)); purseAddNow(-fee); syncMoney(); toast('You wake up outside 46 Torlina — the hospital kept $'+fee+' of it. Weapons kept, dignity dented.');}}
       if(csActive){
         csT+=dt; var cp=csT/9;
         $('csText').textContent=CS_LINES[Math.min(2,Math.floor(csT/3))];
@@ -11253,7 +11258,13 @@ function subLine(txt,ms){if(!SETTINGS.subtitles)return; var el=$('subLine'); el.
 /* IV top-right discipline: cash shows on change, then vanishes (bible §4.3) */
 var moneyFlashT=null;
 function flashMoney(){var m=$('moneyLine'); m.classList.add('show'); clearTimeout(moneyFlashT); moneyFlashT=setTimeout(function(){m.classList.remove('show');},3600);}
-function syncMoney(){$('moneyLine').textContent='$'+SAVE.cash; money=SAVE.cash; flashMoney();}
+/* active-purse helpers for shared-layer systems (bust fines, EMS, tow,
+   impound, ticket payment): they charge whichever mode is live, through the
+   sealed namespaces — never a swapped field (leftovers pass, spec C4/C5) */
+function purseNow(){ try{ if(window.__MODE&&window.__MODE.purse)return window.__MODE.purse(); }catch(e){} return SAVE.cash|0; }
+function purseSetNow(v){ try{ if(window.__MODE&&window.__MODE.purseSet)return window.__MODE.purseSet(v); }catch(e){} SAVE.cash=v|0; }
+function purseAddNow(n){ purseSetNow(purseNow()+(n|0)); }
+function syncMoney(){$('moneyLine').textContent='$'+purseNow(); money=purseNow(); flashMoney();}
 /* Area / vehicle name popup, bottom-right, fades after ~4 s (bible §4.7).
    Vehicle names set in the script face — that face's ONLY job in the game. */
 var locT=null;
@@ -15049,7 +15060,7 @@ var AudioDept=(function(){
           if(M.inCar&&r.inCar&&(M.mode==='off')!==(r.mode==='off')&&playIf('radio.power',{gain:0.6}))wn('radio.power'); }
         WIRE.rad={ui:!!M.ui,idx:M.idx,mode:M.mode,inCar:!!M.inCar}; } }
     var ga=null; try{ ga=!!GPS.active; }catch(e){} if(ga!==null&&WIRE.gps!==null&&ga!==WIRE.gps&&!warm&&!(!ga&&A.fired.slice(-6).indexOf('gpsArrive')>=0)&&playIf(ga?'ui.waypoint_set':'ui.waypoint_clear',{gain:0.6}))wn('ui.waypoint'); WIRE.gps=ga;
-    var cs=null; try{ cs=+SAVE.cash; }catch(e){} if(cs!=null&&isFinite(cs)){ if(WIRE.cash!=null&&cs!==WIRE.cash&&!warm&&t-(WIRE.cashT||0)>1.2){ WIRE.cashT=t; if(A.fired.slice(-8).indexOf('missionComplete')<0&&playIf(cs>WIRE.cash?'ui.cash_gain':'ui.cash_spend',{gain:0.6}))wn('ui.cash'); } WIRE.cash=cs; } }
+    var cs=null; try{ cs=purseNow(); }catch(e){} if(cs!=null&&isFinite(cs)){ if(WIRE.cash!=null&&cs!==WIRE.cash&&!warm&&t-(WIRE.cashT||0)>1.2){ WIRE.cashT=t; if(A.fired.slice(-8).indexOf('missionComplete')<0&&playIf(cs>WIRE.cash?'ui.cash_gain':'ui.cash_spend',{gain:0.6}))wn('ui.cash'); } WIRE.cash=cs; } }
   function wireFast(){ if(!A.ready)return; var k=(WIRE.fk=(WIRE.fk|0)+1); /* SND FIX m1: staggered (traffic / people halves alternate at 7.5 Hz) so no 15 Hz tick runs every observer */
     try{ playerCarLayers(); }catch(e){} try{ uiObs(); }catch(e){}
     if(k%2){ try{ aiEngines(); }catch(e){} try{ passbys(); }catch(e){} } else { try{ parcels(); }catch(e){} try{ pedSteps(); }catch(e){} } }
@@ -20711,9 +20722,9 @@ telemetry=function(defName){
 /* ---------- (5) HUD: IV cash counter (green, counts, red on a loss) + IV help-box toasts ---------- */
 var GP_CASH={shown:SAVE.cash,from:SAVE.cash,to:SAVE.cash,t:1,dur:0.9};
 function gpFmtCash(n){ var s=String(Math.round(Math.abs(n))).replace(/\B(?=(\d{3})+(?!\d))/g,','); return (n<0?'-$':'$')+s; }
-syncMoney=function(){ money=SAVE.cash; if(SAVE.cash!==GP_CASH.to){GP_CASH.from=GP_CASH.shown; GP_CASH.to=SAVE.cash; GP_CASH.t=0; $('moneyLine').classList.toggle('loss',SAVE.cash<GP_CASH.from);} flashMoney(); };
+syncMoney=function(){ money=purseNow(); if(money!==GP_CASH.to){GP_CASH.from=GP_CASH.shown; GP_CASH.to=money; GP_CASH.t=0; $('moneyLine').classList.toggle('loss',money<GP_CASH.from);} flashMoney(); };
 function gpCashTick(dt){ if(GP_CASH.t>=1)return; GP_CASH.t=Math.min(1,GP_CASH.t+dt/GP_CASH.dur); var e=1-Math.pow(1-GP_CASH.t,3); GP_CASH.shown=GP_CASH.from+(GP_CASH.to-GP_CASH.from)*e; var el=$('moneyLine'); el.textContent=gpFmtCash(GP_CASH.shown); if(GP_CASH.t>=1){GP_CASH.shown=GP_CASH.to; el.textContent=gpFmtCash(GP_CASH.to); setTimeout(function(){el.classList.remove('loss');},900);} }
-$('moneyLine').textContent=gpFmtCash(SAVE.cash);
+$('moneyLine').textContent=gpFmtCash(purseNow());
 toast=function(msg){ var el=$('toast'); el.textContent=msg; el.style.display='block'; el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); clearTimeout(toastT); var hold=Math.min(6800,2600+msg.length*26); toastT=setTimeout(function(){ el.classList.remove('in'); setTimeout(function(){ if(!el.classList.contains('in'))el.style.display='none'; },260); },hold); };
 /* ---------- camera auto-centre hold after a mouse drag (the on-foot lerp block reads P.camHoldT) ---------- */
 addEventListener('pointerup',function(){P.camHoldT=performance.now()+1600;});
@@ -20957,7 +20968,7 @@ var _lpRO=renderOutfits; renderOutfits=function(){ var r=_lpRO.apply(this,argume
 var _lpTS=toggleSmoke; toggleSmoke=function(){ if(OUTFITS[outfitIdx]&&OUTFITS[outfitIdx].use==='none'){ toast('Nothing to use in this fit.'); return; } return _lpTS.apply(this,arguments); };
 var _lpAO=applyOutfit; applyOutfit=function(i){ var r=_lpAO.apply(this,arguments); try{ var o=OUTFITS[i]; if(o&&o.use==='none')toast('Fit changed: '+o.name+'. Nothing to smoke or drink in this one.'); }catch(e){} return r; };
 /* phone bill: every MONDAY 09:00 game time, $10. Short? Mom pays and it comes out of the next payout of $20 or more. */
-SHOP.bill=function(){ if(dayIdx!==1||clockMin<540||SAVE.phoneBillDay===SAVE.dayN||!SAVE.lineupDone||!isFree())return; SAVE.phoneBillDay=SAVE.dayN;
+SHOP.bill=function(){ if(window.__MODE&&window.__MODE.current==='online')return; /* story autopay never fires inside an Online load (mode isolation, leftovers pass) */ if(dayIdx!==1||clockMin<540||SAVE.phoneBillDay===SAVE.dayN||!SAVE.lineupDone||!isFree())return; SAVE.phoneBillDay=SAVE.dayN;
   if(SAVE.cash>=10){ LOOP.spend(10,'phone bill'); txt('iFruit','iFruit Wireless: $10 autopay processed. Thanks for being with us.',{open:false}); }
   else { SAVE.debtMom+=10; txt('Mom','I paid your phone bill again. That\'s $10 you owe me, Josiah.'); } };
 /* vending machine on the pool-house deck (2 draw calls) */
@@ -22241,7 +22252,7 @@ try{ var _ec=enterCar; enterCar=function(c){ var r=_ec.apply(this,arguments); tr
 
 /* ---------- 5. money: always on (SA DE), count-up pop + rising +/- change (the gameplay block's counter + format stay) ---------- */
 function moneyDelta(d){ var el=E('gjMoneyDelta'); if(!el||!d)return; el.textContent=(d>0?'+$':'-$')+Math.abs(Math.round(d)); el.classList.toggle('loss',d<0); restart(el,'on'); if(d>0)restart(E('moneyLine'),'gj-up'); }
-try{ var _sm=syncMoney; syncMoney=function(){ var before=null; try{ before=(typeof GP_CASH!=='undefined')?GP_CASH.to:null; }catch(e){} var r=_sm.apply(this,arguments); try{ if(before!=null&&SAVE.cash!==before)moneyDelta(SAVE.cash-before); }catch(e){} return r; }; }catch(e){ gjErr(e,'wrap money'); }
+try{ var _sm=syncMoney; syncMoney=function(){ var before=null; try{ before=(typeof GP_CASH!=='undefined')?GP_CASH.to:null; }catch(e){} var r=_sm.apply(this,arguments); try{ if(before!=null&&purseNow()!==before)moneyDelta(purseNow()-before); }catch(e){} return r; }; }catch(e){ gjErr(e,'wrap money'); }
 
 /* ---------- 6. big centred messages ---------- */
 var BIG={t:null,kind:null};
@@ -23395,7 +23406,7 @@ function wnEndIncident(reason){ WN.stars=0; WN.bustT=0;
   if(reason==='cleared')toast('You lost them — but your description is still on file.');
   else if(reason==='left-area'||reason==='abandoned')toast('You lost them.'); }
 function wnDoBust(){ var fine=wnFineForStars(WN.stars);
-  var paid=Math.min(fine,SAVE.cash); SAVE.cash-=paid; try{ syncMoney(); }catch(e){}
+  var paid=Math.min(fine,purseNow()); purseAddNow(-paid); try{ syncMoney(); }catch(e){}
   if(curCar){ try{ exitCar(true,true); }catch(e){} }
   wnEndIncident('busted');
   try{ fadeTeleport(-34,-711,2.8); }catch(e){ P.x=-34; P.z=-711; } /* REGION WAVE: bust release at Precinct 2, Windsor Mill Rd */
@@ -23463,8 +23474,8 @@ function wnCallPolice(){ if(WN.stars>0){ toast('Dispatch: units are already resp
   toast(q?'County Police dispatched to your location.':'Dispatch: no unit available right now.');
   subLine('911: "County unit is rolling to you, sir."',2600); }
 function wnCallEMS(){ if(health>=100){ toast('You feel fine — EMS stands down.'); return; }
-  if(SAVE.cash<75){ toast('EMS bills $75 — you don\'t have it.'); return; }
-  SAVE.cash-=75; try{ syncMoney(); }catch(e){}
+  if(purseNow()<75){ toast('EMS bills $75 — you don\'t have it.'); return; }
+  purseAddNow(-75); try{ syncMoney(); }catch(e){}
   WN.emsT=14; toast('EMS is rolling — $75 billed. Hold still.');
   subLine('911: "Paramedics dispatched. Stay where you are."',2600); }
 
@@ -23953,9 +23964,9 @@ document.addEventListener('keydown',function(e){ if(e.code!=='KeyE'||e.repeat)re
   try{ if(!started||paused||curCar||inside)return; if(typeof dlg!=='undefined'&&dlg.open)return;
     if(typeof COMBAT!=='undefined'&&COMBAT.trunk&&COMBAT.trunk.open)return;
     var im=wn2NearImpound();   /* an impounded car in reach owns E: its trunk stays shut until the fee is paid */
-    if(im){ var rel=wn2ImpoundRelease(SAVE,im.key,SAVE.cash);
-      if(!rel.ok){ toast(rel.why==='cash'?('Impound fee is $'+rel.fee+' — you have $'+SAVE.cash+'.'):'That car is not impounded.'); return; }
-      SAVE.cash-=rel.fee; try{ syncMoney(); }catch(e){}
+    if(im){ var rel=wn2ImpoundRelease(SAVE,im.key,purseNow());
+      if(!rel.ok){ toast(rel.why==='cash'?('Impound fee is $'+rel.fee+' — you have $'+purseNow()+'.'):'That car is not impounded.'); return; }
+      purseAddNow(-rel.fee); try{ syncMoney(); }catch(e){}
       im.car.locked=rel.rec.prevLocked; wn2SaveImpound();
       toast('Reclaimed your '+rel.rec.name+' — $'+rel.fee+' impound fee paid.'); return; }
     if(typeof cbRearCar==='function'&&cbRearCar())return;   /* a trunk in reach owns E (shipped) */
@@ -24803,7 +24814,7 @@ var FW={
  },
  doTow:function(c){
   FW._towT=0; FW.fading=true;
-  var fee=Math.min(FW_P.TOW_FEE,SAVE.cash); SAVE.cash-=fee; try{ syncMoney(); }catch(e){}  /* P2; SAVE.cash is the active purse (the Online swap precedent wnDoBust follows) */
+  var fee=Math.min(FW_P.TOW_FEE,purseNow()); purseAddNow(-fee); try{ syncMoney(); }catch(e){}  /* P2; the fee draws the ACTIVE purse through the sealed namespaces (purseNow — the same seam wnDoBust follows) */
   var best=null,bd=1e18,i;
   for(i=0;i<FW_TOW.length;i++){ var tp=FW_TOW[i], pt=(tp.g4s!==undefined&&typeof G4POINT==='function')?G4POINT(tp.g4s):tp, d=Math.hypot(c.x-pt.x,c.z-pt.z); if(d<bd){ bd=d; best={tp:tp,pt:pt}; } }
   var f=$('fadeBlack'); if(f)f.style.opacity=1;
@@ -25196,7 +25207,7 @@ function f2Choice(kind,primary){
   return true; }
  if(ch.kind==='pay'){
   var rec=st.ticket;
-  if(primary&&rec){ if(SAVE.cash>=rec.amount){ SAVE.cash-=rec.amount; rec.paid=true;
+  if(primary&&rec){ if(purseNow()>=rec.amount){ purseAddNow(-rec.amount); rec.paid=true;
      try{ syncMoney(); }catch(e){}
      try{ persistSave('ticket'); }catch(e){}
      try{ subLine('Trooper: "Paid in full. Slow it down."',2600); }catch(e){} }
@@ -25314,10 +25325,10 @@ function f2GateTick(){
 /* ---------- ticket payment at the precinct terminal (DECISIONS LOCKED #3:
    the ledger is paid at a terminal or at the window — never by phone) ---- */
 function f2PayTickets(){
- var res=F2_P.ticketPayAll(SAVE,SAVE.cash);
- if(!res.ok){ if(res.why==='cash')toast('Tickets total $'+res.total+' — you have $'+SAVE.cash+'.');
+ var res=F2_P.ticketPayAll(SAVE,purseNow());
+ if(!res.ok){ if(res.why==='cash')toast('Tickets total $'+res.total+' — you have $'+purseNow()+'.');
   return res; }
- SAVE.cash-=res.total;
+ purseAddNow(-res.total);
  try{ syncMoney(); }catch(e){}
  try{ persistSave('ticket'); }catch(e){}
  toast('Tickets paid — $'+res.total+'. Your profile ledger is clear.');
@@ -25510,21 +25521,21 @@ var F3_SITES={
   {id:'ty-conn', axis:'z', roadC:-3400, x:-3400, z:7120, deck:true,  label:'the VA-123 connector'},
   {id:'ty-va7',  axis:'x', roadC:6640, x:-3400, z:6640, deck:false, label:'VA-7'}
  ],
- /* GEO PHASE 6: Southeast DC sites AUTHORED but INERT — 'dc' is deliberately NOT in
-    F3_REGIONS in this build (the Vienna precedent); activation is a one-line follow-up. */
+ /* GEO PHASE 6: Southeast DC sites authored inert; ACTIVATED by the leftovers
+    pass — 'dc' is in F3_REGIONS now (plan purity per (region, nightId) unchanged). */
  dc:[
   {id:'dc-295',  axis:'z', roadC:-1200, x:-1200, z:9050,  deck:false, label:'the DC-295 median'},
   {id:'dc-penn', axis:'x', roadC:10460, x:-800,  z:10460, deck:false, label:'Pennsylvania Ave'},
   {id:'dc-scap', axis:'z', roadC:-1120, x:-1120, z:10620, deck:false, label:'South Capitol St'}
  ],
- /* GEO PHASE 7: Georgetown sites AUTHORED but INERT — 'georgetown' is deliberately NOT in
-    F3_REGIONS in this build (the Vienna / Southeast precedent); activation is a one-line follow-up. */
+ /* GEO PHASE 7: Georgetown sites authored inert; ACTIVATED by the leftovers
+    pass — 'georgetown' is in F3_REGIONS now. */
  georgetown:[
   {id:'gt-mst',   axis:'x', roadC:8370,  x:-2195, z:8370,  deck:false, label:'M Street'},
   {id:'gt-legb',  axis:'z', roadC:-1462, x:-1462, z:9200,  deck:false, label:'the cross-town leg'},
   {id:'gt-water', axis:'x', roadC:8650,  x:-1900, z:8650,  deck:false, label:'Water Street'}
  ]};
-var F3_REGIONS=['oak','tysons'];
+var F3_REGIONS=['oak','tysons','dc','georgetown']; /* dc + georgetown ACTIVATED by the leftovers pass — their sites were authored inert by GEO PHASES 6/7 as a one-line follow-up */
 
 var F3={ P:F3_P, cp:null, patrols:{}, respawnCd:{i95:0,i495:0}, courtesyCd:0,
  absMin:-1, lastClock:-1, force:null, choice:null, started:false,
@@ -26016,7 +26027,7 @@ window.__F3={ P:F3_P, sites:F3_SITES,
  state:function(){ var sv=f3Save();
   return { now:+F3.now.toFixed(1), clockMin:Math.round(clockMin), absMin:Math.round(F3.absMin),
    nightId:f3NightId(), inWindow:F3_P.inWindow(clockMin),
-   plans:{ oak:f3Plan('oak'), tysons:f3Plan('tysons') },
+   plans:{ oak:f3Plan('oak'), tysons:f3Plan('tysons'), dc:f3Plan('dc'), georgetown:f3Plan('georgetown') },
    cp:F3.cp?{site:F3.cp.site.id, phase:F3.cp.phase, branch:F3.cp.branch, k9:!!F3.cp.plan.k9,
      queue:F3.cp.queue.length, cruisers:F3.cp.cruisers.length, dir:F3.cp.dir}:null,
    patrols:{ i95:F3.patrols.i95?{state:F3.patrols.i95.state,paceT:+((F3.patrols.i95.patrol||{}).paceT||0).toFixed(1)}:null,
@@ -26797,8 +26808,8 @@ window.__GEO5={hw:function(){return null;},he:function(){return null;},
    precedent); everything else is runtime registration (J3RECTS / J3NET /
    J3EXITS / __MAPS), shipped systems only (THRU lanes, makeCar parked fill,
    peds walkers, buildNPC standing cast). F2: two posts join the i95 group on
-   the leg + BOLO entries for both gates; F3: sites authored for 'dc' but the
-   region is NOT activated in F3_REGIONS (Vienna precedent). DOORS untouched
+   the leg + BOLO entries for both gates; F3: sites authored for 'dc'
+   (activated later by the leftovers pass). DOORS untouched
    (still exactly 5). Probe: window.__GEO6. */
 
 /*GEO6-PURE-BEGIN*/
@@ -27331,8 +27342,8 @@ window.__GEO6=(function(){
    makeCar parked fill, peds walkers, buildNPC standing cast). F2: two posts
    per leg (grp i95 for the cross-town leg, grp i495 for the parkway leg) +
    BOLO entries for all four gates + a G7SEG clause in f2SegAt (the DC-295
-   range-extension precedent); F3: sites authored for 'georgetown' but the
-   region is NOT activated in F3_REGIONS (Vienna / DC-1 precedent). DOORS
+   range-extension precedent); F3: sites authored for 'georgetown'
+   (activated later by the leftovers pass). DOORS
    untouched (still exactly 5). Probe: window.__GEO7. */
 
 /*GEO7-PURE-BEGIN*/
@@ -31161,13 +31172,12 @@ html,body{touch-action:none;overscroll-behavior:none;}
      the lock screen; a correct verify sets devUnlock. No value is
      chosen by the code — the owner sets it in-game; the lock screen
      says so honestly.
-   - Two purses, never mixed (C7): entering Online swaps the live
-     SAVE.cash to the Online purse. A blob guardian rewrites any
-     mid-session save so the blob's cash field always holds the
-     STORY purse and save.online.cash the ONLINE purse; exit (and
-     page-hide) restores the live purse before the final save.
-     BUSTED fines / EMS fees (Job 09) draw from SAVE.cash, i.e.
-     the Online purse while Online is active.
+   - Two purses, never mixed (C7): SEALED namespaces (leftovers pass,
+     spec C4) — SAVE.cash is ALWAYS the story purse and
+     SAVE.online.cash is ALWAYS the Online purse; entering/leaving
+     Online moves NO money. The old live-field swap + blob guardian
+     are gone. BUSTED fines / EMS fees (Job 09) and the other shared
+     systems draw the ACTIVE purse via __MODE.purse()/purseSet().
    - Wanted / 911 / EMS (Job 09) are shared-layer systems and stay
      live in Online, per canon (both modes).
    - Minimap law: no GPS route line in Online (that is story
@@ -31255,7 +31265,7 @@ function isOnlineUnlocked(){
 }
 
 /* ---------------- runtime state ---------------- */
-var ONL={active:false, pendingEnter:false, pendingAt:0, enteredAt:0, storyCash:0, session:null,
+var ONL={active:false, pendingEnter:false, pendingAt:0, enteredAt:0, session:null,
   menuItemWired:false, radarWired:false, lastClickAt:0, padPrev:false,
   entryKind:null, spawnPoint:null,
   mission:{stage:'off', car:null, josiah:null, t0:0, arriveHold:0, retried:false, promptOn:false, stallAt:0, lastS:0},
@@ -31270,7 +31280,7 @@ function gSub(t,ms){ try{ var el=$('subLine'); if(!el)return; el.textContent=t; 
 function gObj(h,t){ try{ var el=$('objLine'); if(!el)return;
   $('objHead').textContent=h; $('objText').textContent=t; el.style.display='block'; }catch(e){} }
 function gObjClear(){ try{ var el=$('objLine'); if(el)el.style.display='none'; }catch(e){} }
-function gMoney(){ try{ var S=gSAVE(), el=$('moneyLine'); if(S&&el)el.textContent='$'+S.cash; }catch(e){} }
+function gMoney(){ try{ var S=gSAVE(), el=$('moneyLine'); if(S&&el)el.textContent='$'+((window.__MODE&&window.__MODE.purse)?window.__MODE.purse():(S.cash|0)); }catch(e){} }
 
 /* ---------------- world helpers ---------------- */
 function josiah(){ var ns=gNpcs(); for(var i=0;i<ns.length;i++)if(ns[i].name==='Josiah')return ns[i]; return null; }
@@ -31341,8 +31351,8 @@ function injectDOM(){
   var chip=document.createElement('button'); chip.id='onlChip'; chip.type='button';
   chip.textContent='GTA DMV ONLINE \u00B7 EXIT TO TITLE'; document.body.appendChild(chip);
   var pr=document.createElement('div'); pr.id='onlPrompt'; document.body.appendChild(pr);
-  $('onlLockBack').addEventListener('click',hideOverlays);
-  $('onlCrBack').addEventListener('click',hideOverlays);
+  $('onlLockBack').addEventListener('click',function(){ hideOverlays(); try{ if(window.__MODE&&!ONL.active)window.__MODE.pending=null; }catch(e){} });
+  $('onlCrBack').addEventListener('click',function(){ hideOverlays(); try{ if(window.__MODE&&!ONL.active)window.__MODE.pending=null; }catch(e){} });
   $('onlCrGo').addEventListener('click',function(){ var f=discoverFits(); var oi=f?f[CR.fit].i:0;
     var c=createCharacter(CR.lane,oi); if(c)beginEntry(); });
   $('onlFitPrev').addEventListener('click',function(){ fitStep(-1); });
@@ -31397,26 +31407,11 @@ function createCharacter(lane,fitIdx){
   return o.character;
 }
 
-/* ---------------- purse guardian (C7: two purses, never mixed) ---------------- */
-var GTJ_BLOB_KEY='gtj-save-v2';
-function purseGuardian(){
-  if(!ONL.active)return;
-  var S=gSAVE(); if(!S)return;
-  try{
-    var raw=localStorage.getItem(GTJ_BLOB_KEY); if(!raw)return;
-    var blob=JSON.parse(raw); if(!blob||!blob.save)return;
-    if(blob.save.cash!==ONL.storyCash){
-      blob.save.cash=ONL.storyCash;
-      if(blob.save.online)blob.save.online.cash=S.cash; /* live purse right now is Online's */
-      localStorage.setItem(GTJ_BLOB_KEY,JSON.stringify(blob));
-    }
-  }catch(e){}
-}
-function purseRestore(){
-  var S=gSAVE(); if(!S||!ONL.active)return;
-  S.online.cash=S.cash; S.cash=ONL.storyCash;
-}
-window.addEventListener('pagehide',function(){ if(ONL.active){ purseRestore(); gameSave(); var S=gSAVE(); if(S)S.cash=S.online.cash; } });
+/* ---------------- purses (C7): SEALED namespaces — no swap, no guardian ----------------
+   SAVE.cash is the story purse and SAVE.online.cash is the Online purse, in
+   every mode, at every moment (leftovers pass, spec C4). Entry/exit move no
+   money; a save written at any instant already holds both purses correctly. */
+window.addEventListener('pagehide',function(){ if(ONL.active){ gameSave(); } });
 
 /* ---------------- menu entry (DOM add-on; the SA menu is closure-private) ---------------- */
 function menuTopVisible(){
@@ -31487,7 +31482,7 @@ function enterWorld(){
   ONL.entryKind=firstLoad?'first':'return';
   ONL.active=true; ONL.pendingEnter=false; ONL.enteredAt=nowMs();
   try{ if(window.__MODE){ window.__MODE.current='online'; window.__MODE.pending=null; } document.body.classList.add('mode-online'); document.body.classList.remove('mode-story'); }catch(e){}
-  ONL.storyCash=S.cash; S.cash=o.cash|0; gMoney();
+  gMoney(); /* sealed purses: entry moves no money — the Online purse already lives in SAVE.online.cash */
   o.sessions=(o.sessions|0)+1;
   ONL.session={id:'onl-'+Date.now(), t0:Date.now(), mode:'online', transport:'local-single-session'};
   document.body.classList.add('onl-live');
@@ -31517,8 +31512,7 @@ function exitOnline(){
   if(!ONL.active)return;
   endRide(false);
   try{ if(window.__MODE){ window.__MODE.current='story'; window.__MODE.pending=null; } document.body.classList.remove('mode-online'); document.body.classList.add('mode-story'); }catch(e){}
-  purseRestore();
-  gameSave();
+  gameSave(); /* sealed purses: exit moves no money either */
   ONL.active=false;
   try{ location.reload(); }catch(e){}
 }
@@ -31683,7 +31677,7 @@ function arriveGasRun(){
             legacy fallback (Phase 1 block absent) credits the live purse directly */
     var earned=false;
     try{ if(typeof window.__ONL_EARN==='function')earned=!!window.__ONL_EARN(rw,'gasrun'); }catch(e){}
-    if(!earned){ S.cash=(S.cash|0)+rw; gMoney(); }
+    if(!earned){ var _go=onlSave(); if(_go)_go.cash=(_go.cash|0)+rw; gMoney(); }
   }
   gameSave();
   gObjClear();
@@ -31733,7 +31727,6 @@ setInterval(function(){ /* slow tick */
   try{
     wireRadar();
     if(!ONL.active){ wireMenuItem(); padPollMenu(); entryDriver(); return; }
-    purseGuardian();
     var M=ONL.mission, P=gP();
     /* hold the Online spawn through the story load-in ceremony — but never
        fight the player once they have walked to Josiah's car */
@@ -31927,7 +31920,7 @@ window.__ONLINE={
   state:function(){ var o=null; try{ o=onlSave(); }catch(e){}
     var S=gSAVE();
     return {active:ONL.active, unlocked:isOnlineUnlocked(), storyComplete:onlStoryComplete(),
-      character:o?o.character:null, onlineCash:o?o.cash:0, liveCash:S?S.cash:null, storyCash:ONL.active?ONL.storyCash:null,
+      character:o?o.character:null, onlineCash:o?o.cash:0, liveCash:S?(ONL.active?(o?o.cash|0:0):(S.cash|0)):null, storyCash:S?(S.cash|0):null,
       session:ONL.session, missionStage:ONL.mission.stage,
       gasrun:o?o.missions.gasrun:null, gasSite:ONL_GAS_SITE,
       introSeen:o?!!o.introSeen:false, entryKind:ONL.entryKind,
@@ -32001,11 +31994,10 @@ try{ injectDOM(); }catch(e){}
       (the Online intro mission) — the design's M4 gate re-anchored
       to this game's own intro chain (Concern #12 pattern).
 
-   PURSE LAW (inherited from v1, enforced here): while Online is
-   active the live SAVE.cash IS the Online purse (the v1 guardian
-   keeps the saved blob's cash field on the story purse); while
-   Online is inactive this block NEVER touches SAVE.cash and reads /
-   writes only SAVE.online.cash. Story money cannot move here.
+   PURSE LAW (sealed namespaces, leftovers pass): SAVE.online.cash
+   IS the Online purse in every mode; SAVE.cash is the story purse
+   and this block NEVER touches it — active or inactive. Story money
+   cannot move here.
    ================================================================ */
 (function(){
 'use strict';
@@ -32033,7 +32025,7 @@ function gSub(t,ms){ try{ var el=$('subLine'); if(!el)return; el.textContent=t; 
 function gObj(h,t){ try{ var el=$('objLine'); if(!el)return;
   $('objHead').textContent=h; $('objText').textContent=t; el.style.display='block'; }catch(e){} }
 function gObjClear(){ try{ var el=$('objLine'); if(el)el.style.display='none'; }catch(e){} }
-function gMoney(){ try{ var S=gSAVE(), el=$('moneyLine'); if(S&&el)el.textContent='$'+S.cash; }catch(e){} }
+function gMoney(){ try{ var S=gSAVE(), el=$('moneyLine'); if(S&&el)el.textContent='$'+(onlActive()?xPurseBal():(S.cash|0)); }catch(e){} }
 
 /* ---------------- SAVE.online.x1 ---------------- */
 function xDefault(){ return {v:1, spawnPref:'return', properties:[],
@@ -32060,13 +32052,13 @@ function xSave(){
 /* ---------------- the Online purse (and ONLY the Online purse) ---------------- */
 function xPurseBal(){
   var S=gSAVE(), o=xSave(); if(!S||!o)return 0;
-  return onlActive()?(S.cash|0):(o.cash|0);
+  return o.cash|0; /* sealed: the Online purse is SAVE.online.cash in every mode */
 }
 function xPurseSet(v){
   var S=gSAVE(), o=xSave(); if(!S||!o)return false;
   v=Math.max(0,Math.round(v));
-  if(onlActive()){ S.cash=v; o.cash=v; gMoney(); } /* live purse is Online's; keep the stored copy in sync */
-  else o.cash=v; /* inactive: SAVE.cash is STORY money here — never touched */
+  o.cash=v; /* sealed: only the Online purse moves; SAVE.cash (story) is never touched */
+  if(onlActive())gMoney();
   return true;
 }
 function xDebit(n){ var b=xPurseBal(); if(b<n)return false; return xPurseSet(b-n); }
@@ -32857,11 +32849,10 @@ function p1Differ(o){
 
 /* ---------------- 2. BANK SPLIT ---------------- */
 function p1Cash(){ var S=gSAVE(), o=p1Save(); if(!S||!o)return 0;
-  return onlActive()?(S.cash|0):(o.cash|0); }
+  return o.cash|0; } /* sealed: the Online purse is SAVE.online.cash in every mode */
 function p1SetCash(v){ var S=gSAVE(), o=p1Save(); if(!S||!o)return false;
   v=Math.max(0,Math.round(v));
-  if(onlActive()){ S.cash=v; o.cash=v; } /* live purse is Online's; keep the stored copy in sync (x1 pattern) */
-  else o.cash=v; /* inactive: SAVE.cash is STORY money here — never touched */
+  o.cash=v; /* sealed: only the Online purse moves; SAVE.cash (story) is never touched */
   return true; }
 function earn(n,why){ var o=p1Save(); if(!o||!(n>0))return false;
   o.bank=(o.bank|0)+Math.round(n); gameSave(); return true; }
@@ -33305,7 +33296,7 @@ function chEarn(n,why){
   /* fallback (Phase 1 block absent): credit the Online purse directly,
      mirroring onlinex1's purse law — never SAVE.cash while inactive */
   var S=gSAVE(), o=chSave(); if(!S||!o)return false;
-  if(onlActive()){ S.cash=(S.cash|0)+n; o.cash=S.cash; }
+  if(onlActive()){ o.cash=(o.cash|0)+n; } /* sealed: credit lands in the Online purse only */
   else o.cash=(o.cash|0)+n;
   gameSave();
   return true;
@@ -40819,11 +40810,14 @@ console.info('W1 WEATHER: front system live — per-region arcs, honest transiti
    a layer (research/GTA5-MODE-SEPARATION-SPEC.md). Runtime half of
    spec steps 2-4 (step 1, the phone profiles, lives in the PH block):
    - SAVE v2: gwynn-oak-save-v2 - one blob, two SEALED namespaces
-     (story / online) + shared. The migrator relies on the purse
-     guardian invariant (a persisted legacy blob's cash = the STORY
-     purse) and, mid-session, on __ONLINE.state().storyCash. It never
-     guesses money across economies. Legacy keys stay as the fallback
-     for one release.
+     (story / online) + shared. SEALED PURSES (leftovers pass): the
+     runtime fields themselves are the namespaces — SAVE.cash is the
+     story purse and SAVE.online.cash is the Online purse in every
+     mode — so the split below is a plain copy and the migrator never
+     guesses money across economies. (Legacy blobs were written under
+     the old guardian invariant, blob cash = story purse, which is
+     exactly this layout.) Legacy keys stay as the fallback for one
+     release.
    - The v2 writer computes the purse split itself, so no save - at
      any moment, in any mode - can persist one mode's money into the
      other mode's namespace. The blob guardian is no longer load-
@@ -40841,13 +40835,14 @@ function msPref(){ try{ return localStorage.getItem('gtj-mode-pref')||'ask'; }ca
 if(window.__MODE){ window.__MODE.pref=function(v){ if(v){ try{ localStorage.setItem('gtj-mode-pref',String(v).toLowerCase()); }catch(e){} } return msPref(); }; }
 
 /* ---------------- save v2: sealed namespaces + migrator ---------------- */
-function msOnlineState(){ try{ var A=window.__ONLINE; if(A&&A.state)return A.state(); }catch(e){} return null; }
 function msSplit(src,meta){
   var S=JSON.parse(JSON.stringify(src||{}));
-  var st=msOnlineState(), active=!!(st&&st.active);
-  var liveCash=(typeof S.cash==='number')?S.cash:0;
-  var storyCash=active?((typeof st.storyCash==='number')?st.storyCash:liveCash):liveCash;
-  var onlineCash=active?liveCash:((S.online&&typeof S.online.cash==='number')?S.online.cash:0);
+  /* sealed purses: S.cash IS the story purse and S.online.cash IS the
+     Online purse in every mode — the split is a plain copy, with no
+     live-field interpretation (the pre-leftovers swap read
+     __ONLINE.state().storyCash here; that meaning is gone) */
+  var storyCash=(typeof S.cash==='number')?S.cash:0;
+  var onlineCash=(S.online&&typeof S.online.cash==='number')?S.online.cash:0;
   var story={}, online=null;
   Object.keys(S).forEach(function(k){ if(k!=='online')story[k]=S[k]; });
   story.cash=storyCash;
@@ -40903,7 +40898,14 @@ if(window.__MODE){ window.__MODE.resetOnline=function(){
 
 /* ---------------- init gating: no story missions in an Online load ---------------- */
 if(typeof storyStart==='function'){ var _msStoryStart=storyStart;
-  storyStart=function(id){ if(window.__MODE&&window.__MODE.current==='online')return false; return _msStoryStart.apply(this,arguments); }; }
+  storyStart=function(id){ if(window.__MODE&&(window.__MODE.current==='online'||window.__MODE.pending==='online'))return false; return _msStoryStart.apply(this,arguments); }; }
+/* init isolation (leftovers pass): the generic mission engine is story-only —
+   CH1 chapters, board invites and NPC job offers all start through it, and
+   none of them may start or mutate story state inside an Online load or a
+   boot whose destination is Online. Online's own missions never call it
+   (they run through __ONLINE / __ONLINE_P2 / F5 job actions). */
+if(typeof startMission==='function'){ var _msStartMission=startMission;
+  startMission=function(off){ if(window.__MODE&&(window.__MODE.current==='online'||window.__MODE.pending==='online'))return false; return _msStartMission.apply(this,arguments); }; }
 
 /* ---------------- loading pill: per-mode card title ---------------- */
 if(typeof gvLoadingScreen==='function'){ var _msLS=gvLoadingScreen;
