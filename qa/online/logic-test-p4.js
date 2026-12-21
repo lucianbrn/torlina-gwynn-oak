@@ -303,7 +303,7 @@ ok(r.ok && r.staff === 2 && r.cost === 38000, 'w3: crew hired after Renovated');
 /* sale run: active delivery leg */
 r = P4c.biz.buyStock('vapes', 30);
 ok(r.ok && r.cost === 1050, 'w3: 30 vapes stocked for $1,050');
-W3.P.x = -36; W3.P.z = 44;
+W3.P.x = -20; W3.P.z = 116; /* OWNER-VERDICT FIX item 9 (2026-12-21): KING TUSK relocated to Security Blvd — the sale run starts at the business's NEW deed anchor (-20,116) */
 r = P4c.biz.startSaleRun();
 ok(r.ok && r.units === 30, 'w3: sale run loaded with the whole shelf (30 units)');
 const rp1 = P1c.state().rp; bank0 = bank(W3);

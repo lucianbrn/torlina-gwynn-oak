@@ -279,7 +279,8 @@ body.gv-cine #cbHud,body.gv-cine #cbX,body.gv-cine #touch{display:none!important
 #bootLoadStory{background:#000}
 #lsHolder{position:absolute;inset:0;overflow:hidden;background:#000}
 .lsCard{position:absolute;inset:0;opacity:0;will-change:opacity}
-.lsArt{position:absolute;inset:-1px;background:#000 center/cover no-repeat;transform-origin:50% 50%;will-change:transform}
+.lsArt{position:absolute;inset:-1px;background:transparent center/contain no-repeat;transform-origin:50% 50%;will-change:transform}
+.lsArtBg{position:absolute;inset:-24px;background:#000 center/cover no-repeat;filter:blur(28px) brightness(.5) saturate(.9);transform:scale(1.12)} /* OWNER-VERDICT FIX 2026-12-21 (loading cards): the -ps2 cards are PORTRAIT (720x~1210); cover-fill on a wide PC screen showed only the middle third and chopped the faces. The card layer is now contain-fit (whole card always visible) over a blurred, darkened cover copy of the same card filling the rest of the screen. Card art files unchanged. */
 .lsOne .lsCard{opacity:1}
 #lsPill{z-index:2}
 #lsPill .gvSpin{margin-left:8px}
@@ -4780,10 +4781,10 @@ var G2TOTLEN=0; G2ROADS.forEach(function(R){ G2TOTLEN+=R.len; });
    BACKDROP_ASPHALT / footprint registrations land in the same world-
    build phase (ground carve + vegetation vetoes see them). === */
 (function(){
-  var ANCHOR={x:-36,z:44};            /* the deed's front point — NOT moved */
-  var CX=-36, CZ=36, SW=18, SD=10;    /* store centre, x-width, z-depth: x[-45,-27], z[31,41] */
+  var ANCHOR={x:-20,z:116};           /* OWNER-VERDICT FIX (item 9, 2026-12-21): RELOCATED with the store to the Security Blvd commercial frontage — deed point on the forecourt, 3.6 m from the door */
+  var CX=-20, CZ=108, SW=18, SD=10;    /* store centre, x-width, z-depth: x[-45,-27], z[31,41] */
   var FZ=CZ+SD/2;                     /* front face z = 41 (south, +z) */
-  var DOORX=-38;                      /* door centre on the front face (west of centre, high-ground end) */
+  var DOORX=-22;                      /* door centre on the front face (west of centre, high-ground end) */
   var G=new THREE.Group(); G.name='KING TUSK — Smoke Cartel LLC storefront'; world.add(G);
   function bx(w,h,d,mat,x,y,z){ return box(w,h,d,mat,x,y,z,G); }
   function tex(w,h,draw){ var cv=document.createElement('canvas'); cv.width=w; cv.height=h; var g=cv.getContext('2d'); draw(g,w,h);
@@ -4797,12 +4798,12 @@ var G2TOTLEN=0; G2ROADS.forEach(function(R){ G2TOTLEN+=R.len; });
   var brick=brickMatB; /* warm brick variant — sits with the Hamlet West bars */
 
   /* ---- surface registration (nav, surfY, vegetation veto, carve) ---- */
-  SURF_PLANES.push([-36,47.5,22,13,0.035,1,1.8]);
-  BACKDROP_ASPHALT.push([-36,47.5,22,13]);
-  window.__WORLD_DATA.buildings.push({i:91,osm:0,label:'KING TUSK — SMOKE SHOP',addr:'Torlina Ct, Hamlet West',isHome:false,kind:'smoke-shop',x:CX,z:CZ,rotY:0,L:SW,W:SD,front:[0,1],faceCentre:[CX,FZ],frontSource:'kingtusk-build',entrances:[0],alignShiftPx:[0,0],alignScore:1,src:'kingtusk-storefront-build-2026-12-21'});
+  SURF_PLANES.push([-20,115.2,22,6.4,0.035,1,1.8]);
+  BACKDROP_ASPHALT.push([-20,115.2,22,6.4]);
+  window.__WORLD_DATA.buildings.push({i:91,osm:0,label:'KING TUSK — SMOKE SHOP',addr:'Security Blvd, Gwynn Oak',isHome:false,kind:'smoke-shop',x:CX,z:CZ,rotY:0,L:SW,W:SD,front:[0,1],faceCentre:[CX,FZ],frontSource:'kingtusk-build',entrances:[0],alignShiftPx:[0,0],alignScore:1,src:'kingtusk-storefront-build-2026-12-21'});
 
   /* ---- forecourt apron (conforming asphalt, clipped out of the store footprint) ---- */
-  roadPlane(22,13,-36,47.5,lotMat,function(x,z){return inFootprint(x,z,0.25);},0.035);
+  roadPlane(22,6.4,-20,115.2,lotMat,function(x,z){return inFootprint(x,z,0.25);},0.035);
 
   /* ---- foundation: stepped plinth in the complex's hill language ---- */
   var sc=[surfY(CX-SW/2,CZ-SD/2),surfY(CX+SW/2,CZ-SD/2),surfY(CX-SW/2,CZ+SD/2),surfY(CX+SW/2,CZ+SD/2)];
@@ -4823,9 +4824,9 @@ var G2TOTLEN=0; G2ROADS.forEach(function(R){ G2TOTLEN+=R.len; });
   brickBox(SW,1.15,0.25,CX,sBase+wallH-0.575,FZ-0.12);              /* front header above the glass */
   brickBox(SW,0.35,0.25,CX,sBase+0.175,FZ-0.12);                    /* front sill rail */
   /* rear windows (small, high) + rear service door on the north face */
-  [-41,-36,-31].forEach(function(wx){ bx(1.5,1.0,0.1,matGlass,wx,sBase+2.9,CZ-SD/2+0.02); bx(1.66,0.1,0.12,matDark,wx,sBase+3.45,CZ-SD/2+0.02); });
-  bx(1.0,2.3,0.1,matDark,-28.6,sBase+1.15,CZ-SD/2+0.02);           /* rear service door */
-  bx(1.1,0.35,0.5,concMat,-28.6,sBase-0.05,CZ-SD/2-0.3);            /* its stoop slab */
+  [-25,-20,-15].forEach(function(wx){ bx(1.5,1.0,0.1,matGlass,wx,sBase+2.9,CZ-SD/2+0.02); bx(1.66,0.1,0.12,matDark,wx,sBase+3.45,CZ-SD/2+0.02); });
+  bx(1.0,2.3,0.1,matDark,-12.6,sBase+1.15,CZ-SD/2+0.02);           /* rear service door */
+  bx(1.1,0.35,0.5,concMat,-12.6,sBase-0.05,CZ-SD/2-0.3);            /* its stoop slab */
   /* west face: one window + the utility meter + conduit (micro-detail) */
   bx(0.1,1.2,1.6,matGlass,CX-SW/2+0.02,sBase+2.6,CZ);
   bx(0.18,0.55,0.35,matDark,CX-SW/2-0.05,sBase+1.7,CZ+2.5);
@@ -4833,7 +4834,7 @@ var G2TOTLEN=0; G2ROADS.forEach(function(R){ G2TOTLEN+=R.len; });
 
   /* ---- interior: dark box + lit retail plane behind the glass (echoes the
          Online shop template: shelf runs, sales counter, display case) ---- */
-  bx(SW-1.2,3.4,7.6,new THREE.MeshStandardMaterial({color:0x14161a,roughness:1}),CX,sBase+1.8,35.8);
+  bx(SW-1.2,3.4,7.6,new THREE.MeshStandardMaterial({color:0x14161a,roughness:1}),CX,sBase+1.8,107.8);
   var interiorTex=tex(1024,256,function(g){ g.fillStyle='#23262b'; g.fillRect(0,0,1024,256);
     g.fillStyle='#f2c98a'; g.font='900 44px Arial'; g.textAlign='center'; g.fillText('KING TUSK',512,52);
     g.strokeStyle='#f2c98a'; g.lineWidth=5; g.beginPath(); g.arc(452,34,13,Math.PI*1.15,Math.PI*1.95); g.stroke(); g.beginPath(); g.arc(572,34,13,Math.PI*1.05,Math.PI*1.85); g.stroke();
@@ -4845,17 +4846,17 @@ var G2TOTLEN=0; G2ROADS.forEach(function(R){ G2TOTLEN+=R.len; });
     g.fillStyle='#f2ead8'; g.fillRect(848,140,96,40); g.fillStyle='#7a2020'; g.font='bold 20px Arial'; g.fillText('CIGARS',896,166);
     g.fillStyle='#e8e4da'; g.font='bold 17px Arial'; g.fillText('SMOKE CARTEL LLC',512,240); });
   var interiorMat=new THREE.MeshBasicMaterial({map:interiorTex,color:0x8a8a8a});
-  var interior=new THREE.Mesh(new THREE.PlaneGeometry(SW-2.4,3.1),interiorMat); interior.position.set(CX,sBase+1.75,39.52); G.add(interior);
+  var interior=new THREE.Mesh(new THREE.PlaneGeometry(SW-2.4,3.1),interiorMat); interior.position.set(CX,sBase+1.75,111.52); G.add(interior);
   /* 3D silhouettes for parallax: two shelf runs + the counter, dark against the lit plane */
   var matSil=new THREE.MeshStandardMaterial({color:0x1d2126,roughness:0.9});
-  bx(4.4,2.0,0.5,matSil,CX-4.6,sBase+1.0,39.95); bx(4.4,2.0,0.5,matSil,CX+1.8,sBase+1.0,39.95);
-  bx(3.4,1.05,0.6,matSil,CX+5.6,sBase+0.53,40.0);
+  bx(4.4,2.0,0.5,matSil,CX-4.6,sBase+1.0,111.95); bx(4.4,2.0,0.5,matSil,CX+1.8,sBase+1.0,111.95);
+  bx(3.4,1.05,0.6,matSil,CX+5.6,sBase+0.53,112.0);
 
   /* ---- storefront glass + mullions + double door on the south face ---- */
-  [-43.1,-40.6,-33.4,-30.9,-28.4].forEach(function(px){ bx(2.3,2.9,0.08,matGlass,px,sBase+1.8,FZ); });
-  [-44.35,-41.9,-39.6,-34.6,-32.1,-29.6,-27.15].forEach(function(mx){ bx(0.14,3.05,0.14,matDark,mx,sBase+1.8,FZ); });
+  [-27.1,-24.6,-17.4,-14.9,-12.4].forEach(function(px){ bx(2.3,2.9,0.08,matGlass,px,sBase+1.8,FZ); });
+  [-28.35,-25.9,-23.6,-18.6,-16.1,-13.6,-11.15].forEach(function(mx){ bx(0.14,3.05,0.14,matDark,mx,sBase+1.8,FZ); });
   bx(SW,0.14,0.14,matDark,CX,sBase+3.28,FZ); bx(SW,0.14,0.14,matDark,CX,sBase+0.32,FZ);
-  [-38.55,-37.45].forEach(function(dx){ var d=bx(1.02,2.62,0.09,matGlass,dx,sBase+1.52,FZ); bx(0.5,0.05,0.05,matDark,dx+(dx<DOORX?-0.28:0.28),sBase+1.45,FZ+0.06); });
+  [-22.55,-21.45].forEach(function(dx){ var d=bx(1.02,2.62,0.09,matGlass,dx,sBase+1.52,FZ); bx(0.5,0.05,0.05,matDark,dx+(dx<DOORX?-0.28:0.28),sBase+1.45,FZ+0.06); });
   /* door glass decal: the ownership fine print (canon: descriptor on the door) */
   var decalTex=tex(256,256,function(g){ g.clearRect(0,0,256,256); g.fillStyle='rgba(255,255,255,0.92)'; g.textAlign='center';
     g.font='900 30px Arial'; g.fillText('KING TUSK',128,84); g.font='bold 19px Arial'; g.fillText('Smoke Cartel LLC',128,118);
@@ -4912,35 +4913,35 @@ var G2TOTLEN=0; G2ROADS.forEach(function(R){ G2TOTLEN+=R.len; });
     rail.position.set(DOORX+off,(sBase+doorGY)/2,FZ+0.85); rail.castShadow=true; G.add(rail); });
 
   /* ---- forecourt furniture: bollards, stalls, freezer chest, sandwich board, can ---- */
-  [-43.4,-40.2,-34.9,-31.7,-28.5].forEach(function(px,i){ var by=surfY(px,42.6);
+  [-27.4,-24.2,-18.9,-15.7,-12.5].forEach(function(px,i){ var by=surfY(px,114.6);
     var bol=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,0.95,10),
       new THREE.MeshStandardMaterial({color:(i===3)?0xd8a41c:0xf2b705,roughness:0.55,metalness:0.1})); /* one repainted a slightly wrong yellow */
-    bol.position.set(px,by+0.475,42.6); bol.castShadow=true; G.add(bol); });
-  for(var s2=0;s2<4;s2++){ var sx=-43.5+s2*5.1, sy2=surfY(sx,51.5);
-    bx(0.12,0.02,4.6,new THREE.MeshBasicMaterial({color:0xd8d5cc}),sx,sy2+0.045,51.5).castShadow=false;      /* stall line */
-    bx(1.9,0.14,0.28,concMat,sx+1.25,sy2+0.07,49.4); }                                                        /* wheel stop */
-  var fzY=surfY(-41.8,42.5); bx(1.7,1.05,0.75,new THREE.MeshStandardMaterial({color:0xe9e7e1,roughness:0.5}),-41.8,fzY+0.525,42.5);
-  bx(1.74,0.12,0.79,matGlass,-41.8,fzY+1.08,42.5); addCollider(-41.8,42.5,1.9,0.95);                          /* glass-top chest by the door */
-  var sbY=surfY(-33,45.2); var board=bx(0.72,0.95,0.05,matBand,-33,sbY+0.44,45.2); board.rotation.x=0.16; board.rotation.z=0.05; /* crooked sandwich board */
+    bol.position.set(px,by+0.475,114.6); bol.castShadow=true; G.add(bol); });
+  for(var s2=0;s2<4;s2++){ var sx=-27.5+s2*5.1, sy2=surfY(sx,115.9);
+    bx(0.12,0.02,4.6,new THREE.MeshBasicMaterial({color:0xd8d5cc}),sx,sy2+0.045,115.9).castShadow=false;      /* stall line */
+    bx(1.9,0.14,0.28,concMat,sx+1.25,sy2+0.07,114.3); }                                                        /* wheel stop */
+  var fzY=surfY(-25.8,114.5); bx(1.7,1.05,0.75,new THREE.MeshStandardMaterial({color:0xe9e7e1,roughness:0.5}),-25.8,fzY+0.525,114.5);
+  bx(1.74,0.12,0.79,matGlass,-25.8,fzY+1.08,114.5); addCollider(-25.8,114.5,1.9,0.95);                          /* glass-top chest by the door */
+  var sbY=surfY(-17,117.2); var board=bx(0.72,0.95,0.05,matBand,-17,sbY+0.44,117.2); board.rotation.x=0.16; board.rotation.z=0.05; /* crooked sandwich board */
   var sbTex=tex(128,160,function(g){ g.fillStyle='#12211a'; g.fillRect(0,0,128,160); g.fillStyle='#f2c98a'; g.font='900 25px Arial'; g.textAlign='center';
     g.fillText('KING',64,42); g.fillText('TUSK',64,70); g.fillStyle='#e8e4da'; g.font='bold 17px Arial'; g.fillText('OPEN',64,104); g.fillText('9 – 9',64,128); });
-  var sbFace=new THREE.Mesh(new THREE.PlaneGeometry(0.66,0.86),new THREE.MeshBasicMaterial({map:sbTex})); sbFace.position.set(-33,sbY+0.45,45.24); sbFace.rotation.x=0.16; sbFace.rotation.z=0.05; G.add(sbFace);
-  var canY=surfY(-44.6,44.5); var can=new THREE.Mesh(new THREE.CylinderGeometry(0.26,0.23,0.72,10),new THREE.MeshStandardMaterial({color:0x3a4147,roughness:0.7,metalness:0.3}));
-  can.position.set(-44.6,canY+0.36,44.5); can.castShadow=true; G.add(can);
+  var sbFace=new THREE.Mesh(new THREE.PlaneGeometry(0.66,0.86),new THREE.MeshBasicMaterial({map:sbTex})); sbFace.position.set(-17,sbY+0.45,117.24); sbFace.rotation.x=0.16; sbFace.rotation.z=0.05; G.add(sbFace);
+  var canY=surfY(-28.6,116.5); var can=new THREE.Mesh(new THREE.CylinderGeometry(0.26,0.23,0.72,10),new THREE.MeshStandardMaterial({color:0x3a4147,roughness:0.7,metalness:0.3}));
+  can.position.set(-28.6,canY+0.36,116.5); can.castShadow=true; G.add(can);
 
   /* ---- rear service corner: dumpster (lid ajar) + stock crates, east side ---- */
-  var dmY=surfY(-24.3,37.5);
-  bx(2.3,0.12,3.4,concMat,-24.3,dmY+0.06,37.5).castShadow=false;
-  bx(1.2,1.3,2.3,new THREE.MeshStandardMaterial({color:0x2e4a34,roughness:0.8,metalness:0.25}),-24.3,dmY+0.77,37.5);
-  var lid=bx(1.24,0.09,2.34,matDark,-24.3,dmY+1.46,37.5); lid.rotation.x=0.10; lid.position.z-=0.1;           /* lid ajar */
-  addCollider(-24.3,37.5,1.5,2.6);
-  bx(0.9,0.9,0.9,new THREE.MeshStandardMaterial({color:0x8a6f4d,roughness:0.9}),-24.2,dmY+0.45,34.2);
-  bx(0.75,0.75,0.75,new THREE.MeshStandardMaterial({color:0x7d6543,roughness:0.9}),-24.2,dmY+1.27,34.2);
+  var dmY=surfY(-8.3,109.5);
+  bx(2.3,0.12,3.4,concMat,-8.3,dmY+0.06,109.5).castShadow=false;
+  bx(1.2,1.3,2.3,new THREE.MeshStandardMaterial({color:0x2e4a34,roughness:0.8,metalness:0.25}),-8.3,dmY+0.77,109.5);
+  var lid=bx(1.24,0.09,2.34,matDark,-8.3,dmY+1.46,109.5); lid.rotation.x=0.10; lid.position.z-=0.1;           /* lid ajar */
+  addCollider(-8.3,109.5,1.5,2.6);
+  bx(0.9,0.9,0.9,new THREE.MeshStandardMaterial({color:0x8a6f4d,roughness:0.9}),-8.2,dmY+0.45,106.2);
+  bx(0.75,0.75,0.75,new THREE.MeshStandardMaterial({color:0x7d6543,roughness:0.9}),-8.2,dmY+1.27,106.2);
 
   /* ---- pylon sign at the forecourt's SW corner ---- */
-  var pyB=surfY(-49,52);
+  var pyB=surfY(-11,119.8);
   [-0.75,0.75].forEach(function(off){ var post=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,3.0,10),poleMat);
-    post.position.set(-49,pyB+1.5,52+off); post.castShadow=true; G.add(post); });
+    post.position.set(-11,pyB+1.5,119.8+off); post.castShadow=true; G.add(post); });
   var pylonTex=tex(512,512,function(g){ g.fillStyle='#12211a'; g.fillRect(0,0,512,512); g.fillStyle='#f2c98a'; g.textAlign='center';
     g.font='900 92px Arial'; g.fillText('KING',256,150); g.fillText('TUSK',256,248);
     g.strokeStyle='#f2c98a'; g.lineWidth=4; g.beginPath(); g.moveTo(96,286); g.lineTo(416,286); g.stroke();
@@ -4948,9 +4949,9 @@ var G2TOTLEN=0; G2ROADS.forEach(function(R){ G2TOTLEN+=R.len; });
     g.font='26px Arial'; g.fillStyle='#b9c2bb'; g.fillText('Smoke Cartel LLC',256,404); g.fillText('OPEN DAILY 9 – 9',256,448); });
   var pylonFace=new THREE.MeshBasicMaterial({map:pylonTex});
   var pylonCab=new THREE.Mesh(new THREE.BoxGeometry(0.4,2.7,2.2),[pylonFace,pylonFace,matBand,matBand,matBand,matBand]);
-  pylonCab.position.set(-49,pyB+3.0+1.35,52); pylonCab.castShadow=true; G.add(pylonCab);
-  bx(0.5,0.35,2.3,matBand,-49,pyB+3.0+2.7+0.17,52);
-  addCollider(-49,52,1.0,2.5);
+  pylonCab.position.set(-11,pyB+3.0+1.35,119.8); pylonCab.castShadow=true; G.add(pylonCab);
+  bx(0.5,0.35,2.3,matBand,-11,pyB+3.0+2.7+0.17,119.8);
+  addCollider(-11,119.8,1.0,2.5);
 
   addCollider(CX,CZ,SW+0.4,SD+0.4);
 
@@ -6560,16 +6561,16 @@ P.sprintT=0; P.faceDa=0; P.slopePitch=0; P.landImpact=0;
    headlessly. Keyboard, gamepad and touch all feed this one model. */
 /* MOVE-MODEL-BEGIN */
 var MOVE={
-  walkAccel:9.25,   /* PHYS-IV: 14 -> 9.25 m/s^2 — 0-walk in ~0.4 s; the lean spring gets time to show */
-  sprintAccel:8.5,  /* PHYS-IV: 11 -> 8.5 m/s^2 while the sprint ramp is engaged */
-  decel:12,         /* PHYS-IV: 18 -> 12 m/s^2 ground friction with no input (shaped: full bite at speed, soft tail) — top of the spec range; the shape's soft tail still stretches a sprint stop to ~2.9 m */
+  walkAccel:12.0,   /* OWNER-VERDICT FIX (item 10, 2026-12-21): 9.25 -> 12.0 m/s^2 — PC keyboard movement must bite immediately, no slow wind-up (PHYS-IV had traded response for lean-spring show) */
+  sprintAccel:11.0, /* OWNER-VERDICT FIX item 10: 8.5 -> 11.0 m/s^2 while the sprint ramp is engaged */
+  decel:15,         /* OWNER-VERDICT FIX item 10: 12 -> 15 m/s^2 — stops land when the key lifts (shape unchanged) */
   airK:0.25,        /* PHYS-IV: airborne authority 35% -> 25% of ground accel, almost no air friction */
   turnRef:3.4,      /* speed (m/s) at which turnRate is quoted */
-  turnRate:5.2,     /* PHYS-IV: 7.0 -> 5.2 rad/s the velocity direction may rotate at turnRef; scales ~1/speed above it */
+  turnRate:6.6,     /* OWNER-VERDICT FIX item 10: 5.2 -> 6.6 rad/s — keyboard turns track the key NOW (PHYS-IV 7.0 was cut to 5.2; this restores most of it) */
   turnMin:2.0,      /* PHYS-IV: 2.6 -> 2.0 rad/s floor at top speed — a full sprint still arcs, wider than before */
   strafeCap:0.78,   /* lateral desired-speed cap, relative to facing */
   backCap:0.55,     /* backpedal desired-speed cap, relative to facing */
-  sprintRamp:1.1,   /* PHYS-IV: 0.8 -> 1.1 s of held sprint for the run target to stage fully in */
+  sprintRamp:0.7,   /* OWNER-VERDICT FIX item 10: 1.1 -> 0.7 s — sprint stages in fast on keyboard */
   step:function(st,inp){
     var dt=inp.dt; if(!(dt>0))return st;
     /* sprint staging: the run TARGET ramps in over ~1.1 s of held sprint (smoothstep) */
@@ -7180,7 +7181,7 @@ var peds=[];
     var h=new THREE.Mesh(new THREE.BoxGeometry(0.36,0.4,0.36),new THREE.MeshStandardMaterial({color:0x7a5238,roughness:0.7})); h.position.y=1.75; g.add(h);
     var l1=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.62,0.2),new THREE.MeshStandardMaterial({color:0x22242a})); l1.position.set(-0.14,0.32,0); g.add(l1);
     var l2=l1.clone(); l2.position.x=0.14; g.add(l2);
-    var um=new THREE.Mesh(new THREE.ConeGeometry(0.85,0.3,8),new THREE.MeshStandardMaterial({color:0x2a2d33,roughness:0.6})); um.position.y=2.45; um.visible=false; g.add(um);
+    var um=new THREE.Group(); var umPole=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,1.35,6),new THREE.MeshStandardMaterial({color:0x1c1e22,roughness:0.5,metalness:0.4})); umPole.position.set(0.3,1.62,0.02); um.add(umPole); var umCone=new THREE.Mesh(new THREE.ConeGeometry(0.85,0.3,8),new THREE.MeshStandardMaterial({color:0x2a2d33,roughness:0.6})); umCone.position.set(0.3,2.32,0.02); um.add(umCone); um.visible=false; g.add(um); /* MICRO-DETAIL AUDIT item 3 (2026-12-21): was a bare cone floating at y=2.45 with 0.35-0.6 m of air under it and no pole/hand in all 5 regions — now a pole from hand height (1.0 m) to a canopy at held height (2.32 m), toggled as one assembly by the rain check */
     var r=routes[i%routes.length]; if(i>=routes.length)r=[r[2],r[3],r[0],r[1]];
     peds.push({g:g,um:um,x:r[0],z:r[1],tx:r[2],tz:r[3],ox:r[0],oz:r[1],sp:0.9+wrnd()*0.5,wait:0,ph:wrnd()*6});
   }
@@ -7368,7 +7369,7 @@ function startLoad(){
   },120);
 }
 function startGame(){startLoad();} // probe/autostart entry point — skips the boot stages
-$('btnSkip').onclick=function(){csActive=false; $('cutscene').style.display='none'; if(csThen){var _ct=csThen; csThen=null; _ct();} else toast('Welcome home — 46 Torlina Ct ★. Walk to a car, press F.');};
+$('btnSkip').onclick=function(){csActive=false; $('cutscene').style.display='none'; if(csThen){var _ct=csThen; csThen=null; _ct();} else toast('Welcome home — 46 Torlina Ct ★. Walk to a car, press F — a locked one can be broken into.'); /* audit + item 11: the old toast sent players to cars that refused them */};
 /* ===== BOOT FLOW — GAMEPLAY DEPT 2026-12-08 (GTA IV boot, owner's orders): #startGate press-any-key
    (black, wordmark) is the FIRST thing — that gesture starts Lucian's intro video UNMUTED and wakes the
    AudioContext; the video plays in full (no skip) → menu.mp3 continues its track → FIRST BOOT ONLY: setup
@@ -7727,12 +7728,12 @@ function gvLoadingScreen(){bootClearTimers(); gvStingStop(); gateOpen=false; GV.
 function gvLsBuild(list){var h=$('lsHolder'),N=list.length,P=N*GV_CARD_MS/1000,fin=GV_XFADE_MS/1000,vis=GV_CARD_MS/1000+fin,css='';
   var pct=function(sec){return (100*Math.min(sec,P)/P).toFixed(3)+'%';}, pans=[[-1.6,-0.8],[1.4,-1.0],[-1.2,1.0],[1.5,0.9],[-1.4,0.6]];
   h.innerHTML=''; h.classList.toggle('lsOne',N===1);
-  list.forEach(function(c,k){var pn=pans[k%pans.length],end='scale(1.07) translate('+pn[0]+'%,'+pn[1]+'%)',dl=(k*GV_CARD_MS/1000)+'s';
+  list.forEach(function(c,k){var pn=pans[k%pans.length],end='scale(1.0) translate('+pn[0]+'%,'+pn[1]+'%)',dl=(k*GV_CARD_MS/1000)+'s'; /* OWNER-VERDICT FIX: Ken Burns keeps the slow pan but no zoom — any scale>1 would re-crop the contain-fit card */
     if(N>1){var inT=k===0?0.45:fin;
       css+='@keyframes lsO'+k+'{0%{opacity:0}'+pct(inT)+'{opacity:1}'+(k===N-1?pct(GV_CARD_MS/1000)+'{opacity:1}'+pct(vis)+'{opacity:0}':pct(vis)+'{opacity:1}'+pct(vis+0.05)+'{opacity:0}')+'100%{opacity:0}}';
       css+='@keyframes lsK'+k+'{0%{transform:scale(1) translate(0,0)}'+pct(vis)+'{transform:'+end+'}'+pct(vis+0.05)+'{transform:scale(1) translate(0,0)}100%{transform:scale(1) translate(0,0)}}';}
     else css+='@keyframes lsK'+k+'{0%{transform:scale(1) translate(0,0)}100%{transform:'+end+'}}';
-    var d=document.createElement('div'); d.className='lsCard'; d.setAttribute('data-name',c.name||''); var art=document.createElement('div'); art.className='lsArt'; art.style.backgroundImage='url("'+c.src+'")'; d.appendChild(art); h.appendChild(d);
+    var d=document.createElement('div'); d.className='lsCard'; d.setAttribute('data-name',c.name||''); var bg=document.createElement('div'); bg.className='lsArtBg'; bg.style.backgroundImage='url("'+c.src+'")'; d.appendChild(bg); var art=document.createElement('div'); art.className='lsArt'; art.style.backgroundImage='url("'+c.src+'")'; d.appendChild(art); h.appendChild(d);
     d.style.animation=N>1?('lsO'+k+' '+P+'s linear '+dl+' infinite both'):'none';
     art.style.animation=N>1?('lsK'+k+' '+P+'s linear '+dl+' infinite both'):('lsK0 '+(2*GV_CARD_MS/1000)+'s ease-in-out 0s infinite alternate both');});
   var st=$('lsStyle'); if(!st){st=document.createElement('style'); st.id='lsStyle'; document.head.appendChild(st);} st.textContent=css;
@@ -7863,6 +7864,7 @@ function walkHandoff(){
      control begins with no cut, pop or reframe */
   P.x=WALK_SPAWN.x; P.z=WALK_SPAWN.z; P.vx=0; P.vz=0; P.angle=-2.7;
   camYaw=0.44; camPitch=0.32; camMode=0;
+  for(var hk in keys)keys[hk]=false; /* OWNER-VERDICT FIX: control starts from a clean input slate — nothing held or stuck during the ceremony can walk him on its own */
   $('hud').classList.add('on');
   locPopup('Torlina Ct, Gwynn Oak');
   if(introJustPlayed){setTimeout(function(){introJustPlayed=false; if(SAVE.carId||SAVE.lineupDone)misCardShow('Mission','FIRST STEPS');},1200);}
@@ -9110,7 +9112,7 @@ var PHB=(function(){
 function toggleSmoke(){
   var inCar=!!curCar;
   if(OUTFITS[outfitIdx].use==='smoke'){
-    if(!smoking&&SAVE.smokeSupply<=0){toast(SAVE.supplyUnlocked?'You are dry. The stash behind 13–15 still holds — $20 a pack.':'You are dry. Somebody around here knows where to find more… at night.'); return;}
+    if(!smoking&&SAVE.smokeSupply<=0){toast(SAVE.supplyUnlocked?'You are dry. The stash behind 13–15 still holds — $20 a pack.':'You are dry. Unc knows where to find more — he talks business on his stoop after dark (21:00–03:00).'); /* OWNER-VERDICT FIX item 12: name the NPC + the hours */ return;}
     smoking=!smoking; if(smoking)SAVE.smokeSupply--; drinking=false; bottle.visible=false; if(curCar)curCar.carBottle.visible=false;
     blunt.visible=smoking; emberTip.visible=smoking; ember.intensity=smoking?1.5:0;
     if(smoking){lighterSnd(); toast(inCar?'🔥 Lit in the driver seat — hand cycles wheel → mouth. R = window down, haze builds in the cabin.':'🔥 Lit. Smoke rises — X again to put it out.');}
@@ -9164,9 +9166,29 @@ updateCarSys();
 /* WORLD-FIRST CARS (GTA rule): every parked car can simply be taken. Most are unlocked.
    A minority are locked — door tug + rattle, no entry, no hotwire trick. A couple carry
    alarms: chirp, lights flash, heads turn. Owners nearby comment — flavour, never a block. */
+var __BREAKIN=null;
+function tryBreakIn(nc){ /* OWNER-VERDICT FIX (item 11, 2026-12-21): breaking into a locked car is a CORE VERB,
+   available from the first second of play in story and Online — it was tug-and-refuse forever, which read as
+   'unlocks later'. Hold at the door: glass goes, alarm may sing, wanted can notice. */
+  if(!nc||curCar||__BREAKIN)return;
+  __BREAKIN={car:nc,t:0};
+  toast('Breaking in — hold still…');
+}
+function breakInTick(dt){ if(!__BREAKIN)return; var nc=__BREAKIN.car;
+  if(curCar||!nc||Math.hypot(P.x-nc.x,P.z-nc.z)>3.2){ __BREAKIN=null; return; }
+  __BREAKIN.t+=dt;
+  if(__BREAKIN.t>=2.2){ __BREAKIN=null; nc.locked=false;
+    try{ if(window.AudioDept)AudioDept.event('car.glass_shatter',{pos:nc}); }catch(e){}
+    if(nc.alarm&&!nc.alarmed){ nc.alarmed=true; alarmChirp(nc); }
+    try{ if(typeof wantedObserve==='function')wantedObserve('theft',nc); else if(typeof addWanted==='function')addWanted(1,'vehicle break-in'); }catch(e){}
+    toast('Glass out. You are in — hotwire hums, she turns over.');
+    enterCar(nc); if(curCar&&!curCar.engine){ try{ toggleEngine(); }catch(e){} }
+  }
+}
 function tryEnterCar(nc){
   if(!nc)return;
   if(nc.locked){
+    tryBreakIn(nc);
     nc.doorOpen=0.22; var sndTug=!!(window.AudioDept&&AudioDept.event('carTug',{pos:nc})); if(!sndTug)beep(160,0.07,'square',0.12);
     setTimeout(function(){nc.doorOpen=0; if(!sndTug)beep(140,0.06,'square',0.1);},140);
     setTimeout(function(){nc.doorOpen=0.16; if(!sndTug)beep(150,0.07,'square',0.1);},300);
@@ -9240,6 +9262,13 @@ addEventListener('keydown',function(e){
   if(e.code==='KeyE'){if(curCar)horn();else interactKey();}
 });
 addEventListener('keyup',function(e){keys[e.code]=false;});
+/* OWNER-VERDICT FIX 2026-12-21 (circle-walk): a key pressed, then released
+   while the window is UNFOCUSED (alt-tab / click-away during the long first
+   load), never delivers its keyup here — the key stayed down forever, and a
+   stuck strafe/diagonal + the follow camera's auto-centre turns that into
+   walking in circles on his own. Blur now clears every key and the mouse
+   drag state, so no input can outlive the window's focus. */
+addEventListener('blur',function(){ for(var bk in keys)keys[bk]=false; try{dragging=false;}catch(e){} });
 /* ================= GAMEPAD — GTA VI DEFAULT CONTROL SCHEME (12-09) =================
    Owner: "same controller layout controls as GTA 6". Source: qa/GTA6-CONTROLS.md = GTA VI (out Nov 19 2026), Settings >
    Control Scheme > DEFAULT, as copied from the in-game scheme screens by GTABase (Dec 8 2026), Outsider Gaming (Dec 5) and
@@ -9951,7 +9980,7 @@ canvas.addEventListener('pointerdown',function(e){dragging=true;lx=e.clientX;ly=
 addEventListener('pointerup',function(){dragging=false;});
 addEventListener('pointermove',function(e){if(!dragging||e.pointerType==='touch')return; var dxm=e.clientX-lx, dym=e.clientY-ly;
   if(curCar&&camMode===3){carLookYaw=Math.max(-1.25,Math.min(1.25,carLookYaw-dxm*0.004)); carLookPitch=Math.max(-0.5,Math.min(0.6,carLookPitch+dym*0.003));}
-  else{camYaw-=dxm*0.005; camPitch=Math.max(0.08,Math.min(1.1,camPitch+dym*0.004));}
+  else{camYaw-=dxm*0.0062; camPitch=Math.max(0.08,Math.min(1.1,camPitch+dym*0.0048));} /* OWNER-VERDICT FIX (item 10, 2026-12-21): PC mouse-look sensitivity up (yaw 0.005->0.0062, pitch 0.004->0.0048 per px, applied per-event with NO smoothing/easing) */
   lx=e.clientX;ly=e.clientY;});
 /* OWNER 12-13: RIGHT-THUMB CAMERA, like normal mobile games: drag anywhere on the right side of the screen (not on a button) to look around.
    Each finger is tracked by its own pointerId, so the left thumb on the stick and the right thumb looking never fight. */
@@ -10450,7 +10479,7 @@ function frame(){
         camera.position.set(-4+Math.sin(ca)*24,4.5-cp*1.6,20+Math.cos(ca)*24);
         camCollide(camera.position,0.5); // LOADING PASS: the sweep used to clip through the south row (Lucian's bug)
         camera.lookAt(19,2.5,14);
-        if(csT>=9){csActive=false; $('cutscene').style.display='none'; if(csThen){var _ct2=csThen; csThen=null; _ct2();} else toast('Welcome home — 46 Torlina Ct ★. Walk to a car, press F.');}
+        if(csT>=9){csActive=false; $('cutscene').style.display='none'; if(csThen){var _ct2=csThen; csThen=null; _ct2();} else toast('Welcome home — 46 Torlina Ct ★. Walk to a car, press F — a locked one can be broken into.'); /* audit + item 11: the old toast sent players to cars that refused them */}
         if(renderDue){lastRenderAt=wallNow;var csRenderStart=performance.now();renderer.render(scene,camera);drsTick(performance.now()-csRenderStart,renderIntervalMs);} return;
       }
       if(window.__CIN_FRAME&&window.__CIN_FRAME(dt)){
@@ -10776,7 +10805,7 @@ function frame(){
         } else {
         headG.visible=true;
         /* GAMEPLAY DEPT: IV over-the-shoulder — Josiah sits left of centre; the camera auto-centres behind him slowly while he walks (held 1.6 s after a mouse drag) */
-        if(!dragging&&!walkActive&&!inside&&spdNow>0.6&&performance.now()>(P.camHoldT||0)){var tyaw=P.angle+Math.PI, dyw=tyaw-camYaw; while(dyw>Math.PI)dyw-=Math.PI*2; while(dyw<-Math.PI)dyw+=Math.PI*2; camYaw+=dyw*Math.min(1,dt*0.9);}
+        if(!dragging&&!walkActive&&!inside&&spdNow>0.6&&performance.now()>(P.camHoldT||0)){var tyaw=P.angle+Math.PI, dyw=tyaw-camYaw; while(dyw>Math.PI)dyw-=Math.PI*2; while(dyw<-Math.PI)dyw+=Math.PI*2; camYaw+=dyw*Math.min(1,dt*1.6); /* OWNER-VERDICT FIX item 10: follow-cam auto-centre 0.9/s -> 1.6/s — less rubber-banding behind turns */}
         var cdist=camMode===1?3.2:camMode===2?10:5.9, osR=camMode===2?0.9:(camMode===1?0.45:0.62);
         var crx=Math.cos(camYaw), crz=-Math.sin(camYaw); /* camera-right in xz */
         var cx2=P.x+Math.sin(camYaw)*cdist+crx*osR, cz2=P.z+Math.cos(camYaw)*cdist+crz*osR;
@@ -11113,12 +11142,22 @@ var NPC_DEFS=[
 var npcs=NPC_DEFS.map(function(d,i){var r=buildNPC(d); var n=Object.assign({},d,r); n.idx=i; n.seed=1000+i*137; n.talkCount=0; n.lastKey=''; n.phase=wrnd()*6; n.homeX=d.x; n.homeZ=d.z; n.curX=d.x; n.curZ=d.z; n.startleT=0; n.talkTurn=(i%2===0); n.passenger=false; n.g.position.set(d.x,groundH(d.x,d.z),d.z); n.g.rotation.y=d.face; return n;});
 var UNC=npcs[14], LARRY_N=npcs[15];
 function uncOut(){return clockMin>=1260||clockMin<180;}
+function uncObjectiveActive(){ /* MICRO-DETAIL AUDIT 2026-12-21: is an objective currently sending the player to Unc?
+   (Online FIRST MEETING step). Story missions use storyPin/__storyPin instead. */
+  try{ if(window.__ONLINE_P2&&__ONLINE_P2.state){ var st=__ONLINE_P2.state(); if(st&&st.cur==='meet')return true; } }catch(e){} return false; }
 function npcVisible(n){
   if(n.passenger)return true;
+  if(n.__storyPin)return true; /* OWNER-VERDICT FIX (items 7/12, audit-confirmed 2026-12-21): a PINNED NPC is a mission
+     target — presence beats every time gate. storyPin() already re-pins M2's lap (Pearl/Rob/Dee/Freeman)
+     and Unc, but npcVisible never honoured the pin, so Freeman vanished after 17:00, Dee/Pearl at
+     night, and the objective beamed at an empty post. */
   if(n.lifeManaged)return !n.away; /* WORLDLIFE: the CAST_LIFE scheduler owns in/out for the managed residents */
   if(n.away)return false; /* CAST routines: left the court (Andre at work) */
   if(n.josiah)return (mission&&mission.tpl==='pullup'&&(mission.stage==='meet'||mission.stage==='talk'))||SAVE.pullupDone;
-  if(n.unc)return uncOut()||!!breakdown;
+  if(n.unc)return uncOut()||!!breakdown||uncObjectiveActive(); /* OWNER-VERDICT FIX (items 7/12, audit-confirmed): Unc was
+     night-gated (21:00-03:00) while his routine seats him at the stoop all day and BOTH the story
+     (M2, via pin above) and Online FIRST MEETING send players to him with no time mentioned — the
+     lost hour was literal: he was not there. Mission presence overrides the night gate. */
   if(n.larry)return (clockMin>400&&clockMin<1260)||!!breakdown;
   var b=(clockMin>=300&&clockMin<480)?'dawn':(clockMin<1020?'day':(clockMin<1260?'eve':'night'));
   if(n.when==='early')return b==='dawn'||b==='day';
@@ -11134,7 +11173,12 @@ function npcTick(dt,t){
   var raining=WEATHERS[wxIdx].rain;
   npcs.forEach(function(n){
     var vis=npcVisible(n); n.g.visible=vis; if(!vis)return;
-    if(n.__dead||n.__down){ if(n.marker)n.marker.visible=false; n.g.rotation.set(-1.5,n.g.rotation.y,0); n.g.position.y=groundH(n.g.position.x,n.g.position.z)+0.12; return; } /* JOB 02: downed/dead bodies lie still */
+    if(n.__dead||n.__down){ if(essentialNpc(n)){ /* OWNER-VERDICT FIX item 7: essentials recover and return to their post */
+        n.__downT=(n.__downT||0)+dt;
+        if(n.__downT>16){ n.__dead=false; n.__down=false; n.__downT=0; n.__hp=100; n.curX=n.homeX; n.curZ=n.homeZ; n.g.rotation.set(0,n.face||0,0); if(n.marker)n.marker.visible=false; }
+        else { if(n.marker)n.marker.visible=false; n.g.rotation.set(-1.5,n.g.rotation.y,0); n.g.position.y=((n.floorY!=null)?n.floorY:groundH(n.g.position.x,n.g.position.z))+0.12; } /* audit fix: floorY-correct downed placement (stoop/raised floors) */
+        return; }
+      if(n.marker)n.marker.visible=false; n.g.rotation.set(-1.5,n.g.rotation.y,0); n.g.position.y=((n.floorY!=null)?n.floorY:groundH(n.g.position.x,n.g.position.z))+0.12; return; } /* JOB 02: downed/dead bodies lie still — floorY-correct (audit 2026-12-21) */
     if(n.marker)n.marker.visible=vis&&giverHasOffer(n)&&!mission;
     if(n.passenger&&curCar){var ca=Math.cos(curCar.ang),sa=Math.sin(curCar.ang), psx=0.44, psz=0.05; try{ if(typeof CABIN!=='undefined'&&CABIN){ var pst=CABIN.passengerSeat(curCar); psx=pst.x; psz=pst.z; } }catch(e){} /* CABIN: the ride-along takes the passenger side (it used to sit behind the wheel) */ n.g.position.set(curCar.x+psx*ca+psz*sa,curCar.g.position.y+0.29,curCar.z-psx*sa+psz*ca); n.g.rotation.y=curCar.ang; poseSit(n,t,0.3); return;}
     if(breakdown&&n.larry&&(breakdown.stage==='coming'||breakdown.stage==='jump'||breakdown.stage==='key')){return;} // Larry's event poses are driven by breakTick
@@ -11437,7 +11481,7 @@ function npcIntent(n,raw){
     if(n.unc){
       if(!SAVE.supplyUnlocked){
         if(clockMin>=1260||clockMin<180||aff>0.1){out.lines=['…You ask direct. I respect direct. Behind 13–15, by the AC units — that\'s where you find it. $20 a pack.','And take this track jacket off my hands while you\'re at it. It\'ll be in your dresser at 46.']; out.act=function(){SAVE.supplyUnlocked=true; if(window.__STASH_BEAM)window.__STASH_BEAM.visible=true; if(!SAVE.found.unc){SAVE.found.unc=true; refreshCloset();}};}
-        else out.lines=['Daylight questions get daylight answers: no. Come find me on the steps when the court goes quiet.'];
+        else { out.lines=['Daylight questions get daylight answers: no. Come find me on the steps when the court goes quiet.']; out.act=function(){ try{ objSet('UNC','Unc talks business after dark — come back to his stoop tonight (21:00–03:00).'); }catch(e){} }; } /* OWNER-VERDICT FIX (item 12, 2026-12-21): the objective now STATES the real time condition instead of looping 'go back to his stoop' */
       } else if(SAVE.cash>=20){SAVE.cash-=20; SAVE.smokeSupply+=2; syncMoney(); m.affinity=Math.min(1,m.affinity+0.04); out.lines=['Twenty. Two packs, fresh. Don\'t make it weird and we stay friends.'];}
       else out.lines=['I look like a layaway plan? Twenty dollars, young blood. The stash keeps.'];
     } else out.lines=[intPick(n,INT_R.weedOther,9)];
@@ -12175,7 +12219,7 @@ function talkTo(n){
   var lines=composeLecture(n,offer);
   if(n.smoker&&smoking)lines.splice(1,0,dlgPick(DLG_TRAIT.smoker,n.seed+n.talkCount*7+3));
   dlg.free=!offer; /* mission buttons must survive dlgFinish when an offer exists */
-  dlg.decision={at:Math.min(4,lines.length-2),done:false,opts:offer?[{label:'Sounds like money',key:'money'},{label:'Sounds like trouble',key:'trouble'}]:[{label:'Let him cook',key:'listen'},{label:'Check your phone',key:'phone'}]};
+  dlg.decision=offer?{at:Math.min(4,lines.length-2),done:false,opts:[{label:'Sounds like money',key:'money'},{label:'Sounds like trouble',key:'trouble'}]}:null; /* OWNER-VERDICT FIX (item 8, 2026-12-21): ambient NPCs no longer get a dead-end decision menu ('Let him cook' / 'Check your phone' went nowhere) — talk is a line + a reaction, GTA-style; a choice menu appears ONLY when an NPC has a real offer on the table */
   dlgShow(n,lines,function(){
     var btns=[];
     if(offer)btns.push({label:'Accept job: '+offer.title,fn:function(){dlgClose(); startMission(offer);}});
@@ -23274,7 +23318,12 @@ function cbRayCar(o,d,maxD,skip){ var best=null,bd=maxD;
 function cbRayWall(o,d,limit){ var step=0.6, t=1.2;
   while(t<limit){ var x=o.x+d.x*t, y=o.y+d.y*t, z=o.z+d.z*t; if(y<0)return t;
     var r=resolve(x,z,0.15); if(Math.abs(r.x-x)>0.06||Math.abs(r.z-z)>0.06)return t; t+=step; } return Infinity; }
-function cbDamageNpc(n,dmg,zone,srcPos){ if(n.__dead)return 'none';
+function essentialNpc(n){ /* OWNER-VERDICT FIX (item 7, 2026-12-21): mission-critical NPCs are ESSENTIAL —
+   the named cast and anyone carrying an offer can be DOWNED but never killed/despawned; npcTick
+   recovers them at their post, so no objective can ever point at a gone NPC (the Unc soft-lock). */
+  try{ if(!n)return false; if(n.unc||n.larry)return true; if(typeof NPC_ROUTINES!=='undefined'&&NPC_ROUTINES&&NPC_ROUTINES[n.name])return true; if(typeof giverHasOffer==='function'&&giverHasOffer(n))return true; }catch(e){} return false; }
+function cbDamageNpc(n,dmg,zone,srcPos){ if(n.__dead)return 'none'; if(essentialNpc(n)&&((n.__hp==null?100:n.__hp)-dmg<25)){ /* essential: floor at 25 hp, goes down instead of dying (null hp = untouched 100) */
+    n.__hp=25; n.startleT=Math.max(n.startleT||0,1.4); if(!n.__down){ n.__down=true; n.__downT=0; cbHitmark('#ffd60a'); return 'down'; } return 'hit'; }
   if(n.__hp==null)n.__hp=100; n.__hp-=dmg; n.startleT=Math.max(n.startleT||0,1.4);
   if(n.__hp<=0){ n.__dead=true; n.__down=false; if(n.passenger){ try{ setPassenger(n,false); }catch(e){} n.__dead=true; } cbHitmark('#ff3b30'); return 'kill'; }
   if(n.__hp<=30&&zone!=='head'&&!n.__down){ n.__down=true; cbHitmark('#ffd60a'); return 'down'; }
@@ -23354,7 +23403,7 @@ function cbHudSync(){ var st=cbSt(); var inst=st.instances[st.inHand];
   cbHudEl.style.display='block'; cbXEl.style.display=(COMBAT.aiming||COMBAT.padAim||curCar)?'block':'none'; }
 /* ================= main tick ================= */
 var cbLastT=performance.now();
-function cbTick(){ requestAnimationFrame(cbTick); var now=performance.now(), dt=Math.min(0.05,(now-cbLastT)/1000); cbLastT=now;
+function cbTick(){ requestAnimationFrame(cbTick); try{ if(typeof breakInTick==='function')breakInTick(0.033); }catch(e){} /* OWNER-VERDICT FIX item 11 */ var now=performance.now(), dt=Math.min(0.05,(now-cbLastT)/1000); cbLastT=now;
   if(!started)return;
   if(!COMBAT.meshesBuilt)cbBuildMeshes(); else if(COMBAT.meshesBuilt&&(cbTick._ms||0)<now-400){ cbTick._ms=now; cbSyncMeshes(); }
   cbTorchSync();
@@ -26390,7 +26439,7 @@ window.__TYNF=TYNF;
     var lm=new THREE.MeshStandardMaterial({color:0x22242a,roughness:0.9});
     var l1=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.62,0.2),lm); l1.position.set(-0.14,0.32,0); g.add(l1);
     var l2=l1.clone(); l2.position.x=0.14; g.add(l2);
-    var um=new THREE.Mesh(new THREE.ConeGeometry(0.85,0.3,8),new THREE.MeshStandardMaterial({color:0x2a2d33,roughness:0.6})); um.position.y=2.45; um.visible=false; g.add(um);
+    var um=new THREE.Group(); var umPole=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,1.35,6),new THREE.MeshStandardMaterial({color:0x1c1e22,roughness:0.5,metalness:0.4})); umPole.position.set(0.3,1.62,0.02); um.add(umPole); var umCone=new THREE.Mesh(new THREE.ConeGeometry(0.85,0.3,8),new THREE.MeshStandardMaterial({color:0x2a2d33,roughness:0.6})); umCone.position.set(0.3,2.32,0.02); um.add(umCone); um.visible=false; g.add(um); /* MICRO-DETAIL AUDIT item 3 (2026-12-21): was a bare cone floating at y=2.45 with 0.35-0.6 m of air under it and no pole/hand in all 5 regions — now a pole from hand height (1.0 m) to a canopy at held height (2.32 m), toggled as one assembly by the rain check */
     var flip=(i%2===1);
     var p={g:g,um:um, x:flip?r[2]:r[0], z:flip?r[3]:r[1], tx:flip?r[0]:r[2], tz:flip?r[1]:r[3],
            ox:flip?r[2]:r[0], oz:flip?r[3]:r[1], sp:0.9+rnd()*0.5, wait:0, ph:rnd()*6, tysons:true};
@@ -26846,7 +26895,7 @@ window.__GEO4G=G4;
     var lm=new THREE.MeshStandardMaterial({color:0x22242a,roughness:0.9});
     var l1=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.62,0.2),lm); l1.position.set(-0.14,0.32,0); g.add(l1);
     var l2=l1.clone(); l2.position.x=0.14; g.add(l2);
-    var um=new THREE.Mesh(new THREE.ConeGeometry(0.85,0.3,8),new THREE.MeshStandardMaterial({color:0x2a2d33,roughness:0.6})); um.position.y=2.45; um.visible=false; g.add(um);
+    var um=new THREE.Group(); var umPole=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,1.35,6),new THREE.MeshStandardMaterial({color:0x1c1e22,roughness:0.5,metalness:0.4})); umPole.position.set(0.3,1.62,0.02); um.add(umPole); var umCone=new THREE.Mesh(new THREE.ConeGeometry(0.85,0.3,8),new THREE.MeshStandardMaterial({color:0x2a2d33,roughness:0.6})); umCone.position.set(0.3,2.32,0.02); um.add(umCone); um.visible=false; g.add(um); /* MICRO-DETAIL AUDIT item 3 (2026-12-21): was a bare cone floating at y=2.45 with 0.35-0.6 m of air under it and no pole/hand in all 5 regions — now a pole from hand height (1.0 m) to a canopy at held height (2.32 m), toggled as one assembly by the rain check */
     var flip=(i%2===1);
     var p={g:g,um:um, x:flip?r[2]:r[0], z:flip?r[3]:r[1], tx:flip?r[0]:r[2], tz:flip?r[1]:r[3],
            ox:flip?r[2]:r[0], oz:flip?r[3]:r[1], sp:0.9+rnd()*0.5, wait:0, ph:rnd()*6, vienna:true};
@@ -27479,7 +27528,7 @@ window.__GEO6G=G6;
     var lm=new THREE.MeshStandardMaterial({color:0x22242a,roughness:0.9});
     var l1=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.62,0.2),lm); l1.position.set(-0.14,0.32,0); g.add(l1);
     var l2=l1.clone(); l2.position.x=0.14; g.add(l2);
-    var um=new THREE.Mesh(new THREE.ConeGeometry(0.85,0.3,8),new THREE.MeshStandardMaterial({color:0x2a2d33,roughness:0.6})); um.position.y=2.45; um.visible=false; g.add(um);
+    var um=new THREE.Group(); var umPole=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,1.35,6),new THREE.MeshStandardMaterial({color:0x1c1e22,roughness:0.5,metalness:0.4})); umPole.position.set(0.3,1.62,0.02); um.add(umPole); var umCone=new THREE.Mesh(new THREE.ConeGeometry(0.85,0.3,8),new THREE.MeshStandardMaterial({color:0x2a2d33,roughness:0.6})); umCone.position.set(0.3,2.32,0.02); um.add(umCone); um.visible=false; g.add(um); /* MICRO-DETAIL AUDIT item 3 (2026-12-21): was a bare cone floating at y=2.45 with 0.35-0.6 m of air under it and no pole/hand in all 5 regions — now a pole from hand height (1.0 m) to a canopy at held height (2.32 m), toggled as one assembly by the rain check */
     var flip=(i%2===1);
     var p={g:g,um:um, x:flip?r[2]:r[0], z:flip?r[3]:r[1], tx:flip?r[0]:r[2], tz:flip?r[1]:r[3],
            ox:flip?r[2]:r[0], oz:flip?r[3]:r[1], sp:0.9+rnd()*0.5, wait:0, ph:rnd()*6, dc:true};
@@ -28051,7 +28100,7 @@ window.__GEO7G=G7;
     var lm=new THREE.MeshStandardMaterial({color:0x22242a,roughness:0.9});
     var l1=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.62,0.2),lm); l1.position.set(-0.14,0.32,0); g.add(l1);
     var l2=l1.clone(); l2.position.x=0.14; g.add(l2);
-    var um=new THREE.Mesh(new THREE.ConeGeometry(0.85,0.3,8),new THREE.MeshStandardMaterial({color:0x2a2d33,roughness:0.6})); um.position.y=2.45; um.visible=false; g.add(um);
+    var um=new THREE.Group(); var umPole=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,1.35,6),new THREE.MeshStandardMaterial({color:0x1c1e22,roughness:0.5,metalness:0.4})); umPole.position.set(0.3,1.62,0.02); um.add(umPole); var umCone=new THREE.Mesh(new THREE.ConeGeometry(0.85,0.3,8),new THREE.MeshStandardMaterial({color:0x2a2d33,roughness:0.6})); umCone.position.set(0.3,2.32,0.02); um.add(umCone); um.visible=false; g.add(um); /* MICRO-DETAIL AUDIT item 3 (2026-12-21): was a bare cone floating at y=2.45 with 0.35-0.6 m of air under it and no pole/hand in all 5 regions — now a pole from hand height (1.0 m) to a canopy at held height (2.32 m), toggled as one assembly by the rain check */
     var flip=(i%2===1);
     var p={g:g,um:um, x:flip?r[2]:r[0], z:flip?r[3]:r[1], tx:flip?r[0]:r[2], tz:flip?r[1]:r[3],
            ox:flip?r[2]:r[0], oz:flip?r[3]:r[1], sp:0.9+rnd()*0.5, wait:0, ph:rnd()*6, dc:true};
@@ -28227,6 +28276,18 @@ var GW2PURE = {
     return false;
   }
   function inFP(x, z, m) { try { return inFootprint(x, z, m || 0); } catch (e) { return false; } }
+  /* OWNER-VERDICT FIX 2026-12-21 (grass lots): surfaceAt() is an OAK-only
+     oracle — in DC / Georgetown it calls paved lots and roads 'grass', so
+     GW2 planted clumps and dirt strips all over them ("everything is
+     grass"). Hard-reject any spot the DRAWN-surface oracles call asphalt:
+     rendAsphaltAt (SURF_PLANES lots/roads + J3 hook) and the GEO6 / GEO7
+     modules' own asphalt maps. */
+  function onDrawnAsphalt(x, z) {
+    try { if (typeof rendAsphaltAt === 'function' && rendAsphaltAt(x, z, 0.25)) return true; } catch (e) { }
+    try { if (window.__GEO6 && __GEO6.asphaltAt && __GEO6.asphaltAt(x, z)) return true; } catch (e) { }
+    try { if (window.__GEO7 && __GEO7.asphaltAt && __GEO7.asphaltAt(x, z)) return true; } catch (e) { }
+    return false;
+  }
   function mergeList(list) {
     if (!list || !list.length) return null;
     if (typeof vegMerge === 'function') { try { return vegMerge(list); } catch (e) { } }
@@ -28475,6 +28536,7 @@ var GW2PURE = {
       if (key !== 'oak' && regionAt(x, z) !== key) continue;
       if (!onGrass(x, z)) continue;
       if (onAsphalt(x, z, 0.3)) continue;
+      if (onDrawnAsphalt(x, z)) continue; /* OWNER-VERDICT FIX: never on drawn asphalt (lots/roads, all regions) */
       if (inFP(x, z, 0.25)) continue;
       if (!grid.near(x, z)) continue;
       var y = gY(x, z, key); if (y === null) continue;
@@ -28579,6 +28641,7 @@ var GW2PURE = {
       for (var x = A.x0; x < A.x1 && placedHere < 420; x += step) {
         for (var z = A.z0; z < A.z1 && placedHere < 420; z += step) {
           if (!onGrass(x, z)) continue;
+          if (onDrawnAsphalt(x, z)) continue; /* OWNER-VERDICT FIX: the 'grass' side is drawn asphalt in DC/GT (Oak-only surfaceAt) */
           var dirs = [[step, 0], [0, step]];
           for (var d = 0; d < 2; d++) {
             var nx = x + dirs[d][0], nz = z + dirs[d][1];
@@ -28586,6 +28649,7 @@ var GW2PURE = {
             if (nk === 'grass' || nk === null) continue;
             var mx = x + dirs[d][0] / 2, mz = z + dirs[d][1] / 2;
             if (onAsphalt(mx, mz, 0)) continue;
+            if (onDrawnAsphalt(mx, mz)) continue; /* OWNER-VERDICT FIX: no dirt strip on drawn asphalt */
             var y = gY(mx, mz, A.key); if (y === null) continue;
             dummy.position.set(mx, y + 0.035, mz);
             dummy.rotation.set(0, 0, 0);
@@ -31127,6 +31191,7 @@ function cinSetText(txt){ var el=$('csText'); if(!el)return; el.textContent=txt|
   el.style.textTransform='none'; el.style.letterSpacing='.04em'; el.style.fontSize='19px'; }
 function cinRestoreText(){ var el=$('csText'); if(!el)return; el.textContent=''; el.style.textTransform=''; el.style.letterSpacing=''; el.style.fontSize=''; }
 function cinPlay(id,cb,opts){ opts=opts||{};
+  try{ camera.up.set(0,1,0); }catch(e){} /* OWNER-VERDICT FIX item 6: level rig at scene start */
   if(CIN.active)return false;
   var def=CIN_SCENES[id]; if(!def)return false;
   if(cinSeen(id)&&!opts.force){ if(cb)cb(); return true; } /* already seen: never replay, never block the mission */
@@ -31182,6 +31247,14 @@ function cinFrame(dt){ if(!CIN.active)return false;
   CIN.camPos.x+=(cx-CIN.camPos.x)*Math.min(1,dt*7+0.35); CIN.camPos.y+=(cy-CIN.camPos.y)*Math.min(1,dt*7+0.35); CIN.camPos.z+=(cz-CIN.camPos.z)*Math.min(1,dt*7+0.35);
   camera.position.set(CIN.camPos.x,CIN.camPos.y,CIN.camPos.z);
   try{ camCollide(camera.position,0.5); }catch(e){}
+  /* OWNER-VERDICT FIX (item 6, 2026-12-21): cutscene cameras rolled ~90 degrees on hardware.
+     Root cause: cinFrame inherited camera.up from whatever system ran last — the boot zoom
+     leaves up=(0,0,-1) (restored only on its own settle path), and lookAt with a sideways up
+     vector produces a rolled frame for the whole scene. Force world-up before every lookAt,
+     and never let a shot sit near-vertical over its target (degenerate lookAt rolls freely). */
+  try{ camera.up.set(0,1,0); }catch(e){}
+  var _cdx=sh.l[0]-camera.position.x, _cdz=sh.l[2]-camera.position.z, _cdy=sh.l[1]-camera.position.y;
+  if(Math.hypot(_cdx,_cdz)<0.4&&Math.abs(_cdy)>0.5){ camera.position.x+=0.7; camera.position.z+=0.7; }
   camera.lookAt(sh.l[0],sh.l[1],sh.l[2]);
   return true; }
 window.__CIN={ play:cinPlay, skip:cinSkip, active:function(){ return CIN.active||CIN.lite; },
@@ -32352,9 +32425,9 @@ var X1_LISTINGS=[
   {id:'house-vienna-lux', type:'house', name:'Vienna Luxury Estate', addr:'Vienna, VA',
    price:720000, garage:10, gate:15, p3:true, x:-3180.0, z:12100.0,
    blurb:'The top of the residential ladder: a luxury Vienna estate with a 10-car garage.'},
-  {id:'biz-kingtusk', type:'business', name:'KING TUSK — Smoke Shop', addr:'Torlina Ct, Hamlet West',
-   price:1200000, garage:4, gate:20, p3:true, x:-36.0, z:44.0,
-   blurb:'The flagship. The Smoke Cartel storefront by the court — business operations (stock, staff, revenue) open in the Tycoon phase; the deed, garage and upgrades are yours from day one.'}
+  {id:'biz-kingtusk', type:'business', name:'KING TUSK — Smoke Shop', addr:'Security Blvd, Gwynn Oak',
+   price:1200000, garage:4, gate:20, p3:true, x:-20.0, z:116.0,
+   blurb:'The flagship. The Smoke Cartel storefront on Security Blvd — business operations (stock, staff, revenue) open in the Tycoon phase; the deed, garage and upgrades are yours from day one.'}
 ];
 /* Phase 3 (FLAGGED EDIT): per-listing rank gate. Listings without an
    explicit gate keep the shipped Phase 1 type gates. */
@@ -33688,7 +33761,13 @@ document.addEventListener('keydown',function(e){
 },true);
 
 /* ---------------- THE FIRST MEETING (G2 dialogue beat) ---------------- */
+function uncGuard(){ /* OWNER-VERDICT FIX item 7: while FIRST MEETING is the active step, Unc can never be
+   gone — if he is down, dead, or displaced from his stoop, he recovers AT the stoop immediately,
+   and the objective keeps pointing at his real post. */
+  try{ var U=(typeof findNpc==='function')?findNpc('Unc'):null; if(!U)return; var st=uncStoop();
+    if(U.__dead||U.__down||Math.hypot((U.curX||0)-st.x,(U.curZ||0)-st.z)>9){ U.__dead=false; U.__down=false; U.__downT=0; U.__hp=100; U.curX=st.x; U.curZ=st.z; U.homeX=st.x; U.homeZ=st.z; if(U.g){U.g.rotation.set(0,U.face||0,0);} } }catch(e){} }
 function meetPrompt(o){
+  uncGuard();
   var P=gP(); if(!P)return false;
   var sp=uncStoop();
   if(hyp(P.x,P.z,sp.x,sp.z)>3.5)return false;
@@ -40833,7 +40912,16 @@ function w1Save(){
   var S=T.save(); if(!S||typeof S!=='object') return null;
   if(!S.wx1||typeof S.wx1.seed!=='number'||typeof S.wx1.abs!=='number'){
    var cm0=395; try{ var st0=T.state(); if(st0&&typeof st0.clock==='number') cm0=st0.clock; }catch(e){}
-   S.wx1={ seed:((Date.now()%2000000000)+12345)>>>0, abs:cm0 };
+   var sd0=((Date.now()%2000000000)+12345)>>>0;
+   /* OWNER-VERDICT FIX 2026-12-21 (darkness): the raw time-based seed put
+      ~half of all first-ever loads INSIDE a W1 front arc at the boot clock
+      (overcast sun x0.32 / storm x0.24 + fog density up to 7x) — the game
+      booted dark and murky. Scan forward for a seed whose OAK state at the
+      boot clock is early FAIR (u<0.40 of a fair segment); fronts still
+      arrive later on that same seed's timeline, and existing saves keep
+      their seed untouched. */
+   try{ if(typeof W1_P!=='undefined'&&W1_P.frontAt){ for(var bi=0;bi<800;bi++){ var fa=W1_P.frontAt((sd0+bi)>>>0,'oak',cm0,cm0); if(fa&&fa.segKind==='fair'&&fa.u<0.40){ sd0=(sd0+bi)>>>0; break; } } } }catch(e){}
+   S.wx1={ seed:sd0, abs:cm0 };
    W1.saveRef=S.wx1; W1.lastCm=cm0;
   }
   return S.wx1;
