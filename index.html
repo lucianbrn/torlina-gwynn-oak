@@ -1713,6 +1713,9 @@ var dayIdx=2; // boots on a Tuesday
 var deadT=0; // IV death: grey slow-mo, no "WASTED" word (bible §14)
 var carLookYaw=0, carLookPitch=0;
 var timeIdx=0, wxIdx=1; // dawn, overcast first boot; weather fronts still evolve during play
+/* GW4 GRADE LOCK (2026-12-21): the TIMES palette below is FROZEN together with the
+   GradePass TUNE — the IV split (warm sun / cool ambient / blue-grey haze) is the
+   shipped grade. qa/graphics/harness-gw4.js asserts these hexes. */
 var TIMES=[
  {id:'dawn',label:'Dawn',clock:'06:35 AM',sky:0x939ea6,fog:0x87919b,sun:0xc7bba8,sunI:1.02,amb:0.38,sunPos:[46,8.5,17],hemi:0.34,street:true,win:0.7}, // ESE az~105deg el~7deg (Council #6)
  {id:'morning',label:'Morning',clock:'09:24 AM',sky:0x9caab2,fog:0x8b98a2,sun:0xd9d6cf,sunI:1.18,amb:0.48,sunPos:[-25,38,15],hemi:0.58,street:false,win:0.15},
@@ -15528,7 +15531,13 @@ var R=window.__RENDER={chain:false,passes:[],csm:null,quality:RENDER_Q,software:
 var HW=!SOFTWARE_GL, RQ=RENDER_Q;
 var CHAIN_ON=!!PERF_T.chain; /* PERF12-09:chainflags the quality tier decides (was: ultra, or ANY hardware GPU incl. phones) */
 var CSM_ON=CHAIN_ON&&PERF_T.csm>0&&!!renderer.shadowMap.enabled;
-var TUNE=R.tune={expoDay:1.30,expoNight:1.28,envDay:1.0,envRef:0.35,envNight:1.0,skyLum:1.0,skyMax:4.5,envSkyMax:2.0,bloomDay:0.28,bloomNight:0.70,bloomThr:0.85,grain:0,vig:0.30,ca:0,sat:0.90,con:0.22,aoIntensity:0.9,shadowIdle:PERF_T.shIdleFar,shadowMove:PERF_T.shFar,fogMix:1.0,cloudSpeed:5}; /* SKY FIX: 25 read as a time-lapse once the deck had structure */
+var TUNE=R.tune={expoDay:1.30,expoNight:1.28,envDay:1.0,envRef:0.35,envNight:1.0,skyLum:1.0,skyMax:4.5,envSkyMax:2.0,bloomDay:0.28,bloomNight:0.70,bloomThr:0.85,grain:0,vig:0.30,ca:0,sat:0.90,con:0.22,aoIntensity:0.9,shadowIdle:PERF_T.shIdleFar,shadowMove:PERF_T.shFar,fogMix:1.0,cloudSpeed:5};
+/* GW4 GRADE LOCK (2026-12-21): the TUNE values above are FROZEN — sat 0.90 / con 0.22 /
+   vig 0.30 / grain 0 / ca 0 / expoDay 1.30 / expoNight 1.28 are the shipped GTA IV grade.
+   grain stays 0 per OWNER FIX 12-09 (per-frame grain read as static on the owner's
+   hardware); re-enabling grain or CA is an OWNER decision only (A/B stills:
+   do-all/gw4-work/ab-stills/). qa/graphics/harness-gw4.js asserts these values —
+   any drift fails the harness and the GW4 runtime census (window.__GW4.grade). */ /* SKY FIX: 25 read as a time-lapse once the deck had structure */
 var _v=new THREE.Vector3(), _c=new THREE.Color(), _h=new THREE.Color(), _hd=new THREE.Vector3();
 var waiters=[];
 R.nextFrame=function(n){n=(n|0)||1; return new Promise(function(res){waiters.push({at:R.frame+n,res:res});});};
@@ -28764,6 +28773,203 @@ var gw3Poll=setInterval(function(){
 },2500);
 })();
 /* ===================== end GRAPHICS WAVE 3 (world module) ===================== */
+
+
+/* ===================== GRAPHICS WAVE 4 (2026-12-21): region-edge skyline shells + grade lock =====================
+   Spec: research/GRAPHICS-OVERHAUL-SPEC.md §3 WAVE 4 (distance & skyline & final grade).
+   (A) SKYLINE SHELLS — full-geometry distant blocks ringing every region just outside its
+       border, fog-layered by the shipped 0.0028 IV haze. ADDITIONS only: no LOD swap, no
+       cull change, nothing simplified (ZERO-LOW-POLY law). One InstancedMesh (canvas
+       window-grid facade: day diffuse + night emissive lit windows) + one InstancedMesh of
+       roof caps = +2 draw calls for the whole world. Shells are visual-only, outside all
+       drivable bounds, carry no colliders, and are NOT PERF-registered (no distance-cull
+       wrap — they ARE the distance). Bases are seated on each region's own height oracle
+       sampled at the clamped border point and sunk 4 m, so a shell can never float.
+       Two named specials are the real skylines these islands face: the DOWNTOWN DC cluster
+       NW across the Anacostia from Southeast DC, and the ROSSLYN cluster S across the
+       Potomac channel from Georgetown.
+   (B) FREEWAY VISTA — audited, not duplicated: the shipped post-mounted sign systems
+       (j3Sign freeway panels, g1Sign/g2Sign arterials, GEO6/GEO7 signs) already dress
+       every freeway vista. Overhead gantries exist nowhere in the file and are F-series
+       scope per the spec's coordination note — parked to the F-series by name in the
+       GW4 chain-log entry; this module builds no F-scope hardware.
+   (C) GRADE LOCK — the shipped GTA IV grade is verified at runtime and asserted, never
+       re-graded: GradePass TUNE (sat 0.90 / con 0.22 / vig 0.30 / grain 0 / ca 0 /
+       expoDay 1.30 / expoNight 1.28) + the TIMES palette. grain/ca stay 0 — grain was
+       removed by OWNER FIX 12-09 (per-frame noise read as static); re-enabling either
+       is an owner decision (A/B stills in do-all/gw4-work/ab-stills/). */
+var GW4=window.__GW4={err:[],shells:{},shellTotal:0,roofs:0,skipped:{corridor:0,asphalt:0,oracle:0},grade:{},nfNow:0,emisNow:0,inited:false};
+(function(){
+  function E(m){GW4.err.push(String(m&&m.message||m));}
+  var S=20261221; function rnd(){S=(S*16807)%2147483647;return S/2147483647;}
+  /* ---------- (A) facade canvases: one LCG lit-mask drives day + night ---------- */
+  var shellMat=null;
+  try{
+    var COLS=8,ROWS=16,CW=256,CH=512,cellW=CW/COLS,cellH=CH/ROWS;
+    var lit=[]; for(var i=0;i<COLS*ROWS;i++)lit.push(rnd()<0.30);
+    var cvD=document.createElement('canvas'); cvD.width=CW; cvD.height=CH;
+    var gD=cvD.getContext('2d');
+    var gr=gD.createLinearGradient(0,0,0,CH); gr.addColorStop(0,'#9aa2a9'); gr.addColorStop(1,'#7f878f');
+    gD.fillStyle=gr; gD.fillRect(0,0,CW,CH);
+    var cvE=document.createElement('canvas'); cvE.width=CW; cvE.height=CH;
+    var gE=cvE.getContext('2d'); gE.fillStyle='#000000'; gE.fillRect(0,0,CW,CH);
+    for(var r=0;r<ROWS;r++)for(var c=0;c<COLS;c++){
+      var x=c*cellW,y=r*cellH,idx=r*COLS+c;
+      gD.fillStyle='rgba(0,0,0,'+(0.03+rnd()*0.05).toFixed(3)+')'; gD.fillRect(x,y,cellW,cellH); /* per-cell value noise on the wall */
+      var wx=x+7,wy=y+8,ww=cellW-14,wh=cellH-16;
+      if(lit[idx]){
+        gD.fillStyle='#77683f'; gD.fillRect(wx,wy,ww,wh); /* day: warm shade-drawn lit window */
+        gE.fillStyle=(rnd()<0.82)?'#ffc987':'#d7e7ff'; gE.fillRect(wx,wy,ww,wh);
+        gE.fillStyle='rgba(0,0,0,'+(rnd()*0.25).toFixed(3)+')'; gE.fillRect(wx,wy,ww,wh*0.4);
+      }else{
+        gD.fillStyle=(rnd()<0.5)?'#26313c':'#2f3c47'; gD.fillRect(wx,wy,ww,wh);
+        gD.fillStyle='rgba(255,255,255,'+(0.04+rnd()*0.06).toFixed(3)+')'; gD.fillRect(wx,wy,ww,wh*0.35); /* glass sheen */
+      }
+    }
+    var texD=new THREE.CanvasTexture(cvD); texD.anisotropy=4;
+    var texE=new THREE.CanvasTexture(cvE); texE.anisotropy=4;
+    shellMat=new THREE.MeshStandardMaterial({map:texD,emissiveMap:texE,emissive:0xffbe78,emissiveIntensity:0,roughness:0.9,metalness:0.0});
+  }catch(e){E('facade: '+e);}
+  /* ---------- placement guards ---------- */
+  function segDist(px,pz,ax,az,bx,bz){
+    var dx=bx-ax,dz=bz-az,L2=dx*dx+dz*dz;
+    var t=L2?((px-ax)*dx+(pz-az)*dz)/L2:0; t=Math.max(0,Math.min(1,t));
+    var qx=ax+t*dx,qz=az+t*dz; return Math.hypot(px-qx,pz-qz);
+  }
+  var SEGS=[[-1200,7960,-1050,9900],   /* DC-295 corridor approach */
+            [-1531,8850,-1365,9600]];  /* Georgetown leg B (cross-town causeway) */
+  function chainDist(x,z){
+    var best=1e9;
+    try{
+      var CHN=window.J3CHAINS||{};
+      for(var k in CHN){ var pts=CHN[k]; if(!pts||!pts.length||!pts[0].length)continue;
+        for(var i=0;i<pts.length;i++){ var d=Math.hypot(x-pts[i][0],z-pts[i][1]); if(d<best)best=d; } }
+    }catch(e){}
+    return best;
+  }
+  function guarded(x,z){
+    if(chainDist(x,z)<100)return 'corridor';
+    for(var i=0;i<SEGS.length;i++){ var s=SEGS[i]; if(segDist(x,z,s[0],s[1],s[2],s[3])<110)return 'corridor'; }
+    if(x>-3120&&x<-2680&&z>7480&&z<8260)return 'corridor'; /* Georgetown leg A / GW Parkway apron box */
+    var asph=false;
+    try{ asph=!!J3ASPHALT(x,z,0); }catch(e){}
+    if(!asph){ try{ asph=!!asphaltAt(x,z); }catch(e){} }
+    if(asph)return 'asphalt';
+    return null;
+  }
+  /* ---------- ring placement ---------- */
+  var PLACE=[]; /* {x,z,base,w,d,ht,ry,tint} */
+  var TINTS=[0x9aa3ab,0x9a5a48,0x6f7f8c,0xb0a696,0x8b9096];
+  function tryPlace(R,x,z,ry){
+    var why=guarded(x,z);
+    if(why){ GW4.skipped[why]++; return; }
+    var cx=Math.max(R.x0,Math.min(R.x1,x)), cz=Math.max(R.z0,Math.min(R.z1,z));
+    var base=null; try{ base=R.h(cx,cz); }catch(e){}
+    if(base===null||base===undefined||!isFinite(base)){ GW4.skipped.oracle++; return; }
+    var ht=R.min+rnd()*(R.max-R.min); if(rnd()<0.14)ht*=1.45;
+    PLACE.push({x:x,z:z,base:base-4,w:16+rnd()*22,d:14+rnd()*16,ht:ht,ry:ry+(rnd()-0.5)*0.14,
+                tint:TINTS[Math.floor(rnd()*TINTS.length)]});
+    GW4.shells[R.k]=(GW4.shells[R.k]||0)+1;
+  }
+  function ring(R){
+    var x,z,off;
+    if(R.sides.z0){ for(x=R.x0+24;x<R.x1-24;x+=R.gap*(0.8+rnd()*0.5)){ off=R.off[0]+rnd()*(R.off[1]-R.off[0]); tryPlace(R,x,R.z0-off,0); } }
+    if(R.sides.z1){ for(x=R.x0+24;x<R.x1-24;x+=R.gap*(0.8+rnd()*0.5)){ off=R.off[0]+rnd()*(R.off[1]-R.off[0]); tryPlace(R,x,R.z1+off,Math.PI); } }
+    if(R.sides.x0){ for(z=R.z0+24;z<R.z1-24;z+=R.gap*(0.8+rnd()*0.5)){ off=R.off[0]+rnd()*(R.off[1]-R.off[0]); tryPlace(R,R.x0-off,z,-Math.PI/2); } }
+    if(R.sides.x1){ for(z=R.z0+24;z<R.z1-24;z+=R.gap*(0.8+rnd()*0.5)){ off=R.off[0]+rnd()*(R.off[1]-R.off[0]); tryPlace(R,R.x1+off,z,Math.PI/2); } }
+    if(R.row2){ /* farther, taller second row — layered depth in the haze */
+      var R2={k:R.k,x0:R.x0,x1:R.x1,z0:R.z0,z1:R.z1,h:R.h,min:R.row2[2],max:R.row2[3],gap:R.gap*1.9,off:[R.row2[0],R.row2[1]],sides:R.sides};
+      if(R.sides.z0){ for(x=R.x0+40;x<R.x1-40;x+=R2.gap*(0.8+rnd()*0.5)){ off=R2.off[0]+rnd()*(R2.off[1]-R2.off[0]); tryPlace(R2,x,R.z0-off,0); } }
+      if(R.sides.z1){ for(x=R.x0+40;x<R.x1-40;x+=R2.gap*(0.8+rnd()*0.5)){ off=R2.off[0]+rnd()*(R2.off[1]-R2.off[0]); tryPlace(R2,x,R.z1+off,Math.PI); } }
+      if(R.sides.x0){ for(z=R.z0+40;z<R.z1-40;z+=R2.gap*(0.8+rnd()*0.5)){ off=R2.off[0]+rnd()*(R2.off[1]-R2.off[0]); tryPlace(R2,R.x0-off,z,-Math.PI/2); } }
+      if(R.sides.x1){ for(z=R.z0+40;z<R.z1-40;z+=R2.gap*(0.8+rnd()*0.5)){ off=R2.off[0]+rnd()*(R2.off[1]-R2.off[0]); tryPlace(R2,R.x1+off,z,Math.PI/2); } }
+    }
+  }
+  try{
+    var ALL4={z0:true,z1:true,x0:true,x1:true};
+    var REG=[
+      {k:'oak',    x0:-178.5,x1:178.5, z0:-178.5,z1:178.5,  h:function(x,z){return meshHeight(x,z);}, min:7, max:16, gap:55, off:[70,120],  sides:{z0:true,z1:false,x0:true,x1:true}},
+      {k:'tysons', x0:-3730, x1:-2990, z0:6300,  z1:7010,  h:function(x,z){return J3HEIGHT(x,z);},   min:35,max:85, gap:48, off:[80,150],  sides:ALL4, row2:[190,280,45,100]},
+      {k:'vienna', x0:-3700, x1:-2100, z0:11200, z1:12810, h:function(x,z){return J3HEIGHT(x,z);},   min:8, max:20, gap:85, off:[70,130],  sides:ALL4},
+      {k:'dc',     x0:-2050, x1:-350,  z0:9850,  z1:11050, h:function(x,z){return G6HEIGHT(x,z);},   min:14,max:38, gap:52, off:[80,150],  sides:ALL4},
+      {k:'gt',     x0:-2900, x1:-1500, z0:7650,  z1:8750,  h:function(x,z){return G7HEIGHT(x,z);},   min:12,max:30, gap:52, off:[70,130],  sides:ALL4}
+    ];
+    REG.forEach(ring);
+    /* specials — the real skylines these islands face */
+    var DT={k:'dc-downtown', x0:-2050,x1:-350,z0:9850,z1:11050, h:function(x,z){return G6HEIGHT(x,z);}};
+    GW4.shells['dc-downtown']=0;
+    for(var dti=0;dti<14;dti++){
+      var dx=-2750+rnd()*550, dz=9900+rnd()*500;
+      (function(){ var R={k:'dc-downtown',x0:DT.x0,x1:DT.x1,z0:DT.z0,z1:DT.z1,h:DT.h};
+        var why=guarded(dx,dz); if(why){GW4.skipped[why]++;return;}
+        var base=null; try{ base=R.h(-2050,dz); }catch(e){}
+        if(base===null||base===undefined||!isFinite(base)){GW4.skipped.oracle++;return;}
+        PLACE.push({x:dx,z:dz,base:base-4,w:22+rnd()*26,d:20+rnd()*22,ht:45+rnd()*50,ry:(rnd()-0.5)*0.3,tint:TINTS[Math.floor(rnd()*TINTS.length)]});
+        GW4.shells['dc-downtown']++;
+      })();
+    }
+    GW4.shells['gt-rosslyn']=0;
+    for(var rsi=0;rsi<10;rsi++){
+      var rx=-2700+rnd()*800, rz=7300+rnd()*280;
+      (function(){ var why=guarded(rx,rz); if(why){GW4.skipped[why]++;return;}
+        var base=null; try{ base=G7HEIGHT(rx,7650); }catch(e){}
+        if(base===null||base===undefined||!isFinite(base)){GW4.skipped.oracle++;return;}
+        PLACE.push({x:rx,z:rz,base:base-4,w:20+rnd()*24,d:18+rnd()*20,ht:40+rnd()*40,ry:(rnd()-0.5)*0.3,tint:TINTS[Math.floor(rnd()*TINTS.length)]});
+        GW4.shells['gt-rosslyn']++;
+      })();
+    }
+  }catch(e){E('place: '+e);}
+  /* ---------- build the two instanced meshes ---------- */
+  try{
+    if(shellMat&&PLACE.length){
+      var geo=new THREE.BoxGeometry(1,1,1); geo.translate(0,0.5,0);
+      var im=new THREE.InstancedMesh(geo,shellMat,PLACE.length);
+      im.name='GW4 skyline shells'; im.frustumCulled=false;
+      var roofMat=new THREE.MeshStandardMaterial({color:0x3f4448,roughness:0.95,metalness:0.0});
+      var roofGeo=new THREE.BoxGeometry(1,1,1);
+      var rm=new THREE.InstancedMesh(roofGeo,roofMat,PLACE.length);
+      rm.name='GW4 shell roof caps'; rm.frustumCulled=false;
+      var M=new THREE.Matrix4(),Q=new THREE.Quaternion(),EU=new THREE.Euler(),V=new THREE.Vector3(),SC=new THREE.Vector3(),CL=new THREE.Color();
+      PLACE.forEach(function(p,i){
+        EU.set(0,p.ry,0); Q.setFromEuler(EU);
+        V.set(p.x,p.base,p.z); SC.set(p.w,p.ht,p.d); M.compose(V,Q,SC); im.setMatrixAt(i,M);
+        im.setColorAt(i,CL.setHex(p.tint));
+        V.set(p.x,p.base+p.ht-0.2,p.z); SC.set(p.w+0.5,0.5,p.d+0.5); M.compose(V,Q,SC); rm.setMatrixAt(i,M);
+      });
+      if(im.instanceColor)im.instanceColor.needsUpdate=true;
+      scene.add(im); scene.add(rm);
+      GW4.shellTotal=PLACE.length; GW4.roofs=PLACE.length;
+      GW4.meshes=[im.name,rm.name];
+    }
+  }catch(e){E('build: '+e);}
+  /* ---------- night tick: lit windows wake with the night factor ---------- */
+  try{
+    setInterval(function(){ try{
+      var nf=nightFactor(clockMin); GW4.nfNow=nf;
+      if(shellMat){ shellMat.emissiveIntensity=1.35*nf; GW4.emisNow=shellMat.emissiveIntensity; }
+    }catch(e){} },700);
+  }catch(e){E('tick: '+e);}
+  /* ---------- (C) grade lock census: verify, never re-grade ---------- */
+  try{
+    var G=GW4.grade={locked:false,mismatch:[],tune:null,times:null,fogClear:null};
+    var tune=(window.__RENDER&&window.__RENDER.tune)||null;
+    if(tune){
+      G.tune={sat:tune.sat,con:tune.con,vig:tune.vig,grain:tune.grain,ca:tune.ca,expoDay:tune.expoDay,expoNight:tune.expoNight};
+      var EXP={sat:0.90,con:0.22,vig:0.30,grain:0,ca:0,expoDay:1.30,expoNight:1.28};
+      for(var k in EXP){ if(tune[k]!==EXP[k])G.mismatch.push('TUNE.'+k+'='+tune[k]+' expected '+EXP[k]); }
+    }else G.mismatch.push('__RENDER.tune missing');
+    if(typeof TIMES!=='undefined'&&TIMES.length===6){
+      G.times=TIMES.map(function(t){return {id:t.id,sky:t.sky,fog:t.fog,sun:t.sun};});
+      var TEX={dawn:[0x939ea6,0x87919b,0xc7bba8],noon:[0xa3aeb2,0x93a1a9,0xe0ded7],night:[0x0d1420,0x141c28,0x9ab8ff]};
+      TIMES.forEach(function(t){ var e=TEX[t.id]; if(e&&(t.sky!==e[0]||t.fog!==e[1]||t.sun!==e[2]))G.mismatch.push('TIMES.'+t.id+' palette drift'); });
+    }else G.mismatch.push('TIMES missing/not 6');
+    if(typeof WEATHERS!=='undefined'){ G.fogClear=WEATHERS[0].fogD; if(WEATHERS[0].fogD!==0.0028)G.mismatch.push('WEATHERS.clear.fogD='+WEATHERS[0].fogD+' expected 0.0028'); }
+    G.locked=(G.mismatch.length===0);
+  }catch(e){E('grade: '+e);}
+  GW4.inited=true;
+})();
+/* ===================== end GRAPHICS WAVE 4 ===================== */
+
 
 
 
