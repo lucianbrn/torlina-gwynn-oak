@@ -3157,6 +3157,10 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
   var __bvi=((def&&def.i!==undefined)?def.i:0)%3; if(__bvi<0)__bvi+=3;
   var brick=[brickMat,brickMatB,brickMatC][__bvi], shin=shingleMat; // GRAPHICS WAVE 1 (1C): per-building wear variant — true scale lives in the geometry UVs
   var sidingMat=[SIDING_BASE,sidingMatB,sidingMatC][__bvi]; // shadows the global inside this builder: dormer cheeks + panels take the same variant
+  /* BAR HEIGHT BUILD 2026-12-20: slab bars rise to THREE full brick storeys at 3.0 m pitch + mansard
+     (brick top 3.95 -> 9.45, total ~12.8 m — the real Hamlet West bars). FH = lift of the fascia/mansard
+     line over the old 1-floor recipe; house-south cottages keep the shipped recipe (FH 0, EXTRA 0). */
+  var FH=(def&&def.kind==='house-south')?0:5.5, EXTRA=FH>0?2:0;
   var creamMat=new THREE.MeshStandardMaterial({color:0xe6dcc0,roughness:0.85});
   var soffitMat=new THREE.MeshStandardMaterial({color:0xddd6d0,roughness:0.8}); // GRAPHICS PACK SS3: photo soffit is pale warm-neutral (was saturated yellow 0xf2dfae)
   var trimMat=trimPaintMat; // OWNER-SPOTTED 14c: stained/painted wood grain instead of a flat brown
@@ -3197,12 +3201,13 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
   var hfApBot=(isHome?-1.43:-0.40), hfHalfL=(L+3.2)/2, hfHalfW=(W+3.2)/2;
   var hfNS=Math.max(1,Math.ceil((L+3.2)/4.0));
   for(var hsi=0;hsi<hfNS;hsi++){hfBlock(-hfHalfL+(L+3.2)*hsi/hfNS, -hfHalfL+(L+3.2)*(hsi+1)/hfNS, -hfHalfW, hfHalfW, hfApBot);} /* D2: abut the apron body (was +0.06: coplanar overlap = z-fight seam) */
-  // ground floor: brick
-  gbox(L,3.5,W,brick,0,2.2,0);
+  // brick floors: THREE full storeys at 3.0 m pitch (was ONE 3.5 m floor) — metre-true UVs, no stretch
+  gbox(L,3.0,W,brick,0,1.95,0);
+  for(var fk2=1;fk2<=EXTRA;fk2++)gbox(L,3.0,W,brick,0,1.95+fk2*3.0,0);
   // cream eave fascia (thin band in the reference photo)
-  gbox(L+0.75,0.22,W+0.75,soffitMat,0,4.01,0);
+  gbox(L+0.75,0.22,W+0.75,soffitMat,0,4.01+FH,0);
   /* GRAPHICS WAVE 1 (1C): eave gutter runs + corner downspouts on every bar */
-  [-1,1].forEach(function(gs2){ gbox(L+0.30,0.10,0.14,gutterMat,0,3.93,gs2*(W/2+0.10)); [-1,1].forEach(function(gx2){ gbox(0.09,3.90,0.09,gutterMat,gx2*(L/2-0.32),1.97,gs2*(W/2+0.10)); }); });
+  [-1,1].forEach(function(gs2){ gbox(L+0.30,0.10,0.14,gutterMat,0,3.93+FH,gs2*(W/2+0.10)); [-1,1].forEach(function(gx2){ gbox(0.09,3.90+FH,0.09,gutterMat,gx2*(L/2-0.32),1.97+FH/2,gs2*(W/2+0.10)); }); });
   /* OWNER-SPOTTED 14d: K-style gutter run hung on the fascia (front + back), a downspout at each of the four
      corners (elbow in at the top, kick-out elbow + concrete splash block at the bottom) and one mid-run
      downspout per side on the long slabs. Cylinders, opaque, shared gutterMat -> merged by the static batcher. */
@@ -3210,22 +3215,22 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
     function cyl(r,len,lx,ly,lz,rx,rz){var geo=new THREE.CylinderGeometry(r,r,len,7); var m=new THREE.Mesh(geo,gutterMat); m.position.set(lx,ly,lz); if(rx)m.rotation.x=rx; if(rz)m.rotation.z=rz; m.castShadow=true; m.receiveShadow=true; g.add(m); return m;}
     var gz=W/2+0.375+0.065;
     [-1,1].forEach(function(sd){
-      cyl(0.065,L+0.95,0,4.06,sd*gz,0,Math.PI/2);                       // gutter trough along the eave
-      gbox(L+0.95,0.05,0.04,gutterMat,0,4.115,sd*(gz+0.045));            // lip
+      cyl(0.065,L+0.95,0,4.06+FH,sd*gz,0,Math.PI/2);                       // gutter trough along the eave
+      gbox(L+0.95,0.05,0.04,gutterMat,0,4.115+FH,sd*(gz+0.045));            // lip
       var xs=[-(L/2-0.32),(L/2-0.32)]; if(L>30&&ENTS.length>1)xs.push((ENTS[0]+3*ENTS[1])/4); // mid-run spout on the brick pier between the first bay window and the 2nd entrance
       xs.forEach(function(dx){
         var dz=sd*(W/2+0.21);
-        cyl(0.045,3.78,dx,2.04,dz);                                        // riser
-        cyl(0.045,0.32,dx,3.99,sd*(W/2+0.30),sd*0.95);                     // top elbow into the gutter
+        cyl(0.045,3.78+FH,dx,2.04+FH/2,dz);                                        // riser
+        cyl(0.045,0.32,dx,3.99+FH,sd*(W/2+0.30),sd*0.95);                     // top elbow into the gutter
         cyl(0.045,0.40,dx,0.26,sd*(W/2+0.37),-sd*1.05);                    // kick-out at the bottom (lower end outward)
         gbox(0.34,0.06,0.55,concPBR,dx,0.13,sd*(W/2+0.62));                // splash block on the apron
-        gbox(0.12,0.05,0.09,gutterMat,dx,3.1,sd*(W/2+0.17)); gbox(0.12,0.05,0.09,gutterMat,dx,1.1,sd*(W/2+0.17)); // straps
+        (FH>0?[1.1,3.6,6.1,8.6]:[3.1,1.1]).forEach(function(sy9){ gbox(0.12,0.05,0.09,gutterMat,dx,sy9,sd*(W/2+0.17)); }); // straps
       });
     });
   })();
   // MANSARD: true sloped prism, hipped ends, flat cap
   (function(){
-    var y0=4.07, y1=7.22, IN=1.9, hx=L/2+0.38, hz=W/2+0.38, tx=hx-IN, tz=hz-IN;
+    var y0=4.07+FH, y1=7.22+FH, IN=1.9, hx=L/2+0.38, hz=W/2+0.38, tx=hx-IN, tz=hz-IN;
     var B=[[-hx,y0,-hz],[hx,y0,-hz],[hx,y0,hz],[-hx,y0,hz]];   // base rect (x,y,z)
     var T=[[-tx,y1,-tz],[tx,y1,-tz],[tx,y1,tz],[-tx,y1,tz]];   // top rect
     var quads=[[B[3],B[2],T[2],T[3]],[B[1],B[0],T[0],T[1]],[B[2],B[1],T[1],T[2]],[B[0],B[3],T[3],T[0]],[T[3],T[2],T[1],T[0]]];
@@ -3251,7 +3256,7 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
     var roof=new THREE.Mesh(geo,shin); roof.castShadow=true; roof.receiveShadow=true; g.add(roof);
     gbox((tx)*2+0.34,0.16,(tz)*2+0.34,shin,0,y1+0.06,0); // cap slab
   })();
-  function slopeZ(y){return (W/2+0.38)-(y-4.07)*(1.9/3.15);}
+  function slopeZ(y){return (W/2+0.38)-(y-(4.07+FH))*(1.9/3.15);}
   function winPane(lx,ly,lz,w,h,ry,kind){
     var lit=srnd()<0.27;
     var wm=new THREE.MeshStandardMaterial({color:lit?0xffd98a:0x2c3842,emissive:lit?0xffb84e:0x000000,emissiveIntensity:lit?0.9:0,roughness:0.25});
@@ -3306,7 +3311,7 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
     }
   }
   function dormer(lx,side,withDoor){
-    var dg=new THREE.Group(); dg.position.set(lx,0,side*(slopeZ(5.5)+0.22)); if(side<0)dg.rotation.y=Math.PI; g.add(dg);
+    var dg=new THREE.Group(); dg.position.set(lx,FH,side*(slopeZ(5.5+FH)+0.22)); if(side<0)dg.rotation.y=Math.PI; g.add(dg);
     dormerShell(dg,withDoor);
   }
   // main entrance = bay nearest the door offset (home) or the middle bay
@@ -3371,18 +3376,26 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
     gbox(0.05,1.75,1.8,woodlightV,lx-(bw/2-0.02),1.02,-W/2-0.92); gbox(0.05,1.75,1.8,woodlightV,lx+(bw/2-0.02),1.02,-W/2-0.92);
     gbox(2.3,1.9,0.42,sidingMat,lx,3.52,-W/2-0.14);
     var sd2=new THREE.Mesh(new THREE.PlaneGeometry(1.7,1.8),vestGlassMat); sd2.rotation.y=Math.PI; sd2.position.set(lx,3.5,-W/2-0.37); sd2.userData.noStaticBatch=true; g.add(sd2);
-    balconyAt(lx,bw,2.62); balconyAt(lx,bw,4.5);
-    gbox(0.1,4.5,0.1,balconyWoodMat,lx-(bw/2-0.08),2.25,-W/2-1.72); gbox(0.1,4.5,0.1,balconyWoodMat,lx+(bw/2-0.08),2.25,-W/2-1.72);
-    var bst=new THREE.Mesh(new THREE.PlaneGeometry(3.1,1.9),streakMatEave); bst.rotation.y=Math.PI; bst.position.set(lx,2.35,-W/2-0.032); bst.userData.noStaticBatch=true; g.add(bst);
+    balconyAt(lx,bw,2.62);
+    if(EXTRA>0){ /* floor-3 back cluster: the floor-2 bay + slider + deck repeated one pitch up */
+      gbox(2.3,1.9,0.42,sidingMat,lx,6.52,-W/2-0.14);
+      var sd3=new THREE.Mesh(new THREE.PlaneGeometry(1.7,1.8),vestGlassMat); sd3.rotation.y=Math.PI; sd3.position.set(lx,6.5,-W/2-0.37); sd3.userData.noStaticBatch=true; g.add(sd3);
+      balconyAt(lx,bw,5.62);
+    }
+    balconyAt(lx,bw,4.5+FH);
+    gbox(0.1,4.5+FH,0.1,balconyWoodMat,lx-(bw/2-0.08),(4.5+FH)/2,-W/2-1.72); gbox(0.1,4.5+FH,0.1,balconyWoodMat,lx+(bw/2-0.08),(4.5+FH)/2,-W/2-1.72);
+    var bst=new THREE.Mesh(new THREE.PlaneGeometry(3.1,1.9),streakMatEave); bst.rotation.y=Math.PI; bst.position.set(lx,2.35+FH,-W/2-0.032); bst.userData.noStaticBatch=true; g.add(bst);
     dormer(lx,-1,true);
   });
   // ground windows between bays, front + back
   var mids=[]; for(var mi=0;mi<ENTS.length-1;mi++)mids.push((ENTS[mi]+ENTS[mi+1])/2);
   mids.concat([-L/2+1.7,L/2-1.7]).forEach(function(lx){
-    winPane(lx,1.90,W/2+0.06,1.25,1.45,0,'front');
-    winTrim(lx,1.90,W/2+0.06,1.25,1.45,0);
-    winPane(lx,1.90,-W/2-0.06,1.25,1.45,Math.PI,'back');
-    winTrim(lx,1.90,-W/2-0.06,1.25,1.45,Math.PI);
+    (EXTRA>0?[1.90,4.90,7.90]:[1.90]).forEach(function(wy){
+      winPane(lx,wy,W/2+0.06,1.25,1.45,0,'front');
+      winTrim(lx,wy,W/2+0.06,1.25,1.45,0);
+      winPane(lx,wy,-W/2-0.06,1.25,1.45,Math.PI,'back');
+      winTrim(lx,wy,-W/2-0.06,1.25,1.45,Math.PI);
+    });
     /* OWNER-SPOTTED 14f: the front condenser is ac.glb (same loader path as the rear units via __KIT_AC); the kit
        box only stands in until the GLB lands, seated on its textured concrete pad (pad top = local 0.175). */
     if(srnd()<0.45){gbox(1.05,0.09,0.8,concPBR,lx,0.13,W/2+0.45); var acK=gbox(0.85,0.55,0.45,acKitMat,lx,0.45,W/2+0.45); acK.userData.noStaticBatch=true; acFrontLx.push(lx); var acC=Math.cos(rotY),acS=Math.sin(rotY),acLz=W/2+0.45; window.__KIT_AC.push({m:acK,x:x+lx*acC+acLz*acS,z:z-lx*acS+acLz*acC,y:seatY+0.175,rot:rotY,front:true});} /* FINAL BUILDINGS FIX D5: pad top in the SLAB frame (seatY) — demHeight(centre) sank the home's GLB units 0.76 m into the pad */
@@ -3397,20 +3410,22 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
     var near=1e9; stacks.forEach(function(sx2){near=Math.min(near,Math.abs(sx2-px2));});
     if(near<0.8)return;
     var pw=Math.max(0.5,Math.min(1.05,near*0.62));
-    gbox(pw,3.54,0.16,brick,px2,2.22,W/2+0.05);
-    gbox(pw,3.54,0.16,brick,px2,2.22,-W/2-0.05);
-    var es=new THREE.Mesh(new THREE.PlaneGeometry(0.7,2.3),streakMatEave); es.position.set(px2,2.75,W/2+0.145); es.userData.noStaticBatch=true; g.add(es);
-    (window.__WET_PIER_SLOTS=window.__WET_PIER_SLOTS||[]).push({b:(def&&def.i!==undefined)?def.i:-1,x:x+px2*Math.cos(rotY)+(W/2+0.155)*Math.sin(rotY),z:z-px2*Math.sin(rotY)+(W/2+0.155)*Math.cos(rotY),y:seatY+3.9,rot:rotY,w:pw}); /* FINAL BUILDINGS FIX D1: the wet wall streaks hang from the front piers, under the fascia */
-    var esb=new THREE.Mesh(new THREE.PlaneGeometry(0.7,2.3),streakMatEave); esb.rotation.y=Math.PI; esb.position.set(px2,2.75,-W/2-0.145); esb.userData.noStaticBatch=true; g.add(esb);
+    gbox(pw,3.54+FH,0.16,brick,px2,2.22+FH/2,W/2+0.05);
+    gbox(pw,3.54+FH,0.16,brick,px2,2.22+FH/2,-W/2-0.05);
+    var es=new THREE.Mesh(new THREE.PlaneGeometry(0.7,2.3),streakMatEave); es.position.set(px2,2.75+FH,W/2+0.145); es.userData.noStaticBatch=true; g.add(es);
+    (window.__WET_PIER_SLOTS=window.__WET_PIER_SLOTS||[]).push({b:(def&&def.i!==undefined)?def.i:-1,x:x+px2*Math.cos(rotY)+(W/2+0.155)*Math.sin(rotY),z:z-px2*Math.sin(rotY)+(W/2+0.155)*Math.cos(rotY),y:seatY+3.9+FH,rot:rotY,w:pw}); /* FINAL BUILDINGS FIX D1: the wet wall streaks hang from the front piers, under the fascia */
+    var esb=new THREE.Mesh(new THREE.PlaneGeometry(0.7,2.3),streakMatEave); esb.rotation.y=Math.PI; esb.position.set(px2,2.75+FH,-W/2-0.145); esb.userData.noStaticBatch=true; g.add(esb);
   });
   stacks.forEach(function(sx3,si3){
     if(ENTS.indexOf(sx3)>=0)return; // entrance bays carry no panel (photos)
     var nd=1e9; if(si3>0)nd=Math.min(nd,sx3-stacks[si3-1]); if(si3<stacks.length-1)nd=Math.min(nd,stacks[si3+1]-sx3);
     var pw2=Math.max(0.7,Math.min(1.9,nd*0.8));
-    gbox(pw2,1.15,0.07,sidingMat,sx3,3.28,W/2+0.03);
-    gbox(pw2,1.15,0.07,sidingMat,sx3,3.28,-W/2-0.03);
-    var ws=new THREE.Mesh(new THREE.PlaneGeometry(0.85,2.3),streakMatEave); ws.position.set(sx3,2.75,W/2+0.075); ws.userData.noStaticBatch=true; g.add(ws);
-    var wsb=new THREE.Mesh(new THREE.PlaneGeometry(0.85,2.3),streakMatEave); wsb.rotation.y=Math.PI; wsb.position.set(sx3,2.75,-W/2-0.075); wsb.userData.noStaticBatch=true; g.add(wsb);
+    (EXTRA>0?[3.28,6.28]:[3.28]).forEach(function(py3){
+      gbox(pw2,1.15,0.07,sidingMat,sx3,py3,W/2+0.03);
+      gbox(pw2,1.15,0.07,sidingMat,sx3,py3,-W/2-0.03);
+      var ws=new THREE.Mesh(new THREE.PlaneGeometry(0.85,2.3),streakMatEave); ws.position.set(sx3,py3-0.53,W/2+0.075); ws.userData.noStaticBatch=true; g.add(ws);
+      var wsb=new THREE.Mesh(new THREE.PlaneGeometry(0.85,2.3),streakMatEave); wsb.rotation.y=Math.PI; wsb.position.set(sx3,py3-0.53,-W/2-0.075); wsb.userData.noStaticBatch=true; g.add(wsb);
+    });
     var st=new THREE.Mesh(new THREE.PlaneGeometry(1.15,0.95),streakMat); st.position.set(sx3,0.75,W/2+0.032); st.userData.noStaticBatch=true; g.add(st);
     var stb=new THREE.Mesh(new THREE.PlaneGeometry(1.15,0.95),streakMat); stb.rotation.y=Math.PI; stb.position.set(sx3,0.75,-W/2-0.032); stb.userData.noStaticBatch=true; g.add(stb);
   });
@@ -3421,7 +3436,8 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
   [-1,1].forEach(function(es){
     var ew=winPane(es*(L/2+0.06),1.90,0,1.25,1.45,es*Math.PI/2,'end');
     winTrim(es*(L/2+0.06),1.90,0,1.25,1.45,es*Math.PI/2);
-    var dg2=new THREE.Group(); dg2.position.set(es*( (L/2+0.38)-(5.5-4.07)*(1.9/3.15) +0.22 ),0,0); dg2.rotation.y=es*Math.PI/2; g.add(dg2);
+    if(EXTRA>0){ [4.90,7.90].forEach(function(wy2){ winPane(es*(L/2+0.06),wy2,0,1.25,1.45,es*Math.PI/2,'end'); winTrim(es*(L/2+0.06),wy2,0,1.25,1.45,es*Math.PI/2); }); }
+    var dg2=new THREE.Group(); dg2.position.set(es*( (L/2+0.38)-(5.5-4.07)*(1.9/3.15) +0.22 ),FH,0); dg2.rotation.y=es*Math.PI/2; g.add(dg2);
     dormerShell(dg2,false); // OWNER-SPOTTED 14b: same trimmed, shingled, siding-textured dormer as the long facades
   });
   // foundation shrubs (photo-match): dense, varied, planted AGAINST both
