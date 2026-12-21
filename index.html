@@ -24745,7 +24745,7 @@ var FW={
  _gateCheck:function(c,px,pz){
   if(FW.stopState)return false;
   if(!(c.speed>=FW_P.ms(FW_P.GATE_MPH)))return false;     /* P3: you must be traveling, not crawling */
-  if(typeof ONL!=='undefined'&&ONL&&ONL.active)return false; /* F4 owns Online gate/instance semantics */
+  if(typeof ONL!=='undefined'&&ONL&&ONL.active&&!(window.__ONLINE_F4&&window.__ONLINE_F4.live&&window.__ONLINE_F4.live()))return false; /* F4 owns Online gate/instance semantics */
   if(window.__CIN&&__CIN.active&&__CIN.active())return false;
   for(var i=0;i<FW_GATES.length;i++){ var g=FW_GATES[i];
    if(g.kind==='plane'){ if(FW_P.planeCross(px,pz,c.x,c.z,g)){ FW.cross(g,c); return true; } }
@@ -24788,7 +24788,7 @@ var FW={
  },
  _towTick:function(c,dt){
   if(FW.fading||FW.stopState){ FW._towT=0; return; }
-  if(typeof ONL!=='undefined'&&ONL&&ONL.active){ FW._towT=0; return; }  /* F1 is story scope; F4 owns Online rescue */
+  if(typeof ONL!=='undefined'&&ONL&&ONL.active&&!(window.__ONLINE_F4&&window.__ONLINE_F4.live&&window.__ONLINE_F4.live())){ FW._towT=0; return; }  /* F1 is story scope; F4 owns Online rescue */
   if(!FW.onFreeway){ FW._towT=0; return; }
   if(typeof WN!=='undefined'&&WN&&WN.stars>0){ FW._towT=0; return; }    /* wanted: NO tow out of heat — a freeway wreck under pursuit resolves as the bust (§2.1) */
   var dead=(c.fuel<=0)||(c.damage>=FW_P.DMG_DEAD);   /* cannot proceed under power: empty tank, or damage at the shipped wreck band */
@@ -25340,7 +25340,7 @@ function f2Tick(){
  try{
   if(!started||paused)return;
   var msOn=false; try{ msOn=!!(window.__MODE&&window.__MODE.current==='online'); }catch(e){}
-  if(msOn||(typeof ONL!=='undefined'&&ONL&&ONL.active)){ if(F2.units.length||F2.stop)f2StandDown(); return; }
+  if((msOn||(typeof ONL!=='undefined'&&ONL&&ONL.active))&&!(window.__ONLINE_F4&&window.__ONLINE_F4.live&&window.__ONLINE_F4.live())){ if(F2.units.length||F2.stop)f2StandDown(); return; } /* F4: troopers are instance world-state in a live peer session */
   if(window.__CIN&&__CIN.active&&__CIN.active())return;
   F2.now+=dt;
   if(F2.immuneT>0)F2.immuneT-=dt;
@@ -25969,8 +25969,8 @@ function f3Tick(){
  try{
   if(!started||paused)return;
   var msOn=false; try{ msOn=!!(window.__MODE&&window.__MODE.current==='online'); }catch(e){}
-  if(msOn||(typeof ONL!=='undefined'&&ONL&&ONL.active)){
-   if(F3.cp||F3.patrols.i95||F3.patrols.i495)f3StandDown(); return; }
+  if((msOn||(typeof ONL!=='undefined'&&ONL&&ONL.active))&&!(window.__ONLINE_F4&&window.__ONLINE_F4.live&&window.__ONLINE_F4.live())){
+   if(F3.cp||F3.patrols.i95||F3.patrols.i495)f3StandDown(); return; } /* F4: checkpoints are instance world-state in a live peer session */
   if(window.__CIN&&__CIN.active&&__CIN.active())return;
   F3.now+=dt;
   if(F3.courtesyCd>0)F3.courtesyCd-=dt;
@@ -37859,6 +37859,29 @@ function p7DecCrime(m){
     desc:{ outfit:p7Str(d.outfit,48)||'—', vehicle:p7Str(d.vehicle,48)||'—',
            weapon:p7Str(d.weapon,48)||'None reported' } };
 }
+function p7DecFx(m){
+  var kinds=['cross','stop','release','run','cprun','interfere','shared','occupant','bust'];
+  if(kinds.indexOf(m.k)<0)return null;
+  var eid=p7Str(m.eid,24); if(eid===null)return null;
+  var st=p7Int(m.stars,0,6);
+  return { t:'fx', k:m.k, eid:eid, from:p7Str(m.from,48),
+    gate:p7Str(m.gate,16), region:p7Str(m.region,16), target:p7Str(m.target,48),
+    other:p7Str(m.other,48), kind:p7Str(m.kind,12), name:p7Str(m.name,24),
+    inst:p7Str(m.inst,32), stars:(st===null?0:st),
+    x:p7Num(m.x,-20000,20000), z:p7Num(m.z,-20000,20000), seq:p7Int(m.seq,0,100000000) };
+}
+function p7DecFw(m){
+  var occ={};
+  if(m.occ&&typeof m.occ==='object'){ for(var g in m.occ){ if(typeof g!=='string'||g.length>8)continue;
+    var arr=m.occ[g]; if(!Array.isArray(arr))continue; var clean=[];
+    for(var i=0;i<arr.length&&i<8;i++){ var s=p7Str(arr[i],24); if(s)clean.push(s); }
+    occ[g]=clean; } }
+  var cp=null;
+  if(m.cp&&typeof m.cp==='object')cp={ region:p7Str(m.cp.region,16)||'', site:p7Str(m.cp.site,24)||'', k9:m.cp.k9?1:0 };
+  var rot=p7Int(m.rot,0,1000000), clk=p7Int(m.clk,0,1439), day=p7Int(m.day,0,1000000);
+  if(rot===null||clk===null||day===null)return null;
+  return { t:'fw', rot:rot, occ:occ, clk:clk, day:day, cp:cp };
+}
 function p7Decode(raw){
   if(raw===null||raw===undefined)return null;
   var m=raw;
@@ -37872,6 +37895,8 @@ function p7Decode(raw){
   switch(m.t){
     case 'state': return p7DecState(m);
     case 'crime': return p7DecCrime(m);
+    case 'fx': return p7DecFx(m);
+    case 'fw': return p7DecFw(m);
     case 'hello': { var n=p7Str(m.name,24), l=p7Str(m.lane,16);
       return (n===null)?null:{ t:'hello', name:n, lane:l||'' }; }
     case 'welcome': { var h=(m.host&&typeof m.host==='object')?m.host:{};
@@ -37907,7 +37932,7 @@ var P7={ mode:'off',        /* off | loading | hosting | joining | joined */
   players:{},               /* peerId -> remote player record */
   roster:{},                /* peerId -> {name, lane} (joiner side bookkeeping) */
   bolos:[], note:'', loadState:'idle', /* idle | loading | ready | failed */
-  lastCrimeKey:'', crimeCdUntil:0, appSel:0, appRows:[], tickN:0 };
+  lastCrimeKey:'', crimeCdUntil:0, appSel:0, appRows:[], tickN:0, fxSeq:0 };
 var LANE_COLORS={ wheelman:0x31518c, hustler:0x8a5a1a, ghost:0x3a3f45 };
 
 function p7Character(){
@@ -38206,6 +38231,7 @@ function p7RosterList(){
   for(var id in P7.players)out.push({ id:id, name:P7.players[id].name, lane:P7.players[id].lane });
   return out;
 }
+function p7F4Hook(msg,fromId){ try{ if(window.__F4_ONMSG)window.__F4_ONMSG(msg,fromId); }catch(e){} }
 function p7OnHostData(id,entry,raw){
   if(!p7RateOk(entry.bucket,Date.now()))return;
   var msg=p7Decode(raw); if(!msg)return;
@@ -38222,7 +38248,9 @@ function p7OnHostData(id,entry,raw){
   }
   if(!entry.hello)return;
   if(msg.t==='state'){ msg.from=id; p7UpsertPlayer(id,msg); p7Broadcast(msg,id); }
-  else if(msg.t==='crime'){ msg.from=id; msg.name=entry.hello.name; p7FileBolo(msg); p7Broadcast(msg,id); }
+  else if(msg.t==='crime'){ msg.from=id; msg.name=entry.hello.name; p7FileBolo(msg); p7Broadcast(msg,id); p7F4Hook(msg,id); }
+  else if(msg.t==='fx'){ msg.from=id; msg.seq=++P7.fxSeq; p7Broadcast(msg,id); p7F4Hook(msg,id); }
+  else if(msg.t==='fw'){ /* world-state flows host -> guests only; a guest fw is dropped */ }
   else if(msg.t==='bye'){ p7HostDrop(id,'left'); }
 }
 function p7HostDrop(id,why){
@@ -38255,7 +38283,8 @@ function p7OnJoinerData(raw){
   else if(msg.t==='left'){ var rec=P7.players[msg.id];
     if(rec)gToast(rec.name+' left the session');
     p7DropPlayer(msg.id); }
-  else if(msg.t==='crime'){ p7FileBolo(msg); }
+  else if(msg.t==='crime'){ p7FileBolo(msg); p7F4Hook(msg, msg.from||'host'); }
+  else if(msg.t==='fw'||msg.t==='fx'){ p7F4Hook(msg, msg.from||'host'); }
   else if(msg.t==='full'){ P7.note='That session is full ('+P7_CAP+' players).'; p7Teardown('full'); }
 }
 function p7Teardown(why){
@@ -38478,6 +38507,11 @@ window.__ONLINE_P7={
       constants:{ cap:P7_CAP, maxMsg:P7_MAXMSG, staleMs:P7_STALE_MS, boloMs:P7_BOLO_MS, tickMs:100 } };
   },
   host:p7Host, join:p7Join, leave:p7Leave, label:p7Label,
+  sendF4:function(msg){ try{
+    if(P7.mode==='hosting'){ msg.seq=++P7.fxSeq; msg.from=P7.myId; p7Broadcast(msg,null); p7F4Hook(msg,P7.myId); return true; }
+    if(P7.mode==='joined'){ p7Send(P7.hostConn,msg); return true; } }catch(e){} return false; },
+  sendFW:function(msg){ try{ if(P7.mode==='hosting'){ p7Broadcast(msg,null); return true; } }catch(e){} return false; },
+  mode:function(){ return P7.mode; },
   codec:{ decode:p7Decode, encodeState:p7EncodeState, codeOk:p7CodeOk, peerId:p7PeerId, rateOk:p7RateOk },
   debug:{ players:function(){ return P7.players; }, bolos:function(){ return P7.bolos; },
     feed:p7OnJoinerData, feedHost:function(id,raw){ var e=P7.conns[id]; if(e)p7OnHostData(id,e,raw); },
@@ -38485,6 +38519,469 @@ window.__ONLINE_P7={
     setMode:function(m){ P7.mode=m; } }
 };
 })();
+</script>
+<script id="onlinef4">
+/* ================================================================
+   GTA DMV ONLINE — FREEWAY F4: ONLINE SYNC OF THE FREEWAY LAYER
+   (research/FREEWAY-ONLINE-DESIGN.md §7 Phase F4; §5.1/§5.2/§5.3,
+   §4.6, §1.6, §2.3, §3.5, §10.1). Muse build 2026-12-21, on the
+   GW4 base (db7e65c).
+
+   WHAT THIS IS: the shipped freeway layer (F1 gates/tow, F2 troopers,
+   F3 checkpoints) was story scope — in Online it stood down, and the
+   F1 header left Online instance semantics to F4. This block is that
+   semantics, on the shipped PeerJS host-authority transport (P7):
+
+   - AUTHORITY (§5.1): while a peer session is live, the HOST's freeway
+     world facts are the session's: F2 post occupancy (rotIdx + occupied
+     sets) and the session clock (§10.1 — one session, one time of day,
+     everywhere) ride a host->guest 'fw' sync; guests pin their F2
+     rotation to the host's and adopt the host clock, so every client
+     in a region sees the SAME occupied posts and — the F3 plan being a
+     pure function of (region, night) — the SAME checkpoint. F2/F3 run
+     in Online only while this block reports live (their stand-down
+     guards consult __ONLINE_F4.live); solo Online and story are
+     byte-for-byte the shipped behaviour.
+   - GATES + CONVOY (§5.2/§2.3, P5, LOCKED #7): gates fire per-player
+     in Online (the fade is local, as designed); a crossing broadcasts
+     an 'fx' event. Crossings of the same gate within 20 s join the
+     leader's destination instance and arrive spaced ~3 s of road per
+     car in crossing order (the wrapper shifts the arrival transform
+     back along its heading — g4 gates shift along their arc). Outside
+     the window: the default instance, no offset. A gate NEVER
+     cleanses heat — the packet law is F1's and is untouched.
+   - BOLO RELAY (§5.2/§3.5): P7 crime events and wanted gate crossings
+     are filed session-wide as relay records keyed by player + region:
+     the DESCRIPTION travels to every region pocket, the crime report
+     (the incident itself) stays where it happened. A relayed player
+     entering your region is flagged warm to your session layer. Cop
+     AI stays per-player local (the shipped P7 law) — the relay is
+     data + warmth, never another player's stars.
+   - PULL-OVERS (§5.3): a stop binds ONLY the stopped car and its
+     occupants — stop begin/release/run are session events; nobody
+     else's stop state, speed floor or heat moves. Interference is
+     detected on the stopped player's own client (a remote car ramming
+     the engaged trooper or the stopped car at speed, or parked across
+     the stop), claimed to the host, and — once the host validates it
+     against the session stop table — broadcast as a SHARED BOLO: the
+     interferer's own client files the offence on his own profile
+     (the f2Run pattern: the officer-at-zero-range IS the witness),
+     and the link warms both players' relay records both ways.
+     Occupants: a player riding in a stopped car (on foot beside it,
+     no car of their own) whose stop reaches the arrest branch is
+     arrested on HIS OWN profile if he carries stars — his client
+     resolves his own bust. NOT covered, by name: weapon-fire
+     interference (P7 syncs no fire events; there is no shipped shot
+     hook to chain on) — parked, not faked.
+   - CHECKPOINTS (§4.6): a checkpoint is a world event of the region
+     instance — under the host clock every client in the region runs
+     the same plan. A friend running one files a 'cprun' event on
+     himself only; bystanders' profiles are untouched unless they run,
+     aid, or ride (the occupant rule above).
+   - DISCONNECT (§5.2): heat is a session record and survives — P7
+     teardown never touches WN. The one escape the spec closes:
+     disconnecting during the BUSTED hold resolves the bust FIRST.
+     __ONLINE_P7.leave is wrapped to complete an in-progress hold
+     (the shipped wnDoBust resolution: fine/impound per the table)
+     before the teardown runs, and a 250 ms guard poll catches the
+     drops that bypass the API (host-left, conn error) the same way.
+   - TOW (§2.1): F1's tow stands down in Online on F1's own comment
+     ("F4 owns Online rescue"); with F4 live the tow path runs in
+     Online too, fee from the active purse (SAVE.cash is the Online
+     purse in Online, the modesep swap).
+
+   TRANSPORT: three message shapes join the P7 codec whitelist —
+   'fw' (host world-state), 'fx' (freeway events, kind-whitelisted).
+   BOLO relay rides the shipped 'crime' broadcast plus 'fx' cross
+   events (the P7 handlers call window.__F4_ONMSG). Every F4 event
+   carries a sender eid; receivers dedupe. The host stamps a relay
+   sequence on guest events so all clients share one event order.
+
+   HONEST LIMITS (the P7 precedent): trooper UNITS are not replicated
+   between clients (NPC replication is a server-route feature) — the
+   synced world facts are occupancy, checkpoint plan, clock, and the
+   session event stream, which is what the F4 finish line's first item
+   actually names. The two-real-machines screenshot pair remains
+   owner-side verification (Northern Front law).
+
+   THIS BLOCK NEVER WRITES THE SAVE except through the shipped
+   systems it invokes (wnDoBust / the F2 incident pattern file on WN
+   and persist via wnPersist, exactly as a local offence would).
+   Pure logic lives between the F4-PURE markers for the headless
+   harness (qa/freeway/logic-test-f4.js), the F1/F2/F3 precedent.
+   ================================================================ */
+(function(){
+'use strict';
+function $(id){ return document.getElementById(id); }
+function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+function nowMs(){ return F4.nowFn?F4.nowFn():Date.now(); }
+function hyp(ax,az,bx,bz){ var dx=ax-bx, dz=az-bz; return Math.sqrt(dx*dx+dz*dz); }
+function gToast(t){ try{ toast(t); }catch(e){ try{ var el=$('toast'); if(el){ el.textContent=t; el.style.display='block'; setTimeout(function(){ el.style.display='none'; },3200); } }catch(e2){} } }
+function gSub(t,ms){ try{ subLine(t,ms||3400); }catch(e){} }
+
+/*F4-PURE-BEGIN — dependency-free (Math/JSON only); the F1/F2/F3 extraction precedent */
+var F4_P={
+ CONVOY_MS:20000,        /* P5 / DECISIONS LOCKED #7: the convoy window is 20 s */
+ SPACING_S:3,            /* P5: ~3 s of road per car, in crossing order */
+ LINK_MS:600000,         /* a shared-BOLO link warms both ways for 10 min */
+ BOLO_MS:300000,         /* relay entries live 5 min (the P7 feed precedent) */
+ CLOCK_SNAP_MIN:2,       /* adopt the host clock when drift exceeds 2 game-min */
+ /* the crossings of one gate that a new crossing at `at` convoys with:
+    same gate (the id encodes direction), inside the window, not future */
+ convoyOf:function(events,gate,at){
+  var out=[];
+  for(var i=0;i<events.length;i++){ var e=events[i];
+   if(e.gate===gate&&(at-e.at)>=0&&(at-e.at)<=F4_P.CONVOY_MS)out.push(e); }
+  return out; },
+ /* arrival set-back for the k-th car of a convoy (0-based): k x 3 s of
+    road at the clamped arrival speed — spaced, never stacked */
+ spacing:function(orderIdx,arrSpeedMs){ var k=orderIdx|0; if(k<0)k=0;
+  return k*F4_P.SPACING_S*Math.max(0,arrSpeedMs||0); },
+ /* the destination instance a crossing joins: the first in-window
+    crosser's instance, else the region default */
+ instanceFor:function(events,gate,at,selfId){
+  var cv=F4_P.convoyOf(events,gate,at);
+  for(var i=0;i<cv.length;i++)if(cv[i].pid!==selfId)return cv[i].inst;
+  return 'main'; },
+ /* circular distance between two times of day, in minutes */
+ clockDrift:function(a,b){ var d=Math.abs((a|0)-(b|0))%1440; return d>720?1440-d:d; },
+ ramHit:function(d,speed){ return d<3.4&&(speed||0)>4; },      /* remote car into the trooper / stopped car, at speed */
+ blockHit:function(d,speed){ return d<7&&(speed||0)<0.5; },    /* ...or parked across the stop */
+ bustHeld:function(bustT){ return (bustT||0)>0.05; }           /* a BUSTED hold is in progress */
+};
+/*F4-PURE-END*/
+
+/* ---------------- sanctioned game access (all lazy, all nullable) ---------------- */
+function p7(){ try{ return window.__ONLINE_P7||null; }catch(e){ return null; } }
+function p7Mode(){ var A=p7(); if(!A||!A.state)return 'off'; try{ return A.state().mode||'off'; }catch(e){ return 'off'; } }
+function p7MyId(){ var A=p7(); if(!A||!A.state)return null; try{ return A.state().myId||null; }catch(e){ return null; } }
+function onlActive(){ try{ var A=window.__ONLINE; if(A&&A.state)return !!A.state().active; }catch(e){}
+ try{ return !!(typeof ONL!=='undefined'&&ONL&&ONL.active); }catch(e){ return false; } }
+function f4Live(){ return onlActive()&&(p7Mode()==='hosting'||p7Mode()==='joined'); }
+function myName(){ try{ var S=(window.__TORLINA__&&window.__TORLINA__.save)?window.__TORLINA__.save():null;
+ var ch=S&&S.online&&S.online.character; return (ch&&(ch.name||ch.label))||'Player'; }catch(e){ return 'Player'; } }
+function myRegion(){ try{ if(typeof P!=='undefined'&&P&&window.__FW&&__FW.regionAt)return __FW.regionAt(P.x,P.z); }catch(e){} return 'oak'; }
+function wnState(){ try{ var W=window.__WANTED; if(W&&W.state)return W.state(); }catch(e){} return null; }
+function wnStars(){ var s=wnState(); return s?(s.stars|0):0; }
+function remotes(){ try{ var A=p7(); if(A&&A.debug&&A.debug.players)return A.debug.players(); }catch(e){} return {}; }
+function remotePos(rec){ if(!rec)return null;
+ if(rec.car)return {x:rec.car.x, z:rec.car.z, sp:Math.abs(rec.car.sp||0), inCar:true};
+ return {x:rec.x, z:rec.z, sp:Math.abs(rec.sp||0), inCar:false}; }
+
+/* ---------------- runtime state (ephemeral — never saved) ---------------- */
+var F4={ P:F4_P, liveNow:false, role:'off', world:null, worldAt:0, lastFwSent:'',
+ crosses:[], instances:{}, stops:{}, links:[], bolos:{}, seen:{}, log:[], err:[],
+ nowFn:null, eidN:0, prevMode:'off', prevBustT:0, lastCrossAt:0,
+ stopWatch:null, cpWatch:null, fwT:0, pinT:0, claimCd:{}, blockT:{}, occSent:false };
+window.__F4=F4;
+function f4Log(kind,data){ F4.log.push({at:nowMs(), kind:kind, data:data||null});
+ if(F4.log.length>240)F4.log.splice(0,F4.log.length-240); }
+function f4Eid(){ var id='x'; try{ id=String(p7MyId()||'x').slice(-6); }catch(e){}
+ return 'f4-'+id+'-'+(++F4.eidN)+'-'+(nowMs()%100000); }   /* sender-scoped: two clients' counters+clocks can coincide; their peer ids cannot */
+
+/* ---------------- outbound ---------------- */
+function f4SendFx(msg){ msg.t='fx'; if(!msg.eid)msg.eid=f4Eid();
+ f4ApplyFx(msg,p7MyId(),true);            /* the sender applies its own event at creation */
+ var A=p7(); if(A&&A.sendF4)return A.sendF4(msg); return false; }
+function f4SendFw(msg){ var A=p7(); if(A&&A.sendFW)return A.sendFW(msg); return false; }
+
+/* ---------------- BOLO relay (§5.2: the description travels) ---------------- */
+function f4FileBolo(target,name,region,stars,desc,why){
+ if(!target)return;
+ F4.bolos[target]={ target:target, name:name||'Another player', region:region||'',
+  stars:stars|0, desc:desc||null, at:nowMs(), why:why||'crime' };
+ /* a shared-BOLO link warms the partner too (§5.3) */
+ for(var i=0;i<F4.links.length;i++){ var L=F4.links[i];
+  if(nowMs()-L.at>F4_P.LINK_MS)continue;
+  var other=(L.a===target)?L.b:((L.b===target)?L.a:null);
+  if(other&&!F4.bolos[other])F4.bolos[other]={ target:other, name:'Linked crew', region:region||'',
+   stars:0, desc:desc||null, at:nowMs(), why:'link' }; }
+ if(region&&region===myRegion()&&target!==p7MyId())
+  gSub('BOLO relay — '+(name||'another player')+' is wanted in '+region.toUpperCase()+
+   '. The description is with every trooper here; the heat is theirs.',4200);
+ f4Log('bolo',{target:target, region:region, stars:stars|0, why:why||'crime'}); }
+function f4BoloSweep(){ var t=nowMs();
+ for(var k in F4.bolos)if(t-F4.bolos[k].at>F4_P.BOLO_MS)delete F4.bolos[k];
+ for(var i=F4.links.length-1;i>=0;i--)if(t-F4.links[i].at>F4_P.LINK_MS)F4.links.splice(i,1);
+ for(var j=F4.crosses.length-1;j>=0;j--)if(t-F4.crosses[j].at>F4_P.CONVOY_MS*3)F4.crosses.splice(j,1); }
+
+/* ---------------- the offence an interferer files on himself (§5.3) ----------------
+   The stopped player's trooper is a witness at zero range: the report
+   files directly, exactly the f2Run pattern — same incident lines,
+   same star math, same persistence. Nothing is invented here. */
+function f4FileInterference(kind){
+ try{
+  if(typeof WN==='undefined'||!WN)return false;
+  if(!WN.incident)WN.incident={crimes:[],kills:0,t0:WN.now};
+  if(WN.incident.crimes.indexOf('reckless')<0)WN.incident.crimes.push('reckless');
+  WN.stars=Math.max(WN.stars,wnStarsForCrimes(WN.incident.crimes,WN.incident.kills));
+  if(WN.stars<1)WN.stars=1;
+  WN.knowledge='identified'; WN.lkp={x:wnPX(),z:wnPZ()}; WN.hot={x:wnPX(),z:wnPZ(),r:80};
+  WN.losT=0; wnPersist(); wnHudSync(true);
+  gSub('Dispatch: "Unit reports interference at a stop — that was witnessed at zero range. It is on YOUR profile."',4200);
+  f4Log('interference-filed',{kind:kind, stars:WN.stars});
+  return true;
+ }catch(e){ F4.err.push('fileInterference:'+e.message); return false; } }
+
+/* ---------------- fx application (mine, relayed, host-stamped) ---------------- */
+function f4ApplyFx(msg,fromId,own){
+ if(!msg||msg.t!=='fx')return;
+ if(msg.eid){ if(F4.seen[msg.eid])return; F4.seen[msg.eid]=1; }
+ var from=fromId||msg.from||'';
+ switch(msg.k){
+  case 'cross':{
+   var inst=msg.inst||'main';
+   F4.crosses.push({pid:from, gate:msg.gate, region:msg.region, at:nowMs(), inst:inst});
+   if(msg.region){ if(!F4.instances[msg.region])F4.instances[msg.region]={};
+    F4.instances[msg.region][inst]=F4.instances[msg.region][inst]||{members:{}};
+    F4.instances[msg.region][inst].members[from]=1; }
+   if((msg.stars|0)>0)f4FileBolo(from,msg.name,msg.region,msg.stars|0,null,'gate');
+   f4Log('cross',{pid:from, gate:msg.gate, region:msg.region, inst:inst});
+   break; }
+  case 'stop':{
+   F4.stops[from]={phase:'stop', region:msg.region, at:nowMs()};
+   f4Log('stop-begin',{pid:from, region:msg.region});
+   break; }
+  case 'release': case 'run':{
+   if(F4.stops[from])delete F4.stops[from];
+   f4Log(msg.k==='run'?'stop-run':'stop-release',{pid:from});
+   break; }
+  case 'cprun':{
+   f4Log('checkpoint-run',{pid:from, region:msg.region});
+   break; }
+  case 'interfere':{
+   /* a claim: only the host validates, against the session stop table */
+   if(p7Mode()!=='hosting')break;
+   var victim=msg.target, offender=msg.other;
+   var st=F4.stops[victim];
+   if(!st){ f4Log('interfere-rejected',{why:'no-active-stop', victim:victim}); break; }
+   if(nowMs()-st.at>240000){ f4Log('interfere-rejected',{why:'stale-stop', victim:victim}); break; }
+   var shared={ t:'fx', k:'shared', eid:f4Eid(), target:victim, other:offender,
+     kind:msg.kind||'ram', region:st.region, name:msg.name||'' };
+   var A=p7(); if(A&&A.sendF4)A.sendF4(shared);   /* host path stamps seq, broadcasts, hooks back */
+   f4Log('interfere-validated',{victim:victim, offender:offender, kind:shared.kind});
+   break; }
+  case 'shared':{
+   F4.links.push({a:msg.target, b:msg.other, at:nowMs(), kind:msg.kind||'ram', region:msg.region||''});
+   f4Log('shared-bolo',{a:msg.target, b:msg.other, kind:msg.kind||'ram'});
+   if(msg.other===p7MyId())f4FileInterference(msg.kind);
+   else if(msg.target===p7MyId())gSub('Another driver interfered with your stop — a shared BOLO now links you both.',3600);
+   break; }
+  case 'occupant':{
+   if(msg.target===p7MyId()){
+    var s=wnStars();
+    if(s>0){ try{ wnDoBust(); f4Log('occupant-arrest',{stars:s}); }catch(e){ F4.err.push('occupantBust:'+e.message); } }
+    else f4Log('occupant-clean',{});
+   }
+   break; }
+  case 'bust':{
+   f4Log('peer-bust-resolved',{pid:from});
+   break; }
+ }
+}
+/* P7 crime broadcast -> relay record (the description travels; the
+   incident itself stays on the offender's client, per P7 law) */
+function f4OnCrime(msg,fromId){
+ var rg=''; try{ if(window.__FW&&__FW.regionAt)rg=__FW.regionAt(msg.x,msg.z); }catch(e){}
+ f4FileBolo(fromId||msg.from, msg.name, rg, msg.stars|0, msg.desc||null, 'crime'); }
+
+/* ---------------- inbound hook (called by the P7 handlers) ---------------- */
+window.__F4_ONMSG=function(msg,fromId){
+ try{
+  if(!f4Live())return;
+  if(msg.t==='fw'){ if(p7Mode()==='joined')f4ApplyFw(msg); }
+  else if(msg.t==='fx'){ f4ApplyFx(msg,fromId||msg.from,false); }
+  else if(msg.t==='crime'){ f4OnCrime(msg,fromId||msg.from); }
+ }catch(e){ F4.err.push('onmsg:'+e.message); }
+};
+
+/* ---------------- host world-state (§5.1 + §10.1) ---------------- */
+function f4BuildFw(){
+ var fw={ t:'fw', rot:0, occ:{}, clk:0, day:0, cp:null };
+ try{ if(typeof F2!=='undefined'&&F2){ fw.rot=F2.rotIdx|0; fw.occ=JSON.parse(JSON.stringify(F2.occ||{})); } }catch(e){}
+ try{ fw.clk=(typeof clockMin==='number')?(clockMin|0):0; fw.day=(typeof dayIdx==='number')?(dayIdx|0):0; }catch(e){}
+ try{ if(typeof F3!=='undefined'&&F3&&F3.cp)fw.cp={ region:F3.cp.region||'', site:(F3.cp.site&&F3.cp.site.id)||'', k9:F3.cp.plan&&F3.cp.plan.k9?1:0 }; }catch(e){}
+ return fw; }
+function f4ApplyFw(msg){
+ F4.world={ rot:msg.rot, occ:msg.occ||{}, clk:msg.clk, day:msg.day, cp:msg.cp||null };
+ F4.worldAt=nowMs();
+ f4PinWorld();
+ f4Log('fw-applied',{rot:msg.rot, clk:msg.clk, cp:msg.cp?msg.cp.site:null}); }
+function f4PinWorld(){
+ var w=F4.world; if(!w)return;
+ try{ if(typeof F2!=='undefined'&&F2){
+  var occJson=JSON.stringify(w.occ||{});
+  if(JSON.stringify(F2.occ||{})!==occJson)F2.occ=JSON.parse(occJson);
+  if(F2.rotIdx!==w.rot)F2.rotIdx=w.rot;
+  F2.rotT=0;                       /* the host's rotation is the only rotation */
+ } }catch(e){}
+ try{ if(typeof clockMin==='number'&&F4_P.clockDrift(clockMin,w.clk)>F4_P.CLOCK_SNAP_MIN){
+  clockMin=w.clk; if(typeof dayIdx==='number')dayIdx=w.day;
+  f4Log('clock-adopted',{clk:w.clk, day:w.day}); } }catch(e){}
+}
+
+/* ---------------- the gate wrapper: convoy + relay (§2.3/§3.5) ---------------- */
+function f4InstallGateWrap(){
+ try{ if(typeof FW==='undefined'||!FW||FW.__f4Wrapped||typeof FW.cross!=='function')return;
+  var orig=FW.cross;
+  FW.cross=function(g,c){
+   if(!f4Live()||!g){ return orig.apply(this,arguments); }
+   var at=nowMs(), myId=p7MyId();
+   var dest=g.region||'';
+   var inst=F4_P.instanceFor(F4.crosses,g.id,at,myId);
+   var order=F4_P.convoyOf(F4.crosses,g.id,at).length;   /* cars already through inside the window */
+   var arrSpd=27.8; try{ arrSpd=FW.P.arrClamp(c?c.speed:0); }catch(e){}
+   var off=F4_P.spacing(order,arrSpd);
+   f4Log('cross-local',{gate:g.id, region:dest, inst:inst, order:order, offset:Math.round(off)});
+   f4SendFx({ k:'cross', gate:g.id, region:dest, inst:inst, stars:wnStars(), name:myName() });
+   if(off>0){
+    var g2={}; for(var k in g)g2[k]=g[k];
+    if(g.kind==='g4'&&typeof g.toS==='number'){ g2.toS=g.toS-off; }
+    else if(g.to){ var back={x:g.to.x-Math.sin(g.to.ang)*off, z:g.to.z-Math.cos(g.to.ang)*off};
+     g2.to={x:back.x, z:back.z, ang:g.to.ang}; }
+    return orig.call(this,g2,c);
+   }
+   return orig.apply(this,arguments);
+  };
+  FW.__f4Wrapped=true;
+ }catch(e){ F4.err.push('gateWrap:'+e.message); }
+}
+
+/* ---------------- local event producers ---------------- */
+function f4WatchStop(){
+ var st=null; try{ var A=window.__F2; if(A&&A.state)st=A.state().stop; }catch(e){}
+ var was=F4.stopWatch;
+ if(st&&!was){
+  F4.stopWatch={ since:nowMs(), stars0:wnStars(), branch:null, occSent:false };
+  f4SendFx({ k:'stop', region:myRegion(), name:myName() });
+ } else if(!st&&was){
+  var ran=wnStars()>was.stars0;
+  f4SendFx({ k:ran?'run':'release', region:myRegion(), name:myName() });
+  F4.stopWatch=null;
+ } else if(st&&was){
+  was.branch=st.branch;
+  /* occupant rule (§5.3): the stop reached the arrest branch — any
+     player riding in this car (beside it, no car of their own) with
+     stars of their own is arrested on their own profile */
+  if(!was.occSent&&st.branch&&st.branch.indexOf('arrest')===0){
+   was.occSent=true;
+   try{ var cc=(typeof curCar!=='undefined')?curCar:null;
+    if(cc){ var recs=remotes();
+     for(var id in recs){ var rp=remotePos(recs[id]); if(!rp||rp.inCar)continue;
+      if(hyp(rp.x,rp.z,cc.x,cc.z)<3.5&&(recs[id].w|0)>0)
+       f4SendFx({ k:'occupant', target:id, name:myName() }); } }
+   }catch(e){}
+  }
+ }
+}
+function f4WatchCheckpoint(){
+ var cp=null; try{ if(typeof F3!=='undefined'&&F3)cp=F3.cp; }catch(e){}
+ var was=F4.cpWatch;
+ if(cp&&!was){ F4.cpWatch={ site:(cp.site&&cp.site.id)||'', region:cp.region||'', phase:cp.phase };
+  f4Log('checkpoint-up',{site:F4.cpWatch.site, region:F4.cpWatch.region}); }
+ else if(cp&&was){ was.phase=cp.phase; }
+ else if(!cp&&was){
+  var committed=['committed','queuing','stopped','talk'].indexOf(was.phase)>=0;
+  if(committed&&wnStars()>0){ f4SendFx({ k:'cprun', region:was.region, name:myName() }); }
+  F4.cpWatch=null; }
+}
+function f4WatchInterference(){
+ var st=null; try{ if(typeof F2!=='undefined'&&F2)st=F2.stop; }catch(e){}
+ if(!st||!st.unit||!st.unit.c)return;
+ var tc=st.unit.c, me=p7MyId();
+ var cc=null; try{ cc=(typeof curCar!=='undefined')?curCar:null; }catch(e){}
+ var recs=remotes(), t=nowMs();
+ for(var id in recs){
+  if(F4.claimCd[id]&&t-F4.claimCd[id]<20000)continue;
+  var rp=remotePos(recs[id]); if(!rp||!rp.inCar)continue;
+  var dT=hyp(rp.x,rp.z,tc.x,tc.z), dC=cc?hyp(rp.x,rp.z,cc.x,cc.z):999;
+  if(F4_P.ramHit(Math.min(dT,dC),rp.sp)){
+   F4.claimCd[id]=t;
+   f4SendFx({ k:'interfere', target:me, other:id, kind:'ram', region:myRegion(), name:myName() });
+   f4Log('interfere-claimed',{offender:id, kind:'ram'});
+  } else if(F4_P.blockHit(dC,rp.sp)){
+   F4.blockT[id]=(F4.blockT[id]||0)+0.25;
+   if(F4.blockT[id]>=3){ F4.claimCd[id]=t; F4.blockT[id]=0;
+    f4SendFx({ k:'interfere', target:me, other:id, kind:'block', region:myRegion(), name:myName() });
+    f4Log('interfere-claimed',{offender:id, kind:'block'}); }
+  } else F4.blockT[id]=0;
+ }
+}
+
+/* ---------------- the disconnect guard (§5.2) ----------------
+   A bust in progress when the session drops is RESOLVED, not escaped:
+   wnDoBust applies the shipped fine/impound resolution. The leave
+   wrapper runs it before teardown; the tick poll catches host-left /
+   conn-error drops the same way (WN is local and survives teardown). */
+function f4ResolveBustIfHeld(why){
+ var s=wnState(); var held=s&&F4_P.bustHeld(s.bustT);
+ if(!held)return false;
+ try{ wnDoBust(); f4Log('bust-resolved-before-disconnect',{why:why, bustT:s.bustT});
+  try{ f4SendFx({ k:'bust', name:myName() }); }catch(e){}
+  return true; }catch(e){ F4.err.push('bustResolve:'+e.message); return false; } }
+function f4InstallLeaveWrap(){
+ try{ var A=p7(); if(!A||A.__f4LeaveWrapped||typeof A.leave!=='function')return;
+  var orig=A.leave;
+  A.leave=function(){ f4ResolveBustIfHeld('leave'); return orig.apply(this,arguments); };
+  A.__f4LeaveWrapped=true;
+ }catch(e){}
+}
+
+/* ---------------- main tick ---------------- */
+setInterval(function(){
+ try{
+  var live=f4Live(), mode=p7Mode();
+  if(live&&!F4.liveNow){ f4InstallGateWrap(); f4InstallLeaveWrap();
+   f4Log('session-live',{role:mode}); }
+  if(!live&&F4.liveNow){ f4Log('session-ended',{was:F4.role}); }
+  F4.liveNow=live; F4.role=live?mode:'off';
+  /* disconnect guard: the mode dropped out from under a held bust */
+  var s=wnState(); var bt=s?(s.bustT||0):0;
+  if((F4.prevMode==='hosting'||F4.prevMode==='joined')&&mode==='off')
+   f4ResolveBustIfHeld('drop');
+  F4.prevMode=mode; F4.prevBustT=bt;
+  if(!live)return;
+  f4BoloSweep();
+  f4WatchStop(); f4WatchCheckpoint(); f4WatchInterference();
+  F4.fwT+=0.25; F4.pinT+=0.25;
+  if(mode==='hosting'&&F4.fwT>=1){
+   F4.fwT=0;
+   var fw=f4BuildFw(), key=JSON.stringify(fw);
+   if(key!==F4.lastFwSent||!F4.occSent){ F4.lastFwSent=key; F4.occSent=true; f4SendFw(fw); }
+  }
+  if(mode==='joined'&&F4.world&&F4.pinT>=1){ F4.pinT=0; f4PinWorld(); }
+ }catch(e){ F4.err.push('tick:'+e.message); }
+},250);
+/* host world-state heartbeat: occupancy/clock agreement must survive
+   a quiet session too (a guest who joins late gets the world) */
+setInterval(function(){
+ try{ if(f4Live()&&p7Mode()==='hosting'){ F4.lastFwSent=''; } }catch(e){}
+},5000);
+
+/* ---------------- public API ---------------- */
+window.__ONLINE_F4={
+ P:F4_P,
+ live:f4Live,
+ state:function(){
+  var bolos=[]; for(var k in F4.bolos)bolos.push({ target:F4.bolos[k].target, name:F4.bolos[k].name,
+   region:F4.bolos[k].region, stars:F4.bolos[k].stars, why:F4.bolos[k].why });
+  var inst={}; for(var r in F4.instances){ inst[r]={}; for(var i2 in F4.instances[r])
+   inst[r][i2]={ members:Object.keys(F4.instances[r][i2].members) }; }
+  return { live:F4.liveNow, role:F4.role,
+   world:F4.world?{ rot:F4.world.rot, occ:JSON.parse(JSON.stringify(F4.world.occ||{})),
+     clk:F4.world.clk, day:F4.world.day, cp:F4.world.cp }:null,
+   crosses:F4.crosses.slice(-12), instances:inst,
+   stops:JSON.parse(JSON.stringify(F4.stops)),
+   links:F4.links.slice(-8), bolos:bolos,
+   log:F4.log.slice(-40), err:F4.err.slice(-12) };
+ },
+ debug:{ F4:F4, applyFx:f4ApplyFx, sendFx:f4SendFx, buildFw:f4BuildFw, applyFw:f4ApplyFw,
+  resolveBust:f4ResolveBustIfHeld,
+  setNow:function(fn){ F4.nowFn=fn||null; } }
+};
+console.info('ONLINE F4: freeway layer synced on the peer transport — host world-state, convoy gates, BOLO relay, multi-player stops.');
+})();
+
 </script>
 
 
