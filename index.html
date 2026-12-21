@@ -1810,8 +1810,8 @@ var PERF_TIER=RENDER_Q==='auto'?PERF_DETECTED:RENDER_Q;
    they were ~65 % of the ~1.1 GB of uncompressed textures at the spawn (2.4 GB after 46, where the graphics memory ran out). */
 var PERF_CFGS={
   ultra: {chain:1,gtao:1,bloomDiv:1,csm:3,csmSize:2048,csmFar:220,shNear:0,shFar:0,shIdleNear:0.1,shIdleFar:1.0,ptMax:12,spMax:6,prMin:1,drs:0,aniso:8,texMB:420,sunMap:2048,sunSpan:60,smallDist:110,mediumDist:200,shSmall:80,shMed:100,shLarge:150,carDetailM:0,carShadowM:0,vignettes:1,introAuto:0,texNC:0,warmCapMs:180000},
-  high:  {chain:1,gtao:0,bloomDiv:1,csm:2,csmSize:2048,csmFar:110,shNear:0,shFar:0.1,shIdleNear:0.1,shIdleFar:0.5,ptMax:8,spMax:4,prMin:0.75,drs:1,aniso:8,texMB:420,sunMap:2048,sunSpan:60,smallDist:110,mediumDist:200,shSmall:60,shMed:80,shLarge:130,carDetailM:35,carShadowM:50,vignettes:1,introAuto:0,texNC:1024,warmCapMs:60000}, /* PERF12-10:hightex normal/roughness/AO capped at 1K on high too (full-size maps lost the context in 46) */
-  medium:{chain:1,gtao:0,bloomDiv:2,csm:2,csmSize:1024,csmFar:75,shNear:0,shFar:0.15,shIdleNear:0.12,shIdleFar:0.75,ptMax:6,spMax:3,prMin:0.67,drs:1,aniso:4,texMB:192,sunMap:1024,sunSpan:45,smallDist:90,mediumDist:160,shSmall:40,shMed:60,shLarge:95,carDetailM:25,carShadowM:35,vignettes:1,introAuto:0,texNC:512,warmCapMs:60000},
+  high:  {chain:1,gtao:0,bloomDiv:1,csm:2,csmSize:2048,csmFar:110,shNear:0,shFar:0.1,shIdleNear:0.1,shIdleFar:0.5,ptMax:8,spMax:4,prMin:0.75,drs:1,aniso:8,texMB:420,sunMap:2048,sunSpan:60,smallDist:110,mediumDist:200,shSmall:60,shMed:80,shLarge:130,carDetailM:60,carShadowM:50,vignettes:1,introAuto:0,texNC:1024,warmCapMs:60000}, /* PERF12-10:hightex normal/roughness/AO capped at 1K on high too (full-size maps lost the context in 46) */
+  medium:{chain:1,gtao:0,bloomDiv:2,csm:2,csmSize:1024,csmFar:75,shNear:0,shFar:0.15,shIdleNear:0.12,shIdleFar:0.75,ptMax:6,spMax:3,prMin:0.67,drs:1,aniso:4,texMB:192,sunMap:1024,sunSpan:45,smallDist:90,mediumDist:160,shSmall:40,shMed:60,shLarge:95,carDetailM:40,carShadowM:35,vignettes:1,introAuto:0,texNC:512,warmCapMs:60000},
   low:   {chain:0,gtao:0,bloomDiv:2,csm:0,csmSize:1024,csmFar:60,shNear:0.05,shFar:0.05,shIdleNear:0.25,shIdleFar:0.25,ptMax:4,spMax:2,prMin:0.5,drs:1,aniso:2,texMB:96,sunMap:1024,sunSpan:35,smallDist:70,mediumDist:130,shSmall:30,shMed:45,shLarge:70,carDetailM:20,carShadowM:25,vignettes:0,introAuto:1,texNC:512,warmCapMs:45000},
   sw:    {chain:0,gtao:0,bloomDiv:2,csm:0,csmSize:1024,csmFar:60,shNear:0.6,shFar:0.6,shIdleNear:1.5,shIdleFar:1.5,ptMax:4,spMax:2,prMin:0.42,drs:1,aniso:1,texMB:96,sunMap:2048,sunSpan:60,smallDist:110,mediumDist:200,shSmall:80,shMed:100,shLarge:150,carDetailM:25,carShadowM:35,vignettes:0,introAuto:0,texNC:512,warmCapMs:180000}
 };
@@ -27875,6 +27875,711 @@ window.__GEO7=(function(){
     heightAt:G7HEIGHT, asphaltAt:G7ASPHALT, counts:G7};
 })();
 /* ===================== end GEO PHASE 7 ===================== */
+
+/* ===================== GRAPHICS WAVE 2 =====================
+   Spec: research/GRAPHICS-OVERHAUL-SPEC.md WAVE 2 (vegetation / vehicles /
+   props), applied consistently across ALL regions. One self-contained
+   module (GEO6/GEO7 precedent — oracles + hooks, zero shipped-system
+   rewrites beyond the two PERF_CFGS numbers the spec names).
+   Oak audit (see CHAIN-LOG design entry): the Oak already carries the
+   rich VEG system (4 grown species + lilac GLB + shrubs + blade field);
+   the single-species regions (Tysons/Vienna/SE DC/Georgetown) are the
+   consistency gap this module closes. Census: window.__GW2. */
+
+/*GW2-PURE-BEGIN*/
+var GW2PURE = {
+  /* 3 NEW grown species x 2 archetype variants (defDecid grower params).
+     willow: wide + low rise + high flex (droop). birch: tall thin trunk,
+     small high canopy. poplar: narrow columnar, deep recursion. */
+  species: {
+    willow: [
+      { seed: 7701, o: { trunk: 5.0, r0: 0.38, depth: 4, limbs: 5, spread: 0.88, lenMul: 0.98, radMul: 0.44, taper: 0.62, flexStep: 0.36, rise: 0.04 } },
+      { seed: 7702, o: { trunk: 4.4, r0: 0.34, depth: 4, limbs: 4, spread: 0.80, lenMul: 0.90, radMul: 0.40, taper: 0.60, flexStep: 0.32, rise: 0.06 } }
+    ],
+    birch: [
+      { seed: 7711, o: { trunk: 6.6, r0: 0.21, depth: 3, limbs: 3, spread: 0.36, lenMul: 0.66, radMul: 0.42, taper: 0.72, flexStep: 0.16, rise: 0.30 } },
+      { seed: 7712, o: { trunk: 5.9, r0: 0.19, depth: 3, limbs: 4, spread: 0.42, lenMul: 0.60, radMul: 0.38, taper: 0.70, flexStep: 0.20, rise: 0.26 } }
+    ],
+    poplar: [
+      { seed: 7721, o: { trunk: 6.0, r0: 0.30, depth: 5, limbs: 4, spread: 0.30, lenMul: 0.72, radMul: 0.46, taper: 0.68, flexStep: 0.18, rise: 0.36 } },
+      { seed: 7722, o: { trunk: 6.8, r0: 0.33, depth: 5, limbs: 5, spread: 0.34, lenMul: 0.78, radMul: 0.50, taper: 0.66, flexStep: 0.22, rise: 0.32 } }
+    ]
+  },
+  /* per-region sampler bounds + targets (world coords, post-flip) */
+  regions: {
+    georgetown: { x0: -2900, x1: -1500, z0: 7650, z1: 8750, trees: 40, grass: 3500, hedges: 200 },
+    dc:         { x0: -2050, x1: -350,  z0: 9850, z1: 11050, trees: 40, grass: 3500, hedges: 200 },
+    tysons:     { x0: -3950, x1: -2750, z0: 5800, z1: 7600, trees: 34, grass: 2500, hedges: 120 },
+    vienna:     { x0: -3700, x1: -2100, z0: 11200, z1: 12800, trees: 34, grass: 2500, hedges: 120 },
+    oak:        { x0: -1500, x1: 1500,  z0: -300, z1: 2500, trees: 0,  grass: 5000, hedges: 0 }
+  },
+  /* fleet material classifier (names parsed from the shipped GLBs).
+     palette/phong materials are vertex-colour splits — tyre/lens cannot
+     be separated by material there, so they classify 'skip' (parked). */
+  classifyMat: function (name) {
+    var n = String(name || '');
+    if (/palette|phong/i.test(n)) return 'skip';
+    if (/tire|tyre/i.test(n)) return 'tyre';
+    if (/wheel|rim/i.test(n)) return 'wheel';
+    if (/light|lens|reflector/i.test(n)) return 'lens';
+    return null;
+  },
+  TIER_EXPECT: { high: 60, medium: 40 }
+};
+/*GW2-PURE-END*/
+
+(function () {
+  var GW2 = window.__GW2 = {
+    err: [], trees: {}, pine: 0, hedges: 0, grass: 0, rings: 0, edges: 0,
+    props: { barrel: 0, bags: 0, bench: 0, crate: 0 }, contact: 0, diag: {},
+    dirtCars: 0, dirtShared: 0, veh: { tyre: 0, wheel: 0, lens: 0, skipped: 0 },
+    tiers: null, regions: {}, _ringSpots: [], _contactSpots: [], vehSettled: false
+  };
+  function E(tag, e) { GW2.err.push(tag + ':' + (e && e.message ? e.message : e)); }
+  function rng(seed) { var s = (seed >>> 0) || 1; return function () { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
+  function hash2(x, z) { var h = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return h - Math.floor(h); }
+  function regionAt(x, z) { try { return (window.__FW && __FW.regionAt) ? __FW.regionAt(x, z) : null; } catch (e) { return null; } }
+  function gY(x, z, region) {
+    var y = null;
+    if (region !== 'oak' && typeof J3HEIGHT === 'function') { try { y = J3HEIGHT(x, z); } catch (e) { } }
+    if ((y === null || y === undefined || isNaN(y)) && typeof surfY === 'function') { try { y = surfY(x, z); } catch (e) { } }
+    return (y === null || y === undefined || isNaN(y)) ? null : y;
+  }
+  function onGrass(x, z) { try { return surfaceAt(x, z) === 'grass'; } catch (e) { return false; } }
+  function surfKind(x, z) { try { return surfaceAt(x, z); } catch (e) { return null; } }
+  function onAsphalt(x, z, m) {
+    try { if (asphaltAt(x, z)) return true; } catch (e) { return true; }
+    try { if (typeof backdropAsphaltAt === 'function' && backdropAsphaltAt(x, z, m || 0)) return true; } catch (e) { }
+    return false;
+  }
+  function inFP(x, z, m) { try { return inFootprint(x, z, m || 0); } catch (e) { return false; } }
+  function mergeList(list) {
+    if (!list || !list.length) return null;
+    if (typeof vegMerge === 'function') { try { return vegMerge(list); } catch (e) { } }
+    if (typeof j3Merge === 'function') { try { return j3Merge(list); } catch (e) { } }
+    return null;
+  }
+  function addMesh(geo, mat, shadow) {
+    var m = new THREE.Mesh(geo, mat);
+    m.castShadow = !!shadow; m.userData.noStaticBatch = true;
+    scene.add(m); return m;
+  }
+
+  /* census of the tier edit (values read live from PERF_CFGS) */
+  try {
+    if (typeof PERF_CFGS !== 'undefined') GW2.tiers = { high: PERF_CFGS.high.carDetailM, medium: PERF_CFGS.medium.carDetailM, gtao: (typeof PERF_T !== 'undefined' ? PERF_T.gtao : null) };
+  } catch (e) { E('tiers', e); }
+
+  /* ---------------- trees: 3 new species in the 4 newer regions -------- */
+  var ARCH2 = null;
+  function buildArch() {
+    if (typeof defDecid !== 'function') return null;
+    var out = {};
+    for (var sp in GW2PURE.species) {
+      out[sp] = [];
+      for (var i = 0; i < GW2PURE.species[sp].length; i++) {
+        var v = GW2PURE.species[sp][i];
+        out[sp].push(defDecid(v.seed, v.o));
+      }
+    }
+    return out;
+  }
+  function barkMaterial() {
+    try { if (typeof barkMatV !== 'undefined') return barkMatV; } catch (e) { }
+    try { return windify(pbrSet('bark'), 0.16, 0.014); } catch (e) { }
+    return new THREE.MeshStandardMaterial({ color: 0x6b4a2f, roughness: 0.95 });
+  }
+  function canopyBandMats() {
+    var base = null;
+    try { if (typeof leafCardMatV !== 'undefined') base = leafCardMatV; } catch (e) { }
+    var mats = [];
+    for (var b = 0; b < 4; b++) {
+      var m;
+      if (base) { try { m = base.clone(); } catch (e) { m = null; } }
+      if (!m) m = new THREE.MeshStandardMaterial({ color: 0x55663a, roughness: 1, side: THREE.DoubleSide });
+      if (m.color) { var c = m.color.clone(); c.offsetHSL((b - 1.5) * 0.006, 0, (b - 1.5) * 0.05); m.color = c; }
+      mats.push(m);
+    }
+    return mats;
+  }
+  function plantRegionTrees(key, R, barkMat, bandMats) {
+    var rnd = rng(92000 + key.length * 131 + Math.abs(R.x0 | 0));
+    var trunkGeos = [], bandGeos = [[], [], [], []], placed = 0, attempts = 0;
+    var cellSet = {};
+    var spNames = Object.keys(GW2PURE.species);
+    var dense = (typeof window.__SEASON === 'undefined' || window.__SEASON !== 'winter');
+    while (placed < R.trees && attempts < R.trees * 60) {
+      attempts++;
+      var x = R.x0 + rnd() * (R.x1 - R.x0), z = R.z0 + rnd() * (R.z1 - R.z0);
+      if (regionAt(x, z) !== key) continue;
+      if (!onGrass(x, z)) continue;
+      if (onAsphalt(x, z, 1.5)) continue;
+      if (inFP(x, z, 3.2)) continue;
+      var ck = Math.round(x / 9) + ':' + Math.round(z / 9);
+      if (cellSet[ck]) continue;
+      var y = gY(x, z, key); if (y === null || y < -1.5) continue;
+      cellSet[ck] = 1;
+      var sp = spNames[Math.floor(rnd() * spNames.length)];
+      var archs = ARCH2[sp], arch = archs[Math.floor(rnd() * archs.length)];
+      var age = 0.7 + rnd() * 0.65;
+      var baseH = (sp === 'birch' ? 8.5 : (sp === 'poplar' ? 9.5 : 7.5));
+      var sc = (baseH * age) / arch.h;
+      var m4 = new THREE.Matrix4();
+      var q = new THREE.Quaternion().setFromEuler(new THREE.Euler((rnd() - 0.5) * 0.05, rnd() * 6.283, (rnd() - 0.5) * 0.05));
+      m4.compose(new THREE.Vector3(x, y - 0.1, z), q,
+        new THREE.Vector3(sc * (0.92 + rnd() * 0.16), sc * (0.9 + rnd() * 0.2), sc * (0.92 + rnd() * 0.16)));
+      var tg = arch.geo.clone(); tg.applyMatrix4(m4); trunkGeos.push(tg);
+      var can = dense ? (arch.canopyDense || arch.canopy) : arch.canopy;
+      if (can) { var cc = can.clone(); cc.applyMatrix4(m4); bandGeos[Math.floor(rnd() * 4)].push(cc); }
+      GW2._ringSpots.push({ x: x, z: z, y: y, r: 0.9 + age * 0.6 });
+      GW2.trees[sp] = (GW2.trees[sp] || 0) + 1;
+      placed++;
+    }
+    var tg2 = mergeList(trunkGeos);
+    if (tg2) addMesh(tg2, barkMat, true);
+    else for (var i = 0; i < trunkGeos.length; i++) addMesh(trunkGeos[i], barkMat, true);
+    for (var b = 0; b < 4; b++) {
+      if (!bandGeos[b].length) continue;
+      var cg = mergeList(bandGeos[b]);
+      if (cg) addMesh(cg, bandMats[b], true);
+      else for (var j = 0; j < bandGeos[b].length; j++) addMesh(bandGeos[b][j], bandMats[b], true);
+    }
+    GW2.regions[key] = GW2.regions[key] || {};
+    GW2.regions[key].trees = placed; GW2.regions[key].treeAttempts = attempts;
+    if (!placed) GW2.err.push('region-empty-trees:' + key);
+    return placed;
+  }
+
+  /* ---------------- pine GLB plantings (unused repo asset) ------------- */
+  function collectSpots(key, R, n, seed) {
+    var rnd = rng(seed), out = [], attempts = 0;
+    while (out.length < n && attempts < n * 60) {
+      attempts++;
+      var x = R.x0 + rnd() * (R.x1 - R.x0), z = R.z0 + rnd() * (R.z1 - R.z0);
+      if (regionAt(x, z) !== key) continue;
+      if (!onGrass(x, z)) continue;
+      if (onAsphalt(x, z, 1.5)) continue;
+      if (inFP(x, z, 3.0)) continue;
+      var y = gY(x, z, key); if (y === null || y < -1.5) continue;
+      out.push({ x: x, z: z, y: y });
+    }
+    return out;
+  }
+  function plantPines() {
+    if (typeof loadGLB !== 'function') return;
+    var spots = [];
+    spots = spots.concat(collectSpots('georgetown', { x0: -2860, x1: -1620, z0: 8560, z1: 8740 }, 6, 41001));
+    spots = spots.concat(collectSpots('dc', { x0: -2010, x1: -1830, z0: 9950, z1: 10900 }, 5, 41002));
+    spots = spots.concat(collectSpots('tysons', GW2PURE.regions.tysons, 4, 41003));
+    GW2.diag.pineSpots = spots.length;
+    if (!spots.length) return;
+    loadGLB('assets/models/nf/pine.glb', function (src) {
+      try {
+        spots.forEach(function (p) {
+          var c = src.clone(true);
+          var bb = new THREE.Box3().setFromObject(c);
+          var h = bb.max.y - bb.min.y; if (!(h > 0)) return;
+          var target = 9.5 + hash2(p.x, p.z) * 2.5, s = target / h;
+          c.scale.set(s, s, s);
+          c.position.set(p.x, p.y - bb.min.y * s - 0.05, p.z);
+          c.rotation.y = hash2(p.z, p.x) * 6.283;
+          c.traverse(function (o) { o.userData.noStaticBatch = true; if (o.isMesh) o.castShadow = true; });
+          scene.add(c);
+          GW2.pine++;
+          GW2._ringSpots.push({ x: p.x, z: p.z, y: p.y, r: 1.25 });
+        });
+      } catch (e) { E('pine', e); }
+    });
+  }
+
+  /* ---------------- hedges: instanced, footprint-edge sampler ---------- */
+  function plantHedges(key, R) {
+    if (!R.hedges) return;
+    var rnd = rng(73000 + key.length * 977 + Math.abs(R.z0 | 0));
+    var geo = new THREE.BoxGeometry(1, 1, 1);
+    var mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
+    var im = new THREE.InstancedMesh(geo, mat, R.hedges);
+    var dummy = new THREE.Object3D(), col = new THREE.Color();
+    var placed = 0, attempts = 0;
+    var dirs = [[1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]];
+    while (placed < R.hedges && attempts < R.hedges * 45) {
+      attempts++;
+      var x = R.x0 + rnd() * (R.x1 - R.x0), z = R.z0 + rnd() * (R.z1 - R.z0);
+      if (regionAt(x, z) !== key) continue;
+      if (!onGrass(x, z)) continue;
+      if (onAsphalt(x, z, 0.4)) continue;
+      if (inFP(x, z, 0.2)) continue;
+      var hit = -1;
+      for (var d = 0; d < 4; d++) { if (inFP(x + dirs[d][0], z + dirs[d][1], 0.1)) { hit = d; break; } }
+      if (hit < 0) {
+        /* road-parallel: pavement in exactly one cardinal direction at
+           ~3 m, none within 1.2 m — a front hedge along the road edge */
+        var cnt = 0, rd = -1, blocked = false;
+        for (var d2 = 0; d2 < 4; d2++) {
+          var ux = dirs[d2][0] / 1.4, uz = dirs[d2][1] / 1.4;
+          var kNear = surfKind(x + ux * 1.2, z + uz * 1.2);
+          if (kNear === 'asphalt' || kNear === 'concrete') { blocked = true; break; }
+          var kFar = surfKind(x + ux * 3.0, z + uz * 3.0);
+          var aFar = false; try { aFar = asphaltAt(x + ux * 3.0, z + uz * 3.0); } catch (e) { }
+          if (kFar === 'asphalt' || kFar === 'concrete' || aFar) { cnt++; rd = d2; }
+        }
+        if (blocked || cnt !== 1) continue;
+        hit = rd;
+      }
+      var y = gY(x, z, key); if (y === null) continue;
+      var alongX = (hit >= 2);
+      var len = 1.6 + rnd() * 1.3, h = 0.55 + rnd() * 0.3, dep = 0.5 + rnd() * 0.15;
+      dummy.position.set(x, y + h / 2 - 0.03, z);
+      dummy.rotation.set(0, (alongX ? 0 : Math.PI / 2) + (rnd() - 0.5) * 0.06, 0);
+      dummy.scale.set(alongX ? len : dep, h, alongX ? dep : len);
+      dummy.updateMatrix();
+      im.setMatrixAt(placed, dummy.matrix);
+      col.setHSL(0.29 + (rnd() - 0.5) * 0.03, 0.32, 0.30 + (rnd() - 0.5) * 0.07);
+      im.setColorAt(placed, col);
+      placed++;
+    }
+    im.count = placed; im.castShadow = true; im.userData.noStaticBatch = true;
+    if (placed) scene.add(im);
+    GW2.hedges += placed;
+    GW2.regions[key] = GW2.regions[key] || {};
+    GW2.regions[key].hedges = placed;
+    if (!placed) GW2.err.push('region-empty-hedges:' + key);
+  }
+
+  /* ---------------- grass: supplementary clump fields ------------------ */
+  function nearSurfaceGrid(R) {
+    /* coarse near-surface map: a cell counts if asphalt lies within it or
+       within ~2 cells (24 m) — dilated asphalt mask over the region */
+    var step = 12, nx = Math.ceil((R.x1 - R.x0) / step), nz = Math.ceil((R.z1 - R.z0) / step);
+    var raw = new Uint8Array(nx * nz), dil = new Uint8Array(nx * nz);
+    for (var iz = 0; iz < nz; iz++) for (var ix = 0; ix < nx; ix++) {
+      var x = R.x0 + (ix + 0.5) * step, z = R.z0 + (iz + 0.5) * step;
+      var a = false;
+      try { var sk = surfaceAt(x, z); a = (sk === 'asphalt' || sk === 'concrete'); } catch (e) { }
+      if (!a) { try { a = asphaltAt(x, z); } catch (e) { } }
+      raw[iz * nx + ix] = a ? 1 : 0;
+    }
+    for (var jz = 0; jz < nz; jz++) for (var jx = 0; jx < nx; jx++) {
+      var v = 0;
+      for (var dz = -2; dz <= 2 && !v; dz++) for (var dx = -2; dx <= 2 && !v; dx++) {
+        var ax = jx + dx, az = jz + dz;
+        if (ax >= 0 && az >= 0 && ax < nx && az < nz && raw[az * nx + ax]) v = 1;
+      }
+      dil[jz * nx + jx] = v;
+    }
+    return { step: step, nx: nx, nz: nz, dil: dil,
+      near: function (x, z) {
+        var ix = Math.floor((x - R.x0) / step), iz = Math.floor((z - R.z0) / step);
+        if (ix < 0 || iz < 0 || ix >= nx || iz >= nz) return false;
+        return dil[iz * nx + ix] === 1;
+      } };
+  }
+  function clumpGeo() {
+    var parts = [];
+    for (var k = 0; k < 3; k++) {
+      var p = new THREE.PlaneGeometry(0.85, 0.55);
+      p.translate(0, 0.26, 0);
+      p.rotateY(k * Math.PI / 3);
+      parts.push(p);
+    }
+    return mergeList(parts) || parts[0];
+  }
+  function plantGrass(key, R, tex) {
+    if (!R.grass) return;
+    var grid = nearSurfaceGrid(R);
+    var rnd = rng(55000 + key.length * 613 + Math.abs(R.x1 | 0));
+    var mat = new THREE.MeshStandardMaterial({
+      map: tex || null, color: tex ? 0xffffff : 0x5a7038,
+      alphaTest: tex ? 0.45 : 0, side: THREE.DoubleSide, roughness: 1
+    });
+    var im = new THREE.InstancedMesh(clumpGeo(), mat, R.grass);
+    var dummy = new THREE.Object3D(), col = new THREE.Color();
+    var placed = 0, attempts = 0, maxA = R.grass * 8;
+    while (placed < R.grass && attempts < maxA) {
+      attempts++;
+      var x = R.x0 + rnd() * (R.x1 - R.x0), z = R.z0 + rnd() * (R.z1 - R.z0);
+      if (key !== 'oak' && regionAt(x, z) !== key) continue;
+      if (!onGrass(x, z)) continue;
+      if (onAsphalt(x, z, 0.3)) continue;
+      if (inFP(x, z, 0.25)) continue;
+      if (!grid.near(x, z)) continue;
+      var y = gY(x, z, key); if (y === null) continue;
+      var sc = 0.8 + rnd() * 0.6;
+      dummy.position.set(x, y - 0.02, z);
+      dummy.rotation.set(0, rnd() * 6.283, 0);
+      dummy.scale.set(sc, sc * (0.85 + rnd() * 0.4), sc);
+      dummy.updateMatrix();
+      im.setMatrixAt(placed, dummy.matrix);
+      if (rnd() < 0.12) col.setHSL(0.13, 0.38, 0.40 + rnd() * 0.06);
+      else col.setHSL(0.26 + (rnd() - 0.5) * 0.05, 0.36, 0.30 + rnd() * 0.10);
+      im.setColorAt(placed, col);
+      placed++;
+    }
+    im.count = placed; im.userData.noStaticBatch = true;
+    if (placed) scene.add(im);
+    GW2.grass += placed;
+    GW2.regions[key] = GW2.regions[key] || {};
+    GW2.regions[key].grass = placed;
+    if (!placed) GW2.err.push('region-empty-grass:' + key);
+  }
+  function buildGrassFields() {
+    var done = false;
+    function go(tex) {
+      if (done) return; done = true;
+      try {
+        for (var key in GW2PURE.regions) {
+          try { plantGrass(key, GW2PURE.regions[key], tex); } catch (e) { E('grass:' + key, e); }
+        }
+      } catch (e) { E('grass', e); }
+    }
+    try {
+      new THREE.TextureLoader().load('assets/veg/grass_clump.png', function (t) {
+        if (THREE.SRGBColorSpace !== undefined) t.colorSpace = THREE.SRGBColorSpace;
+        go(t);
+      }, undefined, function () { go(null); });
+    } catch (e) { go(null); }
+    setTimeout(function () { go(null); }, 20000); /* never leave the fields unbuilt */
+  }
+
+  /* ---------------- dirt decals: trunk rings + lawn edges -------------- */
+  function radialTexture(stops) {
+    var cv = document.createElement('canvas'); cv.width = cv.height = 128;
+    var cx = cv.getContext('2d');
+    var g = cx.createRadialGradient(64, 64, 6, 64, 64, 62);
+    for (var i = 0; i < stops.length; i++) g.addColorStop(stops[i][0], stops[i][1]);
+    cx.fillStyle = g; cx.fillRect(0, 0, 128, 128);
+    var t = new THREE.CanvasTexture(cv);
+    return t;
+  }
+  function buildRings() {
+    var spots = [];
+    try {
+      var arrs = [];
+      if (typeof VEG_SPOTS !== 'undefined') arrs.push(VEG_SPOTS);
+      if (typeof VEG_SPOTS_NEW !== 'undefined') arrs.push(VEG_SPOTS_NEW);
+      if (typeof VEG_SPOTS_SAT !== 'undefined') arrs.push(VEG_SPOTS_SAT);
+      for (var a = 0; a < arrs.length; a++) for (var i = 0; i < arrs[a].length; i++) {
+        var s = arrs[a][i];
+        spots.push({ x: s[0], z: s[1], y: null, r: 0.55 + (s[3] || 11) * 0.075 });
+      }
+    } catch (e) { E('rings:veg', e); }
+    spots = spots.concat(GW2._ringSpots);
+    if (!spots.length) return;
+    var geo = new THREE.CircleGeometry(1, 18); geo.rotateX(-Math.PI / 2);
+    var mat = new THREE.MeshBasicMaterial({
+      map: radialTexture([[0, 'rgba(46,34,20,0.88)'], [0.7, 'rgba(52,40,24,0.55)'], [1, 'rgba(52,40,24,0)']]),
+      transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2
+    });
+    var im = new THREE.InstancedMesh(geo, mat, spots.length);
+    var dummy = new THREE.Object3D();
+    for (var j = 0; j < spots.length; j++) {
+      var p = spots[j];
+      var y = (p.y !== null && p.y !== undefined) ? p.y : gY(p.x, p.z, 'oak');
+      if (y === null) y = 0;
+      dummy.position.set(p.x, y + 0.03, p.z);
+      dummy.rotation.set(0, hash2(p.x, p.z) * 6.283, 0);
+      dummy.scale.set(p.r, 1, p.r);
+      dummy.updateMatrix();
+      im.setMatrixAt(j, dummy.matrix);
+    }
+    im.renderOrder = 2; im.userData.noStaticBatch = true;
+    scene.add(im);
+    GW2.rings = spots.length;
+  }
+  function buildEdges() {
+    var areas = [
+      { key: 'oak', x0: -130, x1: 130, z0: -140, z1: 140 },
+      { key: 'georgetown', x0: -2680, x1: -1720, z0: 7900, z1: 8620 },
+      { key: 'dc', x0: -1750, x1: -650, z0: 10050, z1: 10850 }
+    ];
+    var geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
+    var mat = new THREE.MeshBasicMaterial({
+      map: radialTexture([[0, 'rgba(74,58,38,0.55)'], [0.75, 'rgba(74,58,38,0.28)'], [1, 'rgba(74,58,38,0)']]),
+      transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2
+    });
+    var mats4 = [];
+    var dummy = new THREE.Object3D();
+    var total = 0;
+    areas.forEach(function (A) {
+      var step = 4, placedHere = 0;
+      for (var x = A.x0; x < A.x1 && placedHere < 420; x += step) {
+        for (var z = A.z0; z < A.z1 && placedHere < 420; z += step) {
+          if (!onGrass(x, z)) continue;
+          var dirs = [[step, 0], [0, step]];
+          for (var d = 0; d < 2; d++) {
+            var nx = x + dirs[d][0], nz = z + dirs[d][1];
+            var nk = surfKind(nx, nz);
+            if (nk === 'grass' || nk === null) continue;
+            var mx = x + dirs[d][0] / 2, mz = z + dirs[d][1] / 2;
+            if (onAsphalt(mx, mz, 0)) continue;
+            var y = gY(mx, mz, A.key); if (y === null) continue;
+            dummy.position.set(mx, y + 0.035, mz);
+            dummy.rotation.set(0, 0, 0);
+            if (d === 0) dummy.scale.set(0.95, 1, step); else dummy.scale.set(step, 1, 0.95);
+            dummy.updateMatrix();
+            mats4.push(dummy.matrix.clone());
+            placedHere++; total++;
+            break;
+          }
+        }
+      }
+      GW2.regions[A.key] = GW2.regions[A.key] || {};
+      GW2.regions[A.key].edges = placedHere;
+    });
+    if (mats4.length) {
+      var im = new THREE.InstancedMesh(geo, mat, mats4.length);
+      for (var i = 0; i < mats4.length; i++) im.setMatrixAt(i, mats4[i]);
+      im.renderOrder = 2; im.userData.noStaticBatch = true;
+      scene.add(im);
+    }
+    GW2.edges = total;
+  }
+
+  /* ---------------- home-block prop density + contact shadows ---------- */
+  function propSpots() {
+    var spots = [];
+    var dump = (typeof window.__DUMPSTER_CIRCLE !== 'undefined') ? window.__DUMPSTER_CIRCLE : null;
+    var pool = (typeof ROAD_DATA !== 'undefined' && ROAD_DATA.pool) ? ROAD_DATA.pool : null;
+    var zones = [];
+    if (dump) zones.push({ c: [dump.x, dump.z], r0: 4.2, r1: 6.5, items: ['barrel', 'barrel', 'bags', 'bags', 'crate', 'crate'] });
+    zones.push({ c: [-36, -5], r0: 2.0, r1: 5.0, items: ['bench', 'bags'] });
+    if (pool) zones.push({ c: [pool.x, pool.z], r0: 12.5, r1: 15.5, items: ['barrel', 'bench'] });
+    zones.push({ c: [8.63, 7.46], r0: 6.0, r1: 9.5, items: ['crate', 'crate', 'bags'] });
+    zones.push({ c: [-140, -2], r0: 3.0, r1: 8.0, items: ['barrel', 'bags', 'barrel'] });
+    var rnd = rng(31415);
+    zones.forEach(function (Z, zi) {
+      Z.items.forEach(function (kind, ii) {
+        for (var t = 0; t < 40; t++) {
+          var a = rnd() * 6.283, r = Z.r0 + rnd() * (Z.r1 - Z.r0);
+          var x = Z.c[0] + Math.cos(a) * r, z = Z.c[1] + Math.sin(a) * r;
+          if (inFP(x, z, 0.5)) continue;
+          var sk = surfKind(x, z);
+          if (sk === null || sk === 'water') continue;
+          if (pool && Math.abs(x - pool.x) < 11.5 && Math.abs(z - pool.z) < 11.5) continue;
+          var y = gY(x, z, 'oak'); if (y === null) continue;
+          spots.push({ kind: kind, x: x, z: z, y: y, rot: rnd() * 6.283, zone: zi, idx: ii });
+          break;
+        }
+      });
+    });
+    return spots;
+  }
+  function placeProps() {
+    var spots = propSpots();
+    GW2.diag.propSpots = {};
+    spots.forEach(function (p) { GW2.diag.propSpots[p.kind] = (GW2.diag.propSpots[p.kind] || 0) + 1; });
+    /* crates: plank-PBR boxes, synchronous */
+    try {
+      var crateMat = null;
+      try { crateMat = (typeof pbrSet === 'function') ? pbrSet('wood') : null; } catch (e) { }
+      if (!crateMat || !crateMat.isMaterial) crateMat = new THREE.MeshStandardMaterial({ color: 0x8a6f4d, roughness: 0.9 });
+      var geos = [];
+      spots.forEach(function (p) {
+        if (p.kind !== 'crate') return;
+        var n = 1 + (hash2(p.x, p.z) < 0.45 ? 1 : 0);
+        for (var i = 0; i < n; i++) {
+          var g = new THREE.BoxGeometry(0.58, 0.58, 0.58);
+          var m4 = new THREE.Matrix4();
+          var q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, p.rot + i * 0.35, 0));
+          m4.compose(new THREE.Vector3(p.x, p.y + 0.29 + i * 0.585, p.z), q, new THREE.Vector3(1, 1, 1));
+          g.applyMatrix4(m4); geos.push(g);
+        }
+        GW2.props.crate++;
+        GW2._contactSpots.push({ x: p.x, z: p.z, y: p.y, r: 0.62 });
+      });
+      var merged = mergeList(geos);
+      if (merged) { var cm = addMesh(merged, crateMat, true); }
+      else geos.forEach(function (g) { addMesh(g, crateMat, true); });
+    } catch (e) { E('props:crate', e); }
+    /* GLB props from the existing library (nf barrel / trash_bags + bench) */
+    var byModel = {
+      'assets/models/nf/barrel.glb': { kind: 'barrel', w: 0.62, r: 0.5 },
+      'assets/models/nf/trash_bags.glb': { kind: 'bags', w: 0.95, r: 0.72 },
+      'assets/models/bench/bench.glb': { kind: 'bench', w: 1.9, r: 1.15 }
+    };
+    if (typeof loadGLB === 'function') {
+      Object.keys(byModel).forEach(function (url) {
+        var meta = byModel[url];
+        var mine = spots.filter(function (p) { return p.kind === meta.kind; });
+        if (!mine.length) return;
+        loadGLB(url, function (src) {
+          try {
+            mine.forEach(function (p) {
+              var c = (typeof fitW === 'function') ? fitW(src.clone(true), meta.w) : src.clone(true);
+              c.position.set(p.x, p.y, p.z);
+              c.rotation.y = p.rot;
+              c.traverse(function (o) { o.userData.noStaticBatch = true; });
+              scene.add(c);
+              GW2.props[meta.kind]++;
+              GW2._contactSpots.push({ x: p.x, z: p.z, y: p.y, r: meta.r });
+            });
+          } catch (e) { E('props:' + meta.kind, e); }
+        });
+      });
+    }
+  }
+  var contactBuiltCount = 0, contactStaticAdded = false;
+  function buildContactShadows() {
+    if (!contactStaticAdded) {
+      contactStaticAdded = true;
+      try {
+        if (typeof benchSpotsFinal === 'function') {
+          benchSpotsFinal().forEach(function (p) {
+            GW2._contactSpots.push({ x: p[0], z: p[1], y: gY(p[0], p[1], 'oak'), r: 1.25, rot: p[2] || 0, ell: 0.62, bench: true });
+          });
+        }
+      } catch (e) { E('contact:bench', e); }
+      try {
+        var dump = (typeof window.__DUMPSTER_CIRCLE !== 'undefined') ? window.__DUMPSTER_CIRCLE : null;
+        if (dump) GW2._contactSpots.push({ x: dump.x, z: dump.z, y: gY(dump.x, dump.z, 'oak'), r: 3.6 });
+      } catch (e) { E('contact:dump', e); }
+    }
+    var fresh = GW2._contactSpots.slice(contactBuiltCount);
+    if (!fresh.length) return;
+    var geo = new THREE.CircleGeometry(1, 18); geo.rotateX(-Math.PI / 2);
+    var mat = new THREE.MeshBasicMaterial({
+      map: radialTexture([[0, 'rgba(0,0,0,0.52)'], [0.7, 'rgba(0,0,0,0.30)'], [1, 'rgba(0,0,0,0)']]),
+      transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3
+    });
+    var im = new THREE.InstancedMesh(geo, mat, fresh.length);
+    var dummy = new THREE.Object3D();
+    for (var i = 0; i < fresh.length; i++) {
+      var p = fresh[i];
+      dummy.position.set(p.x, (p.y === null || p.y === undefined ? 0 : p.y) + 0.045, p.z);
+      dummy.rotation.set(0, p.rot || 0, 0);
+      dummy.scale.set(p.r, 1, p.r * (p.ell || 1));
+      dummy.updateMatrix();
+      im.setMatrixAt(i, dummy.matrix);
+    }
+    im.renderOrder = 3; im.userData.noStaticBatch = true;
+    /* contact decals carry the non-GTAO tiers; ultra's GTAO does this job */
+    var gtao = (typeof PERF_T !== 'undefined' && PERF_T) ? PERF_T.gtao : 0;
+    im.visible = !gtao;
+    im.userData.gw2Contact = true;
+    scene.add(im);
+    contactBuiltCount = GW2._contactSpots.length;
+    GW2.contact = contactBuiltCount;
+    GW2.contactVisible = im.visible;
+  }
+
+  /* ---------------- vehicles: dirt + tyre/wheel/lens pass -------------- */
+  var vehMatsSeen = (typeof WeakSet !== 'undefined') ? new WeakSet() : null;
+  function matSeen(m) { if (!vehMatsSeen) return false; if (vehMatsSeen.has(m)) return true; vehMatsSeen.add(m); return false; }
+  function gw2VehiclePass() {
+    if (typeof cars === 'undefined' || !cars || !cars.length) return false;
+    var pending = false;
+    for (var i = 0; i < cars.length; i++) {
+      var c = cars[i];
+      if (!c) continue;
+      /* per-car dirt via the paintBase hook (wetTick derives from it) */
+      try {
+        if (c.paint && c.paint.userData && c.paint.userData.paintBase) {
+          if (!matSeen(c.paint)) {
+            var b = c.paint.userData.paintBase;
+            var h = hash2((c.g ? c.g.position.x : i * 3.7), (c.g ? c.g.position.z : i * 9.1));
+            var d = h * h;                       /* most cars clean, a few filthy */
+            if (b.roughness > 0.5) d *= 0.4;      /* beaters already read dirty */
+            b.roughness = Math.min(0.88, b.roughness + d * 0.24);
+            b.ccr = Math.min(0.6, b.ccr + d * 0.14);
+            if (c.paint.color) c.paint.color.multiplyScalar(1 - 0.13 * d);
+            c.__gw2dirt = d;
+            GW2.dirtCars++;
+          } else if (c.__gw2dirt === undefined) { c.__gw2dirt = 'shared'; GW2.dirtShared++; }
+        } else if (c.paint) pending = true;
+      } catch (e) { E('veh:dirt', e); }
+      /* tyre / wheel / lens material pass on GLB visuals */
+      try {
+        if (c.glbVisual && !c.__gw2veh) {
+          c.__gw2veh = true;
+          c.glbVisual.traverse(function (o) {
+            var mm = o.material; if (!mm) return;
+            var arr = Array.isArray(mm) ? mm : [mm];
+            for (var k = 0; k < arr.length; k++) {
+              var mt = arr[k]; if (!mt || matSeen(mt)) continue;
+              var cls = GW2PURE.classifyMat(mt.name);
+              if (cls === 'skip') { GW2.veh.skipped++; continue; }
+              if (!cls) continue;
+              try {
+                if (cls === 'tyre') {
+                  if (!mt.map && mt.color) {
+                    var lum = 0.2126 * mt.color.r + 0.7152 * mt.color.g + 0.0722 * mt.color.b;
+                    if (lum > 0.05) mt.color.setHex(0x131315);
+                  }
+                  mt.roughness = 0.94; mt.metalness = 0;
+                  GW2.veh.tyre++;
+                } else if (cls === 'wheel') {
+                  if (!mt.map) {
+                    mt.metalness = Math.max(mt.metalness || 0, 0.8);
+                    mt.roughness = Math.min((mt.roughness !== undefined ? mt.roughness : 0.4), 0.34);
+                  }
+                  GW2.veh.wheel++;
+                } else if (cls === 'lens') {
+                  mt.roughness = Math.min((mt.roughness !== undefined ? mt.roughness : 0.4), 0.12);
+                  if ('envMapIntensity' in mt) mt.envMapIntensity = Math.max(mt.envMapIntensity || 1, 1.5);
+                  GW2.veh.lens++;
+                }
+              } catch (e2) { E('veh:mat', e2); }
+            }
+          });
+        } else if (c.__fleetSolid && !c.glbVisual) pending = true;
+      } catch (e) { E('veh:glb', e); }
+    }
+    return !pending;
+  }
+  function startVehiclePoller() {
+    var ticks = 0;
+    var timer = setInterval(function () {
+      ticks++;
+      try { gw2VehiclePass(); } catch (e) { E('veh', e); }
+      var cov = 0;
+      try {
+        if (typeof cars !== 'undefined' && cars && cars.length) {
+          var wg = 0;
+          for (var i = 0; i < cars.length; i++) if (cars[i] && cars[i].glbVisual) wg++;
+          cov = wg / cars.length;
+          GW2.vehCoverage = cov;
+        }
+      } catch (e) { }
+      if ((ticks >= 10 && cov >= 0.95) || ticks >= 150) {
+        GW2.vehSettled = true;
+        clearInterval(timer);
+        try { buildContactShadows(); } catch (e) { E('contact3', e); }
+      }
+    }, 1200);
+  }
+
+  /* ---------------- deferred init (never blocks boot) ------------------ */
+  function init() {
+    try {
+      ARCH2 = buildArch();
+      if (ARCH2) {
+        var barkMat = barkMaterial(), bandMats = canopyBandMats();
+        for (var key in GW2PURE.regions) {
+          var R = GW2PURE.regions[key];
+          if (!R.trees) continue;
+          try { plantRegionTrees(key, R, barkMat, bandMats); } catch (e) { E('trees:' + key, e); }
+        }
+      } else GW2.err.push('defDecid-unavailable');
+    } catch (e) { E('trees', e); }
+    try { plantPines(); } catch (e) { E('pine', e); }
+    try { for (var k2 in GW2PURE.regions) { try { plantHedges(k2, GW2PURE.regions[k2]); } catch (e) { E('hedges:' + k2, e); } } } catch (e) { E('hedges', e); }
+    try { buildRings(); } catch (e) { E('rings', e); }
+    try { buildEdges(); } catch (e) { E('edges', e); }
+    try { placeProps(); } catch (e) { E('props', e); }
+    /* contact shadows in passes so late-landing GLB prop spots get discs */
+    setTimeout(function () { try { buildContactShadows(); } catch (e) { E('contact', e); } }, 4000);
+    setTimeout(function () { try { buildContactShadows(); } catch (e) { E('contact2', e); } }, 30000);
+    try { buildGrassFields(); } catch (e) { E('grass', e); }
+    try { startVehiclePoller(); } catch (e) { E('vehinit', e); }
+  }
+  if (typeof scene !== 'undefined' && typeof THREE !== 'undefined') {
+    setTimeout(init, 30);
+  } else {
+    GW2.err.push('scene/THREE unavailable at module eval');
+  }
+})();
+/* ===================== end GRAPHICS WAVE 2 ===================== */
+
 
 
 
