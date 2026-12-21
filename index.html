@@ -3258,7 +3258,7 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
   })();
   function slopeZ(y){return (W/2+0.38)-(y-(4.07+FH))*(1.9/3.15);}
   function winPane(lx,ly,lz,w,h,ry,kind){
-    var lit=srnd()<0.27;
+    var lit=srnd()<(0.14+(((seed>>>13)%5)*0.07)); /*GW3: per-building lit ratio 14/21/28/35/42% (seed peek, no extra draws)*/
     var wm=new THREE.MeshStandardMaterial({color:lit?0xffd98a:0x2c3842,emissive:lit?0xffb84e:0x000000,emissiveIntensity:lit?0.9:0,roughness:0.25});
     var p=new THREE.Mesh(new THREE.PlaneGeometry(w,h),wm); p.position.set(lx,ly,lz); if(ry)p.rotation.y=ry;
     p.userData.noStaticBatch=true; p.userData.windowPane=true; g.add(p);
@@ -28579,6 +28579,191 @@ var GW2PURE = {
   }
 })();
 /* ===================== end GRAPHICS WAVE 2 ===================== */
+
+/* ===================== GRAPHICS WAVE 3 (2026-12-21): night light pools, plain-path sky parity, wet coverage =====================
+   Spec: research/GRAPHICS-OVERHAUL-SPEC.md WAVE 3 (interiors handled in int46.js GW3 block + the 2K texture swap).
+   (i) a ground light-pool disc under EVERY lamp that already glows: the 16 Oak streetLights (per-lamp state read
+       from the lamp head's own material colour, so stagger/flicker are inherited) and every arterial lamp glow
+       sprite (scale 2.8 = the G1/G2/G4/G6/G7 arterial standard; per-lamp state = the sprite's own visible flag).
+   (ii) plain-path sky parity: procedural stars + moon in a camera-following group, ACTIVE ONLY when the render
+       chain is off (window.__RENDER.chain) — the chain path already draws its own Preetham stars/moon.
+   (iii) wet coverage: authored-style puddles extended to lots/arterials in all five regions (same __PUDDLE_MAT,
+       same gradePuddleSurface driver), plus a wet-chase that enrols any region ground material that does not
+       already ride the WET integrator's shared materials, using the WET_ROWS numbers per surface class.
+   Census: window.__GW3. All state drivers run on a 250 ms interval (never rAF — the game loop owns that). */
+(function(){
+"use strict";
+var GW3=window.__GW3={err:[],pools:0,poolLamps:0,poolGlow:0,poolsSkipped:0,puddles:{},puddleTotal:0,stars:0,moon:false,skyOn:false,skyWhy:'',wetChase:[],litVar:true,inited:false};
+function E(m){if(GW3.err.length<24)GW3.err.push(String(m&&m.message||m));}
+var tickOn=false;
+function gw3Init(){
+  if(GW3.inited)return; GW3.inited=true;
+  var poolMat=null, skyG=null, starMat=null, moonMat=null, moonGlowMat=null, chase=[];
+  var streetDiscs=[], glowDiscs=[];
+  /* ---------- (i) lamp pools ---------- */
+  try{
+    poolMat=new THREE.MeshBasicMaterial({map:glowTex,color:0xffffff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
+    var discGeo=new THREE.PlaneGeometry(1,1); discGeo.rotateX(-Math.PI/2);
+    streetLights.forEach(function(sl){
+      try{
+        var lx=sl.light.position.x, lz=sl.light.position.z;
+        var d=new THREE.Mesh(discGeo,poolMat); d.scale.set(13,1,13); d.position.set(lx,surfY(lx,lz)+0.045,lz);
+        d.renderOrder=3; d.visible=false; d.userData.noStaticBatch=true; world.add(d);
+        streetDiscs.push({disc:d,sl:sl}); GW3.poolLamps++;
+      }catch(e){E('pool lamp: '+e);}
+    });
+    var lampKeys={}; streetLights.forEach(function(sl){lampKeys[Math.round(sl.light.position.x)+','+Math.round(sl.light.position.z)]=1;});
+    scene.updateMatrixWorld(true);
+    var _v=new THREE.Vector3();
+    scene.traverse(function(ob){
+      if(!ob.isSprite||ob.material!==LAMP_GLOW_MAT)return;
+      if(Math.abs(ob.scale.x-2.8)>0.01)return; /* arterial lamps only (street=2.6, porch=3.4) */
+      ob.getWorldPosition(_v);
+      var key=Math.round(_v.x)+','+Math.round(_v.z);
+      if(lampKeys[key])return;
+      var y=(typeof J3HEIGHT==='function')?J3HEIGHT(_v.x,_v.z):null;
+      if(y===null||y===undefined||y<-5){GW3.poolsSkipped++; return;}
+      var d=new THREE.Mesh(discGeo,poolMat); d.scale.set(11,1,11); d.position.set(_v.x,y+0.045,_v.z);
+      d.renderOrder=3; d.visible=false; d.userData.noStaticBatch=true; world.add(d);
+      glowDiscs.push({disc:d,sp:ob}); GW3.poolGlow++;
+    });
+    GW3.pools=GW3.poolLamps+GW3.poolGlow;
+  }catch(e){E('pools: '+e);}
+  /* ---------- (ii) plain-path stars + moon ---------- */
+  try{
+    if(window.__RENDER&&window.__RENDER.chain){GW3.skyWhy='render chain active (chain draws its own sky)';}
+    else{
+      GW3.skyOn=true; GW3.skyWhy='plain path';
+      skyG=new THREE.Group(); skyG.name='gw3-sky'; scene.add(skyG);
+      var cv=document.createElement('canvas'); cv.width=cv.height=32; var cg=cv.getContext('2d');
+      var gr=cg.createRadialGradient(16,16,1,16,16,15); gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(0.4,'rgba(255,255,255,0.5)'); gr.addColorStop(1,'rgba(255,255,255,0)');
+      cg.fillStyle=gr; cg.fillRect(0,0,32,32);
+      var dotTex=new THREE.CanvasTexture(cv);
+      var N=900, pos=new Float32Array(N*3);
+      for(var i=0;i<N;i++){
+        var th=Math.random()*Math.PI*2, ph=Math.acos(1-Math.random()*0.92); /* upper dome */
+        var r=860; pos[i*3]=r*Math.sin(ph)*Math.cos(th); pos[i*3+1]=r*Math.cos(ph)+30; pos[i*3+2]=r*Math.sin(ph)*Math.sin(th);
+      }
+      var sg=new THREE.BufferGeometry(); sg.setAttribute('position',new THREE.BufferAttribute(pos,3));
+      starMat=new THREE.PointsMaterial({color:0xd6e4ff,size:1.7,sizeAttenuation:false,map:dotTex,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,fog:false});
+      var stars=new THREE.Points(sg,starMat); stars.frustumCulled=false; skyG.add(stars); GW3.stars=N;
+      moonMat=new THREE.MeshBasicMaterial({color:0xe9eff8,transparent:true,opacity:0,fog:false});
+      var moon=new THREE.Mesh(new THREE.CircleGeometry(24,28),moonMat);
+      moon.position.set(-0.42*830,0.55*830,-0.72*830); moon.lookAt(0,0,0); moon.frustumCulled=false; /* PERF registry skips frustumCulled=false — the camera-following sky must never be distance-culled */
+      skyG.add(moon); GW3.moon=true;
+      moonGlowMat=new THREE.SpriteMaterial({map:dotTex,color:0xaFC4e8,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,fog:false});
+      var mg=new THREE.Sprite(moonGlowMat); mg.scale.set(190,190,1); mg.position.copy(moon.position); skyG.add(mg);
+    }
+  }catch(e){E('sky: '+e);}
+  /* ---------- (iii) puddle extension (scan-based: probe2 proved guessed spots unreliable — the asphalt
+     oracle is scanned on a 14 m grid per region and puddles are placed greedily >=55 m apart on real
+     asphalt, so placement is evidence-based in every region, lots/arterials included where the oracle
+     knows them; Oak also accepts the Oak surface object's own asphalt test, which covers its lots) --- */
+  try{
+    GW3.puddleScan={};
+    var SCAN=[
+      {k:'oak', x0:-150,x1:150,z0:-760,z1:180, quota:6, h:function(x,z){return meshHeight(x,z);},
+       surf:function(x,z){ try{return !!(window.__SURF&&__SURF.asphaltAt&&__SURF.asphaltAt(x,z));}catch(e){return false;} }},
+      {k:'tysons', x0:-3730,x1:-2990,z0:6300,z1:7010, quota:3, h:function(x,z){return J3HEIGHT(x,z);}},
+      {k:'vienna', x0:-3700,x1:-2100,z0:11200,z1:12810, quota:3, h:function(x,z){return J3HEIGHT(x,z);}},
+      {k:'dc', x0:-2050,x1:-350,z0:9850,z1:11050, quota:4, h:function(x,z){return G6HEIGHT(x,z);}},
+      {k:'gt', x0:-2900,x1:-1500,z0:7650,z1:8750, quota:3, h:function(x,z){return G7HEIGHT(x,z);}}
+    ];
+    var taken=window.__PUDDLES.map(function(p){return [p.x,p.z];});
+    SCAN.forEach(function(R){
+      GW3.puddles[R.k]=0; var found=0;
+      for(var gx=R.x0;gx<=R.x1&&GW3.puddles[R.k]<R.quota;gx+=14){
+        for(var gz=R.z0;gz<=R.z1&&GW3.puddles[R.k]<R.quota;gz+=14){
+          var okA=false; try{okA=!!J3ASPHALT(gx,gz,0);}catch(e){okA=false;}
+          if(!okA&&R.surf)okA=R.surf(gx,gz);
+          if(!okA)continue;
+          found++;
+          var far=true;
+          for(var ti=0;ti<taken.length;ti++){var dx=taken[ti][0]-gx,dz=taken[ti][1]-gz; if(dx*dx+dz*dz<55*55){far=false;break;}}
+          if(!far)continue;
+          var y0=R.h(gx,gz); if(y0===null||y0===undefined||y0<-5)continue;
+          var w=3.6+wrnd()*2.2, h=2.6+wrnd()*1.6;
+          var pg=new THREE.PlaneGeometry(w,h,6,4); pg.rotateX(-Math.PI/2); pg.rotateY(wrnd()*Math.PI);
+          var pp=pg.attributes.position;
+          for(var pi=0;pi<pp.count;pi++){var wx=gx+pp.getX(pi),wz=gz+pp.getZ(pi); var wy=R.h(wx,wz); pp.setY(pi,(wy===null||wy===undefined?y0:wy)+0.035);}
+          pp.needsUpdate=true; pg.computeVertexNormals();
+          var pu=new THREE.Mesh(pg,window.__PUDDLE_MAT); pu.position.set(gx,0,gz); pu.renderOrder=2; pu.visible=false; pu.userData.noStaticBatch=true; world.add(pu);
+          window.__PUDDLES.push({mesh:pu,base:0.9+wrnd()*0.25,x:gx,z:gz});
+          taken.push([gx,gz]); GW3.puddles[R.k]++; GW3.puddleTotal++;
+        }
+      }
+      GW3.puddleScan[R.k]=found;
+      if(GW3.puddles[R.k]<R.quota)E('puddle quota short: '+R.k+' '+GW3.puddles[R.k]+'/'+R.quota+' (asphalt candidates '+found+')');
+    });
+  }catch(e){E('puddles: '+e);}
+  /* ---------- (iii-b) region wet chase ---------- */
+  try{
+    var shared={}; [roadMat,lotMat,wornMat,concMat,grassMat].forEach(function(m){if(m)shared[m.uuid]=1;});
+    var ROWS={road:{c:new THREE.Color(0x6e6e6e),r:0.36,e:1.60},lot:{c:new THREE.Color(0x787878),r:0.44,e:1.35},conc:{c:new THREE.Color(0xa3a3a3),r:0.58,e:0.90}};
+    var REG=[['tysons',-3730,-2990,6300,7010],['vienna',-3700,-2100,11200,12810],['dc',-2050,-350,9850,11050],['gt',-2900,-1500,7650,8750]];
+    var seen={}, _p=new THREE.Vector3();
+    scene.traverse(function(ob){
+      if(!ob.isMesh||!ob.geometry||!ob.material||!ob.material.isMeshStandardMaterial)return;
+      var mt=ob.material; if(shared[mt.uuid]||seen[mt.uuid])return;
+      var src=(mt.map&&mt.map.image&&mt.map.image.src)||'';
+      var fn=src.split('/').pop()||'';
+      if(!/asphalt|concrete/.test(fn))return;
+      ob.getWorldPosition(_p);
+      var inReg=false; for(var i=0;i<REG.length;i++){var R=REG[i]; if(_p.x>=R[1]&&_p.x<=R[2]&&_p.z>=R[3]&&_p.z<=R[4]){inReg=true;break;}}
+      if(!inReg)return;
+      ob.geometry.computeBoundingBox(); var bb=ob.geometry.boundingBox;
+      var sx=bb.max.x-bb.min.x, sy=bb.max.y-bb.min.y, sz=bb.max.z-bb.min.z;
+      if(!(sy<1.2&&(sx*sz)>25))return; /* flat ground-sized planes only */
+      seen[mt.uuid]=1;
+      var cls=/lot/.test(fn)?'lot':(/concrete/.test(fn)?'conc':'road');
+      chase.push({mat:mt,cls:cls,dry:{c:mt.color.clone(),r:mt.roughness,e:mt.envMapIntensity}});
+      GW3.wetChase.push((mt.name||fn||'mat')+':'+cls);
+    });
+  }catch(e){E('wet chase census: '+e);}
+  /* ---------- shared 250 ms tick ---------- */
+  if(!tickOn){ tickOn=true;
+    var SKYC={clear:1,overcast:0.05,rain:0.02,drizzle:0.12,fog:0.04,storm:0.02};
+    setInterval(function(){
+      try{
+        var nf=nightFactor(clockMin); GW3.nfNow=nf;
+        if(poolMat){
+          poolMat.opacity=0.30*nf; var pv=0;
+          for(var i=0;i<streetDiscs.length;i++){var sd=streetDiscs[i];
+            sd.disc.visible=nf>0.02&&!!sd.sl.lamp.parent&&sd.sl.lamp.material.color.getHex()===0xffd9a0; if(sd.disc.visible)pv++;}
+          for(var j=0;j<glowDiscs.length;j++){var gd=glowDiscs[j];
+            gd.disc.visible=nf>0.02&&gd.sp.visible; if(gd.disc.visible)pv++;}
+          GW3.poolVis=pv; GW3.poolOp=poolMat.opacity;
+        }
+        if(skyG&&starMat){
+          skyG.position.copy(camera.position);
+          var wid=(typeof WEATHERS!=='undefined'&&WEATHERS[wxIdx])?WEATHERS[wxIdx].id:'clear';
+          var sc=(SKYC[wid]!==undefined)?SKYC[wid]:0.5;
+          var base=nf*sc;
+          starMat.opacity=0.9*base; moonMat.opacity=0.92*Math.max(base,nf*0.18); moonGlowMat.opacity=0.30*base;
+          skyG.visible=base>0.01||nf>0.05; GW3.skyOp=starMat.opacity; GW3.moonOp=moonMat.opacity;
+        }
+        if(chase.length&&window.__WET){
+          var t=window.__WET.v;
+          for(var k=0;k<chase.length;k++){var c=chase[k], row=ROWS[c.cls];
+            c.mat.color.copy(c.dry.c).lerp(row.c,t);
+            c.mat.roughness=c.dry.r+(row.r-c.dry.r)*t;
+            c.mat.envMapIntensity=c.dry.e+(row.e-c.dry.e)*t;}
+        }
+      }catch(e){E('tick: '+e);}
+    },250);
+  }
+}
+var gw3Tries=0;
+var gw3Poll=setInterval(function(){
+  gw3Tries++;
+  try{
+    if(window.__TORLINA__&&window.__TORLINA__.state().started&&typeof streetLights!=='undefined'&&streetLights.length>0&&window.__PUDDLES&&window.__PUDDLE_MAT){
+      clearInterval(gw3Poll); gw3Init();
+    } else if(gw3Tries>110){ clearInterval(gw3Poll); E('init timeout: game never reached started state'); }
+  }catch(e){ E('poll: '+e); if(gw3Tries>110)clearInterval(gw3Poll); }
+},2500);
+})();
+/* ===================== end GRAPHICS WAVE 3 (world module) ===================== */
 
 
 

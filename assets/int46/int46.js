@@ -1940,6 +1940,56 @@ window.__INT46.polish=function(ctx){
     ms.forEach(function(q){if(!q)return; if(/oth_cv|jos_cv|oth_lit|jos_lit|liv_cv|kit_cv|ent_cv/.test(q.name||'')&&!q.polygonOffset){q.polygonOffset=true; q.polygonOffsetFactor=-1; q.polygonOffsetUnits=-2;}});
   });
   if(L.M&&L.M.ceil){L.M.ceil.emissiveIntensity=0.06;}
+  /* GW3 (2026-12-21): window light shafts — additive gradient planes from the three brightest L1 openings
+     (west living window w1, north slider, south kitchen window w3) + matching floor sun patches, faked with the
+     same additive glow language as the lamp glows. Opacity runs on a 500 ms int46-local tick reading the game's
+     clock + weather through ctx.ev: per-opening sun windows (kitchen/south peaks morning, slider midday, west
+     window afternoon), killed by night and heavy weather. Census: rooms.gw3shafts + window.__INT46.gw3. */
+  (function(){
+    try{
+      var cv=document.createElement('canvas'); cv.width=64; cv.height=256; var cx2=cv.getContext('2d');
+      var lg=cx2.createLinearGradient(0,0,0,256); lg.addColorStop(0,'rgba(255,255,255,0.85)'); lg.addColorStop(1,'rgba(255,255,255,0)');
+      cx2.fillStyle=lg; cx2.fillRect(0,0,64,256);
+      var shaftTex=new THREE.CanvasTexture(cv);
+      var grp=new THREE.Group(); grp.name='int46:gw3-shafts'; g.add(grp);
+      function quad(a,b,c,d,op){
+        var geo=new THREE.BufferGeometry();
+        geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array([a[0],a[1],a[2], b[0],b[1],b[2], c[0],c[1],c[2], d[0],d[1],d[2]]),3));
+        geo.setAttribute('uv',new THREE.BufferAttribute(new Float32Array([0,1, 1,1, 1,0, 0,0]),2));
+        geo.setIndex([0,2,1, 0,3,2]); geo.computeVertexNormals();
+        var m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:shaftTex,color:0xffdfae,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}));
+        m.renderOrder=6; m.userData.baseOp=op; grp.add(m); return m;
+      }
+      function patch(x,z,w,d,rot,op){
+        var p=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshBasicMaterial({map:shaftTex,color:0xffdfae,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
+        p.rotation.x=-Math.PI/2; p.rotation.z=rot||0; p.position.set(x,0.03,z); p.renderOrder=6; p.userData.baseOp=op; grp.add(p); return p;
+      }
+      quad([-5.48,2.08,-1.0],[-5.48,2.08,0.4],[-1.7,0.02,0.75],[-1.7,0.02,-0.65],0.16);   /* w1 west window -> living floor */
+      patch(-2.6,-0.12,3.4,1.7,0.1,0.13);
+      quad([-1.95,2.1,-6.48],[0.75,2.1,-6.48],[1.15,0.02,-3.1],[-1.55,0.02,-3.1],0.10); /* north slider -> living floor */
+      patch(-0.4,-4.4,3.2,2.2,0,0.09);
+      quad([-4.5,2.08,6.48],[-3.3,2.08,6.48],[-3.05,0.02,3.7],[-4.25,0.02,3.7],0.15);    /* w3 kitchen window -> kitchen floor */
+      patch(-3.65,4.9,1.7,2.2,0,0.12);
+      window.__INT46.gw3={shafts:3,patches:3};
+      if(window.__INT46.rooms)window.__INT46.rooms.gw3shafts={built:true,meshes:grp.children.length};
+      var WXK={clear:1,overcast:0.35,drizzle:0.12,rain:0.10,storm:0.06,fog:0.22};
+      var HRS=[[13,18.6],[10,16.5],[7.5,13.5]]; /* child order: w1 pair, slider pair, kitchen pair */
+      setInterval(function(){
+        try{
+          if(!ctx.inside()){grp.visible=false; return;}
+          grp.visible=true;
+          var cm=ev('clockMin'), nf=ev('nightFactor(clockMin)'), wid=ev("(WEATHERS[wxIdx]||{}).id");
+          var wf=(WXK[wid]!==undefined)?WXK[wid]:0.5;
+          var day=Math.max(0,1-(nf||0)), hh=cm/60;
+          grp.children.forEach(function(m,i){
+            var w=HRS[i>>1], f=0;
+            if(hh>=w[0]&&hh<=w[1]){var mid=(w[0]+w[1])/2, half=(w[1]-w[0])/2; f=1-Math.pow(Math.abs(hh-mid)/half,2)*0.75;}
+            m.material.opacity=m.userData.baseOp*day*wf*f;
+          });
+        }catch(e){}
+      },500);
+    }catch(e){ if(window.__INT46)window.__INT46.gw3={error:String(e&&e.message||e)}; }
+  })();
   window.__INT46.census={meshes:meshes,casters:casters,transparent:trans,lights:lights,materials:Object.keys(mats).length,fixed:n};
   console.log('TORLINA INT46: polish — '+meshes+' meshes under SHELL46.g ('+casters+' cast, '+trans+' transparent), '+Object.keys(mats).length+' materials, '+lights+' lights, '+n+' flags fixed');
 };
