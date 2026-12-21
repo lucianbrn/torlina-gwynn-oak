@@ -25116,7 +25116,9 @@ function f2Contraband(){
  try{ var st=cbSt(); if(!st||!curCar)return [];
   var uid=(typeof cbCarUid==='function')?cbCarUid(curCar):null;
   var t=(uid&&st.trunks[uid])||[];
-  return t.filter(function(u){ var i=st.instances[u]; return i&&i.kind==='weapon'; });
+  var out=t.filter(function(u){ var i=st.instances[u]; return i&&i.kind==='weapon'; });
+  try{ if(window.__F5_CARGO_CUE){ var ex=window.__F5_CARGO_CUE(uid,t); if(ex&&ex.length)out=out.concat(ex); } }catch(e){} /* F5: tipped smuggling cargo is a search cue */
+  return out;
  }catch(e){ return []; } }
 function f2Cue(aboard){
  if(!aboard.length)return false;
@@ -37882,6 +37884,23 @@ function p7DecFw(m){
   if(rot===null||clk===null||day===null)return null;
   return { t:'fw', rot:rot, occ:occ, clk:clk, day:day, cp:cp };
 }
+function p7DecF5(m){
+  var kinds=['lights','notyourroad','stopped','window','warn','cite','contest','search','searchres','arrest','arrested','arrestfail','run','release','raceopen','racejoin','raceready','racego','racesplit','racefin'];
+  if(kinds.indexOf(m.k)<0)return null;
+  var eid=p7Str(m.eid,24); if(eid===null)return null;
+  var fine=p7Int(m.fine,0,100000), over=p7Int(m.over,0,200), peak=p7Int(m.peak,0,300);
+  var leg=p7Int(m.leg,0,8), at=p7Int(m.at,0,100000000000), stake=p7Int(m.stake,0,1000000);
+  var delay=p7Int(m.delay,0,60000);
+  return { t:'f5', k:m.k, eid:eid, from:p7Str(m.from,48),
+    target:p7Str(m.target,48), name:p7Str(m.name,24), region:p7Str(m.region,16),
+    post:p7Str(m.post,24), cls:p7Str(m.cls,12),
+    peak:(peak===null?0:peak), over:(over===null?0:over), fine:(fine===null?0:fine),
+    cue:m.cue?1:0, hit:m.hit?1:0, verdict:p7Str(m.verdict,12),
+    race:p7Str(m.race,32), route:p7Str(m.route,16),
+    leg:(leg===null?0:leg), at:(at===null?0:at), stake:(stake===null?0:stake),
+    delay:(delay===null?0:delay),
+    x:p7Num(m.x,-20000,20000), z:p7Num(m.z,-20000,20000), seq:p7Int(m.seq,0,100000000) };
+}
 function p7Decode(raw){
   if(raw===null||raw===undefined)return null;
   var m=raw;
@@ -37896,6 +37915,7 @@ function p7Decode(raw){
     case 'state': return p7DecState(m);
     case 'crime': return p7DecCrime(m);
     case 'fx': return p7DecFx(m);
+    case 'f5': return p7DecF5(m);
     case 'fw': return p7DecFw(m);
     case 'hello': { var n=p7Str(m.name,24), l=p7Str(m.lane,16);
       return (n===null)?null:{ t:'hello', name:n, lane:l||'' }; }
@@ -38232,6 +38252,7 @@ function p7RosterList(){
   return out;
 }
 function p7F4Hook(msg,fromId){ try{ if(window.__F4_ONMSG)window.__F4_ONMSG(msg,fromId); }catch(e){} }
+function p7F5Hook(msg,fromId){ try{ if(window.__F5_ONMSG)window.__F5_ONMSG(msg,fromId); }catch(e){} }
 function p7OnHostData(id,entry,raw){
   if(!p7RateOk(entry.bucket,Date.now()))return;
   var msg=p7Decode(raw); if(!msg)return;
@@ -38250,6 +38271,7 @@ function p7OnHostData(id,entry,raw){
   if(msg.t==='state'){ msg.from=id; p7UpsertPlayer(id,msg); p7Broadcast(msg,id); }
   else if(msg.t==='crime'){ msg.from=id; msg.name=entry.hello.name; p7FileBolo(msg); p7Broadcast(msg,id); p7F4Hook(msg,id); }
   else if(msg.t==='fx'){ msg.from=id; msg.seq=++P7.fxSeq; p7Broadcast(msg,id); p7F4Hook(msg,id); }
+  else if(msg.t==='f5'){ msg.from=id; msg.seq=++P7.fxSeq; p7Broadcast(msg,id); p7F5Hook(msg,id); }
   else if(msg.t==='fw'){ /* world-state flows host -> guests only; a guest fw is dropped */ }
   else if(msg.t==='bye'){ p7HostDrop(id,'left'); }
 }
@@ -38285,6 +38307,7 @@ function p7OnJoinerData(raw){
     p7DropPlayer(msg.id); }
   else if(msg.t==='crime'){ p7FileBolo(msg); p7F4Hook(msg, msg.from||'host'); }
   else if(msg.t==='fw'||msg.t==='fx'){ p7F4Hook(msg, msg.from||'host'); }
+  else if(msg.t==='f5'){ p7F5Hook(msg, msg.from||'host'); }
   else if(msg.t==='full'){ P7.note='That session is full ('+P7_CAP+' players).'; p7Teardown('full'); }
 }
 function p7Teardown(why){
@@ -38511,6 +38534,9 @@ window.__ONLINE_P7={
     if(P7.mode==='hosting'){ msg.seq=++P7.fxSeq; msg.from=P7.myId; p7Broadcast(msg,null); p7F4Hook(msg,P7.myId); return true; }
     if(P7.mode==='joined'){ p7Send(P7.hostConn,msg); return true; } }catch(e){} return false; },
   sendFW:function(msg){ try{ if(P7.mode==='hosting'){ p7Broadcast(msg,null); return true; } }catch(e){} return false; },
+  sendF5:function(msg){ try{
+    if(P7.mode==='hosting'){ msg.seq=++P7.fxSeq; msg.from=P7.myId; p7Broadcast(msg,null); p7F5Hook(msg,P7.myId); return true; }
+    if(P7.mode==='joined'){ p7Send(P7.hostConn,msg); return true; } }catch(e){} return false; },
   mode:function(){ return P7.mode; },
   codec:{ decode:p7Decode, encodeState:p7EncodeState, codeOk:p7CodeOk, peerId:p7PeerId, rateOk:p7RateOk },
   debug:{ players:function(){ return P7.players; }, bolos:function(){ return P7.bolos; },
@@ -38983,6 +39009,1410 @@ console.info('ONLINE F4: freeway layer synced on the peer transport — host wor
 })();
 
 </script>
+<script id="onlinef5">
+/* ================================================================
+   GTA DMV ONLINE — FREEWAY F5: PLAYER TROOPERS + FREEWAY JOBS
+   (research/FREEWAY-ONLINE-DESIGN.md §7 Phase F5; §5.4 + §5.5).
+   Muse build 2026-12-21, on the F4 base (530a848).
+
+   WHAT THIS IS: the last F-series phase. The shipped officer duty
+   (Online Phase 5: academy -> registration -> departments) extends
+   onto the freeway as PATROL SHIFTS (§5.4), and the roads start
+   paying through a JOB BOARD (§5.5). Everything rides the shipped
+   PeerJS host-authority transport (P7) and the F4 session layer —
+   no new transport, no new wanted law, no blips, ever.
+
+   PLAYER TROOPERS (§5.4):
+   - SHIFT: a registered officer ON_DUTY (Phase 5 state) starts a
+     patrol shift from the PATROL phone app; the car he is sitting
+     in becomes his marked unit for the shift (condition/fuel stay
+     the shipped car systems' problem — refuel at Oak Fuel, repair
+     at the precinct / Pay & Spray). He picks an authored F2 post
+     or rolls patrol. Phase 5 already pays duty salary; F5 pays
+     only ACTION bonuses (upheld citation $150 / arrest $400 — the
+     P5_PAY values) through __ONL_EARN, checked against the P5
+     hourly action-cap headroom when P5 state is readable.
+   - RADAR: the unit's radar is a real tool — the F2 beam slab
+     (120 m, |lat| <= 17) rotated onto the officer's car, reading
+     REMOTE players' shipped P7 state stream (car x/z/a/sp). The
+     sustain math is F2's (P7: citation class at limit+12..+24 held
+     >= 2.5 s; P8: reckless at >= limit+25). A clocked reading locks
+     a radar LOG per target. The radar never lies; its USE is the
+     roleplay.
+   - THE STOP, HUMAN BOTH SIDES: lights -> the target's own client
+     runs the §3.3 stop state (P11: stop inside 20 s, the shipped
+     stopRate clock; shoulder math against the officer's post when
+     he is posted). At the window the officer chooses:
+       warn    — always available;
+       cite    — offered only on a justified (clocked) log; the fine
+                 is AUTO-priced from the log by the P9/P10 table
+                 (F2_P.fineFor) and lands in the target's ticket
+                 ledger via F2_P.ticketIssue on HIS client. The
+                 target's client checks its OWN speed log: a clean
+                 log contests -> host-relayed verdict OVERTURNED
+                 (ticket voided, officer paid $0, conduct dinged);
+                 a confirming log (or silence for 12 s) -> UPHELD
+                 and the officer is paid;
+       search  — offered only with a basis the officer can see
+                 (target stars, an F4 relay BOLO/description, a
+                 reckless log); the TARGET's client computes the
+                 truth with the shipped cue logic (f2Cue /
+                 f2Contraband + descriptor hit + the F5 cargo cue):
+                 no cue, no search — the demand fails at the
+                 target's own shipped law. A hit seizes the
+                 contraband on the target's client (the
+                 f2SearchResolve pattern) and unlocks arrest;
+       arrest  — offered only with active stars or a search hit;
+                 the target's client resolves its own bust
+                 (wnDoBust — the F4 occupant pattern). A baseless
+                 arrest attempt is refused by the target's client
+                 and logged as an invalid attempt on the officer.
+     Running from the lights: the target's client files the offence
+     on ITSELF (the f2Run pattern — the officer is a witness) and
+     the officer enters a pursuit: contact is the physical car in
+     the world (P7 renders it), never a blip; losing contact for
+     20 s drops the officer to the search rules — a circle at the
+     last reported location (the __GTJ_RADAR chain, P5 precedent).
+     A gate crossed mid-chase files BOLO warmth (F4's relay, on the
+     runner's own wanted crossing) and DELAYS the officer's own
+     crossing of the same gate by P12's 6-10 s of road (this block
+     wraps FW.cross behind F4's wrap and sets the officer's
+     arrival back — the F4 spacing technique). The runner loses
+     the officer only through his own client's shipped search
+     rules. Heat is never cleansed by any of this (locked law).
+   - JURISDICTION (LOCKED #4): VSP patrols any region's freeway;
+     Baltimore County PD only the Oak (home); Fairfax County PD
+     only Tysons/Vienna (home). Off-jurisdiction lights are NOT a
+     legal stop: the target is told "that's not his road", the
+     stop never binds, and the incident is written on the
+     officer's conduct record as a note.
+   - CONDUCT + SUSPENSION: a persistent mirror in SAVE.online.f5
+     (score -100..+100, bands Professional / Steady / Clear /
+     Probation / Irredeemable — PROPOSED). Unjustified stop -8,
+     overturned citation -12, baseless arrest -8; upheld cite +2,
+     upheld arrest +4, warn/search-clean +1. Score <= -60 or 3
+     unjustified stops in one shift SUSPENDS duty: this block
+     chains window.__ONL_DUTY_CHECK (behind P5's) and refuses
+     going on duty until the suspension expires (PROPOSED
+     10 min). Every outcome also writes a P5-shaped record into
+     the officer's Phase 5 duty records, so PROFILE shows it.
+   - UI REVERSAL: the patrol HUD + body.onl-patrol exist only
+     while a shift is live; ending the shift (or going off duty)
+     removes both and releases any stop this block holds — the
+     finish-plan Phase 5 reversal check, carried into F5.
+
+   FREEWAY JOBS (§5.5) — appended to the Online JOBS board
+   (modesep list, guarded hook) and mirrored in PATROL:
+   - POINT-TO-POINT RUN: cargo/passenger A->B inside a time
+     window (P18: Oak<->Tysons $2,800, Tysons<->Vienna $900);
+     clean-arrival bonus +25% (no stop of the driver, no stars
+     gained); trooper incidents are the driver's problem, not a
+     fail; BUSTED in the destination region = fail, cargo
+     impounded. Delivery = enter the destination region and stop.
+   - SMUGGLING RUN: product goes in the TRUNK as a real combat
+     item instance (cbMakeItem + cbTrunkPut, trunk cap applies),
+     value PROPOSED $2,600; pay = value x gates crossed (>= 1
+     required). SUSPICION DIAL ON (LOCKED #6): every F2 radar
+     clocking of the smuggler during the run (his own client's
+     F2.lastClock) adds a suspicion step; entering a new region
+     at >= 1 step writes his vehicle description (the f2Clock
+     pattern); at >= 2 steps the cargo itself becomes a search
+     cue in that region — window.__F5_CARGO_CUE feeds the
+     shipped f2Contraband (one flagged hook line), so any F2/F3
+     search that resolves there seizes it with the shipped code
+     and the arrest flow is F2/F3's own. Clean delivery = stop
+     in a region other than the start with the cargo aboard.
+   - CHECKPOINT DODGE (dispatch variant): offered only while a
+     checkpoint is actually up (the F4 world fact / local F3) —
+     the warning names the REGION, never the site. Deliver
+     through the warned region: base $1,800 (PROPOSED) + $700
+     clean-route bonus if the funnel is never entered; entering
+     and complying voids only the bonus; running it voids the
+     bonus and pays §4.5's price (F3/WN's own filing).
+   - GATE RACES: 2-4 players, session-announced; the start is
+     LOAD-EQUALIZED (the §5.5 inversion of the convoy rule: the
+     hold ends when the slowest racer signals loaded, cap 30 s);
+     splits at each gate crossing; optional wager escrowed from
+     the Online purse at join (__ONL_SPEND) and settled
+     purse-to-purse from the shared finish table (winner takes
+     the pot, ties split). Routes: the Sprint (Oak->Tysons) and
+     the Grand (Oak->Tysons->Vienna).
+   - OFFICER SHIFT is itself the fifth board row (§5.5's table):
+     it routes to the PATROL app.
+
+   TRANSPORT: one new P7 message shape, 'f5' (kind-whitelisted,
+   eid-deduped, host-stamped relay sequence — the F4 'fx'
+   pattern), hooked into the P7 handlers beside F4's.
+
+   HONEST LIMITS (the F4 precedent): the two-real-machines finish
+   items (an officer stopping a REAL player speeder; a player
+   pursuit) are owner-side verification under the Northern Front
+   law and are NOT claimed here — the harness proves the same
+   flows between simulated peer worlds on the fake broker.
+   Overhead freeway gantries: the design doc assigns them to NO
+   F-phase (zero mentions in FREEWAY-ONLINE-DESIGN.md) — left
+   parked by name, not built, not absorbed.
+
+   THIS BLOCK NEVER WRITES THE SAVE except through the shipped
+   systems it invokes (F2_P.ticketIssue, wnDoBust, the f2Run
+   self-filing pattern, cbTrunkPut/Take) and its own
+   SAVE.online.f5 namespace. Pure logic lives between the
+   F5-PURE markers for the headless harness
+   (qa/freeway/logic-test-f5.js).
+   ================================================================ */
+(function(){
+'use strict';
+function $(id){ return document.getElementById(id); }
+function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+function nowMs(){ return F5.nowFn?F5.nowFn():Date.now(); }
+function hyp(ax,az,bx,bz){ var dx=ax-bx, dz=az-bz; return Math.sqrt(dx*dx+dz*dz); }
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function gToast(t){ try{ toast(t); }catch(e){ try{ var el=$('toast'); if(el){ el.textContent=t; el.style.display='block'; setTimeout(function(){ el.style.display='none'; },3200); } }catch(e2){} } }
+function gSub(t,ms){ try{ subLine(t,ms||3400); }catch(e){} }
+
+/*F5-PURE-BEGIN — dependency-free (Math/JSON only); the F1/F2/F3/F4 extraction precedent */
+var F5_P={
+ LIMIT_MPH:55,           /* P6 */
+ CITE_OVER:12,           /* P7: citation class starts at limit+12 */
+ RECKLESS_OVER:25,       /* P8: reckless class at limit+25 */
+ SUSTAIN_S:2.5,          /* P7: the reading must hold this long in the beam */
+ BEAM_M:120,             /* P7 beam reach */
+ BEAM_LAT:17,            /* beam lateral half-width (the F2 slab) */
+ STOP_WINDOW_S:20,       /* P11: lights -> stopped, or the stop converts to a run */
+ GATE_DELAY_MIN:6, GATE_DELAY_MAX:10,   /* P12 */
+ CONTEST_S:12,           /* seconds a citation stands uncontested before it is upheld */
+ CONTACT_M:160,          /* pursuit: inside this the officer has the car in sight */
+ LOST_S:20,              /* pursuit: contact lost this long -> search rules */
+ CIRCLE_R:80,            /* search circle radius (the WN.hot precedent) */
+ /* PROPOSED action pay — the Phase 5 P5_PAY values, mirrored so a
+    player stop pays exactly what an NPC stop pays */
+ CITE_BONUS:150, ARREST_BONUS:400,
+ /* PROPOSED conduct deltas + suspension */
+ DING_UNJUST:-8, DING_OVERTURNED:-12, DING_BAD_ARREST:-8,
+ UP_CITE:2, UP_ARREST:4, UP_CLEAN:1,
+ SUSPEND_SCORE:-60, SUSPEND_MS:600000, SHIFT_UNJUST_MAX:3,
+ /* PROPOSED job numbers (P18 routes are the design table's own) */
+ ROUTES:{ 'oak>tysons':{base:2800, winMin:12}, 'tysons>oak':{base:2800, winMin:12},
+          'tysons>vienna':{base:900, winMin:12}, 'vienna>tysons':{base:900, winMin:12} },
+ CLEAN_BONUS:0.25,       /* §5.5: clean-arrival bonus +25% */
+ LATE_FRAC:0.5,          /* PROPOSED: a late arrival pays half, never the bonus */
+ CARGO_VALUE:2600,       /* PROPOSED, inside the $2,000-$3,500 courier band */
+ DODGE_BASE:1800, DODGE_BONUS:700,   /* PROPOSED */
+ RACE_STAKE:500, RACE_READY_CAP_MS:30000, RACE_MAX:4,
+ RACES:{ sprint:{label:'Gate Race — Sprint', legs:['tysons']},
+         grand:{label:'Gate Race — Grand', legs:['tysons','vienna']} },
+ DODGE_ROUTES:{ tysons:{from:'oak', to:'vienna'}, oak:{from:'tysons', to:'dc'},
+          dc:{from:'oak', to:'georgetown'}, georgetown:{from:'dc', to:'tysons'} },
+ mph:function(ms){ return Math.abs(ms||0)*2.237; },
+ classFor:function(mph,limit){ var over=mph-(limit||55);
+  if(over>=25)return 'reckless'; if(over>=12)return 'citation'; return 'clean'; },
+ overFor:function(mph,limit){ return Math.round(mph-(limit||55)); },
+ fineFor:function(over,cls){ var o=Math.max(0,Math.round(over||0));
+  if(cls==='reckless')return 250+10*o; if(cls==='citation')return 90+6*o; return 0; },
+ sustain:function(acc,valid,dt){ return valid?acc+dt:0; },
+ clocked:function(acc){ return acc>=2.5; },
+ /* the F2 slab rotated onto the officer's car: forward = (sin a, cos a),
+    left = (cos a, -sin a) — the f2WindowPoint convention */
+ beam:function(ox,oz,ang,tx,tz){
+  var dx=tx-ox, dz=tz-oz;
+  var fx=Math.sin(ang), fz=Math.cos(ang), lx=Math.cos(ang), lz=-Math.sin(ang);
+  var along=dx*fx+dz*fz, lat=dx*lx+dz*lz;
+  return (Math.abs(along)<=120&&Math.abs(lat)<=17)?{along:along, lat:lat}:null; },
+ /* LOCKED #4 jurisdiction: VSP anywhere; county at home only */
+ homeRegions:function(dept){
+  if(dept==='vsp')return ['oak','tysons','vienna','dc','georgetown'];
+  if(dept==='bcopd')return ['oak'];
+  if(dept==='fcpd')return ['tysons','vienna'];
+  return []; },
+ jurisdiction:function(dept,region){ return F5_P.homeRegions(dept).indexOf(region)>=0; },
+ conductBand:function(score){
+  if(score>=40)return 'Professional'; if(score>=10)return 'Steady';
+  if(score>-20)return 'Clear'; if(score>-60)return 'Probation'; return 'Irredeemable'; },
+ conductApply:function(c,delta){ var s=clamp((c.score|0)+delta,-100,100); return s; },
+ suspended:function(c,now){ if(!c)return false;
+  if((c.suspendedUntil|0)>now)return true;
+  return (c.score|0)<=F5_P.SUSPEND_SCORE; },
+ gateDelay:function(r){ var v=6+((r==null?0.5:r)*4); return v<6?6:(v>10?10:v); },
+ /* a citation stands or falls on the two logs: the officer's clocked
+    log vs the target's own speed log over the same window */
+ contest:function(officerLog,targetPeak){
+  if(!officerLog||officerLog.cls==='clean')return 'overturned';
+  var tCls=F5_P.classFor(targetPeak||0);
+  return (tCls==='clean')?'overturned':'upheld'; },
+ routeKey:function(a,b){ return a+'>'+b; },
+ p2pPay:function(route,clean,arrived,inWindow){
+  if(!route||!arrived)return 0;
+  if(!inWindow)return Math.floor(route.base*F5_P.LATE_FRAC);
+  return Math.round(route.base*(clean?1+F5_P.CLEAN_BONUS:1)); },
+ smugglePay:function(cargoValue,gates){ if((gates|0)<1)return 0;
+  return Math.round((cargoValue||0)*Math.max(1,gates|0)); },
+ warmth:function(steps){ if((steps|0)>=2)return 'tipped'; if((steps|0)>=1)return 'bolo'; return 'none'; },
+ /* load equalization: the hold ends when the slowest racer is loaded,
+    capped — races are won on road, not on SSD (§5.5) */
+ raceStartAt:function(readyAts,capMs){
+  if(!readyAts||!readyAts.length)return 0;
+  var first=Math.min.apply(null,readyAts), last=Math.max.apply(null,readyAts);
+  return Math.min(last, first+(capMs||F5_P.RACE_READY_CAP_MS)); },
+ racePot:function(stakes){ var p=0; for(var i=0;i<(stakes||[]).length;i++)p+=(stakes[i]|0); return p; },
+ racePayouts:function(fins,stakes){ /* fins: [{pid, at}] finish order data;
+    earliest finish wins the pot; an exact tie splits it */
+  var out={}; if(!fins||!fins.length)return out;
+  var pot=F5_P.racePot(stakes), best=null;
+  for(var i=0;i<fins.length;i++)if(best===null||fins[i].at<best)best=fins[i].at;
+  var winners=fins.filter(function(f){ return f.at===best; });
+  var each=winners.length?Math.floor(pot/winners.length):0;
+  winners.forEach(function(f){ out[f.pid]=each; });
+  return out; }
+};
+/*F5-PURE-END*/
+
+/* ---------------- sanctioned game access (all lazy, all nullable) ---------------- */
+function p7(){ try{ return window.__ONLINE_P7||null; }catch(e){ return null; } }
+function p7Mode(){ var A=p7(); if(!A||!A.state)return 'off'; try{ return A.state().mode||'off'; }catch(e){ return 'off'; } }
+function p7MyId(){ var A=p7(); if(!A||!A.state)return null; try{ return A.state().myId||null; }catch(e){ return null; } }
+function onlActive(){ try{ var A=window.__ONLINE; if(A&&A.state)return !!A.state().active; }catch(e){}
+ try{ return !!(typeof ONL!=='undefined'&&ONL&&ONL.active); }catch(e){ return false; } }
+function f5Live(){ try{ var F4=window.__ONLINE_F4; if(F4&&F4.live)return !!F4.live(); }catch(e){}
+ return onlActive()&&(p7Mode()==='hosting'||p7Mode()==='joined'); }
+function gSAVE(){ try{ var t=window.__TORLINA__; return t&&t.save?t.save():null; }catch(e){ return null; } }
+function gameSave(){ try{ if(window.__LOOP&&window.__LOOP.save)return window.__LOOP.save(); }catch(e){} return false; }
+function myName(){ try{ var S=gSAVE(); var ch=S&&S.online&&S.online.character;
+ return (ch&&(ch.name||ch.label))||'Player'; }catch(e){ return 'Player'; } }
+function myRegion(){ try{ var c=(typeof curCar!=='undefined')?curCar:null; var P=null;
+  try{ P=window.__TORLINA__&&window.__TORLINA__.P; }catch(e){}
+  var x=c?c.x:(P?P.x:0), z=c?c.z:(P?P.z:0);
+  if(window.__FW&&__FW.regionAt)return __FW.regionAt(x,z); }catch(e){} return 'oak'; }
+function myCar(){ try{ return (typeof curCar!=='undefined')?curCar:null; }catch(e){ return null; } }
+function wnState(){ try{ var W=window.__WANTED; if(W&&W.state)return W.state(); }catch(e){} return null; }
+function wnStars(){ var s=wnState(); return s?(s.stars|0):0; }
+function remotes(){ try{ var A=p7(); if(A&&A.debug&&A.debug.players)return A.debug.players(); }catch(e){} return {}; }
+function remotePos(rec){ if(!rec)return null;
+ if(rec.car)return {x:rec.car.x, z:rec.car.z, a:rec.car.a||0, sp:Math.abs(rec.car.sp||0), inCar:true, name:rec.name||'', w:rec.w|0};
+ return {x:rec.x, z:rec.z, a:rec.a||0, sp:Math.abs(rec.sp||0), inCar:false, name:rec.name||'', w:rec.w|0}; }
+function p5State(){ try{ var A=window.__ONLINE_P5; if(A&&A.state)return A.state(); }catch(e){} return null; }
+function myDept(){ var s=p5State(); return (s&&s.duty&&s.duty.dept)||null; }
+function onDuty(){ var s=p5State(); return !!(s&&s.duty&&s.duty.on&&s.duty.status==='REGISTERED'); }
+function earn(n,why){ try{ if(typeof window.__ONL_EARN==='function')return !!window.__ONL_EARN(n,why); }catch(e){}
+ try{ var X=window.__ONLINE_X1; if(X&&X.purse&&X.purse.credit)return !!X.purse.credit(n); }catch(e){} return false; }
+function spend(n){ try{ if(typeof window.__ONL_SPEND==='function'){ var r=window.__ONL_SPEND(n); if(r)return !!r.ok; } }catch(e){}
+ try{ var X=window.__ONLINE_X1; if(X&&X.purse&&X.purse.debit)return !!X.purse.debit(n); }catch(e){} return false; }
+function actionHeadroom(amount){ /* P5 hourly action cap, read live; fail-open with a log */
+ try{ var s=p5State(); if(s&&s.duty&&s.duty.hourSums&&s.duty.caps){
+  var used=s.duty.hourSums.action|0, cap=s.duty.caps.action|0;
+  if(cap>0&&used+amount>cap)return false; } }catch(e){}
+ return true; }
+
+/* ---------------- save shape: SAVE.online.f5 ---------------- */
+function f5Save(){
+ var S=gSAVE(); if(!S)return null;
+ if(!S.online||typeof S.online!=='object')return null; /* onlinejs owns SAVE.online */
+ var o=S.online;
+ if(!o.f5||typeof o.f5!=='object'){
+  o.f5={ v:1,
+   conduct:{ score:0, stops:0, warns:0, cites:0, citesUpheld:0, overturned:0,
+     searches:0, arrests:0, unjust:0, suspendedUntil:0, log:[] },
+   jobs:{ p2pDone:0, smuggleDone:0, dodgeDone:0, racesRun:0, racesWon:0, earned:0 },
+   shift:{ starts:0, lastPost:null },
+   stopsTaken:[] };
+ }
+ var f=o.f5;
+ if(!f.conduct||typeof f.conduct!=='object')f.conduct={score:0,stops:0,warns:0,cites:0,citesUpheld:0,overturned:0,searches:0,arrests:0,unjust:0,suspendedUntil:0,log:[]};
+ if(!Array.isArray(f.conduct.log))f.conduct.log=[];
+ if(!f.jobs||typeof f.jobs!=='object')f.jobs={p2pDone:0,smuggleDone:0,dodgeDone:0,racesRun:0,racesWon:0,earned:0};
+ if(!f.shift||typeof f.shift!=='object')f.shift={starts:0,lastPost:null};
+ if(!Array.isArray(f.stopsTaken))f.stopsTaken=[];
+ return o;
+}
+function f5Rec(){ var o=f5Save(); return o?o.f5:null; }
+function conductLog(kind,label,outcome,delta){
+ var o=f5Save(); if(!o)return;
+ var c=o.f5.conduct;
+ if(delta)c.score=F5_P.conductApply(c,delta);
+ c.log.unshift({t:nowMs(), kind:kind, label:label, outcome:outcome, delta:delta||0, score:c.score});
+ if(c.log.length>40)c.log.length=40;
+ /* the Phase 5 duty record shows it too (PROFILE) — same shape as p5Record */
+ try{ if(o.p5&&o.p5.duty&&Array.isArray(o.p5.duty.records)){
+  var P=null; try{ P=o.x1&&o.x1.police; }catch(e){}
+  o.p5.duty.records.unshift({t:Date.now(), kind:'f5-'+kind, label:label, outcome:outcome, dept:P?P.department:null});
+  if(o.p5.duty.records.length>40)o.p5.duty.records.length=40; } }catch(e){}
+ gameSave();
+}
+function suspendedNow(){ var f=f5Rec(); if(!f)return false;
+ return F5_P.suspended(f.conduct, nowMs()); }
+function maybeSuspend(why){
+ var o=f5Save(); if(!o)return false; var c=o.f5.conduct;
+ if((c.score|0)<=F5_P.SUSPEND_SCORE&&(c.suspendedUntil|0)<=nowMs()){
+  c.suspendedUntil=nowMs()+F5_P.SUSPEND_MS;
+  conductLog('suspension','Duty suspension',why+' — off duty for 10 min',0);
+  gSub('Internal review: your conduct score has suspended your duty for 10 minutes.',4200);
+  endShift('suspended');
+  return true; }
+ return false; }
+
+/* ---------------- runtime state (ephemeral except where noted) ---------------- */
+var F5={ P:F5_P, liveNow:false, err:[], log:[],
+ shift:null,        /* {unitUid, unitName, postId, startedAt, unjust:0} */
+ radar:{},          /* pid -> {acc, peak, log:{...}|null, seen} */
+ selPid:null,
+ oStop:null,        /* officer side: {pid, name, phase, log, at, citeAt, searchHit} */
+ tStop:null,        /* target side: {officer, name, phase, timer, log, fastT, lightsT, stopT} */
+ chase:null,        /* {pid, name, lastSeen:{x,z,at}, lostT, contact, crossedGate, crossedAt} */
+ speedLog:[],       /* my own speed samples {at, mph} — the contest truth */
+ job:null,          /* active §5.5 job */
+ race:null,         /* race I created or joined */
+ raceOpen:null,     /* an announced race I could join */
+ seen:{}, eidN:0, nowFn:null,
+ ui:{ hud:false, patrolClass:false }, appReg:false, gateWrapped:false, dutyWrapped:false,
+ radarWired:false, fwT:0, prevDuty:false, lastClockAt:0, lastClockRef:null, bustWatch:0,
+ promptEl:null, hudEl:null, lastPrompt:'', sel:0, rows:[] };
+window.__F5=F5;
+function f5Log(kind,data){ F5.log.push({at:nowMs(), kind:kind, data:data||null});
+ if(F5.log.length>240)F5.log.splice(0,F5.log.length-240); }
+function f5Eid(){ var id='x'; try{ id=String(p7MyId()||'x').slice(-6); }catch(e){}
+ return 'f5-'+id+'-'+(++F5.eidN)+'-'+(nowMs()%100000); }   /* sender-scoped, the F4 lesson */
+
+/* ---------------- outbound / inbound ---------------- */
+function f5Send(msg){ msg.t='f5'; if(!msg.eid)msg.eid=f5Eid();
+ f5Apply(msg,p7MyId(),true);                 /* the sender applies its own event at creation */
+ var A=p7(); if(A&&A.sendF5)return A.sendF5(msg); return false; }
+window.__F5_ONMSG=function(msg,fromId){
+ try{ if(!f5Live())return; if(msg&&msg.t==='f5')f5Apply(msg,fromId||msg.from,false); }
+ catch(e){ F5.err.push('onmsg:'+e.message); } };
+
+function addressedToMe(msg){ return msg&&msg.target&&msg.target===p7MyId(); }
+function fromOfficer(msg,from){ return F5.tStop&&from===F5.tStop.officer; }
+
+function f5Apply(msg,fromId,own){
+ if(!msg||msg.t!=='f5')return;
+ if(msg.eid){ if(F5.seen[msg.eid])return; F5.seen[msg.eid]=1; }
+ var from=fromId||msg.from||'';
+ switch(msg.k){
+  case 'lights': if(addressedToMe(msg)&&!own)tLights(msg,from); break;
+  case 'notyourroad': if(addressedToMe(msg)&&!own){
+   gSub((msg.name||'That officer')+' just lit you up — but that is not his road. The stop does not bind.',4200);
+   f5Log('notyourroad',{officer:from}); } break;
+  case 'stopped': if(F5.oStop&&from===F5.oStop.pid&&!own)oStopped(msg,from); break;
+  case 'window': if(addressedToMe(msg)&&!own)tWindow(msg,from); break;
+  case 'warn': if(addressedToMe(msg)&&!own)tResolve('warn',msg,from); break;
+  case 'cite': if(addressedToMe(msg)&&!own)tCite(msg,from); break;
+  case 'contest': if(F5.oStop&&from===F5.oStop.pid&&!own)oContest(msg,from); break;
+  case 'search': if(addressedToMe(msg)&&!own)tSearch(msg,from); break;
+  case 'searchres': if(F5.oStop&&from===F5.oStop.pid&&!own)oSearchRes(msg,from); break;
+  case 'arrest': if(addressedToMe(msg)&&!own)tArrest(msg,from); break;
+  case 'arrested': if(F5.oStop&&from===F5.oStop.pid&&!own)oArrested(msg,from); break;
+  case 'arrestfail': if(F5.oStop&&from===F5.oStop.pid&&!own)oArrestFail(msg,from); break;
+  case 'run': if(F5.oStop&&from===F5.oStop.pid&&!own)oRun(msg,from);
+   else if(F5.chase&&from===F5.chase.pid){ /* already chasing */ } break;
+  case 'release': if(addressedToMe(msg)&&!own)tResolve('release',msg,from);
+   if(F5.oStop&&from===F5.oStop.pid&&!own){ F5.oStop=null; } break;
+  case 'raceopen': if(!own)raceOnOpen(msg,from); break;
+  case 'racejoin': raceOnJoin(msg,from); break;
+  case 'raceready': raceOnReady(msg,from); break;
+  case 'racego': raceOnGo(msg,from); break;
+  case 'racesplit': raceOnSplit(msg,from); break;
+  case 'racefin': raceOnFin(msg,from); break;
+ }
+}
+
+/* ---------------- prompts / HUD / UI reversal ---------------- */
+function f5Prompt(txt){
+ try{
+  if(!F5.promptEl){ var d=document.createElement('div'); d.id='f5Prompt';
+   d.style.cssText='position:fixed;left:50%;bottom:19%;transform:translateX(-50%);z-index:62;display:none;pointer-events:none;text-align:center;background:rgba(8,10,14,.78);border:1px solid rgba(120,170,255,.55);border-radius:6px;padding:7px 16px;color:#fff;font-size:14px;font-weight:700;letter-spacing:.05em;';
+   document.body.appendChild(d); F5.promptEl=d; }
+  if(txt){ if(F5.lastPrompt!==txt){ F5.promptEl.textContent=txt; F5.lastPrompt=txt; } F5.promptEl.style.display='block'; }
+  else { F5.promptEl.style.display='none'; F5.lastPrompt=''; }
+ }catch(e){}
+}
+function f5SetUi(on){
+ try{ if(document.body&&document.body.classList)document.body.classList.toggle('onl-patrol',!!on); }catch(e){}
+ F5.ui.patrolClass=!!on;
+ try{
+  if(on&&!F5.hudEl){ var d=document.createElement('div'); d.id='f5Hud';
+   d.style.cssText='position:fixed;right:14px;top:120px;z-index:61;pointer-events:none;background:rgba(8,12,20,.72);border:1px solid rgba(120,170,255,.5);border-radius:6px;padding:6px 10px;color:#cfe2ff;font-size:12px;font-weight:600;letter-spacing:.04em;text-align:right;';
+   document.body.appendChild(d); F5.hudEl=d; }
+  if(F5.hudEl)F5.hudEl.style.display=on?'block':'none';
+ }catch(e){}
+ F5.ui.hud=!!on;
+ if(!on)f5Prompt(null);
+}
+function f5Hud(text){ try{ if(F5.hudEl&&F5.shift)F5.hudEl.textContent=text; }catch(e){} }
+
+/* ---------------- the patrol shift (§5.4) ---------------- */
+function startShift(postId){
+ if(!onlActive())return {ok:false, why:'story-mode'};
+ if(F5.shift)return {ok:false, why:'already-on-shift'};
+ if(!onDuty())return {ok:false, why:'off-duty'};
+ if(suspendedNow())return {ok:false, why:'suspended'};
+ var car=myCar(); if(!car)return {ok:false, why:'no-unit'};
+ var uid=null; try{ uid=(typeof cbCarUid==='function')?cbCarUid(car):(car.__cuid||null); }catch(e){}
+ F5.shift={ unitUid:uid, unitCar:car, unitName:car.name||'Unit', postId:postId||null,
+   startedAt:nowMs(), unjust:0 };
+ var o=f5Save(); if(o){ o.f5.shift.starts++; o.f5.shift.lastPost=postId||null; gameSave(); }
+ f5SetUi(true);
+ f5Log('shift-start',{post:postId||'rolling', unit:F5.shift.unitName});
+ gSub('Patrol shift started — '+(postId?('post '+postId):'rolling patrol')+'. Your car is the marked unit; fuel and condition are on you.',4200);
+ return {ok:true};
+}
+function endShift(why){
+ if(F5.oStop){ try{ f5Send({k:'release', target:F5.oStop.pid, name:myName()}); }catch(e){}
+  try{ oCloseUnjust(F5.oStop); }catch(e){} F5.oStop=null; }
+ F5.chase=null; F5.radar={}; F5.selPid=null;
+ if(F5.shift)f5Log('shift-end',{why:why||'manual'});
+ F5.shift=null;
+ f5SetUi(false);
+ return {ok:true};
+}
+function inUnit(){
+ if(!F5.shift)return false;
+ var car=myCar(); if(!car)return false;
+ if(car===F5.shift.unitCar)return true;
+ try{ var uid=(typeof cbCarUid==='function')?cbCarUid(car):(car.__cuid||null);
+  return !!uid&&uid===F5.shift.unitUid; }catch(e){ return false; }
+}
+function officerRegion(){ return myRegion(); }
+function postById(id){ try{ var P=window.F2_POSTS||[]; for(var i=0;i<P.length;i++)if(P[i].id===id)return P[i]; }catch(e){} return null; }
+
+/* ---------------- radar (§5.4: a real tool; the F2 slab on my car) ---------------- */
+function radarTick(dt){
+ if(!F5.shift||!inUnit())return;
+ var car=myCar(); if(!car)return;
+ var recs=remotes(), bestLog=null, bestNear=null;
+ for(var pid in recs){
+  var rp=remotePos(recs[pid]); if(!rp)continue;
+  var R=F5.radar[pid]||(F5.radar[pid]={acc:0, peak:0, log:null, d:9999});
+  if(!rp.inCar){ R.acc=0; R.peak=0; continue; }
+  var bm=F5_P.beam(car.x,car.z,car.ang||0,rp.x,rp.z);
+  var mph=F5_P.mph(rp.sp);
+  R.d=hyp(car.x,car.z,rp.x,rp.z);
+  var valid=!!bm&&F5_P.classFor(mph)!=='clean';
+  R.acc=F5_P.sustain(R.acc,valid,dt);
+  if(valid&&mph>R.peak)R.peak=mph;
+  if(!valid&&R.acc===0)R.peak=0;
+  if(F5_P.clocked(R.acc)){
+   var cls=F5_P.classFor(R.peak), over=F5_P.overFor(R.peak);
+   R.log={ pid:pid, name:rp.name||'Driver', peak:Math.round(R.peak), cls:cls, over:over,
+     fine:F5_P.fineFor(over,cls), at:nowMs(), post:F5.shift.postId||null };
+   R.acc=0; R.peak=0;
+   f5Log('radar-lock',R.log);
+   if(F5.selPid===pid||!F5.selPid)gSub('Radar lock — '+(rp.name||'driver')+' at '+R.log.peak+' in a 55. Log saved.',3000);
+  }
+  if(R.log&&(!bestLog||R.log.at>bestLog.at))bestLog=R.log;
+  if(bm&&(!bestNear||R.d<bestNear.d))bestNear={pid:pid, name:rp.name||'Driver', mph:Math.round(mph), d:Math.round(R.d)};
+ }
+ /* prune stale targets */
+ for(var q in F5.radar)if(!recs[q])delete F5.radar[q];
+ F5.selPid=bestLog?bestLog.pid:(bestNear?bestNear.pid:null);
+ if(bestLog)f5Hud('RADAR LOG — '+bestLog.name+' · '+bestLog.peak+' MPH · '+bestLog.cls.toUpperCase()+' · $'+bestLog.fine);
+ else if(bestNear)f5Hud('RADAR — '+bestNear.name+' · '+bestNear.mph+' MPH · '+bestNear.d+' M');
+ else f5Hud('RADAR — no contact');
+}
+
+/* ---------------- officer side of the stop ---------------- */
+function oLights(pid){
+ if(!F5.shift)return {ok:false, why:'no-shift'};
+ if(F5.oStop)return {ok:false, why:'busy'};
+ if(!inUnit())return {ok:false, why:'not-in-unit'};
+ var rec=remotes()[pid]; var rp=remotePos(rec); if(!rp)return {ok:false, why:'no-target'};
+ var car=myCar(); if(hyp(car.x,car.z,rp.x,rp.z)>220)return {ok:false, why:'too-far'};
+ var region=officerRegion(), dept=myDept();
+ var R=F5.radar[pid]; var log=(R&&R.log)?R.log:null;
+ if(!F5_P.jurisdiction(dept,region)){
+  /* LOCKED #4: off-jurisdiction lights are an incident, not a stop */
+  f5Send({k:'notyourroad', target:pid, name:myName(), region:region});
+  conductLog('jurisdiction','Off-jurisdiction lights',dept+' lit a driver up in '+region+' — not a legal stop, stop never bound',0);
+  f5Log('lights-offjurisdiction',{target:pid, region:region, dept:dept});
+  gSub('That is not your road — '+region.toUpperCase()+' is outside '+dept.toUpperCase()+' jurisdiction. The stop does not bind.',4200);
+  return {ok:false, why:'jurisdiction'};
+ }
+ F5.oStop={ pid:pid, name:rp.name||'Driver', phase:'lights', log:log, at:nowMs(),
+   citeAt:0, citeFine:0, searchHit:false, region:region, stars0:rp.w|0 };
+ f5Send({k:'lights', target:pid, name:myName(), region:region,
+   post:F5.shift.postId||'', peak:log?log.peak:0, cls:log?log.cls:'clean', over:log?log.over:0});
+ var o=f5Save(); if(o)o.f5.conduct.stops++;
+ f5Log('lights',{target:pid, log:log?log.cls:'none'});
+ gSub('Lights on — '+(rp.name||'driver')+'. '+(log?('Radar log: '+log.peak+' in a 55.'):'No radar log — a stop below the citation line logs as unjustified.'),4200);
+ return {ok:true};
+}
+function oStopped(msg,from){
+ if(!F5.oStop)return;
+ F5.oStop.phase='stopped';
+ f5Log('target-stopped',{pid:from});
+ gSub((F5.oStop.name||'Driver')+' is stopped. Pull in behind and slow to a stop to open the window.',4200);
+}
+function oWindowTick(dt){
+ var st=F5.oStop; if(!st)return;
+ var rec=remotes()[st.pid]; var rp=remotePos(rec);
+ if(!rp){ st.goneT=(st.goneT||0)+dt; if(st.goneT>6){ f5Log('stop-cleared',{why:'disconnect'}); F5.oStop=null; } return; }
+ st.goneT=0;
+ var car=myCar(); if(!car)return;
+ var d=hyp(car.x,car.z,rp.x,rp.z);
+ if(st.phase==='stopped'&&d<9&&Math.abs(car.speed||0)<1){
+  st.phase='window';
+  f5Send({k:'window', target:st.pid, name:myName()});
+  gSub('At the window — R warn · T cite · F search · G arrest (PATROL app works too).',4600);
+ }
+ if(st.phase==='window'&&d>60){
+  f5Send({k:'release', target:st.pid, name:myName()});
+  f5Log('stop-released',{why:'officer-left'});
+  oCloseUnjust(st);
+  F5.oStop=null;
+ }
+ /* an uncontested citation is upheld after the contest window */
+ if(st.citeAt&&nowMs()-st.citeAt>F5_P.CONTEST_S*1000){
+  st.citeAt=0; oCiteUpheld('uncontested'); }
+}
+function oBasis(){ /* what the officer can SEE, per §5.4: stars, a relayed
+   description (F4 BOLO), or a reckless radar log */
+ var st=F5.oStop; if(!st)return {stars:0, bolo:false, reckless:false};
+ var rec=remotes()[st.pid]; var rp=remotePos(rec);
+ var bolo=false;
+ try{ var F4=window.__ONLINE_F4; if(F4&&F4.state){ var bs=F4.state().bolos||[];
+  for(var i=0;i<bs.length;i++)if(bs[i].target===st.pid)bolo=true; } }catch(e){}
+ return { stars:rp?(rp.w|0):0, bolo:bolo, reckless:!!(st.log&&st.log.cls==='reckless') };
+}
+function oStopBasis(st){ /* a stop was justified if the radar log was
+   real, the target carried stars when lit, or a search found contraband */
+ return !!((st.log&&st.log.cls!=='clean')||(st.stars0|0)>0||st.searchHit); }
+function oCloseUnjust(st){ /* §5.4 + the F5 finish line: a stop with a
+   clean log and no other basis pays $0 and dings the officer's conduct */
+ if(!st||st._closed||oStopBasis(st))return;
+ st._closed=true;
+ var o=f5Save(); if(o)o.f5.conduct.unjust++;
+ if(F5.shift)F5.shift.unjust++;
+ conductLog('unjustified','Unjustified stop — '+st.name,'clean radar log, no stars, no search hit: $0 and a conduct ding',F5_P.DING_UNJUST);
+ gSub('That stop had nothing under it — clean log, no basis. It is logged as unjustified on your conduct.',4200);
+ f5Log('stop-unjustified',{target:st.pid});
+ if(F5.shift&&(F5.shift.unjust>=F5_P.SHIFT_UNJUST_MAX)){ endShift('conduct'); maybeSuspend('three unjustified stops in one shift'); }
+ else maybeSuspend('conduct score');
+}
+function oWarn(){
+ var st=F5.oStop; if(!st||st.phase!=='window')return {ok:false, why:'no-window'};
+ f5Send({k:'warn', target:st.pid, name:myName()});
+ var o=f5Save(); if(o)o.f5.conduct.warns++;
+ conductLog('warn','Warning — '+st.name,'verbal warning at the window',F5_P.UP_CLEAN);
+ f5Log('warn',{target:st.pid});
+ oCloseUnjust(st);
+ F5.oStop=null;
+ return {ok:true};
+}
+function oCite(){
+ var st=F5.oStop; if(!st||st.phase!=='window')return {ok:false, why:'no-window'};
+ if(!st.log||st.log.cls==='clean')return {ok:false, why:'no-log'};
+ if(st.citeAt)return {ok:false, why:'cited'};
+ st.citeAt=nowMs(); st.citeFine=st.log.fine;
+ f5Send({k:'cite', target:st.pid, name:myName(), fine:st.log.fine, cls:st.log.cls,
+   over:st.log.over, peak:st.log.peak});
+ f5Log('cite-sent',{target:st.pid, fine:st.log.fine});
+ gSub('Citation written — $'+st.log.fine+', auto-priced from the radar log. Standing by for contest…',3600);
+ return {ok:true};
+}
+function oCiteUpheld(how){
+ var st=F5.oStop; if(!st)return;
+ var o=f5Save(); if(o){ o.f5.conduct.cites++; o.f5.conduct.citesUpheld++; }
+ conductLog('cite','Citation upheld — '+st.name,'$'+st.citeFine+' · '+how,F5_P.UP_CITE);
+ if(actionHeadroom(F5_P.CITE_BONUS)&&earn(F5_P.CITE_BONUS,'f5-cite'))f5Log('cite-paid',{amount:F5_P.CITE_BONUS});
+ gSub('Citation upheld — $'+st.citeFine+' stands. Shift bonus paid.',3600);
+ if(F5.oStop===st)st.citeAt=0;
+}
+function oContest(msg,from){
+ var st=F5.oStop; if(!st||!st.citeAt)return;
+ st.citeAt=0;
+ if(msg.verdict==='overturned'){
+  var o=f5Save(); if(o){ o.f5.conduct.overturned++; o.f5.conduct.unjust++; }
+  if(F5.shift)F5.shift.unjust++;
+  conductLog('overturned','Citation overturned — '+st.name,'the target\'s own log was clean: $0, conduct dinged',F5_P.DING_OVERTURNED);
+  gSub('Overturned — '+(st.name||'the driver')+'\'s log was clean. The citation pays $0 and the ding is on YOUR record.',4600);
+  f5Log('cite-overturned',{target:st.pid});
+  if(F5.shift&&(F5.shift.unjust>=F5_P.SHIFT_UNJUST_MAX)){ endShift('conduct'); maybeSuspend('three unjustified stops in one shift'); }
+  else maybeSuspend('conduct score');
+ } else {
+  oCiteUpheld('contested-confirmed');
+ }
+}
+function oSearch(){
+ var st=F5.oStop; if(!st||st.phase!=='window')return {ok:false, why:'no-window'};
+ var b=oBasis();
+ if(!(b.stars>0||b.bolo||b.reckless))return {ok:false, why:'no-basis-visible'};
+ f5Send({k:'search', target:st.pid, name:myName()});
+ f5Log('search-demanded',{target:st.pid});
+ return {ok:true};
+}
+function oSearchRes(msg,from){
+ var st=F5.oStop; if(!st)return;
+ if(!msg.cue){
+  conductLog('search','Search demand — '+st.name,'no cue at the car: the demand failed at the target\'s own law, nothing searched',0);
+  gSub('No cue at that car — the search is not offered by law. Warn or cite and move on.',4000);
+  f5Log('search-nobasis',{target:st.pid});
+  return; }
+ var o=f5Save(); if(o)o.f5.conduct.searches++;
+ if(msg.hit){
+  st.searchHit=true;
+  conductLog('search','Search hit — '+st.name,'contraband seized by the target\'s own stop law; arrest is open',0);
+  gSub('Contraband found and seized. Arrest is open (G).',4200);
+ } else {
+  conductLog('search','Search clean — '+st.name,'cue checked, car clean',F5_P.UP_CLEAN);
+  gSub('Search came back clean.',3200);
+ }
+ f5Log('search-res',{target:st.pid, hit:!!msg.hit});
+}
+function oArrest(){
+ var st=F5.oStop; if(!st||st.phase!=='window')return {ok:false, why:'no-window'};
+ var b=oBasis();
+ if(!(b.stars>0||st.searchHit))return {ok:false, why:'no-basis-visible'};
+ f5Send({k:'arrest', target:st.pid, name:myName()});
+ f5Log('arrest-attempt',{target:st.pid});
+ return {ok:true};
+}
+function oArrested(msg,from){
+ var st=F5.oStop; if(!st)return;
+ var o=f5Save(); if(o)o.f5.conduct.arrests++;
+ conductLog('arrest','Arrest — '+st.name,'busted on his own profile by the shipped bust law',F5_P.UP_ARREST);
+ if(actionHeadroom(F5_P.ARREST_BONUS)&&earn(F5_P.ARREST_BONUS,'f5-arrest'))f5Log('arrest-paid',{amount:F5_P.ARREST_BONUS});
+ gSub((st.name||'Driver')+' is under arrest. Booking is the precinct\'s problem now.',4000);
+ F5.oStop=null;
+}
+function oArrestFail(msg,from){
+ var st=F5.oStop; if(!st)return;
+ var o=f5Save(); if(o)o.f5.conduct.unjust++;
+ if(F5.shift)F5.shift.unjust++;
+ conductLog('arrest','Baseless arrest attempt — '+st.name,'the target\'s client refused: no stars, no search hit — invalid attempt logged',F5_P.DING_BAD_ARREST);
+ gSub('That arrest had no basis and did not happen. It is on your conduct record.',4200);
+ f5Log('arrest-failed',{target:st.pid});
+ if(F5.shift&&(F5.shift.unjust>=F5_P.SHIFT_UNJUST_MAX)){ endShift('conduct'); maybeSuspend('three unjustified stops in one shift'); }
+ else maybeSuspend('conduct score');
+}
+function oRun(msg,from){
+ var st=F5.oStop;
+ F5.chase={ pid:from, name:(st&&st.name)||msg.name||'Driver', lastSeen:{x:msg.x||0, z:msg.z||0, at:nowMs()},
+   lostT:0, contact:true, startedAt:nowMs(), hadStars:true };
+ f5Log('chase-start',{pid:from});
+ gSub((F5.chase.name)+' ran the stop. Pursuit is live — no blip, ever: your eyes and the search circle are what you get.',4600);
+ F5.oStop=null;
+}
+function oRelease(){
+ var st=F5.oStop; if(!st)return {ok:false, why:'no-stop'};
+ f5Send({k:'release', target:st.pid, name:myName()});
+ oCloseUnjust(st);
+ F5.oStop=null;
+ return {ok:true};
+}
+
+/* ---------------- target side of the stop ---------------- */
+function fileRunOnSelf(){ /* the f2Run pattern: the officer IS the witness */
+ try{
+  if(typeof WN==='undefined'||!WN)return false;
+  if(!WN.incident)WN.incident={crimes:[],kills:0,t0:WN.now};
+  if(WN.incident.crimes.indexOf('reckless')<0)WN.incident.crimes.push('reckless');
+  WN.stars=Math.max(WN.stars,wnStarsForCrimes(WN.incident.crimes,WN.incident.kills));
+  if(WN.stars<1)WN.stars=1;
+  WN.knowledge='identified'; WN.lkp={x:wnPX(),z:wnPZ()}; WN.hot={x:wnPX(),z:wnPZ(),r:80};
+  WN.losT=0; wnPersist(); wnHudSync(true);
+  return true;
+ }catch(e){ F5.err.push('fileRun:'+e.message); return false; } }
+function tSetStop(on){
+ try{ if(typeof FW!=='undefined'&&FW&&FW.setStop)FW.setStop(!!on,'player trooper stop'); }catch(e){} }
+function tLights(msg,from){
+ if(F5.tStop)return;   /* already in a stop — a second officer queues behind the first */
+ var post=msg.post?postById(msg.post):null;
+ F5.tStop={ officer:from, name:msg.name||'State Police', phase:'lights', timer:0,
+   lightsT:0, fastT:0, stopT:0, post:post, searchHit:false,
+   log:{peak:msg.peak|0, cls:msg.cls||'clean', over:msg.over|0}, at:nowMs() };
+ f5Log('lights-on-me',{officer:from, cls:F5.tStop.log.cls});
+ gSub((msg.name||'A state trooper')+' — lights on behind you. Pull over and stop; this one is a person.',4200);
+}
+function tRun(){
+ var st=F5.tStop; if(!st)return;
+ var car=myCar();
+ tSetStop(false);
+ fileRunOnSelf();
+ f5Send({k:'run', target:st.officer, name:myName(), x:car?car.x:0, z:car?car.z:0});
+ gSub('You ran a player trooper\'s stop. It is filed — he has your description, not a blip.',4200);
+ f5Log('ran-stop',{officer:st.officer});
+ F5.tStop=null;
+}
+function tTick(dt){
+ var st=F5.tStop; if(!st)return;
+ var car=myCar();
+ if(!car){ if(st.phase!=='lights')tRun(); return; }
+ var spd=Math.abs(car.speed||0), stopped=spd<0.6;
+ st.lightsT+=dt;
+ var runSpd=(st.phase==='lights')?16:6, runGrace=(st.phase==='lights')?2.5:0;
+ if(st.lightsT>runGrace&&spd>runSpd){ st.fastT+=dt; if(st.fastT>0.8){ tRun(); return; } }
+ else st.fastT=Math.max(0,st.fastT-dt*2);
+ if(st.phase==='lights'){
+  var inLane=true;
+  if(st.post){ try{ inLane=!F2_P.onShoulder(st.post,car.x,car.z); }catch(e){ inLane=!stopped; } }
+  else inLane=!stopped;
+  var rate=1; try{ rate=F2_P.stopRate(stopped,inLane); }catch(e){ rate=stopped?0:1; }
+  st.timer+=dt*rate;
+  f5Prompt(stopped?(inLane?'STATE POLICE — MOVE TO THE SHOULDER':'STATE POLICE — STAY IN THE CAR'):'STATE POLICE — PULL OVER');
+  if(st.timer>=F5_P.STOP_WINDOW_S){ tRun(); return; }
+  if(stopped){ st.stopT+=dt; if(st.stopT>1){
+   st.phase='stopped'; tSetStop(true);
+   f5Send({k:'stopped', target:st.officer, name:myName()});
+   f5Prompt('STATE POLICE — STAY IN THE CAR');
+  } } else st.stopT=0;
+  return; }
+ if(st.phase==='stopped'||st.phase==='window'){
+  f5Prompt(st.phase==='window'?'AT YOUR WINDOW — THE OFFICER DECIDES':'STATE POLICE — STAY IN THE CAR');
+ }
+}
+function tWindow(msg,from){
+ var st=F5.tStop; if(!st||from!==st.officer)return;
+ st.phase='window';
+ f5Log('window-open',{});
+}
+function tResolve(kind,msg,from){
+ var st=F5.tStop; if(!st||from!==st.officer)return;
+ tSetStop(false);
+ var o=f5Save(); if(o){ o.f5.stopsTaken.unshift({t:nowMs(), by:msg.name||'Officer', result:kind});
+  if(o.f5.stopsTaken.length>20)o.f5.stopsTaken.length=20; gameSave(); }
+ if(kind==='warn')gSub('Officer: "Slow it down." — a warning. You are free to go.',3600);
+ else gSub('The officer walks back to his unit. You are free to go.',3200);
+ f5Log('stop-resolved',{kind:kind});
+ F5.tStop=null;
+}
+function myPeakSince(atMs){
+ var pk=0; for(var i=0;i<F5.speedLog.length;i++){ var s=F5.speedLog[i];
+  if(s.at>=atMs-5000&&s.mph>pk)pk=s.mph; }
+ return pk; }
+function tCite(msg,from){
+ var st=F5.tStop; if(!st||from!==st.officer)return;
+ var rec=null;
+ try{ var S=gSAVE();
+  if(S&&typeof F2_P!=='undefined'){
+   var gMin=0; try{ gMin=((typeof dayIdx==='number'?dayIdx:0)*1440+(typeof clockMin==='number'?clockMin:0))|0; }catch(e){}
+   rec=F2_P.ticketIssue(S,{amount:msg.fine|0, cls:msg.cls||'citation', over:msg.over|0,
+     post:'player-officer', seg:myRegion(), at:Date.now(), gMin:gMin, by:msg.name||'Officer'});
+   try{ persistSave('ticket'); }catch(e){}
+  }
+ }catch(e){ F5.err.push('tCite:'+e.message); }
+ var verdict=F5_P.contest(st.log, myPeakSince(st.at));
+ if(verdict==='overturned'&&rec){ rec.paid=true; rec.void=true;
+  try{ persistSave('ticket'); }catch(e){} }
+ f5Send({k:'contest', target:st.officer, verdict:verdict, name:myName()});
+ if(verdict==='overturned')gSub('Citation: $'+(msg.fine|0)+' — but your own speed log is clean. Contested and overturned; the ding is on the officer.',4600);
+ else gSub('Trooper: "'+(msg.over|0)+' over the limit. That\'s $'+(msg.fine|0)+' — it rides on your profile to the precinct."',4600);
+ f5Log('cite-applied',{fine:msg.fine|0, verdict:verdict});
+}
+function cargoCueUids(){ /* my tipped smuggling cargo aboard my car (chunk 4) */
+ try{ if(window.__F5_CARGO_LOCAL)return window.__F5_CARGO_LOCAL(); }catch(e){}
+ return []; }
+function tSearch(msg,from){
+ var st=F5.tStop; if(!st||from!==st.officer)return;
+ var aboard=[]; try{ aboard=f2Contraband(); }catch(e){}
+ var cue=false; try{ cue=f2Cue(aboard); }catch(e){}
+ var descHit=false;
+ try{ if(typeof WN!=='undefined'&&WN.profile&&WN.profile.vehicleDesc&&curCar&&
+   typeof wnCarKey==='function'&&WN.profile.vehicleDesc.key===wnCarKey(curCar))descHit=true; }catch(e){}
+ var cargo=cargoCueUids();
+ cue=cue||descHit||cargo.length>0;
+ var hit=aboard.length>0||cargo.length>0;
+ if(hit){
+  try{ var s2=cbSt(), uid=cbCarUid(curCar);
+   aboard.concat(cargo).slice().forEach(function(u2){ cbTrunkTake(s2,uid,u2); delete s2.instances[u2]; });
+   try{ persistSave('combat'); }catch(e){}
+  }catch(e){ F5.err.push('tSearchSeize:'+e.message); }
+  st.searchHit=true;
+  if(cargo.length)jobSeized();
+  gSub('Trooper: "That\'s contraband. You\'re under arrest — hands where I can see them."',4200);
+ } else if(cue){
+  gSub('Trooper: "Trunk\'s clean." The search is over.',3400);
+ }
+ f5Send({k:'searchres', target:st.officer, cue:cue, hit:hit, name:myName()});
+ f5Log('search-resolved',{cue:cue, hit:hit});
+}
+function tArrest(msg,from){
+ var st=F5.tStop; if(!st||from!==st.officer)return;
+ var basis=wnStars()>0||!!st.searchHit;
+ if(!basis){ f5Send({k:'arrestfail', target:st.officer, name:myName()});
+  gSub('That arrest had no basis — it did not happen. The attempt is on the officer\'s record.',4200);
+  f5Log('arrest-refused',{});
+  return; }
+ tSetStop(false);
+ try{ wnDoBust(); }catch(e){ F5.err.push('tArrestBust:'+e.message); }
+ f5Send({k:'arrested', target:st.officer, name:myName()});
+ f5Log('arrested',{});
+ F5.tStop=null;
+}
+
+/* ---------------- pursuit (officer side): eyes + search circle ---------------- */
+function chaseTick(dt){
+ var ch=F5.chase; if(!ch)return;
+ if(nowMs()-ch.startedAt>300000){ f5Log('chase-end',{why:'timeout'}); F5.chase=null; return; }
+ var rec=remotes()[ch.pid]; var rp=remotePos(rec);
+ if(!rp){ ch.goneT=(ch.goneT||0)+dt;
+  if(ch.goneT>6){ f5Log('chase-end',{why:'disconnect'}); F5.chase=null; } return; }
+ ch.goneT=0;
+ var car=myCar(); if(!car)return;
+ var d=hyp(car.x,car.z,rp.x,rp.z);
+ if(d<F5_P.CONTACT_M){
+  if(!ch.contact){ f5Log('chase-contact-regained',{}); }
+  ch.contact=true; ch.lostT=0; ch.lastSeen={x:rp.x, z:rp.z, at:nowMs()};
+ } else {
+  if(ch.contact&&ch.lostT===0)gSub('You lost eyes on '+(ch.name||'the runner')+' — search rules now: last reported location is circled, nothing more.',4200);
+  ch.contact=false; ch.lostT+=dt;
+ }
+ if((rp.w|0)===0&&ch.hadStars){ f5Log('chase-end',{why:'runner-resolved'}); F5.chase=null; }
+}
+function f5WireRadar(){
+ if(F5.radarWired)return;
+ var prev=window.__GTJ_RADAR;
+ if(typeof prev!=='function')return;
+ F5.radarWired=true;
+ window.__GTJ_RADAR=function(mm,fx,fz,ph,R,k){
+  if(prev){ try{ prev(mm,fx,fz,ph,R,k); }catch(e){} }
+  try{
+   if(!onlActive()||!mm.canvas||mm.canvas.id!=='minimap')return;
+   var ch=F5.chase;
+   if(ch&&!ch.contact&&ch.lastSeen){
+    var cx=R+(ch.lastSeen.x-fx)*k, cy=R+(ch.lastSeen.z-fz)*k;
+    mm.save(); mm.beginPath(); mm.arc(cx,cy,Math.max(6,F5_P.CIRCLE_R*k),0,7);
+    mm.strokeStyle='rgba(127,178,255,.9)'; mm.lineWidth=2; mm.stroke(); mm.restore();
+   }
+  }catch(e){}
+ };
+}
+
+/* ---------------- gate wrapper: officer delay + job/race hooks ----------------
+   Installed behind F4's wrap (script order + tick order); the two
+   arrival shifts compose additively, exactly the F4 technique. */
+function f5InstallGateWrap(){
+ try{ if(typeof FW==='undefined'||!FW||FW.__f5Wrapped||typeof FW.cross!=='function')return;
+  var orig=FW.cross;
+  FW.cross=function(g,c){
+   if(!onlActive()||!g){ return orig.apply(this,arguments); } /* Online boots only: jobs/races count crossings solo too; the officer delay inside needs a live chase (session-only state) */
+   var off=0, why='';
+   if(F5.chase&&g.id){
+    try{ var F4=window.__ONLINE_F4; var xs=(F4&&F4.state)?(F4.state().crosses||[]):[];
+     for(var i=0;i<xs.length;i++){ var x=xs[i];
+      if(x.pid===F5.chase.pid&&x.gate===g.id&&(nowMs()-x.at)<45000){
+       var seed=0; for(var j=0;j<String(F5.chase.pid).length;j++)seed+=String(F5.chase.pid).charCodeAt(j);
+       var arrSpd=27.8; try{ arrSpd=FW.P.arrClamp(c?c.speed:0); }catch(e){}
+       off=F5_P.gateDelay((seed%97)/97)*arrSpd; why='officer-delay';
+       gSub('Dispatch: "Your runner crossed just ahead of you — BOLO is warm on the far side; your arrival is delayed, not denied."',4200);
+       break; } }
+    }catch(e){}
+   }
+   try{ f5OnMyCross(g); }catch(e){ F5.err.push('crossHook:'+e.message); }
+   if(off>0){
+    var g2={}; for(var k2 in g)g2[k2]=g[k2];
+    if(g.kind==='g4'&&typeof g.toS==='number'){ g2.toS=g.toS-off; }
+    else if(g.to){ g2.to={x:g.to.x-Math.sin(g.to.ang)*off, z:g.to.z-Math.cos(g.to.ang)*off, ang:g.to.ang}; }
+    f5Log('gate-delayed',{gate:g.id, off:Math.round(off), why:why});
+    return orig.call(this,g2,c);
+   }
+   return orig.apply(this,arguments);
+  };
+  FW.__f5Wrapped=true; F5.gateWrapped=true;
+ }catch(e){ F5.err.push('gateWrap:'+e.message); }
+}
+
+/* ---------------- duty-check chain: suspension has teeth ---------------- */
+function f5InstallDutyWrap(){
+ try{ if(F5.dutyWrapped)return;
+  var prev=window.__ONL_DUTY_CHECK;
+  if(typeof prev!=='function'||prev.__f5)return;
+  var w=function(on){
+   var r=prev(on);
+   if(r&&r.ok===false)return r;
+   if(on&&suspendedNow()){ var f=f5Rec();
+    return {ok:false, why:'f5-suspended', until:f?f.conduct.suspendedUntil:0}; }
+   return r; };
+  w.__f5=true; window.__ONL_DUTY_CHECK=w; F5.dutyWrapped=true;
+ }catch(e){}
+}
+
+/* ---------------- freeway jobs (§5.5) ---------------- */
+function jobPay(n,why){ if(earn(n,why)){ var o=f5Save(); if(o)o.f5.jobs.earned=(o.f5.jobs.earned|0)+n; return true; } return false; }
+function jobAbandon(){ if(F5.job)f5Log('job-abandoned',{kind:F5.job.kind});
+ if(F5.job&&F5.job.kind==='smuggle')jobCargoRemove();
+ F5.job=null; return {ok:true}; }
+function jobCargoRemove(){ var j=F5.job; if(!j||j.kind!=='smuggle')return;
+ try{ var st=cbSt(); if(st&&st.trunks[j.carUid]){ cbTrunkTake(st,j.carUid,j.cargoUid); delete st.instances[j.cargoUid]; }
+  try{ persistSave('combat'); }catch(e){} }catch(e){} }
+function jobSeized(){ var j=F5.job; if(!j)return;
+ f5Log('job-failed',{kind:j.kind, why:'seized'});
+ gSub('The product is seized and the run is blown — the arrest is the stop\'s own law.',4400);
+ F5.job=null; }
+function jobBusted(region){
+ var j=F5.job; if(!j)return;
+ if(j.kind==='p2p'&&region===j.to){ f5Log('job-failed',{kind:'p2p', why:'busted-at-destination'});
+  gSub('Busted at the destination — the run fails and the cargo is impounded.',4400); F5.job=null; return; }
+ if(j.kind==='smuggle'){ f5Log('job-failed',{kind:'smuggle', why:'busted'});
+  jobCargoRemove(); gSub('Busted with product aboard — the run is blown.',4000); F5.job=null; return; }
+ if(j.kind==='dodge'){ f5Log('job-failed',{kind:'dodge', why:'busted'}); F5.job=null; }
+}
+function jobP2PStart(from,to){
+ if(F5.job)return {ok:false, why:'busy'};
+ var route=F5_P.ROUTES[F5_P.routeKey(from,to)];
+ if(!route)return {ok:false, why:'no-route'};
+ F5.job={ kind:'p2p', from:from, to:to, route:route, at:nowMs(), incidents:0, arrived:false, stopT:0 };
+ f5Log('job-start',{kind:'p2p', from:from, to:to});
+ gSub('Region run: '+from.toUpperCase()+' → '+to.toUpperCase()+' — $'+route.base+', clean bonus +25%, '+route.winMin+' min window. Incidents are your problem; a bust at the destination fails it.',5200);
+ return {ok:true};
+}
+function jobSmuggleStart(){
+ if(F5.job)return {ok:false, why:'busy'};
+ var car=myCar(); if(!car)return {ok:false, why:'no-car'};
+ var st=null; try{ st=(typeof cbSt==='function')?cbSt():null; }catch(e){}
+ if(!st)return {ok:false, why:'no-combat'};
+ var uid=null; try{ uid=(typeof cbCarUid==='function')?cbCarUid(car):(car.__cuid||null); }catch(e){}
+ if(!uid)return {ok:false, why:'no-car-uid'};
+ var tr=st.trunks[uid]||[];
+ if(tr.length>=14)return {ok:false, why:'trunk-full'};
+ var inst=null; try{ inst=cbMakeItem(st,'product'); }catch(e){}
+ if(!inst)return {ok:false, why:'no-item'};
+ inst.value=F5_P.CARGO_VALUE; inst.f5cargo=true;
+ try{ cbTrunkPut(st,uid,inst.uid); persistSave('combat'); }catch(e){}
+ F5.job={ kind:'smuggle', cargoUid:inst.uid, carUid:uid, from:myRegion(), gates:0,
+   suspicion:0, tippedRegion:null, warmed:{}, at:nowMs() };
+ f5Log('job-start',{kind:'smuggle', from:F5.job.from, value:inst.value});
+ gSub('Smuggling run: product is in your trunk ($'+inst.value+'). Cross at least one gate and stop clean in another region. Every radar clocking raises the destination\'s warmth — the slow, legal drive is the skilled play.',5600);
+ return {ok:true};
+}
+/* the cargo cue the shipped f2Contraband consults (one flagged hook):
+   tipped cargo aboard THIS car, in the tipped region, smells like
+   contraband to any search the shipped law runs */
+function f5CargoCue(carUid){
+ var j=F5.job; if(!j||j.kind!=='smuggle')return [];
+ if(F5_P.warmth(j.suspicion)!=='tipped')return [];
+ if(!j.tippedRegion||myRegion()!==j.tippedRegion)return [];
+ if(carUid!==j.carUid)return [];
+ var st=null; try{ st=(typeof cbSt==='function')?cbSt():null; }catch(e){}
+ if(!st||!st.trunks[carUid])return [];
+ return st.trunks[carUid].indexOf(j.cargoUid)>=0?[j.cargoUid]:[];
+}
+window.__F5_CARGO_CUE=function(carUid){ try{ return f5CargoCue(carUid); }catch(e){ return []; } };
+window.__F5_CARGO_LOCAL=function(){ var car=myCar(); if(!car)return [];
+ var uid=null; try{ uid=(typeof cbCarUid==='function')?cbCarUid(car):(car.__cuid||null); }catch(e){}
+ return uid?f5CargoCue(uid):[]; };
+function dodgeWarnedRegion(){
+ try{ var F4=window.__ONLINE_F4; if(F4&&F4.state){ var w=F4.state().world;
+  if(w&&w.cp&&w.cp.region)return w.cp.region; } }catch(e){}
+ try{ if(typeof F3!=='undefined'&&F3&&F3.cp&&F3.cp.region)return F3.cp.region; }catch(e){}
+ return null;
+}
+function jobDodgeStart(){
+ if(F5.job)return {ok:false, why:'busy'};
+ var w=dodgeWarnedRegion(); if(!w)return {ok:false, why:'no-checkpoint'};
+ var route=F5_P.DODGE_ROUTES[w]; if(!route)return {ok:false, why:'no-route'};
+ F5.job={ kind:'dodge', warned:w, from:route.from, to:route.to, through:false, funnel:false, at:nowMs(), stopT:0 };
+ f5Log('job-start',{kind:'dodge', warned:w, to:route.to});
+ gSub('Dispatch: a checkpoint is UP somewhere in '+w.toUpperCase()+' tonight — region only, never the site. Deliver '+route.from.toUpperCase()+' → '+route.to.toUpperCase()+' through it without entering the funnel: $'+F5_P.DODGE_BASE+' + $'+F5_P.DODGE_BONUS+' clean-route bonus.',5600);
+ return {ok:true};
+}
+function f5OnMyCross(g){
+ var region=g.region||'';
+ var j=F5.job;
+ if(j&&j.kind==='smuggle'){ j.gates++; f5Log('smuggle-gate',{gates:j.gates, region:region}); }
+ var r=F5.race;
+ if(r&&r.state==='running'&&nowMs()>=r.goAt){
+  var want=r.legs[r.legIdx||0];
+  if(region===want){
+   var leg=r.legIdx||0;
+   f5Send({k:'racesplit', race:r.id, target:r.host, leg:leg, at:nowMs(), name:myName()});
+   r.legIdx=leg+1;
+   f5Log('race-split',{leg:leg, region:region});
+   if(r.legIdx>=r.legs.length){
+    var finAt=nowMs();
+    f5Send({k:'racefin', race:r.id, target:r.host, at:finAt, name:myName()});
+    r.myFin=finAt;
+    var mm=r.members[p7MyId()]; if(mm)mm.fin=finAt;   /* settlement reads member fins (raceOnFin's shape) */
+    gSub('Finished the '+r.route+' — waiting on the field for settlement.',3600);
+    raceSettleCheck();
+   }
+  }
+ }
+}
+/* job watchers, driven by the main tick */
+function jobTick(dt){
+ var j=F5.job;
+ /* region transitions */
+ var region=myRegion();
+ if(F5.lastRegion===undefined)F5.lastRegion=region;
+ if(region!==F5.lastRegion){
+  var prevRegion=F5.lastRegion; F5.lastRegion=region;
+  if(j&&j.kind==='p2p'&&region===j.to)j.arrived=true;
+  if(j&&j.kind==='smuggle'&&region!==j.from){
+   var w=F5_P.warmth(j.suspicion);
+   if(w!=='none'&&!j.warmed[region]){
+    j.warmed[region]=1;
+    /* the f2Clock pattern: a clocked car's description refreshes —
+       suspicion makes the destination's troopers start warm */
+    try{ if(typeof WN!=='undefined'&&WN&&curCar){
+     if(!WN.profile&&typeof wnNewProfile==='function')WN.profile=wnNewProfile();
+     if(WN.profile&&typeof wnCarDesc==='function'){ WN.profile.vehicleDesc=wnCarDesc(curCar); wnPersist(); } } }catch(e){}
+    if(w==='tipped')j.tippedRegion=region;
+    f5Log('smuggle-warmth',{region:region, warmth:w, suspicion:j.suspicion});
+    gSub('Word travels faster than you do — this region is '+(w==='tipped'?'actively looking for your car':'warm to your description')+'.',4200);
+   }
+  }
+  if(j&&j.kind==='dodge'&&region===j.warned)j.through=true;
+ }
+ if(j&&j.kind==='p2p'&&region===j.to)j.arrived=true;   /* direct poll too: a run accepted mid-region still arrives */
+ if(!j)return;
+ var car=myCar(); var spd=car?Math.abs(car.speed||0):0;
+ /* F2 clockings of ME feed the suspicion dial (LOCKED #6) */
+ try{ if(typeof F2!=='undefined'&&F2&&F2.lastClock){
+  var lc=F2.lastClock;
+  if(lc.at!==F5.lastClockAt){ F5.lastClockAt=lc.at;
+   if(j.kind==='smuggle'){ j.suspicion++; f5Log('smuggle-clocked',{suspicion:j.suspicion, cls:lc.cls}); }
+  } } }catch(e){}
+ /* an F2 stop of me is an incident on a p2p run */
+ try{ var A=window.__F2; var stp=(A&&A.state)?A.state().stop:null;
+  if(stp&&!F5.f2StopWas){ if(j.kind==='p2p'){ j.incidents++; f5Log('p2p-incident',{why:'stopped'}); } }
+  F5.f2StopWas=!!stp; }catch(e){}
+ /* stars gained are an incident too */
+ var stars=wnStars();
+ if(F5.prevStars!==undefined&&stars>F5.prevStars&&j.kind==='p2p'){ j.incidents++; f5Log('p2p-incident',{why:'stars'}); }
+ F5.prevStars=stars;
+ /* bust resolution: bustT was up, now the bust has resolved */
+ var ws=wnState(); var bt=ws?(ws.bustT||0):0;
+ if(bt>0.05)F5.bustSeen=true;
+ if(F5.bustSeen&&bt<=0.05&&(ws&&ws.stars===0)){ F5.bustSeen=false; jobBusted(region); if(!F5.job)return; }
+ /* checkpoint funnel entry on a dodge run */
+ if(j.kind==='dodge'){
+  try{ if(typeof F3!=='undefined'&&F3&&F3.cp&&F3.cp.region===j.warned){
+   var ph=F3.cp.phase;
+   if(['committed','queuing','stopped','talk'].indexOf(ph)>=0&&!j.funnel){
+    j.funnel=true; f5Log('dodge-funnel',{phase:ph});
+    gSub('You are in the funnel — the clean-route bonus is gone. The delivery still pays.',4000);
+   } } }catch(e){}
+ }
+ /* deliveries: stopped in the right region */
+ if(j.kind==='p2p'&&j.arrived){
+  if(spd<0.6){ j.stopT+=dt; if(j.stopT>2){
+   var inWin=(nowMs()-j.at)<=j.route.winMin*60000;
+   var pay=F5_P.p2pPay(j.route, j.incidents===0, true, inWin);
+   if(pay>0&&jobPay(pay,'f5-p2p')){ var o=f5Save(); if(o)o.f5.jobs.p2pDone++; }
+   f5Log('job-done',{kind:'p2p', pay:pay, clean:j.incidents===0, inWindow:inWin});
+   gSub('Delivered — $'+pay+(j.incidents===0&&inWin?' (clean bonus paid)':(inWin?'':' (late — half rate)'))+'.',4200);
+   F5.job=null; } } else j.stopT=0;
+ }
+ if(j.kind==='smuggle'&&region!==j.from&&j.gates>=1){
+  /* cargo still aboard? (a seizure elsewhere fails the run there) */
+  var aboard=false;
+  try{ var st2=(typeof cbSt==='function')?cbSt():null;
+   aboard=!!(st2&&st2.trunks[j.carUid]&&st2.trunks[j.carUid].indexOf(j.cargoUid)>=0); }catch(e){}
+  if(!aboard){ f5Log('job-failed',{kind:'smuggle', why:'cargo-gone'}); F5.job=null; return; }
+  /* "stop CLEAN" is the delivery law (the JOBS row says so): a stop
+     an officer is holding, or any heat on the driver, is not a
+     delivery — otherwise the destination search could never find
+     the cargo, because the run would pay out from the stop itself. */
+  if(spd<0.6&&!F5.tStop&&wnStars()===0){ j.stopT=(j.stopT||0)+dt; if(j.stopT>2){
+   var pay2=F5_P.smugglePay(F5_P.CARGO_VALUE, j.gates);
+   jobCargoRemove();
+   if(pay2>0&&jobPay(pay2,'f5-smuggle')){ var o2=f5Save(); if(o2)o2.f5.jobs.smuggleDone++; }
+   f5Log('job-done',{kind:'smuggle', pay:pay2, gates:j.gates, suspicion:j.suspicion});
+   gSub('Delivered clean — $'+pay2+' ('+j.gates+' gate'+(j.gates>1?'s':'')+', suspicion '+j.suspicion+').',4200);
+   F5.job=null; } } else j.stopT=0;
+ }
+ if(j.kind==='dodge'&&j.through&&region===j.to){
+  if(spd<0.6){ j.stopT+=dt; if(j.stopT>2){
+   var pay3=F5_P.DODGE_BASE+(!j.funnel?F5_P.DODGE_BONUS:0);
+   if(jobPay(pay3,'f5-dodge')){ var o3=f5Save(); if(o3)o3.f5.jobs.dodgeDone++; }
+   f5Log('job-done',{kind:'dodge', pay:pay3, funnel:j.funnel});
+   gSub('Delivered — $'+pay3+(!j.funnel?' (clean route — the funnel never saw you)':' (bonus void — you went through the funnel)')+'.',4400);
+   F5.job=null; } } else j.stopT=0;
+ }
+}
+
+/* ---------------- gate races (§5.5) ---------------- */
+function raceCreate(routeId){
+ if(!f5Live())return {ok:false, why:'no-session'};
+ if(F5.race)return {ok:false, why:'busy'};
+ var def=F5_P.RACES[routeId]; if(!def)return {ok:false, why:'no-route'};
+ var id=f5Eid();
+ var stake=spend(F5_P.RACE_STAKE)?F5_P.RACE_STAKE:0;
+ F5.race={ id:id, route:routeId, legs:def.legs.slice(), host:p7MyId(), state:'open',
+   members:{}, createdAt:nowMs(), legIdx:0, myFin:0, settled:false };
+ F5.race.members[p7MyId()]={ name:myName(), stake:stake, ready:false, readyAt:0, fin:0 };
+ f5Send({k:'raceopen', race:id, route:routeId, name:myName(), stake:stake});
+ f5Log('race-created',{race:id, route:routeId});
+ gSub(def.label+' announced — friends join from the JOBS board. Signal loaded when you are staged in the Oak.',4600);
+ return {ok:true, id:id};
+}
+function raceOnOpen(msg,from){
+ if(F5.race)return;
+ F5.raceOpen={ id:msg.race, route:msg.route, host:from, name:msg.name||'A friend', stake:msg.stake|0, at:nowMs() };
+ f5Log('race-open-seen',{race:msg.race, route:msg.route});
+ gSub((msg.name||'A friend')+' announced a gate race ('+msg.route+') — join from the JOBS board.',4000);
+}
+function raceJoin(){
+ var ro=F5.raceOpen; if(!ro)return {ok:false, why:'no-race'};
+ if(F5.race)return {ok:false, why:'busy'};
+ var def=F5_P.RACES[ro.route]; if(!def)return {ok:false, why:'no-route'};
+ var stake=spend(F5_P.RACE_STAKE)?F5_P.RACE_STAKE:0;
+ F5.race={ id:ro.id, route:ro.route, legs:def.legs.slice(), host:ro.host, state:'joined',
+   members:{}, createdAt:ro.at, legIdx:0, myFin:0, settled:false };
+ F5.race.members[ro.host]={ name:ro.name||'Host', stake:ro.stake|0, ready:false, readyAt:0, fin:0 };
+ F5.race.members[p7MyId()]={ name:myName(), stake:stake, ready:false, readyAt:0, fin:0 };
+ f5Send({k:'racejoin', race:ro.id, target:ro.host, stake:stake, name:myName()});
+ F5.raceOpen=null;
+ f5Log('race-joined',{race:ro.id, stake:stake});
+ gSub('You are in the race'+(stake?' — $'+stake+' escrowed from your purse':' (no wager — the purse said no)')+'. Signal loaded from the JOBS board when staged.',4400);
+ return {ok:true};
+}
+function raceReady(){
+ var r=F5.race; if(!r)return {ok:false, why:'no-race'};
+ var me=r.members[p7MyId()]; if(!me)return {ok:false, why:'not-entered'};
+ me.ready=true; me.readyAt=nowMs();
+ f5Send({k:'raceready', race:r.id, target:r.host, at:me.readyAt, name:myName()});
+ return {ok:true};
+}
+function raceOnJoin(msg,from){
+ var r=F5.race; if(!r||msg.race!==r.id)return;
+ if(Object.keys(r.members).length>=F5_P.RACE_MAX&&!r.members[from])return;
+ r.members[from]={ name:msg.name||'Racer', stake:msg.stake|0, ready:false, readyAt:0, fin:0 };
+ f5Log('race-member',{pid:from, stake:msg.stake|0});
+}
+function raceOnReady(msg,from){
+ var r=F5.race; if(!r||msg.race!==r.id)return;
+ var m=r.members[from]; if(!m)return;
+ m.ready=true; m.readyAt=nowMs();   /* the creator's receipt time is the equalizer's clock */
+ f5Log('race-ready',{pid:from});
+}
+function raceGoCheck(){
+ var r=F5.race; if(!r||r.host!==p7MyId()||r.state==='running'||r.state==='done')return;
+ var mem=Object.keys(r.members); if(mem.length<2)return;
+ var readyAts=[], allReady=true;
+ for(var i=0;i<mem.length;i++){ var m=r.members[mem[i]];
+  if(m.ready)readyAts.push(m.readyAt); else allReady=false; }
+ if(!readyAts.length)return;
+ var startAt=F5_P.raceStartAt(readyAts);
+ if(allReady||nowMs()>=startAt){
+  r.state='running'; r.goAt=nowMs()+2500;
+  f5Send({k:'racego', race:r.id, delay:2500, name:myName()});
+  f5Log('race-go',{members:mem.length});
+  gSub('Race is live — rolling start, splits at the ramps. Won on road, not on SSD.',3600);
+ }
+}
+function raceOnGo(msg,from){
+ var r=F5.race; if(!r||msg.race!==r.id)return;
+ r.state='running'; r.goAt=nowMs()+((msg.delay|0)||2500);
+ f5Log('race-go-recv',{});
+ gSub('Race is live — rolling start, splits at the ramps.',3200);
+}
+function raceOnSplit(msg,from){
+ var r=F5.race; if(!r||msg.race!==r.id)return;
+ var m=r.members[from]; if(m)m.splitLeg=msg.leg|0;
+ f5Log('race-split-seen',{pid:from, leg:msg.leg|0});
+}
+function raceOnFin(msg,from){
+ var r=F5.race; if(!r||msg.race!==r.id)return;
+ var m=r.members[from]; if(m)m.fin=msg.at||nowMs();
+ f5Log('race-fin-seen',{pid:from});
+ raceSettleCheck();
+}
+function raceSettleCheck(){
+ var r=F5.race; if(!r||r.settled||r.state!=='running')return;
+ var mem=Object.keys(r.members), fins=[], stakes=[], allIn=true;
+ for(var i=0;i<mem.length;i++){ var m=r.members[mem[i]];
+  stakes.push(m.stake|0);
+  if(m.fin)fins.push({pid:mem[i], at:m.fin}); else allIn=false; }
+ if(!allIn&&nowMs()-r.createdAt<600000)return;
+ r.settled=true; r.state='done';
+ var payouts=F5_P.racePayouts(fins,stakes);
+ var mine=payouts[p7MyId()]|0;
+ var o=f5Save(); if(o){ o.f5.jobs.racesRun++; if(mine>0)o.f5.jobs.racesWon++; }
+ if(mine>0)jobPay(mine,'f5-race');
+ f5Log('race-settled',{payouts:payouts, mine:mine});
+ gSub(mine>0?('You take the pot — $'+mine+'.'):'Race settled — the pot went to the fastest set of hands.',4200);
+ F5.race=null;
+}
+
+/* ---------------- JOBS board rows (the modesep hook consumes these) ---------------- */
+function safeName(s){ return String(s||'').replace(/[<>&]/g,''); }
+function jobRows(){
+ var rows=[];
+ if(!onlActive())return rows;
+ var j=F5.job;
+ if(j){
+  var sub=j.kind==='p2p'?('Region run '+j.from+' → '+j.to+(j.arrived?' — arrived, stop to deliver':'')+' · incidents '+j.incidents)
+   :j.kind==='smuggle'?('Smuggling — gates '+j.gates+' · suspicion '+j.suspicion+' · stop clean outside '+j.from)
+   :('Checkpoint dodge — through '+j.warned+' to '+j.to+(j.funnel?' · bonus void':' · bonus live'));
+  rows.push({label:'ACTIVE — '+(j.kind==='p2p'?'REGION RUN':j.kind==='smuggle'?'SMUGGLING RUN':'CHECKPOINT DODGE'),
+   sub:sub, av:'▶', avBg:'#b03a2e', action:function(){ jobAbandon(); gToast('Job abandoned.'); }});
+ } else {
+  var here=myRegion();
+  Object.keys(F5_P.ROUTES).forEach(function(k){
+   var rt=F5_P.ROUTES[k]; var a=k.split('>')[0], b=k.split('>')[1];
+   if(a!==here)return;
+   rows.push({label:'REGION RUN — '+a.toUpperCase()+' → '+b.toUpperCase(),
+    sub:'Roads job — $'+rt.base+' · clean +25% · '+rt.winMin+' min window', av:'R', avBg:'#2e6da4',
+    action:function(){ jobP2PStart(a,b); }});
+  });
+  rows.push({label:'SMUGGLING RUN', sub:'Roads job — product in your trunk, $'+F5_P.CARGO_VALUE+' × gates · suspicion dial ON', av:'S', avBg:'#6c3483',
+   action:function(){ var r=jobSmuggleStart(); if(!r.ok)gToast('Smuggling: '+r.why); }});
+  var w=dodgeWarnedRegion();
+  rows.push({label:'CHECKPOINT DODGE', sub:w?('Dispatch — checkpoint up in '+w.toUpperCase()+' tonight · $'+F5_P.DODGE_BASE+' + $'+F5_P.DODGE_BONUS+' clean route'):('Dispatch — no checkpoint up right now'), av:'D', avBg:'#7d6608',
+   action:function(){ var r=jobDodgeStart(); if(!r.ok)gToast('Dodge: '+r.why); }});
+ }
+ if(F5.raceOpen&&!F5.race){
+  rows.push({label:'GATE RACE — JOIN', sub:safeName(F5.raceOpen.name)+' announced the '+F5.raceOpen.route+' · wager $'+F5_P.RACE_STAKE+' optional', av:'⚑', avBg:'#1e8449',
+   action:function(){ var r=raceJoin(); if(!r.ok)gToast('Race: '+r.why); }});
+ }
+ if(f5Live()&&!F5.race){
+  rows.push({label:'GATE RACE — SPRINT', sub:'Announce a race: Oak → Tysons, splits at the ramps', av:'⚑', avBg:'#1e8449',
+   action:function(){ var r=raceCreate('sprint'); if(!r.ok)gToast('Race: '+r.why); }});
+  rows.push({label:'GATE RACE — GRAND', sub:'Announce a race: Oak → Tysons → Vienna', av:'⚑', avBg:'#1e8449',
+   action:function(){ var r=raceCreate('grand'); if(!r.ok)gToast('Race: '+r.why); }});
+ }
+ if(F5.race&&F5.race.state!=='running'&&F5.race.state!=='done'){
+  var me=F5.race.members[p7MyId()];
+  if(me&&!me.ready)rows.push({label:'RACE — SIGNAL LOADED', sub:'Tell the field you are staged; the start waits for the slowest load', av:'⚑', avBg:'#1e8449',
+   action:function(){ raceReady(); }});
+ }
+ rows.push({label:'OFFICER SHIFT — PATROL', sub:'§5.4 patrol shifts live in the PATROL app', av:'P', avBg:'#2f7fd0',
+  action:function(){ try{ var PH=window.__PHONE; if(PH&&PH.goApp)PH.goApp('PATROL'); }catch(e){} }});
+ return rows;
+}
+
+/* ---------------- PATROL phone app (§5.4 home) ---------------- */
+function patrolRows(){
+ var rows=[]; function row(l,s,a){ rows.push({label:l, sub:s||null, action:a||null}); }
+ var f=f5Rec(); var c=f?f.conduct:null;
+ var dept=myDept(), duty=onDuty();
+ row('PATROL — '+(dept?dept.toUpperCase():'NO DEPARTMENT'),
+   duty?'On duty':'Off duty — duty lives in DISPATCH / the academy panel', null);
+ if(c)row('Conduct — '+F5_P.conductBand(c.score)+' ('+c.score+')',
+   'Stops '+c.stops+' · cites '+c.citesUpheld+'/'+c.cites+' upheld · overturned '+c.overturned+' · arrests '+c.arrests+
+   (suspendedNow()?' · SUSPENDED':'') , null);
+ if(!F5.shift){
+  var posts=['rolling']; try{ (window.F2_POSTS||[]).forEach(function(p){ posts.push(p.id); }); }catch(e){}
+  var cur=F5.postChoice||'rolling';
+  row('Post: '+cur.toUpperCase(), 'Select to cycle the authored posts (or roll patrol)', function(){
+   var i=posts.indexOf(F5.postChoice||'rolling'); F5.postChoice=posts[(i+1)%posts.length]; patrolRefresh(); });
+  row('START PATROL SHIFT', duty?'Your current car becomes the marked unit':'Go on duty first (DISPATCH)', function(){
+   var r=startShift((F5.postChoice&&F5.postChoice!=='rolling')?F5.postChoice:null);
+   if(!r.ok)gToast('Shift: '+r.why); patrolRefresh(); });
+ } else {
+  row('ON SHIFT — '+(F5.shift.postId?('post '+F5.shift.postId):'rolling'), 'Unit: '+F5.shift.unitName+' · fuel/condition are yours', null);
+  row('END SHIFT', 'Releases any stop and reverses the patrol UI', function(){ endShift('manual'); patrolRefresh(); });
+  var R=F5.selPid?F5.radar[F5.selPid]:null;
+  if(R&&R.log)row('RADAR LOG — '+R.log.name, R.log.peak+' MPH · '+R.log.cls+' · fine $'+R.log.fine, null);
+  else if(F5.selPid)row('RADAR — contact', 'No locked log on the selected target', null);
+  if(F5.selPid)row('LIGHTS — '+(R&&R.log?R.log.name:'selected driver'), 'Jurisdiction checked at the lights (LOCKED #4)', function(){
+   var r=oLights(F5.selPid); if(!r.ok)gToast('Lights: '+r.why); patrolRefresh(); });
+ }
+ var st=F5.oStop;
+ if(st){
+  row('STOP — '+st.name, 'Phase: '+st.phase+(st.log?(' · log '+st.log.peak+' MPH '+st.log.cls):' · no radar log'), null);
+  if(st.phase==='window'){
+   row('WARN (R)', 'Always available', function(){ oWarn(); patrolRefresh(); });
+   row('CITE (T)', st.log?('Auto-priced from the log — $'+st.log.fine):'No radar log — not offered', function(){
+    var r=oCite(); if(!r.ok)gToast('Cite: '+r.why); patrolRefresh(); });
+   var b=oBasis();
+   row('SEARCH (F)', (b.stars>0||b.bolo||b.reckless)?'Basis visible — the car\'s own law decides the cue':'No visible basis — not offered', function(){
+    var r=oSearch(); if(!r.ok)gToast('Search: '+r.why); patrolRefresh(); });
+   row('ARREST (G)', (b.stars>0||st.searchHit)?'Basis on the table':'Needs stars or a search hit', function(){
+    var r=oArrest(); if(!r.ok)gToast('Arrest: '+r.why); patrolRefresh(); });
+   row('RELEASE', 'End the stop with nothing', function(){ oRelease(); patrolRefresh(); });
+  }
+ }
+ if(F5.chase)row('PURSUIT — '+F5.chase.name, F5.chase.contact?'Contact — your eyes on the car':'SEARCH — circle at the last reported location', null);
+ if(F5.tStop)row('YOU ARE STOPPED', 'Officer: '+F5.tStop.name+' · phase '+F5.tStop.phase+' — comply, or run and own it', null);
+ return rows;
+}
+function patrolRefresh(){ try{ if(F5.appEl)patrolRender(F5.appEl); }catch(e){} }
+function patrolRender(b){
+ if(!b)return; F5.appEl=b;
+ var rows=patrolRows(); F5.rows=rows;
+ if(F5.sel>=rows.length)F5.sel=Math.max(0,rows.length-1);
+ var h='';
+ rows.forEach(function(r,i){ h+='<div style="padding:7px 9px;border-radius:8px;'+(i===F5.sel?'background:rgba(127,178,255,.25);':'')+'"><div style="font-weight:700">'+esc(r.label)+'</div>'+(r.sub?'<div style="opacity:.75;font-size:11.5px">'+esc(r.sub)+'</div>':'')+'</div>'; });
+ b.innerHTML=h||'<div style="padding:9px">Nothing here.</div>';
+}
+function patrolKey(e){
+ var rows=F5.rows;
+ if(e.code==='ArrowDown'){ if(F5.sel<rows.length-1)F5.sel++; patrolRefresh(); return true; }
+ if(e.code==='ArrowUp'){ if(F5.sel>0)F5.sel--; patrolRefresh(); return true; }
+ if(e.code==='Enter'){ var r=rows[F5.sel]; if(r&&r.action)r.action(); return true; }
+ return false;
+}
+function f5RegisterApp(){
+ if(F5.appReg)return;
+ try{ var PH=window.__PHONE; if(!PH||typeof PH.registerApp!=='function')return;
+  PH.registerApp('PATROL',{title:'Patrol', soft:'⏎ Select',
+   render:function(b){ patrolRender(b); }, onKey:function(e){ return patrolKey(e); }}, ['online']);
+  F5.appReg=true;
+ }catch(e){}
+}
+document.addEventListener('keydown',function(e){
+ try{
+  if(!onlActive())return;
+  if(F5.oStop&&F5.oStop.phase==='window'){
+   if(e.code==='KeyR')oWarn(); else if(e.code==='KeyT')oCite();
+   else if(e.code==='KeyF')oSearch(); else if(e.code==='KeyG')oArrest();
+  }
+  else if(F5.shift&&e.code==='KeyL'&&F5.selPid)oLights(F5.selPid);
+ }catch(err){}
+},true);
+
+/* ---------------- main tick ---------------- */
+setInterval(function(){
+ try{
+  f5RegisterApp(); f5InstallDutyWrap(); f5InstallGateWrap(); f5WireRadar();
+  var live=f5Live();
+  if(live&&!F5.liveNow)f5Log('session-live',{mode:p7Mode()});
+  if(!live&&F5.liveNow){ if(F5.oStop)F5.oStop=null; if(F5.chase)F5.chase=null; f5Log('session-ended',{}); }
+  F5.liveNow=live;
+  var duty=onDuty();
+  if(F5.prevDuty&&!duty&&F5.shift)endShift('off-duty');
+  F5.prevDuty=duty;
+  if(suspendedNow()&&F5.shift)endShift('suspended');
+  /* my own speed log — the contest truth (45 s of samples) */
+  var car=myCar();
+  if(car){ F5.speedLog.push({at:nowMs(), mph:F5_P.mph(car.speed)});
+   while(F5.speedLog.length&&nowMs()-F5.speedLog[0].at>60000)F5.speedLog.shift(); }
+  if(onlActive()){
+   radarTick(0.25); oWindowTick(0.25); tTick(0.25); chaseTick(0.25); jobTick(0.25);
+   raceGoCheck(); raceSettleCheck();
+   if(F5.shift&&!inUnit())f5Hud('NOT IN UNIT — radar and lights ride in '+F5.shift.unitName);
+  }
+ }catch(e){ F5.err.push('tick:'+e.message); }
+},250);
+
+/* ---------------- public API ---------------- */
+window.__ONLINE_F5={
+ P:F5_P,
+ live:f5Live,
+ state:function(){
+  var f=f5Rec();
+  return { live:F5.liveNow,
+   shift:F5.shift?{ unit:F5.shift.unitName, post:F5.shift.postId, startedAt:F5.shift.startedAt, unjust:F5.shift.unjust }:null,
+   radarSel:F5.selPid,
+   radarLogs:Object.keys(F5.radar).map(function(k){ return F5.radar[k].log; }).filter(Boolean),
+   oStop:F5.oStop?{ pid:F5.oStop.pid, name:F5.oStop.name, phase:F5.oStop.phase,
+     log:F5.oStop.log, cited:!!F5.oStop.citeAt, searchHit:!!F5.oStop.searchHit }:null,
+   tStop:F5.tStop?{ officer:F5.tStop.officer, name:F5.tStop.name, phase:F5.tStop.phase, timer:Math.round(F5.tStop.timer*10)/10 }:null,
+   chase:F5.chase?{ pid:F5.chase.pid, name:F5.chase.name, contact:F5.chase.contact,
+     lostT:Math.round(F5.chase.lostT*10)/10, lastSeen:F5.chase.lastSeen }:null,
+   conduct:f?JSON.parse(JSON.stringify(f.conduct)):null,
+   suspended:suspendedNow(),
+   job:F5.job?{ kind:F5.job.kind, from:F5.job.from, to:F5.job.to||null, gates:F5.job.gates||0,
+     suspicion:F5.job.suspicion||0, incidents:F5.job.incidents||0, arrived:!!F5.job.arrived }:null,
+   jobs:f?JSON.parse(JSON.stringify(f.jobs)):null,
+   race:F5.race?{ id:F5.race.id, route:F5.race.route, state:F5.race.state,
+     members:Object.keys(F5.race.members).length, legIdx:F5.race.legIdx||0 }:null,
+   raceOpen:F5.raceOpen?{ id:F5.raceOpen.id, route:F5.raceOpen.route, host:F5.raceOpen.host }:null,
+   ui:{ hud:F5.ui.hud, patrolClass:F5.ui.patrolClass },
+   log:F5.log.slice(-40), err:F5.err.slice(-12) };
+ },
+ startShift:startShift, endShift:endShift,
+ lights:oLights, warn:oWarn, cite:oCite, search:oSearch, arrest:oArrest, release:oRelease,
+ jobRows:jobRows,
+ jobs:{ p2p:jobP2PStart, smuggle:jobSmuggleStart, dodge:jobDodgeStart, abandon:jobAbandon,
+   raceCreate:raceCreate, raceJoin:raceJoin, raceReady:raceReady },
+ debug:{ F5:F5, apply:f5Apply, send:f5Send, cargoCue:f5CargoCue,
+   setNow:function(fn){ F5.nowFn=fn||null; } }
+};
+console.info('ONLINE F5: player troopers on patrol + freeway jobs — the roads watch back, and they pay.');
+})();
+
+</script>
 
 
 
@@ -39111,6 +40541,7 @@ try{
             action:function(){ try{ P2.start(m.id); }catch(e){} }}); });
           if(pst&&pst.invite)rows.push({label:'Invite received', sub:'Chain invite - code '+pst.invite.code, av:'!', avBg:'#7a1fa2'});
         } }catch(e){}
+      try{ var F5A=window.__ONLINE_F5; if(F5A&&F5A.jobRows)F5A.jobRows().forEach(function(r){ rows.push(r); }); }catch(e){} /* F5: freeway jobs join the board */
       rows.push({label:'Session & invites', sub:'Open GTA DMV ONLINE', av:'O', avBg:'#7a1fa2', action:function(){ try{ PH.goApp('ONLINE'); }catch(e){} }});
       return rows;
     },{title:'Jobs', soft:'Start'}), ['online']);
