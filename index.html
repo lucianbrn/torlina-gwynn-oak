@@ -4741,6 +4741,252 @@ var G2TOTLEN=0; G2ROADS.forEach(function(R){ G2TOTLEN+=R.len; });
   console.log('GAS STATION: OAK FUEL built at the Rolling Rd corridor terminus (GEO PHASE 1 relocation) — lot 16x26, stop ('+SITE.x+','+SITE.z+'), '+drawCount+' meshes');
 })();
 
+/* === KING TUSK STOREFRONT BUILD 2026-12-21 — the Smoke Cartel shop as a
+   REAL PLACE in the world. Until this build KING TUSK existed only as an
+   Online property deed (X1_LISTINGS 'biz-kingtusk', $1,200,000) whose
+   anchor point (-36, 44) sat on open lawn south of the Torlina Ct bulb —
+   the code itself carried the note "the KING TUSK shop interior is not
+   built". The deed anchor is the property system's front point: the P3
+   entry prompt (<=6.5 m), the front-point teleport and the retrieval
+   apron point (anchor + (3.5, 2.5)) all resolve there. This build puts
+   the physical store on that anchor WITHOUT moving it: the store stands
+   north of the anchor, fronts SOUTH (+z) onto a forecourt apron, and its
+   glass door sits 3.0 m from the anchor — prompt, spawn and apron all
+   land on the forecourt, on the doorstep.
+   SITE (probe-verified on base 1ec49f4, oracle grid x[-80,10] z[0,90]):
+   the lawn at (-36, 44) is open grass — no footprint, collider, road or
+   prop within the whole build rect; nearest bars are bar i=8 (SE edge
+   ~3.8 m clear of the store's NW corner) and the home bar i=10 (~7 m
+   clear NE). The ground falls SE across the site (7.8 NW -> ~4.7 SE), so
+   the store seats on a stepped foundMat foundation in the complex's own
+   hill language (the bars' skirts do the same), floor at the high corner.
+   FORM: storefront-only with a dressed, lit interior visible through the
+   glass — the standard the game's other shop sets (OAK FUEL: "Storefront
+   only — no interior, DOORS untouched") and every DC/Georgetown
+   storefront. DOORS stays exactly 5: no entry is added here. The owner's
+   functional shop interior already exists as the Online P3 'shop'
+   template (sales counter / shelf runs / display case / stock crates),
+   entered from THIS doorstep via the shipped P3 prompt — Online-gated by
+   the shipped mode separation, untouched. In story mode the store simply
+   EXISTS from the start: it is Josiah's crew's shop (Smoke Cartel canon,
+   EXPANSION-DESIGN 2026-12-15: the sign reads KING TUSK, Smoke Cartel LLC
+   is the owning entity on the descriptor line).
+   MICRO-DETAILS LANDED HERE (catalog): #6 KING TUSK sign fade — the
+   leading K (sun/west end of the south face) is painted a half-shade
+   flatter than the other letters, and its neon tube is the one that
+   flickers at night; plus named imperfections: a crooked sandwich board,
+   one bollard repainted a slightly wrong yellow, dumpster lid ajar.
+   Inserted right after the OAK FUEL build so the SURF_PLANES /
+   BACKDROP_ASPHALT / footprint registrations land in the same world-
+   build phase (ground carve + vegetation vetoes see them). === */
+(function(){
+  var ANCHOR={x:-36,z:44};            /* the deed's front point — NOT moved */
+  var CX=-36, CZ=36, SW=18, SD=10;    /* store centre, x-width, z-depth: x[-45,-27], z[31,41] */
+  var FZ=CZ+SD/2;                     /* front face z = 41 (south, +z) */
+  var DOORX=-38;                      /* door centre on the front face (west of centre, high-ground end) */
+  var G=new THREE.Group(); G.name='KING TUSK — Smoke Cartel LLC storefront'; world.add(G);
+  function bx(w,h,d,mat,x,y,z){ return box(w,h,d,mat,x,y,z,G); }
+  function tex(w,h,draw){ var cv=document.createElement('canvas'); cv.width=w; cv.height=h; var g=cv.getContext('2d'); draw(g,w,h);
+    var t=new THREE.CanvasTexture(cv); if(THREE.SRGBColorSpace!==undefined)t.colorSpace=THREE.SRGBColorSpace; if(typeof qualityTexture==='function')qualityTexture(t); return t; }
+
+  var matDark=new THREE.MeshStandardMaterial({color:0x23262a,roughness:0.7,metalness:0.3});
+  var matRoof=new THREE.MeshStandardMaterial({color:0x2e3236,roughness:0.92});
+  var matBand=new THREE.MeshStandardMaterial({color:0x12211a,roughness:0.55,metalness:0.2});
+  var matGlass=new THREE.MeshStandardMaterial({map:WD_GLASS_TEX,color:0xbcc6cc,roughness:0.08,metalness:0.25,envMapIntensity:1.7});
+  var matGoldTrim=new THREE.MeshStandardMaterial({color:0xc9a227,roughness:0.45,metalness:0.55});
+  var brick=brickMatB; /* warm brick variant — sits with the Hamlet West bars */
+
+  /* ---- surface registration (nav, surfY, vegetation veto, carve) ---- */
+  SURF_PLANES.push([-36,47.5,22,13,0.035,1,1.8]);
+  BACKDROP_ASPHALT.push([-36,47.5,22,13]);
+  window.__WORLD_DATA.buildings.push({i:91,osm:0,label:'KING TUSK — SMOKE SHOP',addr:'Torlina Ct, Hamlet West',isHome:false,kind:'smoke-shop',x:CX,z:CZ,rotY:0,L:SW,W:SD,front:[0,1],faceCentre:[CX,FZ],frontSource:'kingtusk-build',entrances:[0],alignShiftPx:[0,0],alignScore:1,src:'kingtusk-storefront-build-2026-12-21'});
+
+  /* ---- forecourt apron (conforming asphalt, clipped out of the store footprint) ---- */
+  roadPlane(22,13,-36,47.5,lotMat,function(x,z){return inFootprint(x,z,0.25);},0.035);
+
+  /* ---- foundation: stepped plinth in the complex's hill language ---- */
+  var sc=[surfY(CX-SW/2,CZ-SD/2),surfY(CX+SW/2,CZ-SD/2),surfY(CX-SW/2,CZ+SD/2),surfY(CX+SW/2,CZ+SD/2)];
+  var sOh=Math.max.apply(null,sc), sOl=Math.min.apply(null,sc);
+  var sBase=sOh+0.10;                              /* floor level = high corner + 0.10 */
+  var sf=bx(SW+0.5,sBase-sOl+0.45,SD+0.5,foundMat,CX,(sBase+sOl-0.45)/2,CZ); uvScaleBoxGeo(sf.geometry,SW+0.5,sBase-sOl+0.45,SD+0.5,foundMat.userData.uvTile);
+  /* one intermediate step on the low (east) half so the plinth terraces instead of cliffing */
+  var eMid=(surfY(CX+SW/4,CZ-SD/2)+surfY(CX+SW/4,CZ+SD/2))/2;
+  if(sBase-eMid>1.1){ var st=bx(SW/2+0.5,sBase-eMid+0.45,SD+0.5,foundMat,CX+SW/4,(sBase+eMid-0.45)/2,CZ); uvScaleBoxGeo(st.geometry,SW/2+0.5,sBase-eMid+0.45,SD+0.5,foundMat.userData.uvTile); }
+  bx(SW+0.9,0.14,SD+0.9,concMat,CX,sBase+0.02,CZ).castShadow=false; /* concrete walking slab rim */
+
+  /* ---- walls: brick, one storey (4.3 m) + parapet ---- */
+  var wallH=4.3, wallTop=sBase+wallH;
+  function brickBox(w,h,d,x,y,z){ var m=bx(w,h,d,brick,x,y,z); if(brick.userData&&brick.userData.uvTile)uvScaleBoxGeo(m.geometry,w,h,d,brick.userData.uvTile); return m; }
+  brickBox(SW,wallH,0.25,CX,sBase+wallH/2,CZ-SD/2+0.12);            /* north (rear) wall */
+  brickBox(0.25,wallH,SD,CX-SW/2+0.12,sBase+wallH/2,CZ);            /* west wall */
+  brickBox(0.25,wallH,SD,CX+SW/2-0.12,sBase+wallH/2,CZ);            /* east wall */
+  brickBox(SW,1.15,0.25,CX,sBase+wallH-0.575,FZ-0.12);              /* front header above the glass */
+  brickBox(SW,0.35,0.25,CX,sBase+0.175,FZ-0.12);                    /* front sill rail */
+  /* rear windows (small, high) + rear service door on the north face */
+  [-41,-36,-31].forEach(function(wx){ bx(1.5,1.0,0.1,matGlass,wx,sBase+2.9,CZ-SD/2+0.02); bx(1.66,0.1,0.12,matDark,wx,sBase+3.45,CZ-SD/2+0.02); });
+  bx(1.0,2.3,0.1,matDark,-28.6,sBase+1.15,CZ-SD/2+0.02);           /* rear service door */
+  bx(1.1,0.35,0.5,concMat,-28.6,sBase-0.05,CZ-SD/2-0.3);            /* its stoop slab */
+  /* west face: one window + the utility meter + conduit (micro-detail) */
+  bx(0.1,1.2,1.6,matGlass,CX-SW/2+0.02,sBase+2.6,CZ);
+  bx(0.18,0.55,0.35,matDark,CX-SW/2-0.05,sBase+1.7,CZ+2.5);
+  var conduit=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,3.4,6),matDark); conduit.position.set(CX-SW/2-0.06,sBase+1.9,CZ+2.5); G.add(conduit);
+
+  /* ---- interior: dark box + lit retail plane behind the glass (echoes the
+         Online shop template: shelf runs, sales counter, display case) ---- */
+  bx(SW-1.2,3.4,7.6,new THREE.MeshStandardMaterial({color:0x14161a,roughness:1}),CX,sBase+1.8,35.8);
+  var interiorTex=tex(1024,256,function(g){ g.fillStyle='#23262b'; g.fillRect(0,0,1024,256);
+    g.fillStyle='#f2c98a'; g.font='900 44px Arial'; g.textAlign='center'; g.fillText('KING TUSK',512,52);
+    g.strokeStyle='#f2c98a'; g.lineWidth=5; g.beginPath(); g.arc(452,34,13,Math.PI*1.15,Math.PI*1.95); g.stroke(); g.beginPath(); g.arc(572,34,13,Math.PI*1.05,Math.PI*1.85); g.stroke();
+    for(var r=0;r<2;r++){ var y=92+r*72; g.fillStyle='#0c0e11'; g.fillRect(26,y+40,560,8);
+      for(var i=0;i<30;i++){ g.fillStyle=['#c8452c','#2c6ec8','#e8b62a','#3fae5a','#d8d5cc','#8a4fc8','#2e8f86'][(i*7+r*3)%7]; g.fillRect(32+i*18,y+10+((i*11+r)%6),11,30); } }
+    g.fillStyle='#101216'; g.fillRect(640,120,330,96);               /* sales counter block */
+    g.fillStyle='#3a3f45'; g.fillRect(640,112,330,10);
+    g.fillStyle='#9fd8ef'; g.fillRect(700,140,120,58); g.fillStyle='rgba(255,255,255,0.28)'; g.fillRect(700,140,120,9); /* display case glass */
+    g.fillStyle='#f2ead8'; g.fillRect(848,140,96,40); g.fillStyle='#7a2020'; g.font='bold 20px Arial'; g.fillText('CIGARS',896,166);
+    g.fillStyle='#e8e4da'; g.font='bold 17px Arial'; g.fillText('SMOKE CARTEL LLC',512,240); });
+  var interiorMat=new THREE.MeshBasicMaterial({map:interiorTex,color:0x8a8a8a});
+  var interior=new THREE.Mesh(new THREE.PlaneGeometry(SW-2.4,3.1),interiorMat); interior.position.set(CX,sBase+1.75,39.52); G.add(interior);
+  /* 3D silhouettes for parallax: two shelf runs + the counter, dark against the lit plane */
+  var matSil=new THREE.MeshStandardMaterial({color:0x1d2126,roughness:0.9});
+  bx(4.4,2.0,0.5,matSil,CX-4.6,sBase+1.0,39.95); bx(4.4,2.0,0.5,matSil,CX+1.8,sBase+1.0,39.95);
+  bx(3.4,1.05,0.6,matSil,CX+5.6,sBase+0.53,40.0);
+
+  /* ---- storefront glass + mullions + double door on the south face ---- */
+  [-43.1,-40.6,-33.4,-30.9,-28.4].forEach(function(px){ bx(2.3,2.9,0.08,matGlass,px,sBase+1.8,FZ); });
+  [-44.35,-41.9,-39.6,-34.6,-32.1,-29.6,-27.15].forEach(function(mx){ bx(0.14,3.05,0.14,matDark,mx,sBase+1.8,FZ); });
+  bx(SW,0.14,0.14,matDark,CX,sBase+3.28,FZ); bx(SW,0.14,0.14,matDark,CX,sBase+0.32,FZ);
+  [-38.55,-37.45].forEach(function(dx){ var d=bx(1.02,2.62,0.09,matGlass,dx,sBase+1.52,FZ); bx(0.5,0.05,0.05,matDark,dx+(dx<DOORX?-0.28:0.28),sBase+1.45,FZ+0.06); });
+  /* door glass decal: the ownership fine print (canon: descriptor on the door) */
+  var decalTex=tex(256,256,function(g){ g.clearRect(0,0,256,256); g.fillStyle='rgba(255,255,255,0.92)'; g.textAlign='center';
+    g.font='900 30px Arial'; g.fillText('KING TUSK',128,84); g.font='bold 19px Arial'; g.fillText('Smoke Cartel LLC',128,118);
+    g.font='15px Arial'; g.fillText('SMOKE SHOP',128,146); g.fillText('OPEN DAILY 9 – 9',128,172); });
+  var decal=new THREE.Mesh(new THREE.PlaneGeometry(0.92,0.92),new THREE.MeshBasicMaterial({map:decalTex,transparent:true}));
+  decal.position.set(DOORX,sBase+1.62,FZ+0.055); G.add(decal);
+  /* hanging OPEN sign inside the door glass */
+  var openTex=tex(256,96,function(g){ g.clearRect(0,0,256,96); g.font='900 56px Arial'; g.textAlign='center';
+    g.shadowColor='#ff9d2e'; g.shadowBlur=16; g.fillStyle='#ffc37a'; g.fillText('OPEN',128,64); });
+  var openSign=new THREE.Mesh(new THREE.PlaneGeometry(0.84,0.32),new THREE.MeshBasicMaterial({map:openTex,transparent:true,opacity:0}));
+  openSign.position.set(DOORX,sBase+2.28,FZ-0.14); G.add(openSign);
+
+  /* ---- roof + parapet ---- */
+  bx(SW+0.7,0.22,SD+0.7,matRoof,CX,wallTop+0.11,CZ);
+  bx(SW+0.7,0.5,0.18,foundMat,CX,wallTop+0.36,CZ-SD/2-0.26); bx(SW+0.7,0.5,0.18,foundMat,CX,wallTop+0.36,CZ+SD/2+0.26);
+  bx(0.18,0.5,SD+0.7,foundMat,CX-SW/2-0.26,wallTop+0.36,CZ); bx(0.18,0.5,SD+0.7,foundMat,CX+SW/2+0.26,wallTop+0.36,CZ);
+  var acY=wallTop+0.22; bx(2.2,0.85,1.6,new THREE.MeshStandardMaterial({color:0x9aa0a4,roughness:0.55,metalness:0.4}),CX-4.5,acY+0.43,CZ-1.5);
+  var vent=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.16,0.8,10),matDark); vent.position.set(CX+5.5,acY+0.4,CZ+1.2); vent.castShadow=true; G.add(vent);
+
+  /* ---- the sign: channel letters on a dark band (canon: KING TUSK, with
+         Smoke Cartel LLC as the descriptor line under it) ---- */
+  var bandY=sBase+3.62;
+  var band=bx(SW-0.6,1.24,0.3,matBand,CX,bandY,FZ+0.1); band.castShadow=true;
+  bx(SW-0.6,0.07,0.34,matGoldTrim,CX,bandY-0.68,FZ+0.1);
+  var letters='KING TUSK', letterMats=[], letterGlows=[], letterX=[];
+  (function(){ var cv=document.createElement('canvas'); cv.width=64; cv.height=64; var mg=cv.getContext('2d'); mg.font='900 100px Arial';
+    var widths=[], total=0; for(var i=0;i<letters.length;i++){ var w=(letters[i]===' ')?44:mg.measureText(letters[i]).width*1.55; widths.push(w); total+=w; }
+    var scale=(SW-5.5)/total, cx0=CX-total*scale/2;
+    for(var j=0;j<letters.length;j++){ var lw=widths[j]*scale, lcx=cx0+lw/2; cx0+=lw; if(letters[j]===' ')continue;
+      letterX.push({ch:letters[j],x:lcx,w:lw}); }
+  })();
+  letterX.forEach(function(L,idx){
+    var flat=(idx===0); /* catalog #6: the leading K (sun/west end) is a half-shade flatter */
+    var lt=tex(128,160,function(g){ g.clearRect(0,0,128,160); g.textAlign='center'; g.font='900 118px Arial';
+      g.fillStyle=flat?'#8a6f3c':'#5f4718'; g.fillText(L.ch,64,127);
+      g.fillStyle=flat?'#cbb27f':'#f2c98a'; g.fillText(L.ch,64,121); });
+    var lm=new THREE.MeshBasicMaterial({map:lt,transparent:true});
+    var lp=new THREE.Mesh(new THREE.PlaneGeometry(Math.min(1.0,L.w),1.15),lm); lp.position.set(L.x,bandY,FZ+0.27); G.add(lp); letterMats.push(lm);
+    var gt=tex(128,160,function(g){ g.clearRect(0,0,128,160); g.textAlign='center'; g.font='900 118px Arial';
+      g.shadowColor='#ffb84d'; g.shadowBlur=22; g.fillStyle='#ffd9a0'; g.fillText(L.ch,64,121); g.fillText(L.ch,64,121); });
+    var gm=new THREE.MeshBasicMaterial({map:gt,transparent:true,opacity:0,depthWrite:false});
+    var gp=new THREE.Mesh(new THREE.PlaneGeometry(Math.min(1.0,L.w),1.15),gm); gp.position.set(L.x,bandY,FZ+0.30); G.add(gp); letterGlows.push(gm);
+  });
+  var descTex=tex(1024,56,function(g){ g.clearRect(0,0,1024,56); g.fillStyle='#e8e4da'; g.font='bold 30px Arial'; g.textAlign='center';
+    g.fillText('S M O K E   C A R T E L   L L C',512,26); g.font='19px Arial'; g.fillStyle='#b9c2bb'; g.fillText('· SMOKE SHOP ·',512,50); });
+  var desc=new THREE.Mesh(new THREE.PlaneGeometry(7.6,0.42),new THREE.MeshBasicMaterial({map:descTex,transparent:true}));
+  desc.position.set(CX,sBase+2.86,FZ+0.16); G.add(desc);
+
+  /* ---- door stoop: the floor rides the high corner, so the door gets real steps ---- */
+  var doorGY=surfY(DOORX,FZ+1.2), stepN=Math.max(0,Math.round((sBase-doorGY)/0.19));
+  for(var si=0;si<stepN;si++){ var sy=doorGY+(stepN-si)*0.19; bx(2.6,0.19,0.34,concMat,DOORX,sy-0.095,FZ+0.35+si*0.34); }
+  bx(2.9,0.1,1.0,concMat,DOORX,sBase-0.05,FZ+0.5).castShadow=false; /* landing */
+  [-1.45,1.45].forEach(function(off){ var rail=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,Math.max(0.3,sBase-doorGY),8),matDark);
+    rail.position.set(DOORX+off,(sBase+doorGY)/2,FZ+0.85); rail.castShadow=true; G.add(rail); });
+
+  /* ---- forecourt furniture: bollards, stalls, freezer chest, sandwich board, can ---- */
+  [-43.4,-40.2,-34.9,-31.7,-28.5].forEach(function(px,i){ var by=surfY(px,42.6);
+    var bol=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,0.95,10),
+      new THREE.MeshStandardMaterial({color:(i===3)?0xd8a41c:0xf2b705,roughness:0.55,metalness:0.1})); /* one repainted a slightly wrong yellow */
+    bol.position.set(px,by+0.475,42.6); bol.castShadow=true; G.add(bol); });
+  for(var s2=0;s2<4;s2++){ var sx=-43.5+s2*5.1, sy2=surfY(sx,51.5);
+    bx(0.12,0.02,4.6,new THREE.MeshBasicMaterial({color:0xd8d5cc}),sx,sy2+0.045,51.5).castShadow=false;      /* stall line */
+    bx(1.9,0.14,0.28,concMat,sx+1.25,sy2+0.07,49.4); }                                                        /* wheel stop */
+  var fzY=surfY(-41.8,42.5); bx(1.7,1.05,0.75,new THREE.MeshStandardMaterial({color:0xe9e7e1,roughness:0.5}),-41.8,fzY+0.525,42.5);
+  bx(1.74,0.12,0.79,matGlass,-41.8,fzY+1.08,42.5); addCollider(-41.8,42.5,1.9,0.95);                          /* glass-top chest by the door */
+  var sbY=surfY(-33,45.2); var board=bx(0.72,0.95,0.05,matBand,-33,sbY+0.44,45.2); board.rotation.x=0.16; board.rotation.z=0.05; /* crooked sandwich board */
+  var sbTex=tex(128,160,function(g){ g.fillStyle='#12211a'; g.fillRect(0,0,128,160); g.fillStyle='#f2c98a'; g.font='900 25px Arial'; g.textAlign='center';
+    g.fillText('KING',64,42); g.fillText('TUSK',64,70); g.fillStyle='#e8e4da'; g.font='bold 17px Arial'; g.fillText('OPEN',64,104); g.fillText('9 – 9',64,128); });
+  var sbFace=new THREE.Mesh(new THREE.PlaneGeometry(0.66,0.86),new THREE.MeshBasicMaterial({map:sbTex})); sbFace.position.set(-33,sbY+0.45,45.24); sbFace.rotation.x=0.16; sbFace.rotation.z=0.05; G.add(sbFace);
+  var canY=surfY(-44.6,44.5); var can=new THREE.Mesh(new THREE.CylinderGeometry(0.26,0.23,0.72,10),new THREE.MeshStandardMaterial({color:0x3a4147,roughness:0.7,metalness:0.3}));
+  can.position.set(-44.6,canY+0.36,44.5); can.castShadow=true; G.add(can);
+
+  /* ---- rear service corner: dumpster (lid ajar) + stock crates, east side ---- */
+  var dmY=surfY(-24.3,37.5);
+  bx(2.3,0.12,3.4,concMat,-24.3,dmY+0.06,37.5).castShadow=false;
+  bx(1.2,1.3,2.3,new THREE.MeshStandardMaterial({color:0x2e4a34,roughness:0.8,metalness:0.25}),-24.3,dmY+0.77,37.5);
+  var lid=bx(1.24,0.09,2.34,matDark,-24.3,dmY+1.46,37.5); lid.rotation.x=0.10; lid.position.z-=0.1;           /* lid ajar */
+  addCollider(-24.3,37.5,1.5,2.6);
+  bx(0.9,0.9,0.9,new THREE.MeshStandardMaterial({color:0x8a6f4d,roughness:0.9}),-24.2,dmY+0.45,34.2);
+  bx(0.75,0.75,0.75,new THREE.MeshStandardMaterial({color:0x7d6543,roughness:0.9}),-24.2,dmY+1.27,34.2);
+
+  /* ---- pylon sign at the forecourt's SW corner ---- */
+  var pyB=surfY(-49,52);
+  [-0.75,0.75].forEach(function(off){ var post=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,3.0,10),poleMat);
+    post.position.set(-49,pyB+1.5,52+off); post.castShadow=true; G.add(post); });
+  var pylonTex=tex(512,512,function(g){ g.fillStyle='#12211a'; g.fillRect(0,0,512,512); g.fillStyle='#f2c98a'; g.textAlign='center';
+    g.font='900 92px Arial'; g.fillText('KING',256,150); g.fillText('TUSK',256,248);
+    g.strokeStyle='#f2c98a'; g.lineWidth=4; g.beginPath(); g.moveTo(96,286); g.lineTo(416,286); g.stroke();
+    g.fillStyle='#e8e4da'; g.font='bold 40px Arial'; g.fillText('SMOKE SHOP',256,352);
+    g.font='26px Arial'; g.fillStyle='#b9c2bb'; g.fillText('Smoke Cartel LLC',256,404); g.fillText('OPEN DAILY 9 – 9',256,448); });
+  var pylonFace=new THREE.MeshBasicMaterial({map:pylonTex});
+  var pylonCab=new THREE.Mesh(new THREE.BoxGeometry(0.4,2.7,2.2),[pylonFace,pylonFace,matBand,matBand,matBand,matBand]);
+  pylonCab.position.set(-49,pyB+3.0+1.35,52); pylonCab.castShadow=true; G.add(pylonCab);
+  bx(0.5,0.35,2.3,matBand,-49,pyB+3.0+2.7+0.17,52);
+  addCollider(-49,52,1.0,2.5);
+
+  addCollider(CX,CZ,SW+0.4,SD+0.4);
+
+  /* ---- night driver (own lights; NOT streetLights) ---- */
+  var storeLight=new THREE.PointLight(0xffc37a,0,14); storeLight.position.set(CX,sBase+3.0,FZ+1.6); G.add(storeLight);
+  var ktState={dk:0,kFlick:1,flickHold:0};
+  setInterval(function(){ try{
+    var dk=(clockMin<390||clockMin>1130)?1:((clockMin<470||clockMin>1080)?0.5:0);
+    ktState.dk=dk;
+    storeLight.intensity=22*dk; storeLight.visible=dk>0;
+    interiorMat.color.setScalar(0.54+0.46*dk);
+    openSign.material.opacity=0.95*dk;
+    /* the sun-flattened K's tube is the weak one: random dropouts at night */
+    if(dk>0){ if(ktState.flickHold>0){ ktState.flickHold--; ktState.kFlick=0.15; }
+      else if(Math.random()<0.10){ ktState.flickHold=1+(Math.random()*2|0); ktState.kFlick=0.15; }
+      else ktState.kFlick=1; } else ktState.kFlick=1;
+    for(var i=0;i<letterGlows.length;i++){ letterGlows[i].opacity=0.92*dk*((i===0)?ktState.kFlick:1); }
+  }catch(e){} },700);
+
+  /* ---- minimap location marker (chained radar hook; a blip, never a route line) ---- */
+  (function(){ var prev=window.__GTJ_RADAR;
+    window.__GTJ_RADAR=function(mm,fx,fz,ph,R,k){ if(prev){ try{ prev(mm,fx,fz,ph,R,k); }catch(e){} }
+      try{ if(!mm.canvas||mm.canvas.id!=='minimap')return;
+        var cx=R+(ANCHOR.x-fx)*k, cy=R+(ANCHOR.z-fz)*k;
+        if(Math.abs(cx-R)>R-4||Math.abs(cy-R)>R-4)return;
+        mm.save(); mm.beginPath(); mm.arc(cx,cy,4,0,7); mm.fillStyle='#f2c98a'; mm.fill();
+        mm.lineWidth=1.5; mm.strokeStyle='rgba(0,0,0,.75)'; mm.stroke();
+        mm.fillStyle='#f2c98a'; mm.font='bold 8px Arial'; mm.textAlign='center'; mm.fillText('TUSK',cx,cy-6.5); mm.restore();
+      }catch(e){} };
+  })();
+
+  var drawCount=0; G.traverse(function(o){ if(o.isMesh)drawCount++; });
+  window.__KINGTUSK={anchor:ANCHOR,door:{x:DOORX,z:FZ},site:{x:CX,z:CZ},group:G,draws:drawCount,base:sBase,state:ktState};
+  console.log('KING TUSK: storefront built at the deed anchor (-36,44) — store centre (-36,36), door (-38,41), '+drawCount+' meshes');
+})();
+
 /* === GEO PHASE 1 2026-12-15 — LOCAL TIME-PARITY (SCALE-PLAN.md Phase 1).
    The owner's test: 46 -> the gas station must take the same TIME as the
    real Gwynn Oak -> Royal Farms (Rolling Rd) trip: 1.20 km road, ~2.5 min.
