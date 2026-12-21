@@ -24279,14 +24279,15 @@ function J3HEIGHT(x,z,ry){
   var g2h=(typeof G2HEIGHT==='function')?G2HEIGHT(x,z):null; if(g2h!==null)return g2h; /* GEO PHASE 2: Oak build-out land */
   var g4h=(typeof G4HEIGHT==='function')?G4HEIGHT(x,z):null; if(g4h!==null)return g4h; /* GEO PHASE 4: Vienna island + VA-123 S corridor land */
   var g5h=(typeof G5HEIGHT==='function')?G5HEIGHT(x,z,ry):null; if(g5h!==null)return g5h;
-  var g6h=(typeof G6HEIGHT==='function')?G6HEIGHT(x,z):null; if(g6h!==null)return g6h; /* GEO PHASE 6: Southeast DC island + DC-295 corridor land */ /* GEO PHASE 5: Security Blvd bridge (stacked over the causeway) — answers only when the rider's height selects the bridge deck */
+  var g6h=(typeof G6HEIGHT==='function')?G6HEIGHT(x,z):null; if(g6h!==null)return g6h; /* GEO PHASE 6: Southeast DC island + DC-295 corridor land */
+  var g7h=(typeof G7HEIGHT==='function')?G7HEIGHT(x,z):null; if(g7h!==null)return g7h; /* GEO PHASE 7: Georgetown island + GW Parkway / cross-town leg land */ /* GEO PHASE 5: Security Blvd bridge (stacked over the causeway) — answers only when the rider's height selects the bridge deck */
   var h=null;
   if(x>=J3TY.x0&&x<=J3TY.x1&&z>=J3TY.z0&&z<=J3TY.z1)h=tysonsSurf(J3TYOFF.dx-x,z-J3TYOFF.dz); /* FLIP: world->local (mirrored) */
   var dk=J3DECKAT(x,z,ry); if(dk!==null)h=(h===null)?dk:Math.max(h,dk);
   if(h!==null)return h;
   return J3SEA-0.35; /* open water */
 }
-function J3ASPHALT(x,z,m){ m=m||0; if(typeof G1ASPHALT==='function'&&G1ASPHALT(x,z,m))return true; /* GEO PHASE 1 hook */ if(typeof G2ASPHALT==='function'&&G2ASPHALT(x,z,m))return true; /* GEO PHASE 2 hook */ if(typeof G4ASPHALT==='function'&&G4ASPHALT(x,z,m))return true; /* GEO PHASE 4 hook */ if(typeof G6ASPHALT==='function'&&G6ASPHALT(x,z,m))return true; /* GEO PHASE 6 hook */ if(!J3SEG)return false;
+function J3ASPHALT(x,z,m){ m=m||0; if(typeof G1ASPHALT==='function'&&G1ASPHALT(x,z,m))return true; /* GEO PHASE 1 hook */ if(typeof G2ASPHALT==='function'&&G2ASPHALT(x,z,m))return true; /* GEO PHASE 2 hook */ if(typeof G4ASPHALT==='function'&&G4ASPHALT(x,z,m))return true; /* GEO PHASE 4 hook */ if(typeof G6ASPHALT==='function'&&G6ASPHALT(x,z,m))return true; /* GEO PHASE 6 hook */ if(typeof G7ASPHALT==='function'&&G7ASPHALT(x,z,m))return true; /* GEO PHASE 7 hook */ if(!J3SEG)return false;
   for(var i=0;i<J3SEG.length;i++){ var s=J3SEG[i]; if(j3PtSeg(x,z,[s[0],s[1]],[s[3],s[4]]).d<=s[6]+m)return true; }
   var lx=J3TYOFF.dx-x, lz=z-J3TYOFF.dz; /* FLIP: Tysons roads are local (mirrored) */
   for(var j=0;j<J3TYROADS.length;j++){ var R=J3TYROADS[j]; if(Math.abs(lx-R[0])<=R[2]/2+m&&Math.abs(lz-R[1])<=R[3]/2+m)return true; }
@@ -24297,6 +24298,7 @@ function J3SURFACE(x,z){
   if(Math.abs(x-(J3TYOFF.dx-1560))<=200&&Math.abs(z-(1255+J3TYOFF.dz))<=100)return 'asphalt'; /* mall pad (G3: world) */
   if(typeof G4B!=='undefined'&&x>=G4B.x0&&x<=G4B.x1&&z>=G4B.z0&&z<=G4B.z1)return 'grass'; /* GEO PHASE 4: Vienna island */
   if(typeof G6B!=='undefined'&&x>=G6B.x0&&x<=G6B.x1&&z>=G6B.z0&&z<=G6B.z1)return 'grass'; /* GEO PHASE 6: Southeast DC island */
+  if(typeof G7B!=='undefined'&&x>=G7B.x0&&x<=G7B.x1&&z>=G7B.z0&&z<=G7B.z1)return 'grass'; /* GEO PHASE 7: Georgetown island */
   if(x>=J3TY.x0&&x<=J3TY.x1&&z>=J3TY.z0&&z<=J3TY.z1)return 'grass';
   return null;
 }
@@ -24680,7 +24682,14 @@ var FW_GATES=[
  /* Southeast DC (GEO PHASE 6): plane gates on the DC-295 leg's straight N-S stretch.
     Arrivals land clear of the opposing plane; a crossing never cleanses heat (F1 law). */
  {id:'oak-dc', kind:'plane', x:-1200, z:8760, dx:0, dz:1, hw:14, to:{x:-1200,z:9440,ang:0}, region:'dc', label:'WASHINGTON DC'},
- {id:'dc-oak', kind:'plane', x:-1200, z:9280, dx:0, dz:-1, hw:14, to:{x:-1200,z:8180,ang:Math.PI}, region:'oak', label:'GWYNN OAK'}
+ {id:'dc-oak', kind:'plane', x:-1200, z:9280, dx:0, dz:-1, hw:14, to:{x:-1200,z:8180,ang:Math.PI}, region:'oak', label:'GWYNN OAK'},
+ /* Georgetown (GEO PHASE 7): plane gates on the cross-town leg (gt-dc / dc-gt) and the
+    GW Parkway leg (gt-tysons / tysons-gt). Arrivals land clear of the opposing plane;
+    a crossing never cleanses heat (F1 law). */
+ {id:'gt-dc', kind:'plane', x:-1462, z:9200, dx:0, dz:1, hw:14, to:{x:-1365,z:9600,ang:0.229}, region:'dc', label:'WASHINGTON DC — SOUTHEAST'},
+ {id:'dc-gt', kind:'plane', x:-1425, z:9350, dx:0, dz:-1, hw:14, to:{x:-1531,z:8850,ang:-2.989}, region:'georgetown', label:'GEORGETOWN'},
+ {id:'gt-tysons', kind:'plane', x:-2848, z:8000, dx:0, dz:-1, hw:14, to:{x:-2800,z:7700,ang:2.498}, region:'tysons', label:'TYSONS CORNER'},
+ {id:'tysons-gt', kind:'plane', x:-2854, z:7900, dx:0, dz:1, hw:14, to:{x:-2843,z:8090,ang:0.054}, region:'georgetown', label:'GEORGETOWN'}
 ];
 var FW_TOW=[ /* nearest ramp merge wins; the player wakes IN the car, rolling at the floor */
  {x:110,z:235,ang:0,label:'the causeway merge'},
@@ -24700,6 +24709,7 @@ var FW={
   if(x>=J3TY.x0&&x<=J3TY.x1&&z>=J3TY.z0&&z<=J3TY.z1)return 'tysons';
   if(typeof G4B!=='undefined'&&G4B&&x>=G4B.x0&&x<=G4B.x1&&z>=G4B.z0&&z<=G4B.z1)return 'vienna';
   if(typeof G6B!=='undefined'&&G6B&&x>=G6B.x0&&x<=G6B.x1&&z>=G6B.z0&&z<=G6B.z1)return 'dc'; /* GEO PHASE 6 */
+  if(typeof G7B!=='undefined'&&G7B&&x>=G7B.x0&&x<=G7B.x1&&z>=G7B.z0&&z<=G7B.z1)return 'georgetown'; /* GEO PHASE 7 */
   return 'oak';
  },
  canExit:function(){ if(!curCar)return true; if(FW.fading)return false; if(!FW.deckAt(curCar))return true; return FW.stopState; },
@@ -24911,14 +24921,21 @@ var F2_POSTS=[ /* GEOGRAPHY FLIP 2026-12-21: freeway posts mirrored E-W with the
  {id:'i495-merge',grp:'i495', type:'merge',   axis:'x', roadC:7450, x:-3330,   z:7462.5, parkAng:Math.PI},
  /* GEO PHASE 6: the DC-295 leg is an I-95 continuation — its posts join grp i95 */
  {id:'i95-dc-merge',grp:'i95', type:'merge',   axis:'z', roadC:-1200, x:-1213.5, z:8120, parkAng:0},
- {id:'i95-dc-med',  grp:'i95', type:'median',   axis:'z', roadC:-1200, x:-1200,   z:9050, parkAng:-Math.PI/2}
+ {id:'i95-dc-med',  grp:'i95', type:'median',   axis:'z', roadC:-1200, x:-1200,   z:9050, parkAng:-Math.PI/2},
+ /* GEO PHASE 7: Georgetown legs — the cross-town leg joins grp i95 (the DC freeway
+    family), the GW Parkway leg joins grp i495 (an I-495 spur) */
+ {id:'i95-gt-merge',grp:'i95', type:'merge',   axis:'z', roadC:-1417, x:-1430.5, z:9380, parkAng:0},
+ {id:'i95-gt-med',  grp:'i95', type:'median',   axis:'z', roadC:-1365, x:-1365,   z:9600, parkAng:-Math.PI/2},
+ {id:'i495-gt-merge',grp:'i495', type:'merge',   axis:'x', roadC:7450, x:-2562,   z:7462.5, parkAng:Math.PI},
+ {id:'i495-gt-med',  grp:'i495', type:'median',   axis:'z', roadC:-2879, x:-2879,   z:7950, parkAng:-Math.PI/2}
 ];
-var F2_GROUPS={ i95:['i95-merge','i95-med1','i95-med2','i95-med3','i95-ovp','i95-dc-merge','i95-dc-med'],
-                i495:['i495-med1','i495-med2','i495-sh1','i495-merge'] };
+var F2_GROUPS={ i95:['i95-merge','i95-med1','i95-med2','i95-med3','i95-ovp','i95-dc-merge','i95-dc-med','i95-gt-merge','i95-gt-med'],
+                i495:['i495-med1','i495-med2','i495-sh1','i495-merge','i495-gt-merge','i495-gt-med'] };
 /* where a wanted gate-crosser is expected: the arrival stub's first exit —
    the BOLO search circle centres there, not on the player (§3.5) */
 var F2_BOLO={ 'oak-tysons':{x:-3300,z:7450}, 'tysons-oak':{x:-1200,z:1560},
- 'oak-dc':{x:-1080,z:10200}, 'dc-oak':{x:-1200,z:1560} }; /* GEO PHASE 6 gates */
+ 'oak-dc':{x:-1080,z:10200}, 'dc-oak':{x:-1200,z:1560},
+ 'gt-dc':{x:-1300,z:9900}, 'dc-gt':{x:-1900,z:8400}, 'gt-tysons':{x:-3300,z:7450}, 'tysons-gt':{x:-2600,z:8300} }; /* GEO PHASE 6 + 7 gates */
 
 var F2={ P:F2_P, posts:F2_POSTS, units:[], stop:null, occ:{}, rotIdx:-1, rotT:0,
  now:0, immuneT:0, gateHolds:[], _near:[], _lastCrossAt:0, promptEl:null, lastPrompt:'',
@@ -24928,6 +24945,7 @@ function f2Save(){ try{ if(!SAVE.f2||typeof SAVE.f2!=='object')SAVE.f2={flagged:
 function f2SegAt(x,z){
  if(Math.abs(x+1200)<=46&&z>=1380&&z<=9950)return 'i95'; /* GEO PHASE 6: leg extended over the DC-295 corridor */
  if(Math.abs(z-7450)<=46&&x>=-3720&&x<=-1560)return 'i495';
+ var g7s=(typeof G7SEG==='function')?G7SEG(x,z):null; if(g7s)return g7s; /* GEO PHASE 7: Georgetown legs */
  return null; }
 function f2DeckY(x,z){ try{ var dk=(typeof J3DECKAT==='function')?J3DECKAT(x,z):null;
  if(dk!==null&&dk!==undefined)return dk; }catch(e){} try{ return groundH(x,z); }catch(e){ return 0; } }
@@ -25481,6 +25499,13 @@ var F3_SITES={
   {id:'dc-295',  axis:'z', roadC:-1200, x:-1200, z:9050,  deck:false, label:'the DC-295 median'},
   {id:'dc-penn', axis:'x', roadC:10460, x:-800,  z:10460, deck:false, label:'Pennsylvania Ave'},
   {id:'dc-scap', axis:'z', roadC:-1120, x:-1120, z:10620, deck:false, label:'South Capitol St'}
+ ],
+ /* GEO PHASE 7: Georgetown sites AUTHORED but INERT — 'georgetown' is deliberately NOT in
+    F3_REGIONS in this build (the Vienna / Southeast precedent); activation is a one-line follow-up. */
+ georgetown:[
+  {id:'gt-mst',   axis:'x', roadC:8370,  x:-2195, z:8370,  deck:false, label:'M Street'},
+  {id:'gt-legb',  axis:'z', roadC:-1462, x:-1462, z:9200,  deck:false, label:'the cross-town leg'},
+  {id:'gt-water', axis:'x', roadC:8650,  x:-1900, z:8650,  deck:false, label:'Water Street'}
  ]};
 var F3_REGIONS=['oak','tysons'];
 
@@ -27266,6 +27291,591 @@ window.__GEO6=(function(){
     heightAt:G6HEIGHT, asphaltAt:G6ASPHALT, counts:G6};
 })();
 /* ===================== end GEO PHASE 6 ===================== */
+/* ===================== GEO PHASE 7 — GEORGETOWN (DC EXPANSION MAP 2) =====================
+   Owner order 2026-12-20 17:42 ET: add DC — "southeast dc" + "add a rich part too" +
+   "only 2 dc maps". DC IS CAPPED AT EXACTLY 2 MAPS; this is Map 2, and after it
+   DC IS COMPLETE — no third DC map exists or is implied. Design:
+   research/DC-EXPANSION-DESIGN.md §2 (Georgetown was Muse's proposed candidate
+   for "a rich part", accepted by the owner's non-correction — flagged in the doc).
+   Georgetown = DC's rich old waterfront: federal-style brick row houses on
+   tree-lined side streets, the M Street NW boutique spine crossing Wisconsin
+   Ave NW at the centre node, the harbour + park along the Potomac south edge,
+   the Key Bridge silhouette arriving from the west (dressing, not a gate), and
+   the university hill at the NW. Same material family as Southeast, opposite
+   register: finer brick, bay windows, cupolas, café seating, a marina.
+   Connections (FW fade-gate pattern; a crossing NEVER cleanses heat — locked law):
+   the cross-town leg (Georgetown SE corner -> Southeast's north edge landing +
+   connector to the South Capitol head; gates gt-dc / dc-gt) and the GW Parkway
+   leg (Georgetown west edge -> the I-495 apron in the Tysons network; gates
+   gt-tysons / tysons-gt). Integration = the codebase's own pattern: G7HEIGHT /
+   G7ASPHALT are consulted by J3HEIGHT / J3ASPHALT / J3SURFACE through one-line
+   hooks (G1/G2/G4/G6 precedent); everything else is runtime registration
+   (J3RECTS / J3NET / J3EXITS / __MAPS), shipped systems only (THRU lanes,
+   makeCar parked fill, peds walkers, buildNPC standing cast). F2: two posts
+   per leg (grp i95 for the cross-town leg, grp i495 for the parkway leg) +
+   BOLO entries for all four gates + a G7SEG clause in f2SegAt (the DC-295
+   range-extension precedent); F3: sites authored for 'georgetown' but the
+   region is NOT activated in F3_REGIONS (Vienna / DC-1 precedent). DOORS
+   untouched (still exactly 5). Probe: window.__GEO7. */
+
+/*GEO7-PURE-BEGIN*/
+var G7B={x0:-2900,x1:-1500,z0:7650,z1:8750}; /* Georgetown island bounds (world) */
+var G7ROADA=[[-2840,8150],[-2860,7780],[-2680,7540],[-2480,7452]]; /* GW Parkway leg: Georgetown west edge -> I-495 apron */
+var G7ROADB=[[-1560,8660],[-1500,9050],[-1400,9450],[-1330,9750],[-1300,9900]]; /* cross-town leg: waterfront E end -> Southeast north-edge landing */
+var G7CONN=[[-1300,9900],[-1060,9900]]; /* Southeast island connector: landing -> South Capitol head (inside G6B; heights are G6's) */
+function g7CumOf(pts){ var c=[0]; for(var i=1;i<pts.length;i++)c.push(c[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1])); return c; }
+var G7ACUM=g7CumOf(G7ROADA), G7ALEN=G7ACUM[G7ACUM.length-1];
+var G7BCUM=g7CumOf(G7ROADB), G7BLEN=G7BCUM[G7BCUM.length-1];
+function g7Smooth(t){ t=Math.max(0,Math.min(1,t)); return t*t*(3-2*t); }
+function g7ProjOn(pts,cum,x,z){ var bd=1e18, bs=0, bp=null;
+  for(var i=0;i<pts.length-1;i++){ var ax=pts[i][0], az=pts[i][1], bx=pts[i+1][0], bz=pts[i+1][1];
+    var dx=bx-ax, dz=bz-az, q=dx*dx+dz*dz, t=q?Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/q)):0;
+    var px=ax+dx*t, pz=az+dz*t, dd=(x-px)*(x-px)+(z-pz)*(z-pz);
+    if(dd<bd){ bd=dd; bs=cum[i]+Math.sqrt(q)*t; bp={x:px,z:pz,tx:q?dx/Math.sqrt(q):0,tz:q?dz/Math.sqrt(q):1}; } }
+  bp.d=Math.sqrt(bd); bp.s=bs; return bp; }
+function g7PointOn(pts,cum,s){ s=Math.max(0,Math.min(cum[cum.length-1],s));
+  var i=1; while(i<cum.length-1&&cum[i]<s)i++;
+  var a=pts[i-1], b=pts[i], seg=cum[i]-cum[i-1], t=seg?(s-cum[i-1])/seg:0;
+  var dx=b[0]-a[0], dz=b[1]-a[1], L=Math.hypot(dx,dz)||1;
+  return {x:a[0]+dx*t, z:a[1]+dz*t, tx:dx/L, tz:dz/L}; }
+function G7POINTA(s){ return g7PointOn(G7ROADA,G7ACUM,s); }
+function G7POINTB(s){ return g7PointOn(G7ROADB,G7BCUM,s); }
+var G7CHAN=[[-2980,8930],[-2400,8880],[-1800,8900],[-1440,8960]]; /* Potomac channel centreline (the island's SOUTH edge water) */
+var G7CHANCUM=g7CumOf(G7CHAN);
+var G7BRIDGE=[[-1560,8660],[-1500,9050]]; /* cross-town leg's first segment — its causeway hold over the channel */
+function gtRawBase(x,z){
+  var h=2.6+1.0*Math.sin(x*0.009+0.7)*Math.cos(z*0.011+3.1)+0.6*Math.sin(x*0.019+2.2)*Math.sin(z*0.016+0.9)+0.3*Math.sin(x*0.041+1.1)*Math.cos(z*0.035+2.6);
+  /* the causeway hold is computed FIRST: it also props the rim falloff, so the
+     land bridge stays at plateau height across the channel (G6 recipe) */
+  var ax=G7BRIDGE[0][0], az=G7BRIDGE[0][1], bx=G7BRIDGE[1][0], bz=G7BRIDGE[1][1];
+  var vx=bx-ax, vz=bz-az, wx=x-ax, wz=z-az, tt=Math.max(0,Math.min(1,(wx*vx+wz*vz)/(vx*vx+vz*vz)));
+  var dSeg=Math.hypot(x-(ax+vx*tt),z-(az+vz*tt));
+  var kC=0; if(dSeg<8)kC=1; else if(dSeg<18)kC=1-(dSeg-8)/10; /* full under the deck, gone 18 m out */
+  var dx=Math.max(-2850-x,0,x+1550), dz=Math.max(7700-z,0,z-8700), d=Math.sqrt(dx*dx+dz*dz);
+  var t=Math.min(1,d/100), s=t*t*(3-2*t);
+  h=h-26*s*(1-kC);
+  /* the Potomac: bed dives below the sea inside the channel band */
+  var pc=g7ProjOn(G7CHAN,G7CHANCUM,x,z), dChan=pc.d;
+  var dEff=dChan+(95-dChan)*kC;
+  if(dEff<78){ var w=g7Smooth(1-Math.max(0,dEff-26)/52); h+=(-24-h)*w; }
+  return h; }
+var G7VROADS=[ /* Georgetown streets: [id, centreline pts, halfWidth] */
+  {id:'mst',       pts:[[-2840,8380],[-2200,8360],[-1580,8380]], w:6.5},
+  {id:'wisconsin', pts:[[-2190,7720],[-2195,8365],[-2200,8700]], w:6},
+  {id:'waterfront',pts:[[-2850,8630],[-2200,8660],[-1560,8645]], w:5},
+  {id:'nst',       pts:[[-2820,8120],[-2200,8105],[-1600,8130]], w:4},
+  {id:'ost',       pts:[[-2820,7890],[-2200,7875],[-1600,7900]], w:4},
+  {id:'pst',       pts:[[-2620,7715],[-2200,7705],[-1780,7720]], w:4},
+  {id:'st37',      pts:[[-2835,7760],[-2842,8200],[-2850,8620]], w:4.5},
+  {id:'st31',      pts:[[-1900,7760],[-1905,8360],[-1910,8640]], w:4.5} ];
+G7VROADS.forEach(function(R){ R.cum=g7CumOf(R.pts); R.len=R.cum[R.cum.length-1]; });
+function gtGround(x,z){ var h=gtRawBase(x,z);
+  for(var i=0;i<G7VROADS.length;i++){ var R=G7VROADS[i], pr=g7ProjOn(R.pts,R.cum,x,z);
+    if(pr.d>=R.w+16)continue;
+    var t=gtRawBase(pr.x,pr.z), w=g7Smooth(1-Math.max(0,pr.d-R.w)/16);
+    h+=(t-h)*w; }
+  return h; }
+function gtSurf(x,z){ var h=gtGround(x,z);
+  for(var i=0;i<G7VROADS.length;i++){ var R=G7VROADS[i], pr=g7ProjOn(R.pts,R.cum,x,z); if(pr.d<=R.w)return h+0.045; }
+  return h; }
+var G7AST=gtGround(-2840,8150); /* parkway profile starts on the island plateau */
+var G7BST=gtGround(-1560,8660); /* cross-town profile starts at the waterfront's east end */
+var G7AEND=2.6, G7BENDH=2.6; /* sampled from the live J3HEIGHT / G6HEIGHT at module runtime (below); defaults keep the pure block standalone */
+var G7PROFA=[[0,G7AST],[300,G7AST-0.2],[620,2.3],[G7ALEN,G7AEND]];
+var G7PROFB=[[0,G7BST],[380,G7BST-0.3],[760,2.3],[G7BLEN,G7BENDH]];
+function g7ProfH(P,s){ if(s<=P[0][0])return P[0][1];
+  for(var i=0;i<P.length-1;i++){ var a=P[i], b=P[i+1];
+    if(s<=b[0]){ var t=(s-a[0])/((b[0]-a[0])||1), u=t*t*(3-2*t); return a[1]+(b[1]-a[1])*u; } }
+  return P[P.length-1][1]; }
+function G7PROFAH(s){ return g7ProfH(G7PROFA,s); }
+function G7PROFBH(s){ return g7ProfH(G7PROFB,s); }
+function G7TERRAIN(x,z){ /* both Georgetown legs' land (G4/G6 pattern); null = not leg land */
+  if(typeof G7B==='undefined'||typeof G7ROADA==='undefined')return null; /* hoisted fn, data not yet initialized on early build calls */
+  if(x>=G7B.x0&&x<=G7B.x1&&z>=G7B.z0&&z<=G7B.z1)return null; /* Georgetown island rules inside its bounds */
+  if(typeof G6B!=='undefined'&&x>=G6B.x0&&x<=G6B.x1&&z>=G6B.z0&&z<=G6B.z1)return null; /* Southeast island is G6's */
+  var pa=g7ProjOn(G7ROADA,G7ACUM,x,z), pb=g7ProjOn(G7ROADB,G7BCUM,x,z);
+  var pr, P; if(pa.d<=pb.d){ pr=pa; P=G7PROFA; } else { pr=pb; P=G7PROFB; }
+  if(pr.d>36)return null;
+  var h=g7ProfH(P,pr.s);
+  if(pr.d>24)h+=(-21.5-h)*g7Smooth((pr.d-24)/10); /* land strip falls to the sea at its edges */
+  return h; }
+function G7ASPHALT(x,z,m){ m=m||0;
+  if(typeof G7ROADA==='undefined'||typeof G7VROADS==='undefined')return false; /* hoisted fn guard */
+  if(g7ProjOn(G7ROADA,G7ACUM,x,z).d<=9.2+m)return true;
+  if(g7ProjOn(G7ROADB,G7BCUM,x,z).d<=9.2+m)return true;
+  if(x>=G7B.x0-20&&x<=G7B.x1+20&&z>=G7B.z0-20&&z<=G7B.z1+20){
+    for(var i=0;i<G7VROADS.length;i++){ var R=G7VROADS[i], pv=g7ProjOn(R.pts,R.cum,x,z); if(pv.d<=R.w+m)return true; } }
+  if(x>=-1312-m&&x<=-1048+m&&z>=9878-m&&z<=9922+m)return true; /* the Southeast landing connector (G7-built, inside G6B) */
+  return false; }
+function G7HEIGHT(x,z){ /* surface oracle for Georgetown + both legs */
+  if(typeof G7B==='undefined'||typeof G7VROADS==='undefined')return null; /* hoisted fn guard */
+  if(typeof G6B!=='undefined'&&x>=G6B.x0&&x<=G6B.x1&&z>=G6B.z0&&z<=G6B.z1)return null; /* Southeast is G6's — the connector follows dcGround */
+  if(x>=G7B.x0&&x<=G7B.x1&&z>=G7B.z0&&z<=G7B.z1)return gtSurf(x,z);
+  if(x>=-3050&&x<=-1400&&z>=8740&&z<=9060){ /* the Potomac band S of the island: rim falloff + channel bed (harbour, Key Bridge, causeway) */
+    var pb7=g7ProjOn(G7ROADB,G7BCUM,x,z);
+    if(pb7.d<=24){ var t7=G7TERRAIN(x,z); if(t7!==null)return G7ASPHALT(x,z,0)?t7+0.03:t7; } /* on the causeway the leg profile rules, so car and ribbon agree */
+    return gtSurf(x,z); }
+  var t=G7TERRAIN(x,z); if(t===null)return null;
+  if(G7ASPHALT(x,z,0))return t+0.03;
+  return t; }
+function G7SEG(x,z){ /* F2 segment lookup for the Georgetown legs (f2SegAt hook) */
+  if(typeof G7ROADA==='undefined')return null;
+  if(x>=G7B.x0&&x<=G7B.x1&&z>=G7B.z0&&z<=G7B.z1)return null; /* island streets are not freeway segments */
+  if(g7ProjOn(G7ROADB,G7BCUM,x,z).d<=46)return 'i95'; /* cross-town leg: the DC freeway family */
+  if(g7ProjOn(G7ROADA,G7ACUM,x,z).d<=46)return 'i495'; /* parkway leg: an I-495 spur */
+  return null; }
+/*GEO7-PURE-END*/
+
+/* apron + Southeast-landing heights, sampled now that J3HEIGHT / G6HEIGHT are live
+   (both modules sit earlier in the file); the leg profiles land exactly on them. */
+try{ var g7sa=J3HEIGHT(-2420,7452); if(typeof g7sa==='number'&&isFinite(g7sa)){ G7AEND=g7sa; G7PROFA[G7PROFA.length-1]=[G7ALEN,g7sa]; } }catch(e){}
+try{ var g7sb=(typeof G6HEIGHT==='function')?G6HEIGHT(-1300,9900):null; if(typeof g7sb==='number'&&isFinite(g7sb)){ G7BENDH=g7sb; G7PROFB[G7PROFB.length-1]=[G7BLEN,g7sb]; } }catch(e){}
+
+var G7={lanes:0,parked:0,peds:0,npcs:0,signs:0,bldgs:0,trees:0,draws:0,err:[]};
+window.__GEO7G=G7;
+(function(){
+  var seed=90210; function rnd(){ seed=(seed*1103515245+12345)&0x7fffffff; return seed/0x7fffffff; }
+  var G7G=new THREE.Group(); G7G.name='GEO PHASE 7 — Georgetown + GW Parkway / cross-town legs'; world.add(G7G);
+  function along(pts,cum,s){ s=Math.max(0,Math.min(cum[cum.length-1],s));
+    var i=1; while(i<cum.length-1&&cum[i]<s)i++;
+    var a=pts[i-1], b=pts[i], seg=cum[i]-cum[i-1], t=seg?(s-cum[i-1])/seg:0;
+    var dx=b[0]-a[0], dz=b[1]-a[1], L=Math.hypot(dx,dz)||1;
+    return {x:a[0]+dx*t, z:a[1]+dz*t, tx:dx/L, tz:dz/L}; }
+  function offPt(p,off){ return {x:p.x-p.tz*off, z:p.z+p.tx*off}; } /* off>0 = right of heading (the G1/G3 convention) */
+
+  /* ---- runtime registration: clamp rects, nav net, exit + map registry ---- */
+  try{
+    [G7ROADA,G7ROADB].forEach(function(RD){
+      for(var li=0;li<RD.length-1;li++){ var a=RD[li], b=RD[li+1];
+        J3RECTS.push([Math.min(a[0],b[0])-24,Math.max(a[0],b[0])+24,Math.min(a[1],b[1])-24,Math.max(a[1],b[1])+24]); } });
+    J3RECTS.push([G7B.x0,G7B.x1,G7B.z0,G7B.z1]);
+    J3NET.nodes.gtW=[-2840,8150]; J3NET.nodes.gtA1=[-2680,7540]; J3NET.nodes.gtApron=[-2480,7450];
+    J3NET.nodes.gtCtr=[-2195,8365]; J3NET.nodes.gtSE=[-1560,8660]; J3NET.nodes.gtLand=[-1300,9900];
+    J3NET.edges.push(['gtApron','i495j'],['gtApron','connJ'],['gtApron','gtA1'],['gtA1','gtW'],
+      ['gtW','gtCtr'],['gtCtr','gtSE'],['gtSE','gtLand'],['gtLand','dcHead']);
+    var has4=false; J3EXITS.forEach(function(e){ if(e.exit===4)has4=true; });
+    if(!has4)J3EXITS.push({exit:4,map:'georgetown',label:'Washington DC — Georgetown',at:[-1462,9200]});
+    if(window.__MAPS&&window.__MAPS.list){
+      if(window.__MAPS.order.indexOf('georgetown')<0)window.__MAPS.order.push('georgetown');
+      window.__MAPS.list.georgetown={name:'Washington DC — Georgetown',exit:4,status:'live',
+        shoreline:'plateau island — Potomac River channel cut S, Key Bridge silhouette W (dressing, not a gate)',
+        connections:[{via:'cross-town leg to Southeast DC (South Capitol head)',to:'dc'},
+                     {via:'GW Parkway leg to the I-495 apron (Tysons network)',to:'tysons'}],
+        spawn:[-2190,8440],build:'geoPhase7',
+        npcSet:[{name:'ambient-live',spawnPoints:[[-2210,8420],[-1980,8380],[-2350,8680]],note:'G7 live: peds walkers + buildNPC standing cast + makeCar parked fill + THRU traffic'}]};
+    }
+  }catch(e){ G7.err.push('registry: '+(e&&e.message)); }
+
+  /* ---- water extensions (the shipped sea planes stop short of both new shores) ---- */
+  [[3100,1700,-2125,9200],[900,1100,-2675,7800]].forEach(function(wp){
+    var wg=new THREE.PlaneGeometry(wp[0],wp[1]); wg.rotateX(-Math.PI/2);
+    var wm=new THREE.Mesh(wg,J3WATERMAT); wm.position.set(wp[2],J3SEA-0.14,wp[3]); wm.userData.noStaticBatch=true; G7G.add(wm); });
+
+  /* ---- shared ribbon builders (G6 pattern) ---- */
+  function ribbon(ptsFn,sMax,step,off,mat,lift,yFn){
+    var pos=[], uv=[], idx=[], n=0;
+    for(var s=0;s<=sMax;s+=step){ var p=ptsFn(s);
+      var lx=p.x-p.tz*off, lz=p.z+p.tx*off, rx=p.x+p.tz*off, rz=p.z-p.tx*off;
+      pos.push(lx,yFn(lx,lz,s)+lift,lz, rx,yFn(rx,rz,s)+lift,rz); uv.push(s/9,0, s/9,1); n++; }
+    var pe=ptsFn(sMax);
+    var lx2=pe.x-pe.tz*off, lz2=pe.z+pe.tx*off, rx2=pe.x+pe.tz*off, rz2=pe.z-pe.tx*off;
+    pos.push(lx2,yFn(lx2,lz2,sMax)+lift,lz2, rx2,yFn(rx2,rz2,sMax)+lift,rz2); uv.push(sMax/9,0, sMax/9,1); n++;
+    for(var k=1;k<n;k++){ var a=(k-1)*2; idx.push(a,a+1,a+2, a+1,a+3,a+2); }
+    var g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    g.setIndex(idx); g.computeVertexNormals();
+    var m=new THREE.Mesh(g,mat); m.receiveShadow=true; m.userData.noStaticBatch=true; G7G.add(m); return m; }
+  function ribbonOff(ptsFn,s0,s1,step,cOff,halfW,mat,lift,yFn){
+    var pos=[], uv=[], idx=[], n=0;
+    for(var s=s0;s<=s1;s+=step){ var p=ptsFn(s);
+      var cx=p.x-p.tz*cOff, cz=p.z+p.tx*cOff;
+      pos.push(cx-p.tz*halfW,yFn(cx-p.tz*halfW,cz+p.tx*halfW,s)+lift,cz+p.tx*halfW, cx+p.tz*halfW,yFn(cx+p.tz*halfW,cz-p.tx*halfW,s)+lift,cz-p.tx*halfW);
+      uv.push(s/9,0, s/9,1); n++; }
+    for(var k=1;k<n;k++){ var a=(k-1)*2; idx.push(a,a+1,a+2, a+1,a+3,a+2); }
+    var g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    g.setIndex(idx); g.computeVertexNormals();
+    var m=new THREE.Mesh(g,mat); m.receiveShadow=true; m.userData.noStaticBatch=true; G7G.add(m); return m; }
+  var edgeMat=new THREE.MeshStandardMaterial({color:0xd9d5c9,roughness:0.85});
+
+  /* ---- one leg: land strip, asphalt, edge lines, dashes, lights, signs ---- */
+  function buildLeg(pts,cum,LEN,profH,signLines,signPos){
+    (function(){
+      var offs=[-34,-25,-13,-5,0,5,13,25,34], pos=[], uv=[], idx=[], rows=0;
+      for(var s=0;s<=LEN-10;s+=8){ var p=g7PointOn(pts,cum,s); rows++;
+        offs.forEach(function(o){ var vx=p.x-p.tz*o, vz=p.z+p.tx*o, vy=legY(vx,vz,s); /* legY (hoisted): island / G6 / profile zones all agree with the ground oracle */
+          pos.push(vx,vy-0.04,vz); uv.push(s/9,o/9); }); }
+      for(var r=1;r<rows;r++)for(var c=1;c<offs.length;c++){ var a2=(r-1)*offs.length+(c-1), b2=a2+offs.length; idx.push(a2,b2,a2+1, b2,b2+1,a2+1); }
+      var g=new THREE.BufferGeometry();
+      g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+      g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+      g.setIndex(idx); g.computeVertexNormals();
+      var m=new THREE.Mesh(g,grassMat); m.receiveShadow=true; m.userData.noStaticBatch=true; G7G.add(m);
+    })();
+    function legY(x,z,s){
+      if(x>=G7B.x0&&x<=G7B.x1&&z>=G7B.z0&&z<=G7B.z1)return gtGround(x,z);
+      if(typeof G6B!=='undefined'&&x>=G6B.x0&&x<=G6B.x1&&z>=G6B.z0&&z<=G6B.z1)return (typeof dcGround==='function')?dcGround(x,z):profH(s);
+      var t=G7TERRAIN(x,z); return (t===null?profH(s):t); }
+    ribbon(function(s){ return g7PointOn(pts,cum,s); },LEN,5,9.2,roadMat,0.03,legY);
+    ribbonOff(function(s){ return g7PointOn(pts,cum,s); },10,LEN-10,10,-8.7,0.22,edgeMat,0.045,legY);
+    ribbonOff(function(s){ return g7PointOn(pts,cum,s); },10,LEN-10,10,8.7,0.22,edgeMat,0.045,legY);
+    (function(){
+      var pos=[], idx=[], n=0;
+      for(var s=42;s<LEN-6;s+=14){ var p=g7PointOn(pts,cum,s+1.5), cx=p.x, cz=p.z;
+        [[-1.5,-0.11],[1.5,-0.11],[1.5,0.11],[-1.5,0.11]].forEach(function(c){ var vx=cx+p.tx*c[0]-p.tz*c[1], vz=cz+p.tz*c[0]+p.tx*c[1]; pos.push(vx,legY(vx,vz,s+1.5)+0.05,vz); });
+        idx.push(n,n+1,n+2, n,n+2,n+3); n+=4; }
+      var g=new THREE.BufferGeometry();
+      g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setIndex(idx); g.computeVertexNormals();
+      var m=new THREE.Mesh(g,edgeMat); m.userData.noStaticBatch=true; G7G.add(m);
+    })();
+    var headMat=new THREE.MeshStandardMaterial({color:0x3a3f45,roughness:0.6,metalness:0.3,emissive:0xffd9a0,emissiveIntensity:0});
+    var glows=[];
+    for(var ls=90;ls<LEN-40;ls+=90){ var lp=g7PointOn(pts,cum,ls), side=(Math.round(ls/90)%2)?1:-1;
+      var lx=lp.x-lp.tz*11*side, lz=lp.z+lp.tx*11*side, ly=G7TERRAIN(lx,lz); if(ly===null)ly=profH(ls);
+      var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.11,6.4,10),poleMat);
+      pole.position.set(lx,ly+3.2,lz); pole.castShadow=true; G7G.add(pole);
+      var arm=new THREE.Mesh(new THREE.BoxGeometry(0.08,0.08,1.7),poleMat);
+      arm.position.set(lx+lp.tz*0.8*side,ly+6.35,lz-lp.tx*0.8*side); arm.rotation.y=Math.atan2(lp.tx,lp.tz)+Math.PI/2; G7G.add(arm);
+      var head=new THREE.Mesh(new THREE.BoxGeometry(0.24,0.09,0.6),headMat);
+      head.position.set(lx+lp.tz*1.55*side,ly+6.32,lz-lp.tx*1.55*side); head.rotation.y=Math.atan2(lp.tx,lp.tz)+Math.PI/2; G7G.add(head);
+      var gs=new THREE.Sprite(LAMP_GLOW_MAT); gs.position.set(lx+lp.tz*1.55*side,ly+6.2,lz-lp.tx*1.55*side); gs.scale.set(2.8,2.8,1); gs.visible=false; G7G.add(gs); glows.push(gs);
+    }
+    setInterval(function(){ try{
+      var dk=(clockMin<390||clockMin>1130)?1:((clockMin<470||clockMin>1080)?0.5:0);
+      headMat.emissiveIntensity=2.4*dk;
+      glows.forEach(function(g){ g.visible=dk>0; });
+    }catch(e){} },700);
+    if(signLines)j3Sign(signLines,signPos[0],signPos[1],Math.PI);
+  }
+  buildLeg(G7ROADA,G7ACUM,G7ALEN,G7PROFAH,['GW PARKWAY','Tysons Corner'],[-2822,8030]);
+  buildLeg(G7ROADB,G7BCUM,G7BLEN,G7PROFBH,['WASHINGTON DC','Southeast'],[-1470,8980]);
+  j3Sign(['EXIT 4','GEORGETOWN'],-1432,9300,Math.PI);
+  /* cross-town causeway rails over the Potomac channel (Sousa pattern; they ride the leg profile, not the diving ground) */
+  ribbonOff(G7POINTB,60,300,6,-6.2,0.14,J3RAILMAT,0.55,function(x,z,s){ return G7PROFBH(s); });
+  ribbonOff(G7POINTB,60,300,6,6.2,0.14,J3RAILMAT,0.55,function(x,z,s){ return G7PROFBH(s); });
+
+  /* ---- Georgetown island: terrain, street ribbons, dashes, streetlights ---- */
+  var tg=new THREE.PlaneGeometry(1400,1100,112,88); tg.rotateX(-Math.PI/2);
+  var pa=tg.attributes.position;
+  for(var i=0;i<pa.count;i++){ pa.setY(i,gtGround(pa.getX(i)-2200,pa.getZ(i)+8200)); }
+  tg.computeVertexNormals(); uvGround(tg,1400,1100,grassMat.userData.uvTile);
+  var tm=new THREE.Mesh(tg,grassMat); tm.position.set(-2200,0,8200); tm.receiveShadow=true; tm.userData.noStaticBatch=true; G7G.add(tm);
+  G7VROADS.forEach(function(R){
+    ribbon(function(s){ return along(R.pts,R.cum,s); },R.len,4,R.w,roadMat,0.045,function(x,z){ return gtGround(x,z); });
+  });
+  /* centre dashes on the two spines */
+  [G7VROADS[0],G7VROADS[1]].forEach(function(R){
+    var pos=[], idx=[], n=0;
+    for(var s=30;s<R.len-6;s+=12){ var p=along(R.pts,R.cum,s+1.75), cx=p.x, cz=p.z;
+      [[-1.75,-0.09],[1.75,-0.09],[1.75,0.09],[-1.75,0.09]].forEach(function(c){ var vx=cx+p.tx*c[0]-p.tz*c[1], vz=cz+p.tz*c[0]+p.tx*c[1]; pos.push(vx,gtGround(vx,vz)+0.06,vz); });
+      idx.push(n,n+1,n+2, n,n+2,n+3); n+=4; }
+    var g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setIndex(idx); g.computeVertexNormals();
+    var m=new THREE.Mesh(g,edgeMat); m.userData.noStaticBatch=true; G7G.add(m);
+  });
+  /* island streetlights (Tysons pattern: merged poles + always-lit heads) */
+  (function(){ var poleGeos=[], headGeos=[];
+    function lamp(x,z){ var gy=gtGround(x,z); var pg=new THREE.CylinderGeometry(0.08,0.1,7.6,6); pg.translate(x,gy+3.8,z); poleGeos.push(pg);
+      var hg=new THREE.BoxGeometry(0.3,0.12,1.8); hg.translate(x,gy+7.6,z); headGeos.push(hg); }
+    [G7VROADS[0],G7VROADS[1],G7VROADS[2],G7VROADS[3]].forEach(function(R){
+      for(var s=26;s<R.len-10;s+=55){ var p=along(R.pts,R.cum,s), side=(Math.round(s/55)%2)?1:-1, q=offPt(p,(R.w+2.2)*side); lamp(q.x,q.z); } });
+    var tpg=j3Merge(poleGeos); if(tpg){ var mm2=new THREE.Mesh(tpg,J3RAILMAT); mm2.userData.noStaticBatch=true; G7G.add(mm2); }
+    var thg=j3Merge(headGeos); if(thg){ var mh=new THREE.Mesh(thg,new THREE.MeshBasicMaterial({color:0xffd9a0})); mh.userData.noStaticBatch=true; G7G.add(mh); }
+  })();
+
+  /* ---- Southeast landing connector: landing -> South Capitol head (inside G6B; follows dcGround, the G6 way) ---- */
+  ribbon(function(s){ return along(G7CONN,g7CumOf(G7CONN),s); },240,4,5.5,roadMat,0.045,function(x,z){ return (typeof dcGround==='function')?dcGround(x,z):2.6; });
+
+  /* ---- buildings: federal rowhouses with bays, M Street boutiques, the university, the harbour ---- */
+  var G7BLDG=[]; /* {x,z,r} keep-out for trees */
+  function signTex(lines,cw,ch){ var cv=document.createElement('canvas'); cv.width=cw; cv.height=ch; var g=cv.getContext('2d');
+    g.fillStyle='#17130e'; g.fillRect(0,0,cw,ch); g.strokeStyle='#d8cfc0'; g.lineWidth=4; g.strokeRect(4,4,cw-8,ch-8);
+    g.fillStyle='#f2ead8'; g.textAlign='center'; g.textBaseline='middle';
+    lines.forEach(function(t,i){ var fs=Math.min(ch*0.52,Math.floor(cw*0.92/Math.max(1,t.length)*1.55)); g.font='bold '+fs+'px Arial, sans-serif'; g.fillText(t,cw/2,ch*(i+0.5)/lines.length); });
+    var tx=new THREE.CanvasTexture(cv); tx.anisotropy=4; return tx; }
+  function g7Bldg(x,z,w,d,h,mat,ry,sign,glassBand,roof){
+    var gy=gtGround(x,z), grp=new THREE.Group();
+    var body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); body.position.y=h/2; body.castShadow=true; body.receiveShadow=true; body.userData.noStaticBatch=true; grp.add(body);
+    var par=new THREE.Mesh(new THREE.BoxGeometry(w+0.6,0.5,d+0.6),mat); par.position.y=h+0.18; par.userData.noStaticBatch=true; grp.add(par);
+    if(glassBand){ var gb=new THREE.Mesh(new THREE.BoxGeometry(w+0.08,h*0.3,d+0.08),glassMat); gb.position.y=h*0.52; gb.userData.noStaticBatch=true; grp.add(gb); }
+    if(roof==='gable'){ var rf=new THREE.Mesh(new THREE.ConeGeometry(Math.hypot(w,d)/2*0.92,h*0.55,4),new THREE.MeshStandardMaterial({color:0x35383e,roughness:0.9}));
+      rf.position.y=h+h*0.27; rf.rotation.y=Math.PI/4; rf.scale.z=d/w; rf.castShadow=true; rf.userData.noStaticBatch=true; grp.add(rf); }
+    if(sign){ var tx=signTex([sign],512,Math.max(32,Math.round(512*1.6/Math.max(6,w))));
+      var sm=new THREE.Mesh(new THREE.PlaneGeometry(Math.min(w*0.92,15),1.6),new THREE.MeshStandardMaterial({map:tx,roughness:0.6,emissive:0xffffff,emissiveIntensity:0.30,emissiveMap:tx}));
+      sm.position.set(0,h*0.78,d/2+0.06); sm.userData.noStaticBatch=true; grp.add(sm); G7.signs++; }
+    grp.position.set(x,gy,z); grp.rotation.y=ry; G7G.add(grp);
+    addCollider(x,z,Math.min(w,d)*0.85,Math.min(w,d)*0.85);
+    G7BLDG.push({x:x,z:z,r:Math.max(w,d)*0.72}); G7.bldgs++;
+    return grp; }
+  function frontage(R,s,side,off,w,d,h,mat,sign,glass){ var p=along(R.pts,R.cum,s), q=offPt(p,off*side);
+    return g7Bldg(q.x,q.z,w,d,h,mat,Math.atan2(side*p.tz,-side*p.tx),sign,glass); } /* front (+z local) faces the road */
+  var MST=G7VROADS[0], WIS=G7VROADS[1], WAT=G7VROADS[2], NST=G7VROADS[3], OST=G7VROADS[4], PST=G7VROADS[5], S37=G7VROADS[6], S31=G7VROADS[7];
+  /* federal palette: deeper, finer brick + painted fronts — the rich register */
+  var fedRed=new THREE.MeshStandardMaterial({color:0x74382a,roughness:0.88});
+  var fedBright=new THREE.MeshStandardMaterial({color:0x86503a,roughness:0.88});
+  var fedCream=new THREE.MeshStandardMaterial({color:0xcfc4a8,roughness:0.85});
+  var fedWhite=new THREE.MeshStandardMaterial({color:0xdcd6c4,roughness:0.85});
+  var fedBrown=new THREE.MeshStandardMaterial({color:0x5e3423,roughness:0.9});
+  var stoneMat=new THREE.MeshStandardMaterial({color:0x9a917e,roughness:0.92});
+  var rowMats=[fedRed,fedBright,fedCream,fedBrown,fedRed,fedWhite];
+  /* attached federal rowhouses: shoulder to shoulder, a projecting bay window
+     on most, a chimney on some, slate gables on a third — moneyed fabric */
+  function rowHousesRich(R,s0,s1,side,off){
+    for(var s=s0;s<=s1;s+=8.6){ var p=along(R.pts,R.cum,s), q=offPt(p,off*side);
+      var idx=(s/8.6|0), h=8.6+rnd()*1.8, mat=rowMats[idx%rowMats.length];
+      var grp=g7Bldg(q.x,q.z,7.6,9,h,mat,Math.atan2(side*p.tz,-side*p.tx),null,false,idx%3===0?'gable':null);
+      if(idx%5!==4){ var bay=new THREE.Mesh(new THREE.BoxGeometry(2.3,2.5,0.55),mat);
+        bay.position.set(-1.2,1.45,4.75); bay.castShadow=true; bay.userData.noStaticBatch=true; grp.add(bay);
+        var cap=new THREE.Mesh(new THREE.BoxGeometry(2.6,0.16,0.8),concMat);
+        cap.position.set(-1.2,2.78,4.75); cap.userData.noStaticBatch=true; grp.add(cap); }
+      if(idx%3===1){ var ch=new THREE.Mesh(new THREE.BoxGeometry(0.7,1.5,0.7),mat);
+        ch.position.set(2.2,h+0.7,-2.5); ch.userData.noStaticBatch=true; grp.add(ch); } } }
+  rowHousesRich(NST,60,470,1,10.5); rowHousesRich(NST,66,476,-1,10.5);
+  rowHousesRich(OST,60,390,1,10.5); rowHousesRich(OST,66,396,-1,10.5);
+  rowHousesRich(PST,60,330,1,10.5); rowHousesRich(PST,66,336,-1,10.5);
+  rowHousesRich(S31,690,900,1,10.5); rowHousesRich(S31,696,906,-1,10.5); /* Wisconsin-to-M block faces */
+  /* M Street NW: the boutique spine — storefront rows both sides of the centre node */
+  frontage(MST,180,1,13,13,9,7.5,fedBright,'BOOKSELLER');
+  frontage(MST,300,-1,13,12,9,8,fedCream,'PATISSERIE');
+  frontage(MST,420,1,13,13,9,7,fedRed,'WINE & SPIRITS');
+  frontage(MST,545,-1,13,12,9,8.5,stoneMat,'ART GALLERY');
+  frontage(MST,690,1,13,13,9,7.5,fedBrown,'CAFÉ',true);
+  frontage(MST,815,-1,13,12,9,8,fedBright,'JEWELER');
+  frontage(MST,950,1,13,13,9,7,fedCream,'BOUTIQUE');
+  frontage(MST,1080,-1,13,12,9,8.5,fedRed,'OYSTER BAR',true);
+  frontage(WIS,760,1,13,12,9,8,stoneMat,'FINE WINES');
+  frontage(WIS,880,-1,13,12,9,7.5,fedBright,'CUPCAKES');
+  frontage(WIS,520,1,13,13,9,9,fedRed,null,false);
+  frontage(WIS,430,-1,13,13,9,9.5,fedCream,null,false);
+  frontage(WAT,420,1,13,14,10,6.5,stoneMat,'BOATHOUSE');
+  frontage(WAT,900,-1,12,13,9,6,fedBright,'OYSTER BAR');
+  /* café seating on the M Street sidewalk (outside the CAFÉ frontage) */
+  (function(){ var cp=along(MST.pts,MST.cum,690), cq=offPt(cp,-10.5);
+    var baseY=gtGround(cq.x,cq.z);
+    for(var ti2=0;ti2<4;ti2++){ var tx2=cq.x+(ti2-1.5)*3.4, tz2=cq.z+(ti2%2)*2.2, ty=gtGround(tx2,tz2);
+      var tb=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,0.06,10),fedWhite); tb.position.set(tx2,ty+0.55,tz2); tb.userData.noStaticBatch=true; G7G.add(tb);
+      var pl=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,0.55,6),J3RAILMAT); pl.position.set(tx2,ty+0.27,tz2); pl.userData.noStaticBatch=true; G7G.add(pl);
+      var um=new THREE.Mesh(new THREE.ConeGeometry(1.15,0.5,8),new THREE.MeshStandardMaterial({color:0x7a2e2e,roughness:0.8})); um.position.set(tx2,ty+1.55,tz2); um.userData.noStaticBatch=true; G7G.add(um); }
+    G7BLDG.push({x:cq.x,z:cq.z,r:8});
+  })();
+  /* the university hill (NW): stone hall + clock tower + flanks on a terrace */
+  (function(){ var ux=-2560, uz=7800, gy=gtGround(ux,uz);
+    var ter=new THREE.Mesh(new THREE.BoxGeometry(120,1.2,64),concMat); ter.position.set(ux,gy+0.6,uz); ter.receiveShadow=true; ter.userData.noStaticBatch=true; G7G.add(ter);
+    var hall=g7Bldg(ux,uz,36,15,13,stoneMat,0,'UNIVERSITY',false,'gable');
+    var tw=new THREE.Mesh(new THREE.BoxGeometry(4.4,15,4.4),stoneMat); tw.position.set(0,20,0); tw.castShadow=true; tw.userData.noStaticBatch=true; hall.add(tw);
+    var sp=new THREE.Mesh(new THREE.ConeGeometry(3.4,6.5,4),new THREE.MeshStandardMaterial({color:0x2c3038,roughness:0.9}));
+    sp.position.set(0,30.5,0); sp.rotation.y=Math.PI/4; sp.userData.noStaticBatch=true; hall.add(sp);
+    var ck=new THREE.Mesh(new THREE.CylinderGeometry(1.15,1.15,0.18,12),fedWhite); ck.position.set(0,23.5,2.32); ck.rotation.x=Math.PI/2; ck.userData.noStaticBatch=true; hall.add(ck);
+    g7Bldg(ux-52,uz+4,20,12,9,stoneMat,0,null,false,'gable');
+    g7Bldg(ux+52,uz+4,20,12,9,stoneMat,0,null,false,'gable');
+  })();
+  /* Key Bridge silhouette from the west: deck + piers + arch chords over the
+     channel, barriered at both ends — dressing, NOT a gate (design §2.1) */
+  (function(){ var bx=-2965, deckY=6.5;
+    var deck=new THREE.Mesh(new THREE.BoxGeometry(9,1.1,520),concMat); deck.position.set(bx,deckY,8820); deck.castShadow=true; deck.userData.noStaticBatch=true; G7G.add(deck);
+    for(var pz=8620;pz<=9020;pz+=100){ var pier=new THREE.Mesh(new THREE.BoxGeometry(7,26,5),concMat);
+      pier.position.set(bx,deckY-13.5,pz); pier.userData.noStaticBatch=true; G7G.add(pier); }
+    [-150,-50,50,150].forEach(function(oz){ var chord=new THREE.Mesh(new THREE.BoxGeometry(0.5,7.5,86),J3RAILMAT);
+      chord.position.set(bx-4.2,deckY+3.4,8820+oz); chord.rotation.x=(oz<0?-1:1)*0.1; chord.userData.noStaticBatch=true; G7G.add(chord);
+      var chord2=chord.clone(); chord2.position.x=bx+4.2; G7G.add(chord2); });
+    var bm=new THREE.MeshStandardMaterial({color:0xd8542e,roughness:0.7});
+    [8620,9020].forEach(function(bz){ for(var bo=-5;bo<=5;bo+=5){ var bl=new THREE.Mesh(new THREE.BoxGeometry(0.5,1.05,4.6),bm);
+      bl.position.set(bx+bo,deckY+1.1,bz); bl.userData.noStaticBatch=true; G7G.add(bl); } });
+    G7.bldgs++;
+  })();
+  /* the harbour: dock fingers + moored boats along the waterfront park band */
+  (function(){
+    var dockMat=new THREE.MeshStandardMaterial({color:0x6e5136,roughness:0.95});
+    [-2500,-2150,-1800].forEach(function(dx2){
+      var dk=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.35,130),dockMat); dk.position.set(dx2,J3SEA+1.15,8815); dk.userData.noStaticBatch=true; G7G.add(dk);
+      for(var pz2=8780;pz2<=8860;pz2+=20){ var post=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,3.4,6),dockMat);
+        post.position.set(dx2,J3SEA-0.4,pz2); post.userData.noStaticBatch=true; G7G.add(post); } });
+    var hullMats=[new THREE.MeshStandardMaterial({color:0xe8e4da,roughness:0.5}),new THREE.MeshStandardMaterial({color:0x2e4a6e,roughness:0.5}),new THREE.MeshStandardMaterial({color:0x7a2e2e,roughness:0.5})];
+    var boatSpots=[[-2560,8890],[-2440,8895],[-2210,8892],[-2090,8905],[-1860,8895],[-1740,8905],[-2620,8902],[-1980,8890]];
+    boatSpots.forEach(function(bs,bi){ var hm=hullMats[bi%3];
+      var hull=new THREE.Mesh(new THREE.BoxGeometry(2.4,1.1,7.5),hm); hull.position.set(bs[0],J3SEA+0.35,bs[1]); hull.rotation.y=(bi%3-1)*0.22; hull.userData.noStaticBatch=true; G7G.add(hull);
+      var cab=new THREE.Mesh(new THREE.BoxGeometry(1.7,0.8,3.2),fedWhite); cab.position.set(bs[0],J3SEA+1.25,bs[1]); cab.rotation.y=hull.rotation.y; cab.userData.noStaticBatch=true; G7G.add(cab);
+      var mast=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,6.5,5),J3RAILMAT); mast.position.set(bs[0],J3SEA+3.6,bs[1]-1.2); mast.userData.noStaticBatch=true; G7G.add(mast); });
+  })();
+  /* trees: street rows on the spines + a scatter over the residential grid + the park band */
+  (function(){ var trunkGeos=[], canGeos=[];
+    function tree(tx,tz){ var gy2=gtGround(tx,tz); if(gy2<0.4)return;
+      var th=2.8+rnd()*1.5;
+      var tg2=new THREE.CylinderGeometry(0.14,0.2,th,5); tg2.translate(tx,gy2+th/2,tz); trunkGeos.push(tg2);
+      var cg=new THREE.IcosahedronGeometry(2.0+rnd()*1.0,1); cg.translate(tx,gy2+th+1.8,tz); canGeos.push(cg); G7.trees++; }
+    [MST,WIS,NST,OST].forEach(function(R){
+      for(var s=24;s<R.len-14;s+=34){ var p=along(R.pts,R.cum,s);
+        var q1=offPt(p,R.w+2.6), q2=offPt(p,-(R.w+2.6)); tree(q1.x,q1.z); tree(q2.x,q2.z); } });
+    for(var ti=0;ti<300&&G7.trees<190;ti++){
+      var tx,tz;
+      if(ti%3===0){ tx=-2820+rnd()*1240; tz=8660+rnd()*80; } /* waterfront park band */
+      else { tx=G7B.x0+40+rnd()*1320; tz=G7B.z0+40+rnd()*1020; }
+      if(G7ASPHALT(tx,tz,4))continue;
+      var bad=false; for(var bi=0;bi<G7BLDG.length;bi++){ if(Math.hypot(tx-G7BLDG[bi].x,tz-G7BLDG[bi].z)<G7BLDG[bi].r+3){ bad=true; break; } }
+      if(bad)continue;
+      tree(tx,tz); }
+    if(trunkGeos.length){ var tgm=j3Merge(trunkGeos); if(tgm){ var mt=new THREE.Mesh(tgm,J3BARKMAT); mt.userData.noStaticBatch=true; G7G.add(mt); }
+      var cgm=j3Merge(canGeos); if(cgm){ var mc=new THREE.Mesh(cgm,J3LEAFMAT); mc.userData.noStaticBatch=true; G7G.add(mc); } }
+  })();
+  /* street-name signs (small, G4/G6 pattern) */
+  function g7Sign(lines,x,z,ry){ var gy=gtGround(x,z);
+    var cv=document.createElement('canvas'); cv.width=512; cv.height=128; var g=cv.getContext('2d');
+    g.fillStyle='#0b4d2e'; g.fillRect(0,0,512,128); g.strokeStyle='#e8e8e2'; g.lineWidth=7; g.strokeRect(7,7,498,114);
+    g.fillStyle='#f2f2ec'; g.textAlign='center'; g.font='900 52px Arial';
+    lines.forEach(function(t,i){ g.fillText(t,256,64+(i-(lines.length-1)/2)*56); });
+    var tx=new THREE.CanvasTexture(cv); if(THREE.SRGBColorSpace!==undefined)tx.colorSpace=THREE.SRGBColorSpace; if(typeof qualityTexture==='function')qualityTexture(tx);
+    var fm=new THREE.MeshBasicMaterial({map:tx});
+    var back=new THREE.MeshStandardMaterial({color:0x24402e,roughness:0.7});
+    var panel=new THREE.Mesh(new THREE.BoxGeometry(3.4,0.85,0.07),[fm,fm,back,back,back,back]);
+    var post=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,2.6,8),poleMat);
+    post.position.set(x,gy+1.3,z); post.castShadow=true; G7G.add(post);
+    panel.position.set(x,gy+2.85,z); panel.rotation.y=ry; panel.castShadow=true; G7G.add(panel); G7.signs++; }
+  g7Sign(['WASHINGTON DC'],-1568,8695,-2.9);
+  g7Sign(['M STREET NW'],-2170,8425,-2.95);
+  g7Sign(['WISCONSIN AVE NW'],-2160,8330,-1.5);
+  g7Sign(['GEORGETOWN'],-2210,8690,0.1);
+  g7Sign(['KEY BRIDGE'],-2870,8560,1.35);
+  g7Sign(['N STREET NW'],-2230,8160,-2.95);
+
+  /* ---- moving traffic: THRU lanes on both legs + the spines ---- */
+  try{ var TT=window.__THRU;
+    if(TT&&TT.lanes){
+      function thruRoad(pts,off,name){ for(var i=0;i<pts.length-1;i++){ var a=pts[i], b=pts[i+1];
+          var dx=b[0]-a[0], dz=b[1]-a[1], L=Math.hypot(dx,dz)||1, tx=dx/L, tz=dz/L, rx=-tz, rz=tx;
+          TT.lanes.push({n:name+' F',a:[a[0]+rx*off,a[1]+rz*off],b:[b[0]+rx*off,b[1]+rz*off]});
+          TT.lanes.push({n:name+' R',a:[b[0]-rx*off,b[1]-rz*off],b:[a[0]-rx*off,a[1]-rz*off]});
+          G7.lanes+=2; } }
+      thruRoad(G7ROADA,5.5,'GWPARKWAY');
+      thruRoad(G7ROADB,5.5,'CROSSTOWN');
+      thruRoad(MST.pts,3.6,'MST');
+      thruRoad(WIS.pts,3.4,'WISCONSIN');
+      thruRoad(WAT.pts,3.2,'WATER');
+    } else G7.err.push('lanes: window.__THRU unavailable');
+  }catch(e){ G7.err.push('lanes: '+(e&&e.message)); }
+
+  /* ---- parked fill: shipped makeCar fleet (the rich register: no beaters) ---- */
+  var TYPES=['coupe','sedan','suv','sedan','coupe','suv'], TI=0;
+  function parkAt(x,z,ang){ try{ var c=makeCar(TYPES[TI++%TYPES.length],'Parked — Georgetown',CAR_PALETTE[(rnd()*CAR_PALETTE.length)|0],x,z,ang);
+    if(c){ c.locked=(rnd()<0.55); G7.parked++; } }catch(e){} }
+  function parkSide(R,s0,s1,step,off,side){ for(var s=s0;s<=s1;s+=step){ if(rnd()<0.3)continue;
+      var p=along(R.pts,R.cum,s), q=offPt(p,off*side);
+      parkAt(q.x,q.z,Math.atan2(p.tx,p.tz)+(side>0?0:Math.PI)); } }
+  parkSide(NST,35,520,11,8.6,1); parkSide(NST,40,520,11,8.6,-1);
+  parkSide(OST,35,470,11,8.6,1); parkSide(OST,40,470,11,8.6,-1);
+  parkSide(PST,35,420,12,8.6,1); parkSide(PST,40,420,12,8.6,-1);
+  parkSide(WAT,60,560,12,9.2,1); parkSide(WAT,66,560,12,9.2,-1);
+
+  /* ---- walking population: the shipped peds system, Georgetown routes ---- */
+  var PEDCOLS=[0x74553a,0x39536b,0x5d3a54,0x2f4f4f,0x8a3324,0x36454f,0x6b3a2a,0x445544,0x584a68,0x715c1f];
+  function makePed(r,i){
+    var g=new THREE.Group(); scene.add(g);
+    var cm=new THREE.MeshStandardMaterial({color:PEDCOLS[i%PEDCOLS.length],roughness:0.9});
+    var b=new THREE.Mesh(new THREE.BoxGeometry(0.55,0.95,0.3),cm); b.position.y=1.05; b.castShadow=true; g.add(b);
+    var h=new THREE.Mesh(new THREE.BoxGeometry(0.36,0.4,0.36),new THREE.MeshStandardMaterial({color:0x8a6248,roughness:0.7})); h.position.y=1.75; g.add(h);
+    var lm=new THREE.MeshStandardMaterial({color:0x22242a,roughness:0.9});
+    var l1=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.62,0.2),lm); l1.position.set(-0.14,0.32,0); g.add(l1);
+    var l2=l1.clone(); l2.position.x=0.14; g.add(l2);
+    var um=new THREE.Mesh(new THREE.ConeGeometry(0.85,0.3,8),new THREE.MeshStandardMaterial({color:0x2a2d33,roughness:0.6})); um.position.y=2.45; um.visible=false; g.add(um);
+    var flip=(i%2===1);
+    var p={g:g,um:um, x:flip?r[2]:r[0], z:flip?r[3]:r[1], tx:flip?r[0]:r[2], tz:flip?r[1]:r[3],
+           ox:flip?r[2]:r[0], oz:flip?r[3]:r[1], sp:0.9+rnd()*0.5, wait:0, ph:rnd()*6, dc:true};
+    g.position.set(p.x,groundH(p.x,p.z),p.z);
+    peds.push(p); G7.peds++;
+  }
+  function pedRoute(R,s0,s1,off){ var a=offPt(along(R.pts,R.cum,s0),off), b=offPt(along(R.pts,R.cum,s1),off); return [a.x,a.z,b.x,b.z]; }
+  [pedRoute(MST,20,1100,-9), pedRoute(MST,30,1110,9), pedRoute(WAT,20,600,8),
+   pedRoute(WIS,660,940,-8.8), pedRoute(WIS,60,560,8.8), pedRoute(NST,20,560,-7.6)
+  ].forEach(function(r,i){ makePed(r,i); if(i%2===0)makePed(r,i+4); });
+
+  /* ---- standing cast: buildNPC (TYNF pattern) ---- */
+  var STAND=[
+    {name:'Valet',x:-2178,z:8412,face:-2.9,top:0x5e1f1f,pants:0x1c1e24,skin:0xc9a184,hair:0x2a1c10,hairStyle:'cap',shoes:0x111111,voice:2,trait:'young'},
+    {name:'Professor',x:-2548,z:7840,face:0.4,top:0x3a4a5e,pants:0x3f3a30,skin:0xd8b898,hair:0xb8b0a0,hairStyle:'curls',shoes:0x2a1f14,voice:4,trait:'oldtimer'},
+    {name:'Barista',x:-2052,z:8428,face:-0.9,top:0x2e6e8e,pants:0x2e2a3a,skin:0x8a5a3b,hair:0x14100a,hairStyle:'bun',shoes:0xf2f2f2,voice:7,trait:'young'},
+    {name:'Gallery Owner',x:-1985,z:8430,face:2.4,top:0x445544,pants:0x1c1e24,skin:0xb98a64,hair:0x4a3a28,hairStyle:'curls',shoes:0x111111,voice:5,trait:'auntie'},
+    {name:'Jogger',x:-2380,z:8695,face:1.5,top:0xb06a2e,pants:0x181818,skin:0x9a6a42,hair:0x2a1c10,hairStyle:'cap',shoes:0xf2f2f2,voice:3,trait:'young'},
+    {name:'Tour Guide',x:-2215,z:8400,face:-2.2,top:0x7a3a5e,pants:0x2e2a3a,skin:0x6e4526,hair:0x14100a,hairStyle:'bun',shoes:0x333333,voice:6,trait:'auntie'}
+  ];
+  STAND.forEach(function(cfg,i){ try{ cfg.beh='loiter'; cfg.when='most';
+      var r=buildNPC(cfg); var n=Object.assign({},cfg,r); n.idx=npcs.length; n.seed=13100+i*149;
+      n.talkCount=0; n.lastKey=''; n.phase=i*1.31; n.homeX=cfg.x; n.homeZ=cfg.z; n.curX=cfg.x; n.curZ=cfg.z;
+      n.startleT=0; n.talkTurn=(i%2===0); n.passenger=false; n.dc=true;
+      n.g.position.set(cfg.x,groundH(cfg.x,cfg.z),cfg.z); n.g.rotation.y=cfg.face; npcs.push(n); G7.npcs++;
+    }catch(e){ G7.err.push('npc '+i+': '+(e&&e.message)); } });
+
+  /* ---- minimap: both legs + the connector + Georgetown streets via the chained radar hook (roads only) ---- */
+  (function(){ var prev=window.__GTJ_RADAR;
+    window.__GTJ_RADAR=function(mm,fx,fz,ph,R,k){ if(prev){ try{ prev(mm,fx,fz,ph,R,k); }catch(e){} }
+      try{ if(!mm.canvas||mm.canvas.id!=='minimap')return;
+        mm.save(); mm.strokeStyle='rgba(208,212,208,0.92)'; mm.lineWidth=7.5*k; mm.lineJoin='round'; mm.lineCap='round';
+        function draw(pts){ mm.beginPath();
+          pts.forEach(function(p,i){ var cx=R+(p[0]-fx)*k, cy=R+(p[1]-fz)*k; if(i===0)mm.moveTo(cx,cy); else mm.lineTo(cx,cy); });
+          mm.stroke(); }
+        draw(G7ROADA); draw(G7ROADB); draw(G7CONN);
+        G7VROADS.forEach(function(Rd){ draw(Rd.pts); });
+        mm.restore();
+      }catch(e){} };
+  })();
+
+  /* ---- zone HUD + toast + visibility gate (J3 pattern, own div) ---- */
+  var G7HUD=document.createElement('div'); G7HUD.id='g7hud';
+  G7HUD.style.cssText='position:fixed;left:50%;bottom:15%;transform:translateX(-50%);background:rgba(8,10,12,.72);color:#f2f2f2;padding:.45em 1.1em;border-radius:6px;font:600 15px Arial,sans-serif;letter-spacing:.12em;display:none;z-index:60;pointer-events:none;border:1px solid rgba(255,255,255,.25);text-align:center';
+  document.body.appendChild(G7HUD);
+  var G7ZONE='';
+  setInterval(function(){ try{
+    if(typeof P==='undefined'||!P)return;
+    var px=curCar?curCar.x:P.x, pz=curCar?curCar.z:P.z;
+    G7G.visible=Math.hypot(px+2200,pz-8200)<2800;
+    var zone='', txt='';
+    if(px>=G7B.x0&&px<=G7B.x1&&pz>=G7B.z0&&pz<=G7B.z1){ zone='georgetown'; txt='WASHINGTON DC — GEORGETOWN';
+      var bd=1e18, bn='';
+      G7VROADS.forEach(function(R){ var pr=g7ProjOn(R.pts,R.cum,px,pz); if(pr.d<bd){ bd=pr.d; bn=R.id; } });
+      if(bn==='mst')txt+=' — M STREET NW';
+      else if(bn==='wisconsin')txt+=' — WISCONSIN AVE NW';
+      else if(bn==='waterfront')txt+=' — GEORGETOWN WATERFRONT';
+      else if(bn==='nst')txt+=' — N STREET NW';
+      else if(bn==='ost')txt+=' — O STREET NW';
+      else if(bn==='pst')txt+=' — P STREET NW';
+      else if(bn==='st37')txt+=' — 37TH STREET NW';
+      else if(bn==='st31')txt+=' — 31ST STREET NW';
+    } else { var pa2=g7ProjOn(G7ROADA,G7ACUM,px,pz), pb2=g7ProjOn(G7ROADB,G7BCUM,px,pz);
+      if(pb2.d<16&&pz>8700&&pz<9850){ zone='crosstown'; txt='CROSS-TOWN LEG · GEORGETOWN — SOUTHEAST'; }
+      else if(pa2.d<16){ zone='gwparkway'; txt='GW PARKWAY · GEORGETOWN — TYSONS'; } }
+    if(zone!==G7ZONE){ G7ZONE=zone;
+      if(zone==='georgetown')toast('WASHINGTON DC — GEORGETOWN · M STREET'); }
+    if(txt){ G7HUD.textContent=txt; G7HUD.style.display='block'; } else G7HUD.style.display='none';
+  }catch(e){} },250);
+
+  var dc7=0; G7G.traverse(function(o){ if(o.isMesh)dc7++; }); G7.draws=dc7;
+  console.log('GEO PHASE 7: Georgetown built — legs '+Math.round(G7ALEN)+' m + '+Math.round(G7BLEN)+' m, island 1400x1100, '+G7.bldgs+' buildings, '+G7.parked+' parked, '+G7.peds+' peds, '+G7.npcs+' npcs, '+G7.lanes+' THRU lanes, '+dc7+' draws'+(G7.err.length?(' ERRORS: '+G7.err.join('; ')):''));
+})();
+/* GEO PHASE 7 probe: measured routes at the freeway cruise pace (22.8 m/s, the
+   GEO3/GEO6 convention). Oak -> Georgetown rides the shipped chains + the G6
+   corridor + the G7 connector + the cross-town leg; Southeast -> Georgetown is
+   the connector + the leg; Tysons -> Georgetown is the parkway leg + the apron
+   run to the Tysons spawn node (estimate, marked as such). */
+window.__GEO7=(function(){
+  function plen(pts,a,b){ var s=0; for(var i=a;i<b;i++)s+=Math.hypot(pts[i+1][0]-pts[i][0],pts[i+1][1]-pts[i][1]); return s; }
+  var R=J3CHAINS.ring, bi=0, bd=1e18, i;
+  for(i=0;i<R.length;i++){ var d=Math.hypot(R[i][0]+390,R[i][1]-1150); if(d<bd){ bd=d; bi=i; } }
+  var ringLeg=Math.min(plen(R,0,bi),plen(R,0,R.length-1)-plen(R,0,bi));
+  var I95=J3CHAINS.i95, i95b=0; for(i=0;i<I95.length;i++){ if(I95[i][1]>=7150){ i95b=i; break; } }
+  var chainSum=plen(J3CHAINS.causeway,0,J3CHAINS.causeway.length-1)+ringLeg+plen(J3CHAINS.wspur,0,J3CHAINS.wspur.length-1)
+    +plen(I95,0,i95b)+plen(J3CHAINS.i95s,0,J3CHAINS.i95s.length-1);
+  var connLen=plen(G7CONN,0,G7CONN.length-1);
+  var routeSE=connLen+G7BLEN;
+  var routeOak=chainSum+G6LEN+routeSE;
+  var routeTyEst=G7ALEN+920+510;
+  return {bounds:G7B,legA:Math.round(G7ALEN),legB:Math.round(G7BLEN),
+    routeOakGeorgetown:Math.round(routeOak),routeOakMin:Math.round(routeOak/22.8/60*100)/100,
+    routeSEGeorgetown:Math.round(routeSE),routeSEMin:Math.round(routeSE/22.8/60*100)/100,
+    routeTysonsGeorgetownEst:Math.round(routeTyEst),routeTysonsMinEst:Math.round(routeTyEst/22.8/60*100)/100,
+    heightAt:G7HEIGHT, asphaltAt:G7ASPHALT, counts:G7};
+})();
+/* ===================== end GEO PHASE 7 ===================== */
+
 
 
 
