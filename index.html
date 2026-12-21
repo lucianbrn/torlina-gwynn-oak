@@ -5366,7 +5366,7 @@ function vegTick(dt,t){
   WIND_U.uWTime.value=t;
   var wid=(typeof WEATHERS!=='undefined'&&typeof wxIdx!=='undefined'&&WEATHERS[wxIdx])?WEATHERS[wxIdx].id:'overcast';
   var base=VEG_WX[wid]||0.8;
-  var target=base*(0.72+0.28*Math.sin(t*0.43+1.7)+0.18*Math.sin(t*1.31));
+  var target=base*(0.72+0.28*Math.sin(t*0.43+1.7)+0.18*Math.sin(t*1.31))*(window.__W1?__W1.vegF():1);
   vegGustCur+=(target-vegGustCur)*Math.min(1,dt*0.8);
   WIND_U.uWGust.value=Math.max(0.12,vegGustCur);
   if(window.__vegLateInit)window.__vegLateInit();
@@ -6098,7 +6098,7 @@ injectWorldFx(roadMat,{cloud:true}); injectWorldFx(lotMat,{cloud:true}); injectW
 injectWorldFx(concMat,{cloud:true}); injectWorldFx(grassMat,{cloud:true}); injectWorldFx(shingleMat,{cloud:true});
 if(window.__PUDDLE_MAT)injectWorldFx(window.__PUDDLE_MAT,{ripple:true});
 function groundTick(dt,cm,W){
-  if(!WET.lock){var tgt=W.wet, rate=W.rain?0.35:0.008; WET.v+=(tgt-WET.v)*Math.min(1,dt*rate); WET.v=Math.max(0,Math.min(1,WET.v));}
+  if(!WET.lock){var tgt=W.wet, rate=W.rain?0.35:0.008; if(window.__W1){var _w1wd=__W1.wetDrive(); tgt=_w1wd[0]; rate=_w1wd[1];} WET.v+=(tgt-WET.v)*Math.min(1,dt*rate); WET.v=Math.max(0,Math.min(1,WET.v));}
   applyWetness();
   CLOUD_U.uCloudTime.value+=dt;
   var cs={clear:0.32,overcast:0.55,drizzle:0.30,rain:0.16,fog:0.08,storm:0.22}[W.id]; if(cs===undefined)cs=0.3;
@@ -7018,14 +7018,14 @@ function applyEnv(){
   applyWindowLife(TIME_MIN[timeIdx], anf); // LIFE PASS: household window states (pack §4)
   nightApply(nightFactor(TIME_MIN[timeIdx]),T.street?1:0); // stable per-build lit set (seeded), no per-frame re-roll
   $('phoneClock').textContent=T.clock+' · '+T.label+' · '+W.label;
-  $('wxNow').textContent=T.label+' · '+W.label; $('roadNow').textContent=W.wet>0.8?'Soaked — reflections up, grip down':W.wet>0.4?'Wet / damp':'Dry';
+  $('wxNow').textContent=T.label+' · '+W.label; $('roadNow').textContent=(window.__W1?__W1.roadText():null)||(W.wet>0.8?'Soaked — reflections up, grip down':W.wet>0.4?'Wet / damp':'Dry');
   document.querySelectorAll('#timeChips button, #timeChips2 button').forEach(function(b,i){b.classList.toggle('active',i%TIMES.length===timeIdx);});
   document.querySelectorAll('#wxChips button, #wxChips2 button').forEach(function(b,i){b.classList.toggle('active',i%WEATHERS.length===wxIdx);});
-  var wn2=$('wxNow2'); if(wn2)wn2.textContent=T.label+' · '+W.label; var rn2=$('roadNow2'); if(rn2)rn2.textContent=W.wet>0.8?'Soaked — reflections up, grip down':W.wet>0.4?'Wet / damp':'Dry';
+  var wn2=$('wxNow2'); if(wn2)wn2.textContent=T.label+' · '+W.label; var rn2=$('roadNow2'); if(rn2)rn2.textContent=(window.__W1?__W1.roadText():null)||(W.wet>0.8?'Soaked — reflections up, grip down':W.wet>0.4?'Wet / damp':'Dry');
 }
 /* chips */
 TIMES.forEach(function(t,i){var b=document.createElement('button');b.textContent=t.label;b.onclick=function(){timeIdx=i;clockMin=TIME_MIN[i];applyEnv();toast('Time: '+t.label+' — '+t.clock);};$('timeChips').appendChild(b);});
-WEATHERS.forEach(function(w,i){var b=document.createElement('button');b.textContent=w.label;b.onclick=function(){wxIdx=i;applyEnv();toast('Weather: '+w.label);};$('wxChips').appendChild(b);});
+WEATHERS.forEach(function(w,i){var b=document.createElement('button');b.textContent=w.label;b.onclick=function(){if(window.__W1){__W1.forceIdx(i);}else{wxIdx=i;applyEnv();toast('Weather: '+w.label);}};$('wxChips').appendChild(b);});
 
 /* ============ UI ============ */
 var toastT=null;
@@ -7827,7 +7827,7 @@ function renderStats(){
   b.innerHTML=h;
 }
 TIMES.forEach(function(t,i){var b=document.createElement('button');b.textContent=t.label;b.onclick=function(){timeIdx=i;clockMin=TIME_MIN[i];applyEnv();toast('Time: '+t.label+' — '+t.clock);};$('timeChips2').appendChild(b);});
-WEATHERS.forEach(function(w,i){var b=document.createElement('button');b.textContent=w.label;b.onclick=function(){wxIdx=i;applyEnv();toast('Weather: '+w.label);};$('wxChips2').appendChild(b);});
+WEATHERS.forEach(function(w,i){var b=document.createElement('button');b.textContent=w.label;b.onclick=function(){if(window.__W1){__W1.forceIdx(i);}else{wxIdx=i;applyEnv();toast('Weather: '+w.label);}};$('wxChips2').appendChild(b);});
 $('vol2').addEventListener('input',function(){$('vol').value=$('vol2').value;});
 $('btnAudPhones').onclick=function(){togglePhones();};
 $('btnAudNext').onclick=function(){nextStation();};
@@ -8005,7 +8005,7 @@ var PH=(function(){
       return it; },{title:'Music',soft:'⏎ Select · . , Next/Prev',head:function(){ var MU=window.__MUSIC; if(MU)return MU.headHtml(); return '<div class="phHead"><b>'+(curCar?'CAR RADIO':(headphones?'HEADPHONES':'RADIO OFF'))+'</b>'+(curCar||headphones?'Now playing · '+STATIONS[stationIdx].name:'Pick a station to start listening')+'</div>'; }});
   apps.MAP={title:'Map', render:function(){ close(); paused=true; openPanel('pausePanel'); pauseTab('map'); try{drawPauseMap();}catch(e){} }};
   function tempF(W){ return Math.round(48+16*Math.max(0,Math.sin(((clockMin-360+1440)%1440)/1440*Math.PI))-(W.rain?6:0)-(W.id==='fog'?3:0)+(W.id==='clear'?4:0)); }
-  apps.WEATHER={title:'Weather', soft:'', render:function(b){ var W=WEATHERS[wxIdx], T=TIMES[timeIdx]; var nxt=WEATHERS[WXFRONT[(Math.floor(clockMin/144)+dayIdx)%WXFRONT.length]]||W; var eta=Math.max(1,Math.round((typeof wxTimer==='number'?wxTimer:120)/60));
+  apps.WEATHER={title:'Weather', soft:'', render:function(b){ var W=WEATHERS[wxIdx], T=TIMES[timeIdx]; var nxt=(window.__W1&&__W1.forecast)?__W1.forecast():null; if(!nxt||!nxt.label)nxt=WEATHERS[WXFRONT[(Math.floor(clockMin/144)+dayIdx)%WXFRONT.length]]||W; var eta=(nxt&&nxt.eta)?nxt.eta:Math.max(1,Math.round((typeof wxTimer==='number'?wxTimer:120)/60));
       b.innerHTML='<div class="phWx">'+(WXSVG[W.id]||WXSVG.overcast)+'<div class="big">'+tempF(W)+'°</div><div class="lab">'+W.label.split(' · ')[0]+'</div><div class="lab" style="opacity:.7;margin-top:.3em">Gwynn Oak · '+DAYS[dayIdx]+' '+fmtClock(clockMin)+'</div>'+
         '<div class="nx"><b>NEXT</b> · '+nxt.label.split(' · ')[0]+' in about '+eta+' min<br><b>ROAD</b> · '+(W.wet>0.8?'Wet':W.wet>0.4?'Damp':'Dry')+' &nbsp; <b>WIND</b> · '+Math.round(5+(typeof windS==='number'?windS:0.6)*8)+' mph<br><b>LIGHT</b> · '+T.label+' &nbsp; <b>SUNRISE</b> · 06:35</div></div>'; }};
   /* ---------- notifications / badges ---------- */
@@ -8967,7 +8967,7 @@ addEventListener('keydown',function(e){
   if(e.code==='Period')nextStation();
   if(e.code==='Comma')prevStation();
   if(e.code==='KeyT'){timeIdx=(timeIdx+1)%TIMES.length;clockMin=TIME_MIN[timeIdx];applyEnv();toast('Time: '+TIMES[timeIdx].label+' — '+TIMES[timeIdx].clock);}
-  if(e.code==='KeyY'){wxIdx=(wxIdx+1)%WEATHERS.length;applyEnv();toast('Weather: '+WEATHERS[wxIdx].label);}
+  if(e.code==='KeyY'){ if(window.__W1){ __W1.forceNext(); } else { wxIdx=(wxIdx+1)%WEATHERS.length;applyEnv();toast('Weather: '+WEATHERS[wxIdx].label); } }
   if(curCar){
     if(e.code==='KeyR'){curCar.windowDown=!curCar.windowDown; if(!(window.AudioDept&&AudioDept.event('window')))beep(curCar.windowDown?520:760,0.08,'square',0.08); toast(curCar.windowDown?'🪟 Window DOWN — cabin haze clears fast':'🪟 Window UP — smoke haze will build in the cabin'); updateCarSys();}
     if(e.code==='KeyJ'){
@@ -10238,8 +10238,8 @@ function frame(){
       smokePool.forEach(function(p){if(p.life>0){p.life-=dt*0.55; p.s.position.x+=p.vx*dt; p.s.position.y+=p.vy*dt; p.s.position.z+=p.vz*dt; var sc=(1.4-p.life)*0.9*p.big+0.25; p.s.scale.set(sc,sc,1); p.s.material.opacity=p.life*0.5; if(p.life<=0)p.s.visible=false;}});
       if(curCar&&curCar.damage>55&&wrnd()<0.25){puff(curCar.x+Math.sin(curCar.ang)*2,1.1,curCar.z+Math.cos(curCar.ang)*2,true);}
       /* --- RAIN / STORM --- */
-      if(W.rain){var pos=rainGeo.attributes.position.array; for(var i=0;i<rainCount;i++){pos[i*3+1]-=dt*26; if(pos[i*3+1]<0){pos[i*3+1]=28; pos[i*3]=(curCar?curCar.x:P.x)+(wrnd()-0.5)*120; pos[i*3+2]=(curCar?curCar.z:P.z)+(wrnd()-0.5)*120;}} rainGeo.attributes.position.needsUpdate=true;
-        if(W.thunder&&wrnd()<0.006){lightning=0.14; if(!(window.AudioDept&&AudioDept.event('thunder')))beep(55,0.7,'sawtooth',0.2);}}
+      if(W.rain){var pos=rainGeo.attributes.position.array; var _w1rv=window.__W1?__W1.rainVec(windA):null; for(var i=0;i<rainCount;i++){pos[i*3+1]-=dt*(_w1rv?_w1rv.fall:26); if(_w1rv){pos[i*3]+=_w1rv.dx*dt; pos[i*3+2]+=_w1rv.dz*dt;} if(pos[i*3+1]<0){pos[i*3+1]=28; pos[i*3]=(curCar?curCar.x:P.x)+(wrnd()-0.5)*120; pos[i*3+2]=(curCar?curCar.z:P.z)+(wrnd()-0.5)*120;}} rainGeo.attributes.position.needsUpdate=true;
+        var _w1fl=window.__W1?__W1.strikeTick(dt):0; if(_w1fl>0)lightning=_w1fl; else if(!window.__W1&&W.thunder&&wrnd()<0.006){lightning=0.14; if(!(window.AudioDept&&AudioDept.event('thunder')))beep(55,0.7,'sawtooth',0.2);}}
        if(lightning>0){lightning-=dt; amb.intensity=1.4;} // otherwise envTick owns the weather-graded ambient level
       marker.material.opacity=0.4+Math.sin(t*3)*0.2; beam.rotation.y=t*0.6;
       /* --- DRIVING --- */
@@ -10273,8 +10273,9 @@ function frame(){
         var effSteer=steerIn+Math.sin(t*1.6)*(drinkMeter/100)*0.55; if(smoking)effSteer*=0.85; // INTOXICATED DRIVING — high: calmer but delayed response · drunk: weaving + delayed, overcorrecting inputs · -15% steering while lit (Council #10)
         var surfNow=surfaceAt(c.x,c.z);
         var surfMu=surfNow==='asphalt'?1:(surfNow==='sidewalk'?0.93:(surfNow==='pool deck'?0.85:0.55));
-        if(W.wet>0.8)surfMu*=0.74; else if(W.wet>0.4)surfMu*=0.88; /* wet roads bleed grip (was a flat 0.72 step) */
-        var dInfo=driveStep(c,{throttle:throttle,brake:brake,steer:Math.max(-1,Math.min(1,effSteer)),hand:!!handbrake,engine:!!(c.engine&&c.fuel>0),surfMu:surfMu,dmgK:(c.damage>75?Math.max(0.15,1-c.damage/130):(1-c.damage/160))},dt); /* PHYS-IV damage band: past 75 the engine factor floor drops (1-dmg/130) — a wrecked engine fades harder */
+        if(window.__W1)surfMu*=__W1.gripF(); else if(W.wet>0.8)surfMu*=0.74; else if(W.wet>0.4)surfMu*=0.88; /* W1 (S10.3): continuous wet grip 1.00 -> 0.72 by WET.v; the legacy steps remain only as the no-W1 fallback */
+        if(window.__W1){ var _w1h=__W1.hydroF(c,dt); if(_w1h<1){ effSteer*=_w1h; throttle*=(0.5+0.5*_w1h); } } /* W1 (S10.3): a deep puddle at speed floats the car — authority dips before the step prices it */
+        var dInfo=driveStep(c,{throttle:throttle,brake:brake,steer:Math.max(-1,Math.min(1,effSteer)),hand:!!handbrake,engine:!!(c.engine&&c.fuel>0),surfMu:surfMu,dmgK:(c.damage>75?Math.max(0.15,1-c.damage/130):(1-c.damage/160))},dt); if(window.__W1)__W1.windPush(c,dt,windA); /* W1 (S10.2): gust pressure at freeway speed, applied post-step */ /* PHYS-IV damage band: past 75 the engine factor floor drops (1-dmg/130) — a wrecked engine fades harder */
         try{ if(window.__FW)window.__FW.floorStep(c); }catch(e){} /* F1 FREEWAY LAW (§2.1): the 12 mph rolling floor is applied to the physics state before position integration, so braking/handbrake can never take the car through it on freeway deck */
         var av=Math.abs(c.speed), wheelSpin=(c.spin||0)*9;
         if(c.engine&&c.fuel>0)c.fuel=Math.max(0,c.fuel-av*dt*0.012);
@@ -10673,8 +10674,8 @@ function nightApply(nf,lampLevel){
   if('environmentIntensity' in scene)scene.environmentIntensity=Math.max(1-nf,0.30*nf);
   window.__NIGHT.sun=sun.intensity; window.__NIGHT.hemi=hemi.intensity; window.__NIGHT.amb=amb.intensity; window.__NIGHT.envI=('environmentIntensity' in scene)?scene.environmentIntensity:null;
   nightDimBasics(nf);
-  PORCH_LIGHTS.forEach(function(pl){pl.visible=lampLevel>0.02; pl.intensity=PORCH_I*lampLevel;});
-  if(typeof INT_LIGHTS!=='undefined')for(var ii=0;ii<INT_LIGHTS.length;ii++){var L=INT_LIGHTS[ii]; if(L.plan==='46'){ if(L.baseI!==undefined){L.light.intensity=L.baseI; L.baseI=undefined;} continue; } /* PERF12-10:night46 46's rooms (int46.js) are lit for the real pipeline: the x22 night boost below (meant for the old dim shell lights) turned its fixtures (5.5-16), room lamps and its 0.52 hemisphere fill into x22 = a blown-out WHITE frame at night, whether you walked in at night or the clock turned while inside */ if(L.baseI===undefined)L.baseI=L.light.intensity; L.light.intensity=L.baseI*(1+21*nf);} // interiors: authored light, boosted only at night (day interiors untouched)
+  PORCH_LIGHTS.forEach(function(pl){pl.visible=lampLevel>0.02; pl.intensity=PORCH_I*lampLevel*(window.__W1BLIP||1);});
+  if(typeof INT_LIGHTS!=='undefined')for(var ii=0;ii<INT_LIGHTS.length;ii++){var L=INT_LIGHTS[ii]; if(L.plan==='46'){ if(L.baseI!==undefined){L.light.intensity=L.baseI; L.baseI=undefined;} continue; } /* PERF12-10:night46 46's rooms (int46.js) are lit for the real pipeline: the x22 night boost below (meant for the old dim shell lights) turned its fixtures (5.5-16), room lamps and its 0.52 hemisphere fill into x22 = a blown-out WHITE frame at night, whether you walked in at night or the clock turned while inside */ if(L.baseI===undefined)L.baseI=L.light.intensity; L.light.intensity=L.baseI*(1+21*nf)*(window.__W1BLIP||1);} // interiors: authored light, boosted only at night (day interiors untouched)
   DOOR_GLOW_MAT.opacity=0.36*lampLevel; LAMP_GLOW_MAT.opacity=0.30*lampLevel;
   try{ if(typeof misBeam!=='undefined'&&misBeam&&misBeam.material&&misBeam.material.uniforms)misBeam.material.uniforms.uOp.value=0.26*(1-0.55*nf); }catch(e){} /* CN-09: the beacon eases down at night instead of glaring */
   if(window.__SKYDOME)window.__SKYDOME.visible=(nf>0.02)||(WEATHERS[wxIdx].id==='clear');
@@ -10688,12 +10689,15 @@ function envTick(dt){
   if(W.id==='overcast'||W.id==='storm'){scene.background.lerp(_c1.setHex(0x6a7076),W.id==='storm'?0.6:0.45); scene.fog.color.lerp(_c1.setHex(0x707880),0.45);}
   if(W.id==='fog')scene.fog.color.lerp(_c1.setHex(0xb8bcb8),0.5);
   if(W.id==='rain')scene.background.lerp(_c1.setHex(0x5a646e),0.45);
-  scene.fog.density+= ((W.fogD*(0.85+0.3*Math.sin(clockMin*0.11)))-scene.fog.density)*Math.min(1,dt*0.25);
+  scene.fog.density+= (((window.__W1?__W1.fogD():W.fogD)*(0.85+0.3*Math.sin(clockMin*0.11)))-scene.fog.density)*Math.min(1,dt*0.25);
+  if(window.__W1){ try{ var _rc=__W1.rainCfg(); if(typeof rain!=='undefined'&&rain){ rain.visible=_rc.vis; if(rain.material)rain.material.opacity=_rc.op; if(typeof rainGeo!=='undefined'&&rainGeo&&rainGeo.setDrawRange)rainGeo.setDrawRange(0,_rc.n); } }catch(e){}
+    try{ var _cf=__W1.clothF(); if(_cf>0.001){ var _oo=OUTFITS[outfitIdx]; if(_oo){ var _ff=1-0.30*_cf; mats.top.color.setHex(_oo.top).multiplyScalar(_ff); mats.pants.color.setHex(_oo.pants).multiplyScalar(_ff); } } }catch(e){}
+    try{ if(__W1.breathDue()&&!curCar&&!inside) puff(P.x+Math.sin(player.rotation.y)*0.3,(P.y||0)+1.52,P.z+Math.cos(player.rotation.y)*0.3,false); }catch(e){} } /* W1: rain field config + cloth tint + breath fog, applied here because rain/mats/puff live in this closure */
   sun.color.setHex(A.sun).lerp(_c2.setHex(B.sun),f);
   var sI=(A.sunI+(B.sunI-A.sunI)*f);
   var cloudy=W.id==='overcast'||W.id==='storm'||W.id==='fog';
   if(cloudy)sun.color.lerp(_c2.setHex(0xb9bec0),0.72);
-  sun.intensity=sI*(W.id==='overcast'?0.32:W.id==='storm'?0.24:W.id==='rain'?0.44:W.id==='fog'?0.42:1);
+  sun.intensity=sI*(W.id==='overcast'?0.32:W.id==='storm'?0.24:W.id==='rain'?0.44:W.id==='fog'?0.42:1)*(window.__W1?__W1.sunF():1);
   renderer.toneMappingExposure=(0.68+0.18*Math.min(1,sI/1.5))*(cloudy?0.9:1);
   gradePuddleSurface(W);
   groundTick(dt,cm,W); // GROUND PASS: wetness integrator + cloud shadows + puddle ripple drive
@@ -10778,13 +10782,15 @@ function mothTick(dt){
 function wxTick(dt){
   if(wxForcedT>0)wxForcedT-=dt;
   wxTimer-=dt;
-  if(wxTimer<=0&&wxForcedT<=0){wxTimer=170+wrnd()*140; var step=WXFRONT[(wrnd()*WXFRONT.length)|0]; var cur=wxIdx; var nxt=WEATHERS.findIndex(function(w){return w.id===['clear','overcast','drizzle','rain','fog','storm'][step];}); if(nxt<0)nxt=cur;
+  if(wxTimer<=0&&wxForcedT<=0&&!window.__W1){wxTimer=170+wrnd()*140; var step=WXFRONT[(wrnd()*WXFRONT.length)|0]; var cur=wxIdx; var nxt=WEATHERS.findIndex(function(w){return w.id===['clear','overcast','drizzle','rain','fog','storm'][step];}); if(nxt<0)nxt=cur;
     if(Math.abs(nxt-cur)<=2||nxt===0||cur===0){wxIdx=nxt;} else wxIdx=cur+(nxt>cur?1:-1);
     if(clockMin>330&&clockMin<480&&wrnd()<0.4)wxIdx=4; // dawn fog banks bias
     SAVE.wx=WEATHERS[wxIdx].id; rain.visible=WEATHERS[wxIdx].rain;
   }
   windA+= (Math.sin(clockMin*0.05)*0.4-windA)*dt*0.05; windS=0.4+0.5*Math.abs(Math.sin(clockMin*0.023))+(WEATHERS[wxIdx].id==='storm'?0.9:0);
+  if(window.__W1){ var _pi=__W1.presetIdx(); if(typeof _pi==='number'&&_pi>=0&&_pi!==wxIdx) wxIdx=_pi; } /* W1: the front model publishes the display preset — every legacy WEATHERS reader keeps working */
   if(curCar&&WEATHERS[wxIdx].wet>0.5&&Math.abs(curCar.speed)>8&&wrnd()<0.3){puff(curCar.x-Math.sin(curCar.ang)*2.2,0.3,curCar.z-Math.cos(curCar.ang)*2.2,false);} // road spray
+  if(window.__W1){ try{ var _sw=__W1.sprayF(); if(_sw>0.35&&wrnd()<0.6){ for(var _ti=0;_ti<THRU.cars.length;_ti++){ var _tc=THRU.cars[_ti]; if(_tc&&_tc.c&&Math.abs(_tc.v||0)>8&&wrnd()<_sw*Math.min(1,Math.abs(_tc.v)/30)*0.45) puff(_tc.c.x-Math.sin(_tc.c.ang||0)*2.2,0.3,_tc.c.z-Math.cos(_tc.c.ang||0)*2.2,false); } for(var _ai=0;_ai<TRAFFIC.ai.length;_ai++){ var _ta=TRAFFIC.ai[_ai], _tg=_ta&&(_ta.c||_ta); if(_tg&&Math.abs(_tg.speed||0)>8&&wrnd()<_sw*Math.min(1,Math.abs(_tg.speed)/30)*0.45) puff(_tg.x-Math.sin(_tg.ang||0)*2.2,0.3,_tg.z-Math.cos(_tg.ang||0)*2.2,false); } } }catch(e){} } /* W1 (S10.3): traffic rooster tails — spray proportional to speed x wetness */
 }
 /* ===== CAR SELECT — registry-driven turntable showcase ===== */
 CAR_DEFS.sedan.top=118;
@@ -25026,7 +25032,7 @@ function f2Clock(u){
  var d=curCar?Math.hypot(u.c.x-curCar.x,u.c.z-curCar.z):9999;
  u.acc=0; u.peak=0;
  var wanted=false; try{ wanted=WN.stars>0; }catch(e){}
- if(curCar&&d<340&&!F2.stop&&!wanted&&f2SegAt(curCar.x,curCar.z)===u.post.grp){ u.state='pullout'; u.abandonT=0; }
+ if(curCar&&d<Math.min(340,(window.__W1?__W1.visM():340))&&!F2.stop&&!wanted&&f2SegAt(curCar.x,curCar.z)===u.post.grp){ u.state='pullout'; u.abandonT=0; }
  else { u.coolT=180; }   /* filed, not chased: a clocking alone never starts a surface pursuit */
 }
 function f2Radar(u,dt){
@@ -25358,7 +25364,7 @@ function f2Tick(){
     var dd=bp?f2DriveTo(u,bp.x,bp.z,Math.max(16,Math.abs(curCar?curCar.speed:0)+9),dt):999;
     var pd=curCar?Math.hypot(u.c.x-curCar.x,u.c.z-curCar.z):999;
     if(bp&&pd<30&&dd<26)f2StartLights(u);
-    else if(seg!==u.post.grp||pd>450){ u.abandonT+=dt;
+    else if(seg!==u.post.grp||pd>450||pd>(window.__W1?__W1.visM():1e9)){ u.abandonT+=dt;
      if(u.abandonT>3){ if(u.incident&&u.incident.cls==='reckless'){ f2Run(u); }
       else { u.state='return'; } } }
     else u.abandonT=0; }
@@ -25631,7 +25637,7 @@ function f3SpawnQueue(cp){
   rec.c.x=w.x; rec.c.z=w.z; rec.c.ang=site.axis==='z'?(dir>0?0:Math.PI):(dir>0?Math.PI/2:-Math.PI/2);
   rec.c.speed=0; rec.c.g.visible=true; if(rec.c.__L)rec.c.__L.state='parked';
   f2PoseCar(rec.c);
-  cp.queue.push({rec:rec,c:rec.c,dsp:0,state:'wait',t:i*F3_P.SERVE_S,along:along}); }
+  cp.queue.push({rec:rec,c:rec.c,dsp:0,state:'wait',t:i*F3_P.SERVE_S*(window.__W1?__W1.f3PaceF():1),along:along}); }
  cp.queueSpawned=true; }
 function f3QueueTick(cp,dt){
  var site=cp.site, dir=cp.dir||1, front=true;
@@ -37901,6 +37907,11 @@ function p7DecF5(m){
     delay:(delay===null?0:delay),
     x:p7Num(m.x,-20000,20000), z:p7Num(m.z,-20000,20000), seq:p7Int(m.seq,0,100000000) };
 }
+function p7DecWx(m){
+  var seed=p7Int(m.seed,0,2147483647), abs=p7Int(m.abs,0,100000000);
+  if(seed===null||abs===null)return null;
+  return { t:'wx', seed:seed, abs:abs };
+}
 function p7Decode(raw){
   if(raw===null||raw===undefined)return null;
   var m=raw;
@@ -37916,6 +37927,7 @@ function p7Decode(raw){
     case 'crime': return p7DecCrime(m);
     case 'fx': return p7DecFx(m);
     case 'f5': return p7DecF5(m);
+    case 'wx': return p7DecWx(m);
     case 'fw': return p7DecFw(m);
     case 'hello': { var n=p7Str(m.name,24), l=p7Str(m.lane,16);
       return (n===null)?null:{ t:'hello', name:n, lane:l||'' }; }
@@ -38253,6 +38265,7 @@ function p7RosterList(){
 }
 function p7F4Hook(msg,fromId){ try{ if(window.__F4_ONMSG)window.__F4_ONMSG(msg,fromId); }catch(e){} }
 function p7F5Hook(msg,fromId){ try{ if(window.__F5_ONMSG)window.__F5_ONMSG(msg,fromId); }catch(e){} }
+function p7W1Hook(msg,fromId){ try{ if(window.__W1_ONMSG)window.__W1_ONMSG(msg,fromId); }catch(e){} }
 function p7OnHostData(id,entry,raw){
   if(!p7RateOk(entry.bucket,Date.now()))return;
   var msg=p7Decode(raw); if(!msg)return;
@@ -38273,6 +38286,7 @@ function p7OnHostData(id,entry,raw){
   else if(msg.t==='fx'){ msg.from=id; msg.seq=++P7.fxSeq; p7Broadcast(msg,id); p7F4Hook(msg,id); }
   else if(msg.t==='f5'){ msg.from=id; msg.seq=++P7.fxSeq; p7Broadcast(msg,id); p7F5Hook(msg,id); }
   else if(msg.t==='fw'){ /* world-state flows host -> guests only; a guest fw is dropped */ }
+  else if(msg.t==='wx'){ /* W1 weather flows host -> guests only; a guest wx is dropped */ }
   else if(msg.t==='bye'){ p7HostDrop(id,'left'); }
 }
 function p7HostDrop(id,why){
@@ -38308,6 +38322,7 @@ function p7OnJoinerData(raw){
   else if(msg.t==='crime'){ p7FileBolo(msg); p7F4Hook(msg, msg.from||'host'); }
   else if(msg.t==='fw'||msg.t==='fx'){ p7F4Hook(msg, msg.from||'host'); }
   else if(msg.t==='f5'){ p7F5Hook(msg, msg.from||'host'); }
+  else if(msg.t==='wx'){ p7W1Hook(msg, msg.from||'host'); }
   else if(msg.t==='full'){ P7.note='That session is full ('+P7_CAP+' players).'; p7Teardown('full'); }
 }
 function p7Teardown(why){
@@ -38534,6 +38549,7 @@ window.__ONLINE_P7={
     if(P7.mode==='hosting'){ msg.seq=++P7.fxSeq; msg.from=P7.myId; p7Broadcast(msg,null); p7F4Hook(msg,P7.myId); return true; }
     if(P7.mode==='joined'){ p7Send(P7.hostConn,msg); return true; } }catch(e){} return false; },
   sendFW:function(msg){ try{ if(P7.mode==='hosting'){ p7Broadcast(msg,null); return true; } }catch(e){} return false; },
+  sendWX:function(msg){ try{ if(P7.mode==='hosting'){ p7Broadcast(msg,null); return true; } }catch(e){} return false; }, /* W1: host weather state, host -> guests only */
   sendF5:function(msg){ try{
     if(P7.mode==='hosting'){ msg.seq=++P7.fxSeq; msg.from=P7.myId; p7Broadcast(msg,null); p7F5Hook(msg,P7.myId); return true; }
     if(P7.mode==='joined'){ p7Send(P7.hostConn,msg); return true; } }catch(e){} return false; },
@@ -40411,6 +40427,385 @@ window.__ONLINE_F5={
 };
 console.info('ONLINE F5: player troopers on patrol + freeway jobs — the roads watch back, and they pay.');
 })();
+
+</script>
+<script id="weatherw1">
+/* ==================== W1 — WEATHER (FREEWAY-ONLINE-DESIGN.md S10) ====================
+   Muse build 2026-12-21, on the F5 base (b8e7c67). Spec: S10.1-S10.6 +
+   OWNER AMENDMENT A3 (random weather, extremely realistic; its own phase
+   after F1). What S10 demands that the shipped preset-walk did not have:
+   a FRONT SYSTEM (authored-feeling arcs, not a per-hour dice roll), the
+   nine named states, transition honesty (no instant swaps — rain ramps
+   >= 5 game min, fog >= 10, cloud cover continuous), PER-REGION fronts
+   (the gate fade hides the re-roll), and the consequence laws of S10.3 /
+   S10.4 (continuous wet grip 1.00 -> 0.72, visibility that blinds BOTH
+   sides, hydroplaning, checkpoints weather-indifferent but slower in
+   rain, radar thresholds untouched). Online (S10.5): fronts are shared
+   per map instance and host-simulated — one new 'wx' message type on
+   the shipped P7 transport carries the host's (seed, abs); a guest's
+   model is a pure function of those two numbers, so adoption IS sync.
+
+   Architecture: W1_P (between the PURE markers) is the whole model as
+   pure functions of (seed, region, absMin). The runtime below owns only
+   the CHASED live values: every rendered number chases the model's
+   target under the S10 rate caps, so transition honesty is a property
+   of the chase, not of any one caller — front changes, gate arrivals,
+   Y-key forces and Online adoptions all arrive through the same ramps.
+   The legacy surfaces keep working because the driver publishes the
+   nearest shipped preset into wxIdx (birds, phone, sound dept, cabin
+   rain all read WEATHERS[wxIdx] as they always have) while the patched
+   hooks in envTick / groundTick / the driving step / F2 / F3 read the
+   continuous values from window.__W1. SAVE.wx1 = {seed, abs} persists
+   the model — a reload reproduces the sky exactly (seeded, like F3's
+   plans). All S10 numbers are PROPOSED in the doc; they live in W1_P. */
+(function(){
+'use strict';
+/*W1-PURE-BEGIN — dependency-free (Math only); the Job 07 / F1-F3 extraction precedent */
+var W1_P={
+ REGIONS:['oak','tysons','vienna','dc','georgetown'],
+ /* transition-honesty rate caps, per GAME minute (S10.2): rain intensity
+    needs >= 5 game min for a full ramp, fog >= 10, cloud cover is
+    continuous, wind is slower still */
+ RATE:{rain:0.20, fog:0.10, cloud:0.08, wind:3.0},
+ hash:function(a,b,c){ var h=(a>>>0)^0x9E3779B9; h=Math.imul(h^(b>>>0),0x85EBCA6B); h=Math.imul(h^(c>>>0),0xC2B2AE35); h^=h>>>13; h=Math.imul(h,0x27D4EB2F); h^=h>>>15; return (h>>>0)/4294967296; },
+ regionSeed:function(seed,region){ var s=2166136261>>>0, str=String(region||'oak'); for(var i=0;i<str.length;i++){ s^=str.charCodeAt(i); s=Math.imul(s,16777619); } return ((seed>>>0)^s)>>>0; },
+ ss:function(x){ return x<=0?0:x>=1?1:x*x*(3-2*x); },
+ lerp:function(a,b,f){ return a+(b-a)*f; },
+ /* segment k of a region's endless timeline — even k FAIR (2-5 game h),
+    odd k a FRONT arc (3-7 game h, S10.2). Draws are pure in (seed,region,k). */
+ seg:function(seed,region,k){
+  var rs=W1_P.regionSeed(seed,region);
+  function H(salt){ return W1_P.hash(rs,k,salt); }
+  if(k%2===0) return { kind:'fair', type:'fair', dur:120+120*H(1), cloud:0.06+0.30*H(2), wind:3+11*H(3), peak:0, fogPeak:0, cloudIn:0 };
+  var t=H(4), type=t<0.50?'rain':(t<0.76?'storm':(t<0.86?'fog':'dry'));
+  return { kind:'front', type:type, dur:180+240*H(5),
+   peak: type==='rain'?0.45+0.40*H(6):(type==='storm'?0.85+0.15*H(6):0),
+   fogPeak: type==='fog'?0.75+0.25*H(7):0,
+   wind: type==='storm'?16+19*H(8):(8+16*H(8)),
+   cloudIn:0.10+0.30*H(9) };
+ },
+ locate:function(seed,region,absMin){
+  var t=0, k=0, guard=0;
+  while(guard++<200000){ var sg=W1_P.seg(seed,region,k); if(absMin<t+sg.dur) return { seg:sg, k:k, start:t, u:(absMin-t)/sg.dur }; t+=sg.dur; k++; }
+  return { seg:W1_P.seg(seed,region,0), k:0, start:0, u:0 };
+ },
+ /* radiation fog (S10.2 fog bank): full at night / early morning, burns
+    down to a patchy 0.45 under the midday sun — a pure function of the
+    time of day, so every client agrees */
+ fogDay:function(tod){ var t=((tod%1440)+1440)%1440;
+  if(t>=1260||t<540) return 1;
+  if(t>=600&&t<=1140) return 0.45;
+  if(t>=540&&t<600) return W1_P.lerp(1,0.45,(t-540)/60);
+  return W1_P.lerp(0.45,1,(t-1140)/120); },
+ /* the front model: continuous weather at (seed, region, absMin, todMin) */
+ frontAt:function(seed,region,absMin,todMin){
+  if(!(absMin>0))absMin=0;
+  var L=W1_P.locate(seed,region,absMin), sg=L.seg, u=Math.max(0,Math.min(1,L.u));
+  var rainI=0, fogI=0, cloud, wind, thunder=false, phase='fair';
+  if(sg.kind==='fair'){
+   cloud=sg.cloud;
+   wind=sg.wind*(0.82+0.28*Math.sin(absMin/53+L.k*1.7));
+  } else {
+   phase=u<0.35?'build':(u<0.68?'peak':'clearing');
+   /* cloud cover is continuous ACROSS segment boundaries too: a front
+      builds from the fair sky before it and clears into the fair sky
+      after it (neighbouring segments are fair by construction) */
+   var cIn=W1_P.seg(seed,region,L.k-1).cloud, cOut=W1_P.seg(seed,region,L.k+1).cloud;
+   if(u<0.35) cloud=W1_P.lerp(cIn,1,W1_P.ss(u/0.35));
+   else if(u<0.70) cloud=1;
+   else cloud=W1_P.lerp(1,cOut,W1_P.ss((u-0.70)/0.30));
+   if(sg.peak>0){
+    if(u<0.18) rainI=0;
+    else if(u<0.42) rainI=sg.peak*W1_P.ss((u-0.18)/0.24);
+    else if(u<0.62) rainI=sg.peak;
+    else if(u<0.85) rainI=sg.peak*(1-W1_P.ss((u-0.62)/0.23));
+   }
+   if(sg.fogPeak>0){
+    if(u<0.10) fogI=0;
+    else if(u<0.45) fogI=sg.fogPeak*W1_P.ss((u-0.10)/0.35);
+    else if(u<0.60) fogI=sg.fogPeak;
+    else if(u<0.90) fogI=sg.fogPeak*(1-W1_P.ss((u-0.60)/0.30));
+    fogI*=W1_P.fogDay(todMin);
+   }
+   thunder=(sg.type==='storm'&&u>=0.30&&u<=0.68);
+   wind=sg.wind*(0.88+0.24*Math.sin(absMin/41+L.k*2.3));
+  }
+  var gust=wind*(sg.type==='storm'?1.6:1.25)*(0.82+0.36*Math.max(0,Math.sin(absMin*0.11+L.k*3.1)));
+  return { rainI:rainI, fogI:fogI, cloud:cloud, thunder:thunder, windMph:wind, gustMph:gust,
+           phase:phase, segType:sg.type, segKind:sg.kind, u:u, k:L.k };
+ },
+ stateName:function(e){
+  if(e.thunder&&e.rainI>=0.55) return 'storm';
+  if(e.rainI>=0.80) return 'downpour';
+  if(e.rainI>=0.50) return 'rain';
+  if(e.rainI>=0.15) return 'lightrain';
+  if(e.fogI>=0.50) return 'fogbank';
+  if(e.phase==='clearing'&&e.cloud>0.30) return 'clearing';
+  if(e.cloud>=0.68) return 'overcastbuild';
+  if(e.cloud>=0.34) return 'mostlyclear';
+  return 'clear';
+ },
+ LABEL:{ clear:'Clear', mostlyclear:'Mostly clear', overcastbuild:'Overcast build', lightrain:'Light rain',
+         rain:'Rain', downpour:'Downpour', storm:'Thunderstorm', fogbank:'Fog bank', clearing:'Clearing' },
+ /* the shipped preset this sky reads as, for every legacy WEATHERS reader */
+ displayIdx:function(e){ var s=W1_P.stateName(e);
+  if(s==='storm') return 5; if(s==='downpour'||s==='rain') return 3; if(s==='lightrain') return 2;
+  if(s==='fogbank') return 4; if(s==='overcastbuild') return 1;
+  if(s==='clearing') return e.cloud>=0.5?1:0; return 0; },
+ /* the chase: a live value approaches its target at at most ratePerGameMin */
+ chase:function(cur,tgt,ratePerGameMin,dGameMin){ var d=tgt-cur, m=ratePerGameMin*Math.max(0,dGameMin); if(d>m) return cur+m; if(d<-m) return cur-m; return tgt; },
+ /* S10.3 wet-road grip: dry 1.00 -> soaked 0.72, linear in surface wetness.
+    driveStep scales BOTH tyre axes by surfMu, so the ~x1.35 braking
+    stretch at full wet falls out of the shipped physics (1/0.72 = 1.39). */
+ gripF:function(wet){ wet=Math.max(0,Math.min(1,wet)); return 1-0.28*wet; },
+ /* S10.3 visibility: fog density from the continuous sky; visibility is
+    the 2%-contrast distance of FogExp2, d = 1.97 / density */
+ fogD:function(e){ var d=0.0028+0.0012*e.cloud+0.0045*e.rainI+0.020*e.fogI; return d>0.030?0.030:d; },
+ visM:function(e){ return 1.97/W1_P.fogD(e); },
+ /* the wetness integrator drive (S10.3 standing water): while it rains,
+    soak toward 1 at a rate that scales with intensity; dry toward the
+    0.12 residual at a rate that empties a soaked world in ~1-2 game h */
+ wetDrive:function(rainI){ if(rainI>0.02) return [1, 0.030+0.075*rainI]; return [0.12, 0.010]; },
+ /* S10.4: checkpoints are weather-indifferent — likelihood untouched;
+    only the funnel pace stretches, x1.25 in rain */
+ f3PaceF:function(rainI){ return rainI>0.08?1.25:1; },
+ /* first change of state within 6 game hours (5-min steps) — the phone forecast */
+ nextChange:function(seed,region,absMin,todMin){
+  var cur=W1_P.stateName(W1_P.frontAt(seed,region,absMin,todMin));
+  for(var s=5;s<=360;s+=5){ var st=W1_P.stateName(W1_P.frontAt(seed,region,absMin+s,(todMin+s)%1440)); if(st!==cur) return { state:st, inMin:s }; }
+  return { state:cur, inMin:360 };
+ }
+};
+/*W1-PURE-END*/
+
+var W1={ err:[], live:{ rainI:0, fogI:0, cloud:0.3, windMph:6, gustMph:8, thunder:false, state:'overcastbuild', phase:'fair' },
+  target:null, region:'oak', forced:null, cloth:0, breathT:0, hydroT:0, hydroCd:0, strikeT:5, saveRef:null, lastCm:null,
+  ticked:false, clockCache:0, insideCache:false, inCarCache:false,
+  wxT:0, strikes:0, lastStrike:null, adopted:0 };
+window.__W1BLIP=1;
+function E(m){ W1.err.push(String(m)); if(W1.err.length>24)W1.err.shift(); }
+function clamp01(v){ return v<0?0:v>1?1:v; }
+
+function w1Save(){
+ /* the main script runs inside a setTimeout closure — SAVE is NOT a
+    window global from this block. The sanctioned bridge is
+    __TORLINA__.save() (the same one onlinef5 uses). Returns the
+    SAVE.wx1 record itself (seed + abs), creating it on first touch. */
+ try{
+  var T=window.__TORLINA__; if(!T||!T.save) return null;
+  var S=T.save(); if(!S||typeof S!=='object') return null;
+  if(!S.wx1||typeof S.wx1.seed!=='number'||typeof S.wx1.abs!=='number'){
+   var cm0=395; try{ var st0=T.state(); if(st0&&typeof st0.clock==='number') cm0=st0.clock; }catch(e){}
+   S.wx1={ seed:((Date.now()%2000000000)+12345)>>>0, abs:cm0 };
+   W1.saveRef=S.wx1; W1.lastCm=cm0;
+  }
+  return S.wx1;
+ }catch(e){ return null; }
+}
+function w1Clock(){ try{ var T=window.__TORLINA__; var st=T&&T.state?T.state():null; if(st&&typeof st.clock==='number') return st.clock; }catch(e){} return (W1.lastCm===null?395:W1.lastCm); }
+function w1WetV(){ try{ return (window.__WET&&typeof window.__WET.v==='number')?window.__WET.v:0; }catch(e){ return 0; } }
+/* wxAbs: total elapsed game minutes. It advances by clock deltas (wraps
+   folded, sets honoured), so it stays glued to the world clock while
+   remaining monotonic across midnight — fronts key off it, never off
+   the time of day (A1: no calendar exists to key off). */
+function w1Abs(){
+ var s=w1Save(); if(!s) return 0;
+ var cm=w1Clock();
+ if(s!==W1.saveRef){ W1.saveRef=s; W1.lastCm=cm; return s.abs; }  /* a load / adoption swapped the record: adopt as-is */
+ if(W1.lastCm===null){ W1.lastCm=cm; return s.abs; }
+ var d=cm-W1.lastCm; if(d<-720)d+=1440; else if(d>720)d-=1440;
+ s.abs+=d; W1.lastCm=cm; return s.abs;
+}
+function w1Region(){
+ try{ if(window.__FW&&__FW.regionAt){ var T=window.__TORLINA__; var PP=T&&T.P; if(PP) return __FW.regionAt(PP.x,PP.z); } }catch(e){}
+ return 'oak';
+}
+/* forced profiles mirror the shipped WEATHERS table (clear / overcast /
+   drizzle / rain / fog / storm) — a static copy, since WEATHERS itself
+   lives inside the main script's closure */
+var W1_PROFS=[
+ { rainI:0,    fogI:0,    cloud:0.15, thunder:false, windMph:8,  gustMph:16 },
+ { rainI:0,    fogI:0,    cloud:0.88, thunder:false, windMph:8,  gustMph:16 },
+ { rainI:0.35, fogI:0,    cloud:0.55, thunder:false, windMph:14, gustMph:16 },
+ { rainI:0.70, fogI:0,    cloud:0.88, thunder:false, windMph:14, gustMph:20 },
+ { rainI:0,    fogI:0.90, cloud:0.88, thunder:false, windMph:6,  gustMph:10 },
+ { rainI:0.95, fogI:0,    cloud:0.92, thunder:true,  windMph:30, gustMph:48 }];
+function w1ProfFor(i){
+ var p=W1_PROFS[i]; if(!p) return null;
+ var o={}; for(var k in p) o[k]=p[k];
+ o.phase='peak'; o.segType='forced'; o.segKind='front'; o.u=0.5; o.k=-1;
+ return o;
+}
+var W1_PROF_BY_ID={ clear:0, overcast:1, drizzle:2, rain:3, fog:4, storm:5 };
+function w1Force(i){
+ var s=w1Save(); if(!s) return false;
+ var p=w1ProfFor(i); if(!p) return false;
+ W1.forced={ prof:p, until:s.abs+90, idx:i };
+ return true;
+}
+
+/* ---------------- the driver (250 ms; the game loop owns rAF) ---------------- */
+var w1Booted=false;
+setInterval(function(){
+ try{
+  var s=w1Save(); if(!s) return;
+  var abs=w1Abs(), rg=w1Region(); W1.region=rg;
+  var tod=w1Clock(); W1.clockCache=tod;
+  try{ var st1=window.__TORLINA__.state(); W1.insideCache=!!st1.inside; W1.inCarCache=!!st1.inCar; }catch(e){}
+  var tgt=W1_P.frontAt(s.seed, rg, abs, tod);
+  if(W1.forced){ if(abs<W1.forced.until) tgt=W1.forced.prof; else W1.forced=null; }
+  W1.target=tgt;
+  if(!w1Booted){ /* boot from the shipped preset so the first frames do not pop */
+   var bi=1; try{ var st2=window.__TORLINA__.state(); if(st2&&W1_PROF_BY_ID[st2.wx]!==undefined) bi=W1_PROF_BY_ID[st2.wx]; }catch(e){}
+   var p0=w1ProfFor(bi);
+   if(p0){ W1.live.rainI=p0.rainI; W1.live.fogI=p0.fogI; W1.live.cloud=p0.cloud; W1.live.windMph=p0.windMph; W1.live.gustMph=p0.gustMph; }
+   w1Booted=true;
+  }
+  var dg=0.125, L=W1.live;   /* 250 ms of real time = 0.125 game min at the shipped clock rate */
+  L.rainI=W1_P.chase(L.rainI, tgt.rainI, W1_P.RATE.rain, dg);
+  L.fogI =W1_P.chase(L.fogI,  tgt.fogI,  W1_P.RATE.fog,  dg);
+  L.cloud=W1_P.chase(L.cloud, tgt.cloud, W1_P.RATE.cloud, dg);
+  L.windMph=W1_P.chase(L.windMph, tgt.windMph, W1_P.RATE.wind, dg);
+  L.gustMph=W1_P.chase(L.gustMph, tgt.gustMph, W1_P.RATE.wind*2, dg);
+  L.thunder=!!tgt.thunder && L.rainI>0.45;
+  L.phase=tgt.phase;
+  L.state=W1_P.stateName(L);
+  /* cloth wetness accrues here (module-side factor); the actual outfit
+     tint is applied inside the main script's envTick via clothF() —
+     mats/OUTFITS live in that closure, not here */
+  if(L.rainI>0.10&&!W1.inCarCache&&!W1.insideCache) W1.cloth=Math.min(1, W1.cloth+0.020);
+  else W1.cloth=Math.max(0, W1.cloth-0.004);
+  W1.ticked=true;
+  w1HostTick();
+ }catch(e){ E('tick:'+(e&&e.message)); }
+},250);
+/* the interior-light blip decays on its own fast clock (S10.3: a close
+   strike can blip interior lights — cosmetic only, ~180 ms) */
+setInterval(function(){ try{ if(window.__W1BLIP<1) window.__W1BLIP=Math.min(1, window.__W1BLIP*1.55+0.10); }catch(e){} },60);
+
+/* Cloth darkening + breath fog (S10.3) are applied inside the main
+   script's closure (envTick seam) through the clothF() / breathDue()
+   hooks below — mats, OUTFITS, P, player and puff all live there. */
+
+/* ---------------- Online (S10.5): host-simulated, shared per instance ---------------- */
+function p7(){ try{ return window.__ONLINE_P7||null; }catch(e){ return null; } }
+function w1HostTick(){
+ try{
+  var A=p7(); if(!A||typeof A.mode!=='function'||A.mode()!=='hosting'||typeof A.sendWX!=='function') return;
+  W1.wxT+=0.25;
+  if(W1.wxT<2) return; W1.wxT=0;
+  var s=w1Save(); if(!s) return;
+  A.sendWX({ t:'wx', seed:s.seed, abs:Math.round(s.abs) });
+ }catch(e){}
+}
+window.__W1_ONMSG=function(msg){
+ try{
+  if(!msg||msg.t!=='wx') return;
+  var A=p7(); if(!A||typeof A.mode!=='function'||A.mode()!=='joined') return;
+  var s=w1Save(); if(!s) return;
+  if(msg.seed!==s.seed||Math.abs(msg.abs-s.abs)>2){
+   var T=window.__TORLINA__; var S=T&&T.save?T.save():null; if(!S) return;
+   S.wx1={ seed:msg.seed>>>0, abs:msg.abs };
+   W1.saveRef=S.wx1; W1.lastCm=w1Clock(); W1.adopted++;
+  }
+ }catch(e){ E('onmsg:'+(e&&e.message)); }
+};
+
+/* ---------------- public surface (the __F2 / __FW always-on precedent) ---------------- */
+window.__W1={
+ P:W1_P,
+ err:W1.err,
+ state:function(){ var s=w1Save();
+  return { region:W1.region, seed:s?s.seed:null, abs:s?+s.abs.toFixed(1):null,
+   live:{ rainI:+W1.live.rainI.toFixed(3), fogI:+W1.live.fogI.toFixed(3), cloud:+W1.live.cloud.toFixed(3),
+          windMph:+W1.live.windMph.toFixed(1), gustMph:+W1.live.gustMph.toFixed(1), thunder:!!W1.live.thunder,
+          state:W1.live.state, phase:W1.live.phase },
+   target:W1.target?{ rainI:+W1.target.rainI.toFixed(3), fogI:+W1.target.fogI.toFixed(3), cloud:+W1.target.cloud.toFixed(3),
+          segType:W1.target.segType, phase:W1.target.phase }:null,
+   forced:!!W1.forced, cloth:+W1.cloth.toFixed(2), hydroT:+W1.hydroT.toFixed(2),
+   strikes:W1.strikes, lastStrike:W1.lastStrike, adopted:W1.adopted, blip:+window.__W1BLIP.toFixed(2),
+   visM:Math.round(W1_P.visM(W1.live)), gripF:+W1_P.gripF(w1WetV()).toFixed(3),
+   err:W1.err.slice(-8) }; },
+ forecast:function(){ var s=w1Save(); if(!s) return null;
+  var nc=W1_P.nextChange(s.seed, W1.region, s.abs, w1Clock());
+  return { label:W1_P.LABEL[nc.state]||nc.state, eta:nc.inMin }; },
+ forceIdx:function(i){ return w1Force(i); },
+ forceNext:function(){ var di=0; try{ di=W1_P.displayIdx(W1.live); }catch(e){} return w1Force((di+1)%6); },
+ /* --- hooks the shipped systems consult (patched seams, all guarded) --- */
+ gripF:function(){ try{ return W1_P.gripF(w1WetV()); }catch(e){ return 1; } },
+ fogD:function(){ return W1_P.fogD(W1.live); },
+ visM:function(){ return W1_P.visM(W1.live); },
+ sunF:function(){ return 1-0.22*W1.live.cloud; },
+ wetDrive:function(){ return W1_P.wetDrive(W1.live.rainI); },
+ f3PaceF:function(){ return W1_P.f3PaceF(W1.live.rainI); },
+ vegF:function(){ var f=0.35+(W1.live.windMph/35)*0.85+(W1.live.gustMph/56)*0.30; return f<0.3?0.3:(f>1.6?1.6:f); },
+ roadText:function(){ try{ var v=w1WetV(); return v>0.8?'Soaked — reflections up, grip down':(v>0.4?'Wet / damp':'Dry'); }catch(e){ return null; } },
+ rainVec:function(wa){ var L=W1.live; wa=(typeof wa==='number')?wa:0;
+  var wv=L.gustMph*0.44704*0.55;
+  return { fall:26*(0.75+0.50*L.rainI), dx:Math.sin(wa)*wv, dz:Math.cos(wa)*wv }; },
+ /* display hooks consumed from inside the main script's closure (its
+    wxIdx / rain field / mats / puff live there): the preset index to
+    publish, the rain-field configuration, the cloth tint factor, the
+    breath-fog gate, and the raw wetness for the traffic spray loop */
+ presetIdx:function(){ return W1.ticked? W1_P.displayIdx(W1.live) : -1; },
+ rainCfg:function(){ var r=W1.live.rainI; return { vis:r>0.03, op:0.16+0.46*r, n:Math.floor(1400*Math.min(1, 0.12+r*1.05)) }; },
+ clothF:function(){ return W1.cloth; },
+ breathDue:function(){ if(W1.breathT>0){ W1.breathT-=0.016; return false; }
+  var tod=W1.clockCache, ok=(W1.live.state==='clear'||W1.live.state==='mostlyclear')&&tod>=285&&tod<=510&&!W1.inCarCache&&!W1.insideCache;
+  if(!ok) return false; W1.breathT=4; return true; },
+ sprayF:function(){ return w1WetV(); },
+ /* S10.2 lightning: strikes every 8-40 s at peak, flash-to-bang timed by
+    distance (the AudioDept 'thunder' event already delays km x 2.9 s);
+    a close strike blips interior lights — cosmetic only */
+ strikeTick:function(dt){
+  /* returns the lightning flash intensity for the caller (the flash
+     variable lives in the main closure); 0 = no strike this frame */
+  try{
+   if(!W1.live.thunder){ if(W1.strikeT<2)W1.strikeT=2+Math.random()*4; return 0; }
+   W1.strikeT-=dt;
+   if(W1.strikeT>0) return 0;
+   var km=0.25+Math.pow(Math.random(),1.6)*5.5;
+   W1.strikeT=(8+Math.random()*32)/Math.max(0.55, W1.live.rainI);
+   try{ if(window.AudioDept&&AudioDept.event) AudioDept.event('thunder',{km:km}); }catch(e){}
+   if(km<0.45) window.__W1BLIP=0.45;
+   W1.strikes++; W1.lastStrike={ km:+km.toFixed(2), at:Date.now() };
+   return 0.14+Math.random()*0.10;
+  }catch(e){ E('strike:'+(e&&e.message)); return 0; }
+ },
+ /* S10.3 standing water: a deep puddle at speed = a hydroplane moment —
+    brief directional float, throttle/steering authority dips. Depth is
+    the shipped grade (gradePuddleSurface's t from WET.v); the puddle
+    set is the shipped authored + GW3 set, one shared list. */
+ hydroF:function(c, dt){
+  try{
+   if(W1.hydroT>0){ W1.hydroT-=dt; return 0.35; }
+   if(W1.hydroCd>0){ W1.hydroCd-=dt; return 1; }
+   if(!c||Math.abs(c.speed||0)<13) return 1;
+   var w=w1WetV(); if(w<0.80) return 1;
+   var t=(w-0.28)/0.62; if(t<=0.55) return 1;
+   var tt=t*t*(3-2*t), list=window.__PUDDLES||[];
+   for(var i=0;i<list.length;i++){ var p=list[i]; if(!p||!p.mesh||!p.mesh.visible) continue;
+    var r=2.4*(p.base*(0.45+0.55*tt))+0.8, dx=c.x-p.x, dz=c.z-p.z;
+    if(dx*dx+dz*dz<r*r){ W1.hydroT=0.7; W1.hydroCd=2.5; return 0.35; } }
+   return 1;
+  }catch(e){ return 1; }
+ },
+ /* S10.2 wind: a light steering pressure at freeway speed — gusts push
+    the car laterally, scaled by gust strength; never on city streets */
+ windPush:function(c, dt, wa){
+  try{
+   if(!c||!window.__FW||!__FW.onFreeway||Math.abs(c.speed||0)<18) return;
+   wa=(typeof wa==='number')?wa:0;
+   var push=(W1.live.gustMph*0.44704)*0.028*dt;
+   c.pvx=(c.pvx||0)+Math.sin(wa)*push; c.pvz=(c.pvz||0)+Math.cos(wa)*push;
+  }catch(e){}
+ },
+ debug:{ W1:W1, setAbs:function(a){ var s=w1Save(); if(s){ s.abs=+a||0; W1.lastCm=w1Clock(); } },
+         setSeed:function(sd){ var s=w1Save(); if(s) s.seed=sd>>>0; } }
+};
+console.info('W1 WEATHER: front system live — per-region arcs, honest transitions, host-shared in Online (S10).');
+})();
+/* ==================== end W1 — WEATHER ==================== */
 
 </script>
 
