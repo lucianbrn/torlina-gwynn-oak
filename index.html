@@ -6729,6 +6729,34 @@ function makeCar(type,name,color,x,z,ang){
   cb(0.52,0.55,0.5,intMat,-0.44,0.72,0.05); cb(0.52,0.55,0.5,intMat,0.44,0.72,0.05);
   cb(0.52,0.6,0.14,intMat,-0.44,1.0,-0.22); cb(0.52,0.6,0.14,intMat,0.44,1.0,-0.22);
   cb(cfg.w-0.5,0.5,0.4,intMat,0,0.7,-0.95);
+  /* INTERIORS COMPLETION (owner 2026-12-20: kit cabins were dash+seats only): floor,
+     door cards + armrests, headliner, pillars, console, headrests, rear backrest,
+     seat inserts, visors, vents, glovebox, column shroud — same cb() kit, so the
+     parts hide automatically when a GLB dresses the car. Dash-face details keep
+     clear of the CABIN cluster/screen overlay plane (z 0.364, x 0 / +0.44). */
+  var intTrim=new THREE.MeshStandardMaterial({color:0x2e2e33,roughness:0.92});
+  var intCarpet=new THREE.MeshStandardMaterial({color:0x17171a,roughness:1.0});
+  var intLiner=new THREE.MeshStandardMaterial({color:0x3b3b40,roughness:0.98});
+  cb(cfg.w-0.3,0.04,cfg.l*0.6,intCarpet,0,0.55+cfg.h/2+0.02,-0.28);            // floor / carpet pan
+  [-1,1].forEach(function(sd){
+    cb(0.05,0.44,1.06,intTrim,sd*(cfg.w/2-0.055),0.99,0.22);                  // front door card
+    cb(0.1,0.05,0.58,intMat,sd*(cfg.w/2-0.1),1.03,0.22);                      // front armrest
+    cb(0.05,0.44,0.98,intTrim,sd*(cfg.w/2-0.055),0.99,-0.82);                 // rear door card
+    var ap=cb(0.07,0.62,0.09,intTrim,sd*(cfg.w/2-0.24),cabY+0.02,0.6); ap.rotation.x=-0.38; // A-pillar
+    cb(0.08,cfg.cabH,0.1,intTrim,sd*(cfg.w/2-0.13),cabY,-0.3);                // B-pillar
+    cb(0.27,0.16,0.09,intMat,sd*0.44,1.36,-0.23);                             // front headrest
+    cb(0.27,0.14,0.08,intMat,sd*0.44,1.38,-1.19);                             // rear headrest
+    cb(0.46,0.03,0.44,intTrim,sd*0.44,1.0,0.05);                              // seat cushion insert
+    cb(0.44,0.5,0.03,intTrim,sd*0.44,1.0,-0.135);                             // seat back insert
+    var vs=cb(0.34,0.02,0.17,intLiner,sd*0.44,cabY+cfg.cabH/2-0.1,0.55); vs.rotation.x=0.3; // sun visor
+    cb(0.17,0.05,0.025,intTrim,sd*0.68,1.05,0.362);                           // dash vent
+  });
+  cb(cfg.w-0.34,0.03,cfg.l*0.44,intLiner,0,cabY+cfg.cabH/2-0.045,-0.15);      // headliner
+  cb(cfg.w-0.5,0.55,0.13,intMat,0,1.05,-1.18);                                // rear seat backrest
+  cb(0.34,0.17,0.98,intMat,0,0.9,-0.02);                                      // centre console
+  cb(0.05,0.1,0.05,intTrim,0,1.02,0.18); cb(0.07,0.05,0.07,intMat,0,1.09,0.18); // shifter + knob
+  cb(0.52,0.2,0.02,intTrim,-0.44,0.93,0.362);                                 // glovebox door
+  cb(0.1,0.09,0.3,intMat,0.44,0.99,0.33);                                     // steering column shroud
   var hazeMesh=new THREE.Mesh(new THREE.BoxGeometry(cfg.w-0.34,cfg.cabH+0.28,cfg.l*0.44),new THREE.MeshBasicMaterial({color:0xd8d8d8,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide})); hazeMesh.position.set(0,cabY+0.05,-0.15); g.add(hazeMesh);
   var rvm=new THREE.Mesh(new THREE.BoxGeometry(0.52,0.14,0.04),trimMat); rvm.position.set(0,cabY+cfg.cabH/2-0.12,0.62); g.add(rvm); var rvmG=new THREE.Mesh(new THREE.PlaneGeometry(0.46,0.1),new THREE.MeshStandardMaterial({color:0x9fb6c2,roughness:0.05,metalness:0.9})); rvmG.position.set(0,cabY+cfg.cabH/2-0.12,0.6); rvmG.rotation.y=Math.PI; g.add(rvmG);
   var wheelGeo=new THREE.CylinderGeometry(cfg.wheel,cfg.wheel,0.26,18); wheelGeo.rotateZ(Math.PI/2);
