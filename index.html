@@ -31408,16 +31408,12 @@ html,body{touch-action:none;overscroll-behavior:none;}
    departments) can attach later.
 
    CANON WIRING:
-   - Unlock: isOnlineUnlocked() = story complete OR dev unlock
-     (structure spec §3, one function — checklist C4). Story
-     complete = SAVE.storyComplete (set by the future finale) OR
-     'WOODLAWN TAKEOVER' in SAVE.missionsDone. The dev path is the
-     flag SAVE.online.devUnlock. Online Phase 1 (the onlinep1 block,
-     2026-12-18) adds the password mechanism on top of this flag:
-     a salted SHA-256 hash in SAVE.online.devPass, set/verified from
-     the lock screen; a correct verify sets devUnlock. No value is
-     chosen by the code — the owner sets it in-game; the lock screen
-     says so honestly.
+   - Unlock: isOnlineUnlocked() — OWNER ORDER 2026-12-21 removed the
+     lock entirely: Online is open from a fresh save, no story
+     completion and no dev password required. (Historical: it was
+     story complete OR dev unlock via SAVE.online.devPass; that
+     mechanism is now unreachable because the chokepoint returns
+     true unconditionally.)
    - Two purses, never mixed (C7): SEALED namespaces (leftovers pass,
      spec C4) — SAVE.cash is ALWAYS the story purse and
      SAVE.online.cash is ALWAYS the Online purse; entering/leaving
@@ -31506,8 +31502,12 @@ function onlStoryComplete(){
   return false;
 }
 function isOnlineUnlocked(){
-  var o=onlSave();
-  return !!(onlStoryComplete()||(o&&o.devUnlock));
+  /* OWNER ORDER 2026-12-21: Online is OPEN — no story-completion
+     requirement, no dev password. This function stays as the single
+     chokepoint (checklist C4) and now always returns true, so every
+     caller (menu entry, state surface) sees Online unlocked from a
+     fresh save, first boot. Mode separation itself is unchanged. */
+  return true;
 }
 
 /* ---------------- runtime state ---------------- */
