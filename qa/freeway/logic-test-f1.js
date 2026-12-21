@@ -32,19 +32,19 @@ ck(FW_P.arrClamp(10) === 45 / 2.237, 'arrival clamps up to 45 mph');
 ck(FW_P.arrClamp(40) === 62 / 2.237, 'arrival clamps down to 62 mph');
 ck(FW_P.arrClamp(22) === 22, 'arrival inside the band passes through');
 
-/* --- plane gates (Oak->Tysons: plane z=2400 at x=1200, travel +z, hw 13) --- */
-const gA = { x: 1200, z: 2400, dx: 0, dz: 1, hw: 13 };
-ck(FW_P.planeCross(1200, 2390, 1200, 2410, gA) === true, 'SB crossing at lane centre fires');
-ck(FW_P.planeCross(1200, 2410, 1200, 2390, gA) === false, 'NB crossing of the SB plane does not fire (one-directional)');
+/* --- plane gates (Oak->Tysons: plane z=2400 at x=-1200, travel +z, hw 13 — GEOGRAPHY FLIP mirrored) --- */
+const gA = { x: -1200, z: 2400, dx: 0, dz: 1, hw: 13 };
+ck(FW_P.planeCross(-1200, 2390, -1200, 2410, gA) === true, 'SB crossing at lane centre fires');
+ck(FW_P.planeCross(-1200, 2410, -1200, 2390, gA) === false, 'NB crossing of the SB plane does not fire (one-directional)');
 ck(FW_P.planeCross(1250, 2390, 1250, 2410, gA) === false, 'crossing 50 m off the deck does not fire');
-ck(FW_P.planeCross(1212, 2390, 1212, 2410, gA) === true, 'crossing at the deck edge (12 m) fires');
-ck(FW_P.planeCross(1200, 2300, 1200, 2350, gA) === false, 'approach without crossing does not fire');
-/* Tysons->Oak: plane x=1750 at z=7450, travel -x */
-const gB = { x: 1750, z: 7450, dx: -1, dz: 0, hw: 13 };
-ck(FW_P.planeCross(1760, 7450, 1740, 7450, gB) === true, 'WB crossing fires');
-ck(FW_P.planeCross(1740, 7450, 1760, 7450, gB) === false, 'EB crossing of the WB plane does not fire');
+ck(FW_P.planeCross(-1212, 2390, -1212, 2410, gA) === true, 'crossing at the deck edge (12 m) fires');
+ck(FW_P.planeCross(-1200, 2300, -1200, 2350, gA) === false, 'approach without crossing does not fire');
+/* Tysons->Oak: plane x=-1750 at z=7450, travel +x (GEOGRAPHY FLIP) */
+const gB = { x: -1750, z: 7450, dx: 1, dz: 0, hw: 13 };
+ck(FW_P.planeCross(-1760, 7450, -1740, 7450, gB) === true, 'EB crossing fires');
+ck(FW_P.planeCross(-1740, 7450, -1760, 7450, gB) === false, 'WB crossing of the EB plane does not fire');
 /* arrival north of the SB plane can never loop: an arrival at z=2320 heading north only moves away */
-ck(FW_P.planeCross(1200, 2320, 1200, 2280, gA) === false, 'gate arrival never re-triggers its own plane');
+ck(FW_P.planeCross(-1200, 2320, -1200, 2280, gA) === false, 'gate arrival never re-triggers its own plane');
 
 /* --- corridor s-crossings (VA-123: s=1300 toward Vienna, s=2950 toward Tysons) --- */
 ck(FW_P.sCross(1290, 1310, 1300, 1) === true, 'SB corridor crossing fires');

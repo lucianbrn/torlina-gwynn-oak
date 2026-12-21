@@ -72,11 +72,11 @@ fr = P.frame(sz, 110 + 14, 430 - 20);
 ck(fr.along === -20 && fr.lat === 14, 'z-axis: approach side is negative along, lat is x-offset');
 const w = P.world(sz, -20, 14);
 ck(w.x === 124 && w.z === 410, 'z-axis: world() inverts frame()');
-const sx = { axis: 'x', roadC: 7450, x: 3200, z: 7450 };
-fr = P.frame(sx, 3200 + 30, 7450 - 5);
+const sx = { axis: 'x', roadC: 7450, x: -3200, z: 7450 };
+fr = P.frame(sx, -3200 + 30, 7450 - 5);
 ck(fr.along === 30 && fr.lat === -5, 'x-axis: along is x-offset, lat is z-offset');
 const w2 = P.world(sx, 30, -5);
-ck(w2.x === 3230 && w2.z === 7445, 'x-axis: world() inverts frame()');
+ck(w2.x === -3170 && w2.z === 7445, 'x-axis: world() inverts frame()');
 ck(P.laneLat(sz, 1) === -5.5 && P.laneLat(sz, -1) === 5.5, 'z-road lanes: +z travel rides roadC-5.5 (I-95 SB precedent)');
 ck(P.laneLat(sx, 1) === 5.5 && P.laneLat(sx, -1) === -5.5, 'x-road lanes: +x travel rides roadC+5.5 (I-495 EB precedent)');
 

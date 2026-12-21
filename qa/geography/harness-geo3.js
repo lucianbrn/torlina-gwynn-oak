@@ -33,15 +33,19 @@ console.log('chain lengths:', JSON.stringify(lens));
 
 /* route Oak -> Tysons: causeway + ring[0..spurJ] + (spur | i95+i495-to-connJ+conn) */
 const R = C.ring; let bi = 0, bd = 1e18;
-for (let i = 0; i < R.length; i++) { const d = Math.hypot(R[i][0] - 610, R[i][1] - 1150); if (d < bd) { bd = d; bi = i; } }
-let route = plen(C.causeway, 0, C.causeway.length - 1) + plen(R, 0, bi);
+for (let i = 0; i < R.length; i++) { const d = Math.hypot(R[i][0] + 390, R[i][1] - 1150); if (d < bd) { bd = d; bi = i; } }
+/* GEOGRAPHY FLIP: the spur junction is on the ring's WEST straight, which the
+   ring array reaches last — the drive takes the shorter way around the
+   two-way loop, the exact mirror of the old east-side measurement (898 m). */
+const ringLeg = Math.min(plen(R, 0, bi), chainLen(R) - plen(R, 0, bi));
+let route = plen(C.causeway, 0, C.causeway.length - 1) + ringLeg;
 let legDesc = '';
-if (C.spur) { route += chainLen(C.spur); legDesc = 'spur ' + Math.round(chainLen(C.spur)); }
+if (C.wspur) { route += chainLen(C.wspur); legDesc = 'wspur ' + Math.round(chainLen(C.wspur)); }
 if (C.i95) {
   const F = C.i495; let fi = F.length - 1;
-  for (let i = 0; i < F.length; i++) { if (F[i][0] >= 3400) { fi = i; break; } }
+  for (let i = 0; i < F.length; i++) { if (F[i][0] <= -3400) { fi = i; break; } }
   const leg = chainLen(C.i95) + plen(F, 0, fi) + chainLen(C.conn);
-  route += leg; legDesc = 'i95+i495+conn ' + Math.round(leg);
+  route += leg; legDesc += ' i95+i495+conn ' + Math.round(leg);
 }
 const mins = route / 22.8 / 60;
 console.log('route Oak->Tysons: ' + Math.round(route) + ' m (' + legDesc + '), ' + mins.toFixed(2) + ' min @ 22.8 m/s cruise');
@@ -60,8 +64,8 @@ if (C.i95) {
   /* ---- G3 assertions ---- */
   ok(route >= 10200 && route <= 11400, 'route in 10.2–11.4 km band', Math.round(route));
   ok(mins >= 7.0 && mins <= 9.2, 'route time in ~8 min ±15% band', mins.toFixed(2));
-  ok(Math.abs(G.J3TYOFF.dx - 1860) < 1e-9 && Math.abs(G.J3TYOFF.dz - 5490) < 1e-9, 'offset is +1860/+5490');
-  ok(G.J3TY.x0 === 2990 && G.J3TY.x1 === 3730 && G.J3TY.z0 === 6330 && G.J3TY.z1 === 6950, 'world island bounds');
+  ok(Math.abs(G.J3TYOFF.dx + 1860) < 1e-9 && Math.abs(G.J3TYOFF.dz - 5490) < 1e-9, 'offset is -1860/+5490 (GEOGRAPHY FLIP)');
+  ok(G.J3TY.x0 === -3730 && G.J3TY.x1 === -2990 && G.J3TY.z0 === 6330 && G.J3TY.z1 === 6950, 'world island bounds (mirrored)');
   /* continuity: freeway chains are densely sampled (<= 45 m gaps, flat -4);
      the conn is a PROFILE chain like the shipped spur it replaces (<= 200 m
      gaps, height steps <= 3.2 — the spur's own largest step, (1090,-1)->(1175,2.2)) */
@@ -77,19 +81,19 @@ if (C.i95) {
     for (let i = 0; i < P.length; i++) { const h = G.J3DECKAT(P[i][0], P[i][1]); if (h === null || h < -4.7 || h > 4.6) { bad++; if (!firstBad) firstBad = k + '@' + P[i][0] + ',' + P[i][1] + '=' + h; } } });
   ok(bad === 0, 'J3DECKAT covers every new-chain point', firstBad || '');
   /* island oracles in world coords == local tysonsSurf */
-  [[3360, 6640], [3200, 6400], [3600, 6800], [3400, 6940], [3050, 6350]].forEach(p => {
-    const w = G.J3HEIGHT(p[0], p[1]), l = G.tysonsSurf(p[0] - 1860, p[1] - 5490);
+  [[-3360, 6640], [-3200, 6400], [-3600, 6800], [-3400, 6940], [-3050, 6350]].forEach(p => {
+    const w = G.J3HEIGHT(p[0], p[1]), l = G.tysonsSurf(G.J3TYOFF.dx - p[0], p[1] - 5490);
     ok(w !== null && Math.abs(w - Math.max(l, (G.J3DECKAT(p[0], p[1]) === null ? -1e9 : G.J3DECKAT(p[0], p[1])))) < 0.01 || (w !== null && Math.abs(w - l) < 0.01), 'J3HEIGHT world==local at ' + p, 'w=' + w + ' l=' + l);
   });
-  ok(G.J3ASPHALT(3360, 6640, 0) === true, 'asphalt on VA-7 (world)');
-  ok(G.J3ASPHALT(3400, 7200, 0) === true, 'asphalt on connector (world)');
-  ok(G.J3ASPHALT(1200, 4000, 0) === true, 'asphalt on I-95 S (world)');
+  ok(G.J3ASPHALT(-3360, 6640, 0) === true, 'asphalt on VA-7 (world, mirrored)');
+  ok(G.J3ASPHALT(-3400, 7200, 0) === true, 'asphalt on connector (world, mirrored)');
+  ok(G.J3ASPHALT(-1200, 4000, 0) === true, 'asphalt on I-95 S (world, mirrored)');
   ok(G.J3ASPHALT(1500, 1150, 0) === false, 'no asphalt at old VA-7 site');
   ok(G.J3HEIGHT(1500, 1150) < -19, 'old island site is open water', String(G.J3HEIGHT(1500, 1150)));
-  ok(G.J3SURFACE(3200, 6400) === 'grass', 'island grass (world)');
-  ok(G.J3SURFACE(3420, 6745) === 'asphalt', 'mall pad asphalt (world)');
+  ok(G.J3SURFACE(-3200, 6400) === 'grass', 'island grass (world, mirrored)');
+  ok(G.J3SURFACE(-3420, 6745) === 'asphalt', 'mall pad asphalt (world, mirrored)');
   /* clamp: identity on the new world, finite elsewhere */
-  [[1200, 4000], [3400, 7450], [3360, 6640], [610, 1150], [110, 700]].forEach(p => { const c = G.J3CLAMP(p[0], p[1]); ok(c[0] === p[0] && c[1] === p[1], 'clamp identity at ' + p, c.join(',')); });
+  [[-1200, 4000], [-3400, 7450], [-3360, 6640], [610, 1150], [110, 700], [-390, 1150]].forEach(p => { const c = G.J3CLAMP(p[0], p[1]); ok(c[0] === p[0] && c[1] === p[1], 'clamp identity at ' + p, c.join(',')); });
   /* conn profile: starts at deck, ends at VA-123 flat height */
   const CP = G.J3CONNPROF;
   ok(CP && CP[0][1] === -4 && CP[CP.length - 1][1] > 3 && CP[CP.length - 1][1] < 4.6, 'conn profile -4 -> island height', JSON.stringify(CP && CP[CP.length - 1]));

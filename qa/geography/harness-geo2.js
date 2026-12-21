@@ -21,7 +21,7 @@ function near(v, lo, hi, name) { ok(typeof v === 'number' && isFinite(v) && v >=
 /* 1 — road lengths */
 let tot = 0;
 G2ROADS.forEach(function (R) { ok(R.len > 100, R.id + ' len>100 (' + Math.round(R.len) + ')'); tot += R.len; });
-near(tot, 8900, 9100, 'total new road length ~9.0 km');
+near(tot, 8550, 8760, 'total new road length ~8.65 km (GEOGRAPHY PHASE: -z452 duplicate -truncated tails +z126 Security Blvd)');
 ok(Math.abs(tot - G2TOTLEN) < 0.01, 'G2TOTLEN matches sum');
 
 /* 2 — projection round-trip on every road */
@@ -59,10 +59,10 @@ function junction(x, z, name) {
   const h = G2HEIGHT(x, z); near(h, -1, 9, name + ' height sane');
 }
 junction(-1413, -97, 'Rolling N x corridor');
-junction(-1416, 468, 'Rolling S x Security W');
+junction(-1414, 126, 'Rolling S x Security Blvd');
 junction(-1416, -758, 'Rolling N x Liberty');
 junction(560, -642, 'Liberty x east connector');
-junction(560, 468, 'Security E x east connector');
+junction(560, 126, 'Security Blvd x east connector');
 junction(-1412, 120, 'Dogwood x Rolling S');
 junction(-58, -742, 'Windsor x Liberty');
 near(Math.abs(G2HEIGHT(-1413, -97) - (G1HEIGHT(-1413, -97))), 0, 0.05, 'Rolling N meets corridor height (anchor)');
@@ -71,8 +71,9 @@ near(Math.abs(G2PROFH(G2ROAD('rollingS'), 0) - (G1HEIGHT(-1415, -5) - 0.03)), 0,
   near(Math.abs(G2HEIGHT(-1414, 10) - (G2PROFH(rs, sp) + 0.036)), 0, 0.05, 'Rolling S oracle just south of the bulb guard'); }
 
 /* 5 — oracle behaviour */
-ok(G2ASPHALT(-700, 458) === true, 'asphalt on Security W');
-ok(G2ASPHALT(-1416, 300) === true, 'asphalt on Rolling S');
+ok(G2ASPHALT(-700, 127) === true, 'asphalt on Security Blvd (z=126)');
+ok(G2ASPHALT(-700, 458) === false, 'no asphalt on the demolished z~452 duplicate');
+ok(G2ASPHALT(-1415, 60) === true, 'asphalt on Rolling S');
 ok(G2ASPHALT(-49, -581) === true, 'asphalt on Windsor');
 ok(G2TERRAIN(0, 0) === null, 'terrain null on slab');
 ok(G2HEIGHT(0, 0) === null, 'height null on slab');
@@ -83,8 +84,11 @@ ok(G2HEIGHT(-1416, -18) === null, 'Phase 1 bulb stays G1-owned');
 ok(G2TERRAIN(110, 452) === null, 'causeway trench: no G2 land at (110,452)');
 ok(G2HEIGHT(110, 452) === null, 'causeway trench: no G2 height at (110,452)');
 ok(G2ASPHALT(110, 452) === false, 'causeway trench: no G2 asphalt at (110,452)');
-near(G2HEIGHT(52, 452), G2BULBS[0].h + 0.03 - 0.01, G2BULBS[0].h + 0.03 + 0.01, 'Security W bulb height');
-ok(G2ASPHALT(156, 452) === true, 'asphalt on Security E bulb');
+ok(G2BULBS.length === 0, 'Security bulbs demolished (GEOGRAPHY PHASE)');
+near(G2HEIGHT(-288, 174), G2LOTS[0].h + 0.03 - 0.01, G2LOTS[0].h + 0.03 + 0.01, 'SW lot pad height = Security Blvd grade + 0.03');
+ok(G2ASPHALT(-288, 174) === true, 'asphalt on SW lot pad');
+ok(G2TERRAIN(52, 452) === null, 'demolished bulb site is open sea again');
+ok(G2ASPHALT(156, 452) === false, 'no asphalt at the demolished east bulb');
 
 /* 6 — profile grades */
 G2ROADS.forEach(function (R) {
@@ -98,11 +102,11 @@ function navCell(x, z, band) {
   const nav = { walk: new Uint8Array(1), drive: new Uint8Array(1), band: new Uint8Array([band || 0]) };
   G2CLASSIFY(nav, 0, x, z); return nav;
 }
-let c = navCell(-700, 458, 6); ok(c.drive[0] === 10 && c.walk[0] === 30, 'classify Security W band cell (drive 10 / walk 30)');
-c = navCell(-700, 458, 0); ok(c.drive[0] === 0 && c.walk[0] === 17, 'classify Security W hypothetical unmarked cell (drive needs the band mark, Phase 1 semantics)');
+let c = navCell(-700, 127, 6); ok(c.drive[0] === 10 && c.walk[0] === 30, 'classify Security Blvd band cell (drive 10 / walk 30)');
+c = navCell(-700, 127, 0); ok(c.drive[0] === 0 && c.walk[0] === 17, 'classify Security Blvd hypothetical unmarked cell (drive needs the band mark, Phase 1 semantics)');
 c = navCell(300, 600, 0); ok(c.drive[0] === 0 && c.walk[0] === 0, 'classify sea cell blocked');
 c = navCell(-700, -103, 6); ok(c.drive[0] === 10, 'classify Phase 1 corridor cell preserved (G1 values)');
-c = navCell(52, 452, 6); ok(c.drive[0] === 10, 'classify Security bulb cell');
+c = navCell(-288, 174, 6); ok(c.drive[0] === 10, 'classify SW lot cell');
 
 /* 8 — anchor trips (route lengths from the shipped polylines) */
 near(G1LEN, 1535, 1595, 'Phase 1 corridor centreline unchanged (~1565 m)');
@@ -112,16 +116,16 @@ const routeDogwood = dw.len + s120 + 60 + 200; /* + bulb/lot entry + slab leg fr
 near(routeDogwood, 1500, 1850, '46 -> station via Dogwood route length');
 near(routeDogwood / 11, 2.2 * 60, 3.0 * 60, '46 -> station via Dogwood drive time @11 m/s (s)');
 /* Oak -> Tysons over the shipped J3NET node graph (coords copied from j3InitPure) */
-const N = { oak: [110, 150], jct: [110, 700], ne1: [490, 700], neA1: [550, 716.1], neA2: [593.9, 760], ne2: [610, 820], spurJ: [610, 1150], shore: [1175, 1150], tySpawn: [1230, 1150] };
-const E = [['oak', 'jct'], ['jct', 'ne1'], ['ne1', 'neA1'], ['neA1', 'neA2'], ['neA2', 'ne2'], ['ne2', 'spurJ'], ['spurJ', 'shore'], ['shore', 'tySpawn']];
+const N = { oak: [110, 150], jct: [110, 700], wspurJ: [-390, 1150], i95a: [-1200, 1450], i95b: [-1200, 7150], i495j: [-1500, 7450], connJ: [-3400, 7450], tyCross: [-3400, 6640] };
+const E = [['oak', 'jct'], ['jct', 'wspurJ'], ['wspurJ', 'i95a'], ['i95a', 'i95b'], ['i95b', 'i495j'], ['i495j', 'connJ'], ['connJ', 'tyCross']];
 let oakTy = 0; E.forEach(function (e) { oakTy += Math.hypot(N[e[0]][0] - N[e[1]][0], N[e[0]][1] - N[e[1]][1]); });
-near(oakTy, 2000, 2130, 'Oak -> Tysons freeway route (node-graph sum)');
-console.log('Oak->Tysons: ' + Math.round(oakTy) + ' m, ~' + (oakTy / 22.8 / 60).toFixed(2) + ' min @22.8 m/s freeway cruise (G3 moves this to ~11 km / ~8 min)');
+near(oakTy, 10800, 11050, 'Oak -> Tysons freeway route (node-graph sum, GEOGRAPHY FLIP west route)');
+console.log('Oak->Tysons: ' + Math.round(oakTy) + ' m, ~' + (oakTy / 22.8 / 60).toFixed(2) + ' min @22.8 m/s freeway cruise (chord sum over the flipped J3NET)');
 
 /* 9 — footprint extents */
 let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
 G2ROADS.forEach(function (R) { x0 = Math.min(x0, R.bb[0] - 38); z0 = Math.min(z0, R.bb[1] - 38); x1 = Math.max(x1, R.bb[2] + 38); z1 = Math.max(z1, R.bb[3] + 38); });
-ok(x0 <= -1450 && x1 >= 595 && z0 <= -780 && z1 >= 500, 'footprint extents (' + Math.round(x0) + '..' + Math.round(x1) + ' x ' + Math.round(z0) + '..' + Math.round(z1) + ')');
+ok(x0 <= -1450 && x1 >= 595 && z0 <= -780 && z1 >= 270 && z1 <= 290, 'footprint extents (' + Math.round(x0) + '..' + Math.round(x1) + ' x ' + Math.round(z0) + '..' + Math.round(z1) + ') — southern edge pulled back to the z=126 boulevard');
 
 console.log('HARNESS: ' + pass + ' pass, ' + fail + ' fail');
 process.exit(fail ? 1 : 0);

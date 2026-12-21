@@ -42,25 +42,25 @@ ck(acc === 0 && !P.clocked(acc), 'leaving the beam resets the reading');
 acc = 0; for (let i = 0; i < 30; i++) acc = P.sustain(acc, i % 3 !== 2, 0.1);
 ck(!P.clocked(acc), 'a flickering reading (LOS breaks) never clocks');
 
-/* --- beam + LOS geometry (I-95 frame: axis z, centre x=1200) --- */
-const med = { axis: 'z', roadC: 1200, x: 1200, z: 2050 };
-ck(P.beam(med, 1194.5, 2100) === true, 'SB lane 50 m ahead is in the beam');
-ck(P.beam(med, 1205.5, 1960) === true, 'NB lane 90 m behind is in the beam (median gun reads both ways)');
-ck(P.beam(med, 1194.5, 2180) === false, '130 m out: beyond the 120 m beam');
-ck(P.beam(med, 1250, 2050) === false, '50 m lateral: off the deck, not in the beam');
-ck(P.beam(med, 1184, 2050) === true, 'deck edge (lat 16) is in the beam');
-const ovp = { axis: 'z', roadC: 1200, x: 1200, z: 7180, occ: { axis: 'z', at: 7260 } };
-ck(P.beam(ovp, 1194.5, 7200) === true, 'overpass post sees a target before the pillar line');
-ck(P.beam(ovp, 1194.5, 7300) === false, 'LOS gate: a target past the pillar line is NOT seen');
-ck(P.beam(ovp, 1205.5, 7100) === true, 'overpass post still sees the open side');
-const p495 = { axis: 'x', roadC: 7450, x: 1980, z: 7450 };
-ck(P.beam(p495, 2050, 7455.5) === true, 'I-495 EB lane in beam (axis x frame)');
-ck(P.beam(p495, 2050, 7500) === false, 'I-495: 50 m lateral is out');
+/* --- beam + LOS geometry (I-95 frame: axis z, centre x=-1200 — GEOGRAPHY FLIP) --- */
+const med = { axis: 'z', roadC: -1200, x: -1200, z: 2050 };
+ck(P.beam(med, -1194.5, 2100) === true, 'lane 50 m ahead is in the beam');
+ck(P.beam(med, -1205.5, 1960) === true, 'opposite lane 90 m behind is in the beam (median gun reads both ways)');
+ck(P.beam(med, -1194.5, 2180) === false, '130 m out: beyond the 120 m beam');
+ck(P.beam(med, -1250, 2050) === false, '50 m lateral: off the deck, not in the beam');
+ck(P.beam(med, -1184, 2050) === true, 'deck edge (lat 16) is in the beam');
+const ovp = { axis: 'z', roadC: -1200, x: -1200, z: 7180, occ: { axis: 'z', at: 7260 } };
+ck(P.beam(ovp, -1194.5, 7200) === true, 'overpass post sees a target before the pillar line');
+ck(P.beam(ovp, -1194.5, 7300) === false, 'LOS gate: a target past the pillar line is NOT seen');
+ck(P.beam(ovp, -1205.5, 7100) === true, 'overpass post still sees the open side');
+const p495 = { axis: 'x', roadC: 7450, x: -1980, z: 7450 };
+ck(P.beam(p495, -2050, 7455.5) === true, 'I-495 lane in beam (axis x frame)');
+ck(P.beam(p495, -2050, 7500) === false, 'I-495: 50 m lateral is out');
 
 /* --- shoulder test (P11's lane discipline) --- */
-ck(P.onShoulder(med, 1213.5, 3000) === true, 'x=1213.5 on I-95 is the shoulder');
-ck(P.onShoulder(med, 1194.5, 3000) === false, 'the SB lane is a travel lane');
-ck(P.onShoulder(med, 1200, 3000) === false, 'the median is not a shoulder stop');
+ck(P.onShoulder(med, -1213.5, 3000) === true, 'x=-1213.5 on I-95 is the shoulder');
+ck(P.onShoulder(med, -1205.5, 3000) === false, 'the SB lane is a travel lane');
+ck(P.onShoulder(med, -1200, 3000) === false, 'the median is not a shoulder stop');
 
 /* --- P11 stop clock rates --- */
 ck(P.stopRate(false, false) === 1, 'rolling to the shoulder: 1x');

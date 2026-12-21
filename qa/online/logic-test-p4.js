@@ -223,9 +223,9 @@ ok(X1b.state().spawnPref === 'return', 'w2: spawn preference fell back to return
 ok(!W2.sandbox.__ONL_APT_SPAWN(W2.SAVE.online), 'w2: apartment spawn no longer resolves');
 
 r = X1b.buy('apt-sec-mid'); ok(r.ok, 'w2: bought apt-sec-mid');
-W2.P.x = 170; W2.P.z = 440;
-const vc1 = W2.fakeCar('w2-1', 170, 440); W2.setInCar(vc1.name); P3b.storeCurrent('apt-sec-mid');
-const vc2 = W2.fakeCar('w2-2', 170, 440); W2.setInCar(vc2.name); P3b.storeCurrent('apt-sec-mid');
+W2.P.x = 300; W2.P.z = 112;
+const vc1 = W2.fakeCar('w2-1', 300, 112); W2.setInCar(vc1.name); P3b.storeCurrent('apt-sec-mid');
+const vc2 = W2.fakeCar('w2-2', 300, 112); W2.setInCar(vc2.name); P3b.storeCurrent('apt-sec-mid');
 W2.setInCar(null);
 ok(P3b.storedList('apt-sec-mid').length === 2, 'w2: 2 cars stored at apt-sec-mid');
 const vehCount0 = P3b.state().vehicles.length;
@@ -234,7 +234,7 @@ ok(r.ok && r.delivered === 2, 'w2: straight trade-in delivered both stored cars 
 ok(P3b.state().vehicles.length === vehCount0, 'w2: no vehicle record was deleted');
 const recs = P3b.state().vehicles.filter(v => v.cuid === vc1.__cuid || v.cuid === vc2.__cuid);
 ok(recs.length === 2 && recs.every(v => v.state === 'out' && v.home === null), 'w2: records kept, state out, home cleared');
-ok(Math.abs(vc1.x - 173.5) < 0.01 && Math.abs(vc1.z - 442.5) < 0.01 && vc1.x < 900, 'w2: world car placed at the traded property apron');
+ok(Math.abs(vc1.x - 303.5) < 0.01 && Math.abs(vc1.z - 114.5) < 0.01 && vc1.x < 900, 'w2: world car placed at the traded property apron');
 
 r = X1b.buy('gar-22-24'); ok(r.ok, 'w2: bought gar-22-24');
 W2.P.x = 62; W2.P.z = 25.6;

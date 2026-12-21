@@ -187,7 +187,7 @@ ok(W.SAVE.online.x1.properties.length === 8, 'still exactly 8 properties');
 /* apartment spawn wrapper: last owned apartment is the Tysons premium (p3) */
 W.SAVE.online.x1.spawnPref = 'apartment';
 const sp = W.sandbox.__ONL_APT_SPAWN(W.SAVE.online);
-ok(sp && sp.x === 3348 && sp.z === 6620, 'spawn wrapper returns the Tysons premium anchor');
+ok(sp && sp.x === -3348 && sp.z === 6620, 'spawn wrapper returns the Tysons premium anchor');
 
 /* interiors: enter / exit */
 r = P3.enter('apt-sec-mid');
@@ -200,7 +200,7 @@ r = P3.exit();
 ok(r.ok && r.to === 'interior' && P3.state().inside.kind === 'apartment', 'garage exit returns to the apartment (attached pair)');
 r = P3.exit();
 ok(r.ok && r.to === 'front' && P3.state().inside === null, 'exit leaves the property');
-ok(Math.hypot(W.P.x - 170, W.P.z - 440) < 8, 'player back at the property front');
+ok(Math.hypot(W.P.x - 300, W.P.z - 112) < 8, 'player back at the property front');
 
 /* M5 starter-car migration into the vehicle system */
 W.tick(450); W.tick(450); /* let onlinep2 create its chain state */
@@ -243,8 +243,8 @@ ok(P3.storedList('gar-22-24').length === 0, 'garage empty after retrieve');
 /* garage capacity: fill the mid-rise garage (cap 6) with harness cars, 7th refused.
    (The shipped gar-22-24 unit is a 2-car storage unit per its listing.) */
 const carsArr = W.sandbox.__TORLINA__.cars; /* the sanctioned surface exposes cars as an array */
-W.P.x = 170; W.P.z = 440;
-function fakeCar(n) { const c = { name: 'Test Car ' + n, type: 'sultan', x: 170, z: 440, ang: 0, speed: 0, engine: false, __cuid: 'car-t' + n,
+W.P.x = 300; W.P.z = 112;
+function fakeCar(n) { const c = { name: 'Test Car ' + n, type: 'sultan', x: 300, z: 112, ang: 0, speed: 0, engine: false, __cuid: 'car-t' + n,
   g: { position: { y: 0, set(a, y, b) { this.y = y; } }, rotation: { y: 0 } } }; carsArr.push(c); return c; }
 for (let i = 1; i <= 6; i++) { const c = fakeCar(i); W.setInCar(c.name); const rr = P3.storeCurrent('apt-sec-mid'); ok(rr.ok, 'stored test car ' + i); }
 W.setInCar(null);
