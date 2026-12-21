@@ -1747,7 +1747,7 @@ var OUTFITS=[
  {name:'Deluxe Fresh Fit',desc:'Found in the Deluxe 1BR, 40 Torlina · teal knit + clean whites — SMOKE fit',use:'smoke',top:0x2e5e6e,pants:0xe8e6df,shoes:0xf2f2f2,hat:null,skin:0x8a5a3b,find:'deluxe'},
  {name:"Unc's Vintage Track Jacket",desc:'A gift from Unc · burgundy velour — SMOKE fit',use:'smoke',top:0x5e1e2e,pants:0x1c1c22,shoes:0xd8d2c2,hat:null,skin:0x8a5a3b,find:'unc'}
 ];
-function outfitUnlocked(i){var o=OUTFITS[i]; return !o.find||!!SAVE.found[o.find];}
+function outfitUnlocked(i){var o=OUTFITS[i]; return !o||!o.find||!!SAVE.found[o.find];}
 var outfitIdx=0;
 var smoking=false, smokeMeter=0, drinking=false, drinkMeter=0, fallT=0, headphones=false, headphonesUnlocked=false, stationIdx=0;
 var cabinHaze=0;
@@ -6253,7 +6253,7 @@ var seated=false;
 function setStandingPose(){seated=false; headG.rotation.set(0,0,0); player.rotation.x=0; player.rotation.z=0; legL.rotation.set(0,0,0); legR.rotation.set(0,0,0); legLk.rotation.set(0,0,0); legRk.rotation.set(0,0,0); armL.rotation.set(0,0,0); armR.rotation.set(0,0,0); armLe.rotation.set(0,0,0); armRe.rotation.set(0,0,0); torsoG.rotation.set(0,0,0); torsoG.position.y=0.84; headG.position.y=1.68; armL.position.y=1.47; armR.position.y=1.47;}
 function setSeatedPose(){seated=true; legL.rotation.x=-1.45; legR.rotation.x=-1.45; legLk.rotation.x=1.35; legRk.rotation.x=1.35; torsoG.rotation.x=0.06; torsoG.position.y=0.45; headG.position.y=1.33; armL.position.y=1.12; armR.position.y=1.12; armL.rotation.x=-0.95; armR.rotation.x=-0.95; armLe.rotation.x=-0.35; armRe.rotation.x=-0.35; armL.rotation.z=0.18; armR.rotation.z=-0.18;} /* RAMFIX (D-1b): seated upper body compresses 0.35 (torso 0.80->0.45, head 1.68->1.33, shoulders 1.47->1.12) — a seated driver is not a standing one; seated head top = 1.33+0.29 = 1.62 above the player origin. */
 function refreshUseLabel(){var u=OUTFITS[outfitIdx].use; $('btnSmoke2').textContent=u==='smoke'?'🚬 Smoke (X)':'🍾 Drink (X)'; $('tSmoke').textContent=u==='smoke'?'SMOKE':'DRINK';}
-function applyOutfit(i){outfitIdx=i;var o=OUTFITS[i];mats.top.color.setHex(o.top);mats.pants.color.setHex(o.pants);mats.shoes.color.setHex(o.shoes);
+function applyOutfit(i){if(typeof i!=='number'||!OUTFITS[i])i=0; outfitIdx=i;var o=OUTFITS[i]; /* RESUMEFIX: a stored outfit index from another build (custom/shop fit) can exceed this session's OUTFITS array — fall back to outfit 0 instead of throwing on OUTFITS[i].top */mats.top.color.setHex(o.top);mats.pants.color.setHex(o.pants);mats.shoes.color.setHex(o.shoes);
   fitParts.hood.visible=fitParts.pocket.visible=fitParts.swoosh.visible=fitParts.drawL.visible=fitParts.drawR.visible=(i===0);
   fitParts.zip.visible=fitParts.collar.visible=fitParts.poloLogo.visible=(i===1);
   fitParts.stripeL.visible=fitParts.stripeR.visible=(i===2);
@@ -7395,9 +7395,30 @@ function gvPadStart(){if(gvPadIv)return; gvPadIv=setInterval(function(){if(GV.en
     for(var k in st){if(st[k]&&!gvPadPrev[k])gvAct(k); gvPadPrev[k]=st[k];} break;}}catch(e){}},90);}
 gvPadStart();
 /* ---------- story start (save continue / new game) ---------- */
-function gvStartStory(){if(window.__MODE&&window.__MODE.pending!=='online'){window.__MODE.current='story'; window.__MODE.booted=true;} var s=readStoredSave();
-  if(s){entryMode='continue'; applySaveData(s); pendingCarRestore=true; console.info('GTJ BOOT: Story Mode — continuing the stored save ('+DAYS[s.dayIdx]+' '+fmtClock(s.clockMin)+', $'+s.save.cash+')');}
-  else{entryMode='new'; resetSave(); clearStoredSave(); if(!BOOT_STORE.introSeen){BOOT_STORE.introSeen=true; introJustPlayed=true; persistBootStore();} console.info('GTJ BOOT: Story Mode — new game');}
+function gvStartStory(){if(window.__MODE&&window.__MODE.pending!=='online'){window.__MODE.current='story'; window.__MODE.booted=true;} var s=null, readFailed=false;
+  try{ s=readStoredSave(); }catch(e){ readFailed=true; console.error('GTJ BOOT: stored save could not be read — starting fresh WITHOUT deleting it', e); }
+  if(s){entryMode='continue'; var applied=false;
+    try{ applySaveData(s); applied=true; }catch(e){ console.error('GTJ BOOT: stored save failed to apply ('+(e&&e.message)+') — clean story start, core progress preserved', e); }
+    if(applied){ pendingCarRestore=true; console.info('GTJ BOOT: Story Mode — continuing the stored save ('+DAYS[s.dayIdx]+' '+fmtClock(s.clockMin)+', $'+s.save.cash+')'); }
+    else{ try{ resetSave(); var sv=s.save||{};
+      if(typeof sv.cash==='number')SAVE.cash=sv.cash;
+      if(sv.story&&typeof sv.story==='object')SAVE.story=sv.story;
+      if(Array.isArray(sv.missionsDone))SAVE.missionsDone=sv.missionsDone;
+      if(sv.found&&typeof sv.found==='object')SAVE.found=sv.found;
+      if(typeof sv.chainStep==='number')SAVE.chainStep=sv.chainStep;
+      if(typeof sv.larryDone==='boolean')SAVE.larryDone=sv.larryDone;
+      if(typeof sv.larryMissions==='number')SAVE.larryMissions=sv.larryMissions;
+      if(typeof sv.uncMet==='boolean')SAVE.uncMet=sv.uncMet;
+      if(typeof sv.pullupDone==='boolean')SAVE.pullupDone=sv.pullupDone;
+      if(typeof sv.lineupDone==='boolean')SAVE.lineupDone=sv.lineupDone;
+      if(typeof sv.supplyUnlocked==='boolean')SAVE.supplyUnlocked=sv.supplyUnlocked;
+      if(typeof sv.smokeSupply==='number')SAVE.smokeSupply=sv.smokeSupply;
+      if(typeof s.clockMin==='number')clockMin=s.clockMin;
+      if(typeof s.dayIdx==='number')dayIdx=s.dayIdx;
+      if(typeof s.health==='number')health=s.health;
+      syncMoney(); refreshCloset();
+      console.info('GTJ BOOT: Story Mode — fallback start (saved cash $'+SAVE.cash+' and story progress kept)'); }catch(e2){ console.error('GTJ BOOT: fallback start also failed — proceeding on the fresh state', e2); } } }
+  else{entryMode='new'; resetSave(); if(!readFailed)clearStoredSave(); if(!BOOT_STORE.introSeen){BOOT_STORE.introSeen=true; introJustPlayed=true; persistBootStore();} console.info('GTJ BOOT: Story Mode — new game');}
   try{gvPlaceAtDoor();}catch(e){} /* control starts at the door of 46: the warm-up and the nearest-light cap centre on it */
   startLoad();}
 /* ---------- 8: Entering Story Mode — friend cards ---------- */
