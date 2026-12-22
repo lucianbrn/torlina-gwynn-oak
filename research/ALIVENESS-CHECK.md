@@ -442,3 +442,19 @@ Flips (all corridor (c)/(d) cells, census + audit evidence; no frame evidence cl
 3. **C1 ring infield** — the documented exception: closing it needs a geography decision (land-fill the infield or accept the water opening), not an enclosure patch.
 4. **Perf pass** (standing queue): door-46 still carries the aliveness-era debt; ENC added no net draws at the Oak staging but the world total rose by 105 localized meshes.
 5. Owner hardware verdict on the enclosure + metro feel outranks this file.
+
+---
+
+## PASS 5 — PERFORMANCE (draw calls) — 2026-12-22, shipped `59a2646`
+
+No content added or removed; no grid cell re-scored (census parity below). This section files the standing perf debt (Pass 4 parked item 4).
+
+**Staging (identical before/after):** autostart boot, textures loaded (>=59), `placeAtDoor()`, camMode 0, camYaw 0.44, camPitch 0.32, 40 s settle, `renderer.info.render.calls` x3.
+
+**Door-46 draws:** base `854aa22` band over 5 boots: 741 / 749 / 878 / 938 / 958 (band = per-boot streaming/LOD state; tris 1.76M-2.15M). Patched: **688** at the fullest stream state recorded (2.13M tris) and 840-844 on a lighter boot. Exact structural savings: **-45** facade batches (60 -> 15, one complex-wide merge cell; the four 128 m cells each re-paid the same ~15 material keys) and **-5** stale lit-window batches at the morning seed (a `__P5` visibility sync; stale batches accumulate at count=0 after every GW3 re-seed while staying visible and frustumCulled=false — the fix recurs all session). Static world cells widened 64 -> 160 m in the same edit family.
+
+**Census parity (patched probe, exact):** ALV trees 2451, brush 660, lamps 89, signs 13, billboards 8, litWindows 2390, birds 82, signalHeads 16, flags 7, boats 2; ENC walls 507, bollards 2146, jersey 885, parapets 744, stoneWalls 160, trees 2725, houses 21, colliders 658; window batches 16 / panes 724. Nothing deleted; GW3 lit-window variance, GW2 contact shadows and W1 canopy sway all structurally untouched (panes are noStaticBatch; trees stay instanced per chunk).
+
+**Rejected with measurement:** collapsing multi-group geometries (the census's largest apparent bucket) — in-session A/B: 57,995 collapses moved door-46 by -71, inside LOD drift, tris +0.6%; this renderer draws a single-material geometry once regardless of groups. Not shipped.
+
+**Honest floor:** ~450 is not reachable by safe merge/cull. After the static batcher, window instancing, 3-tier car LOD and the PERF dept, the door-46 count is set by ~680-950 individually-registered visible objects (gameplay + dressing + batches). Remaining levers (PERF cull radii, glow sprites, LOD distances) are quality policy, not waste. Floor at this staging family: ~640-690 full-stream.
