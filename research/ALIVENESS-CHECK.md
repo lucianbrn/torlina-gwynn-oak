@@ -316,3 +316,64 @@ Door-46 at identical staging, A/B: base 1131–1138 draws, patched **987** — n
 5. **THRU lateral deflection** — impossible inside the kinematic lane model; would need a post-contact lane-offset state. Parked with the limit named, not hidden.
 6. **GW2 island trees** (Oak/DC/Georgetown plantings) have no trunk colliders — only ALV plantings were covered this pass; kit trees already collide (VP-057).
 7. Owner hardware verdict outranks this file: IV feel at speed is his call on a real GPU.
+
+---
+
+## RE-CHECK — 2026-12-22 (Pass 2), against main `90428cb`
+
+**Build:** `90428cb7a1f161686c05b5773d9e071dab42c19c` on base `527acb1`. Live byte-identity verified by unauthenticated fetch (sha256 `de5e6ea6…`, 3,659,951 bytes, exact match). **Method:** full node baseline suite (all green at exact base counts; v2 35/7 identical on base — pre-existing) + runtime A/B probes on the refreshed serve tree (base vs patched, **0 page errors both**) + synthetic-tick traffic censuses per region on BOTH builds at identical staging + a staged signal-compliance test (red hold / green proceed) + the new pin-loop driven-frame staging (below). **Frame honesty:** the staging repair works — the chase camera now seats provably (camera poll < 2.5 m of target on every shot) and four of the nine owner-requested driving frames landed and are filed at `progress-reports/2026-12-21-driving-frames/` with an INDEX. The other five maps present void terrain at their lane coordinates on the SwiftShader rig across three sessions; those frames stay owed to a hardware capture and no cell below is flipped on frame evidence the rig could not produce.
+
+**Headline:** city traffic now sustains. Lane chaining carries cars across the per-segment boundaries that capped Pass 1's city class — Vienna's steady state rises from 2–3 to 4–5 at the midday cap of 5, and chain events fire in every region (0 on base). Traffic also obeys signals for the first time: the ALV heads export governed stop points, 7 stops register across Vienna / DC / Georgetown / the Tysons VA-123 approach, and a staged car brakes to a hold 2.2 m before the Maple Ave stop line on red and proceeds on green. Security Blvd — the Oak's signalised street, carrying the relocated KING TUSK — has through traffic for the first time. And C3's ambient cell flips: the corridor now runs two mid-corridor systems.
+
+### What changed, per cell
+
+#### Vienna
+(a) **THIN → ALIVE** — chaining + compliance together: the patched census holds cityNow 4–5 against cap 5 across all six blocks (base: 2–3, chains 0; patched chains climb 2 → 11 in-session), and MAPLE F/R both carry governed stop points (s 354.9 axis 0 / s 343.1 axis 1) — Vienna traffic now flows the length of Maple Ave and stops at its signal. The staged compliance test ran on MAPLE F (see annex).
+
+#### C3 — VA-123 corridor
+(e) **THIN → ALIVE** — the Pass 1 re-check named the flip condition ("a second mid-corridor system") and Pass 2 lands it: a parcel service truck loops G4ROAD on the corridor's own anchors (11 m/s, stops at 44% / 58% of route), probe-read twice 20 s apart at (−3249, 9417→9418) with its mesh grounded exactly on the corridor height function (carY 2.51–2.52 = G4HEIGHT 2.51–2.52). With the c3mid flock (Pass 1), two independent ambient systems now move mid-corridor. Driven frame `owed/c3-va123-driven.png` (Chain Bridge Rd causeway, van on the corridor) filed with the owner set.
+(a) **THIN** (=) — the corridor's long segments classify freeway-class and carry 5 cars at the c3mid staging on both builds; no density change claimed.
+
+#### Tysons / Southeast DC / Georgetown — (a) cells
+**THIN** (=, all three, strengthened) — chaining fires in all three censuses (chains 0 on base → 11 patched) and governed stops register on MLK F/R (DC, s 309.7 / 334.3) and WISCONSIN F (Georgetown, s 469.6), plus VA123 SB at the Tysons approach (2 stops, s 34.5). Census density at the staging points was already near cap on base (3–5), so the counts alone do not justify ALIVE; what changed is persistence (cars cross segment boundaries instead of vanishing) and signal behaviour. Graded honestly: the flip waits on a hardware drive.
+
+#### The Oak
+(a) **ALIVE** (=, strengthened) — Security Blvd through lanes (SEC E/W) pushed onto the drawn z=126 carriageway (asphalt scan on `527acb1`: rendAsphaltAt true for the full x −300…340): the Oak's signalised east-west street carried no THRU traffic at all; the patched census reads SEC cars in 4 of 6 blocks, running past the relocated KING TUSK frontage. Named limit: the Security × Torlina heads govern **no** lane — the scan shows no drawn north-south carriageway on Torlina Ct between the home block and Security (asphalt only at the crossing itself), so no lane was invented there; the heads' real governed approaches are the Vienna / DC / Georgetown / VA-123 registrations above.
+
+### Signal compliance annex (Pass 2 item 3)
+
+- **Export (`window.__SIG`):** every head's world position + facing read off its middle lens's `matrixWorld` (mirrored Tysons heads resolve correctly); heads cluster ≤34 m into intersections with a shared centre; a stop point registers on a surface lane passing within 9 m laterally of a centre while travelling the head's governed direction (dot ≥ 0.7), 10.5 m before the centre. Registrations: **7 stops on 6 lanes**. Cross approaches with no facing head stay ungoverned — the shipped heads' real coverage, stated not papered over (each inter() pair faces along ONE road).
+- **Latch fix found by the probe:** the first full-probe run registered 0 stops — the export had latched on identity `matrixWorld` heads at the origin before the first presented frame. The export now refuses all-origin head sets and registration latches only on a productive pass (or ~5 s of sane zero-stop passes).
+- **Staged test (MAPLE F, axis 0, off 6):** red window confirmed (phase 'r', 11.0 s into cycle), car placed 48 m out at 11 m/s. Trajectory: s 309.2 @ 11.5 → 326.6 @ 12.5 → 342.9 @ 9.7 (braking) → 351.7 @ 3.7 → **352.7 @ 0.05 — held 2.2 m before the stop point (354.9)**. On green the car proceeded past the stop point and chained onto the continuation lane (s wraps 352.7 → 106.5 at cruise 12.5). Ambient compliance also fired un-staged: `sigStops` accumulated 119–120 held-car ticks during the census runs.
+
+### Collision annex 2 (Pass 2 item 5)
+
+- **GW2 island tree colliders:** the Pass 1 ring-test pattern extended to the GW2-planted trees on both DC islands (watermark walk over `__GW2._ringSpots`, 8-point 6.5 m ring against the islands' own asphalt oracles, batch cap 150). Probe window: 9 registered (watermark still advancing — pine spots append asynchronously), colliders 2713 → 2722; `hitWorld` sweep over 91 island spots: 10 hits at roadside spots (examples (−1070,10009), (−1111,10545), (−1897,8549), (−2556,8098)) — selective by design: deep-planted trees stay ghost-free behind their setbacks, carriageway-edge trunks are solid.
+
+### Frames (Pass 2 item 1 — staging repaired)
+
+Pin-loop staging (car re-seated every ~3.5 s; shot only when the chase camera polls within 2.5 m of target) replaced Pass 1's failed teleports. Filed in `progress-reports/2026-12-21-driving-frames/` (INDEX.md there has the full accounting): **landed** — Oak Mount Vernon Ave, Security Blvd at the KING TUSK frontage, I-95 NB chase, Georgetown M Street, C3 VA-123 driven. **Parked with evidence** — Tysons street, Vienna street, GW Parkway, DC-295, SE DC street, C2 driven, billboards C2/C7, all night frames: at those coordinates the rig presents void/edge terrain (three sessions, one with an 8-minute warm-up); the camera method is proven by the landed frames, and the regions are census-live. Hardware capture remains the owed evidence — the owner's playtest outranks this file.
+
+### Perf
+
+Door-46 at identical staging, A/B: Pass 1 read 987; Pass 2 reads 982–1037 across three samples (the staging's run-to-run variance band is wide; the aliveness-era A/B read 831/975 at a longer settle). Every Pass 2 addition is draw-free (lane records, stop points, colliders, one pooled service truck already in the BGLIFE vehicle pool). Net draws added: **zero** — inside the +40 guardrail with full margin.
+
+### Score movement
+
+| | ALIVE | THIN | EMPTY |
+|---|---|---|---|
+| First audit (`768f572`) | 8 | 55 | 14 |
+| Aliveness re-check (`693104d`) | 10 | 66 | 1 |
+| Pass 1 re-check (`9a48424`) | 10 | 67 | 0 |
+| Pass 2 re-check (`90428cb`) | **12** | **65** | **0** |
+
+Flips: Vienna (a) THIN → ALIVE; C3 (e) THIN → ALIVE. Nothing else moved — Tysons / DC / Georgetown (a) strengthened in behaviour, held at THIN on density evidence.
+
+### Parked / next-pass targets
+
+1. **PASS 3 — character movement overhaul** (owner re-prioritization 2026-12-21 23:26 ET: Josiah's movement "still doesn't feel like actual GTA" is the #1 focus; build from `research/OUTSOURCE-PLAN.md` — mocap clip list + retarget pipeline).
+2. **PASS 4 — freeway enclosure** (build from `research/FREEWAY-ENCLOSURE-SPEC.md`: no infinite sightlines — per-corridor walls/forest belts both sides; Tysons freeway gets giant concrete border walls + median express lanes + working median metro, Silver Line).
+3. **Hardware frame debt:** Tysons / Vienna / GW Parkway / DC-295 / SE DC driving frames + night frames per region + billboard frames C2/C7 — rig-proven impossible on SwiftShader; capture on the owner's hardware or a GPU rig.
+4. **Security × Torlina governance:** the heads face a street with no drawn carriageway; governing Security Blvd traffic there needs either drawn Torlina Ct geometry or a head re-facing — a design decision, not a traffic patch.
+5. **GW2 collider watermark** completes asynchronously in the first minutes of a session (9 of the eventual set registered inside the probe window); the deep-belt trees remain collider-free by design.
+6. Owner hardware verdict outranks this file: IV feel at speed, and now signal behaviour in a real drive, are his call on a real GPU.
