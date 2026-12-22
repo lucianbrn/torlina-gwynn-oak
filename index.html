@@ -3498,8 +3498,8 @@ window.__SAT_SPOTS={pool:[88,-16],church:[85,-152],culdesac:[-36,-5],roadWest:[-
 var SIGN_NUMS=["1", "4", "7", "10", "13", "16", "19", "22", "25", "28", "46", "31", "34", "37", "40", "43", "49", "52"];
 window.__WORLD_DATA.buildings.forEach(function(b){makeBuilding(b.x,b.z,b.rotY,b.label,SIGN_NUMS[b.i],b.isHome,b);});
 (function batchBuildingCells(){
-  var cells=Object.create(null),cellSize=128;
-  buildingBatchRoots.forEach(function(b){var cx=Math.floor(b.position.x/cellSize),cz=Math.floor(b.position.z/cellSize),key=cx+':'+cz;if(!cells[key]){cells[key]=new THREE.Group();cells[key].name='Static building cell '+key;world.add(cells[key]);}cells[key].add(b);});
+  var cells=Object.create(null),cellSize=100000; /* PASS 5 (perf): one complex-wide cell. The 128 m cells repeated the same ~15 material keys in every cell (~60 facade batches for one shared palette); a single cell keys purely by material. Window panes are noStaticBatch (untouched, GW3 variance safe), batch math is identical (cells sit at the origin either way), and the compact complex's batches are in frustum together at any view that sees the complex. */
+  buildingBatchRoots.forEach(function(b){var key='complex';if(!cells[key]){cells[key]=new THREE.Group();cells[key].name='Static building cell '+key;world.add(cells[key]);}cells[key].add(b);});
   STATIC_BATCH_COUNT=0;
   Object.keys(cells).forEach(function(key){var cell=cells[key];mergeStaticBuildingMeshes(cell);cell.traverse(function(o){if(o.userData&&o.userData.staticBatch)STATIC_BATCH_COUNT++;});});
   window.__STATIC_BUILDING_CELLS=Object.keys(cells).length;
@@ -6396,7 +6396,7 @@ function groundTick(dt,cm,W){
 
 var STATIC_WORLD_BATCHES=0,STATIC_WORLD_CELLS=0;
 function batchStaticWorldMeshes(){
-  var cells=Object.create(null),cellSize=64,protectedMeshes=[];
+  var cells=Object.create(null),cellSize=160,protectedMeshes=[]; /* PASS 5 (perf): world-statics cells widened 64 -> 160 m so the shared dressing palette keys into fewer batches per view; per-mesh eligibility (radius <= 24, opaque, unflagged) unchanged. */
   [window.__KIT_DUMP,window.__KIT_DUMP_PAD,window.__KIT_CORRAL2,window.__KIT_HYD,window.__KIT_AC,window.__KIT_BENCH,window.__KIT_CANOPY].forEach(function(list){(list||[]).forEach(function(x){protectedMeshes.push(x&&x.m||x);});}); /* PLACEMENT F03: __KIT_DUMP_PAD (+ corral 2) was missing — the merger orphaned the enclosure kit boxes so hideKit could never hide them next to the GLB set */
   streetLights.forEach(function(s){protectedMeshes.push(s.lamp); if(s.pole)protectedMeshes.push(s.pole);});
   var roots=world.children.slice();
@@ -42861,5 +42861,47 @@ setTimeout(encBoot,600);
 })();
 </script>
 
+<script>
+/* ================= PASS 5 — PERFORMANCE (window.__P5) =================
+   One measured fix: STALE WINDOW BATCHES. refreshWindowBatches() creates
+   one frustumCulled=false InstancedMesh per lit-window material key
+   (kind:colour:emissive:intensity). When GW3 re-seeds the lit set, panes
+   move to new keys and the old keys' batch meshes keep count=0 — but they
+   stay visible, so each stale batch costs a draw call every frame,
+   forever, everywhere (they are never frustum-culled). This sweep keeps
+   batch visibility synced to count: count>0 = visible, count=0 = hidden.
+   No pane is added, removed, or re-keyed — GW3's per-building lit-window
+   variance is exactly the keying, and it is untouched. The batches the
+   probe found stale at the door-46 staging: 5 (morning seed); the set
+   rotates with every GW3 re-seed, so the saving recurs all session.
+   (Group-collapse of multi-group GLB/box geometries was measured and
+   REJECTED this pass: this renderer draws a single-material geometry
+   once regardless of its group list — 57,995 in-session collapses moved
+   door-46 by −71, inside LOD drift, with tris +0.6%. Not shipped.)
+   Census at window.__P5.state(). Bridge law as __ALV/__ENC. */
+(function(){
+'use strict';
+var P5={version:'2026-12-22-perf-1',err:[],hiddenNow:0,totalHides:0,sweeps:0};
+window.__P5=P5;
+function err(tag,e){ P5.err.push(tag+': '+((e&&e.message)||e)); if(P5.err.length>20)P5.err.shift(); }
+function sweep(){
+  try{
+    var C=window.__INT46_CTX; if(!C||!C.scene)return false;
+    var hidden=0;
+    C.scene.traverse(function(o){
+      if(o.isInstancedMesh&&/^Lit window batch/.test(o.name||'')){
+        var want=o.count>0;
+        if(o.visible!==want){ o.visible=want; if(!want)P5.totalHides++; }
+        if(!want)hidden++;
+      }
+    });
+    P5.hiddenNow=hidden; P5.sweeps++;
+    return true;
+  }catch(e){ err('sweep',e); return false; }
+}
+P5.state=function(){ return {version:P5.version,hiddenNow:P5.hiddenNow,totalHides:P5.totalHides,sweeps:P5.sweeps,err:P5.err.slice()}; };
+setInterval(function(){ sweep(); },5000);
+})();
+</script>
 </body></body>
 </html>
