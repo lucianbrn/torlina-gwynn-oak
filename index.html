@@ -6560,6 +6560,10 @@ P.sprintT=0; P.faceDa=0; P.slopePitch=0; P.landImpact=0;
    passed object; P carries the state: vx, vz, angle, sprintT) so the model can be simulated
    headlessly. Keyboard, gamepad and touch all feed this one model. */
 /* MOVE-MODEL-BEGIN */
+/* PASS 3: standstill turn duration from the loaded turn clip's own length, scaled by the angle
+   (a 90-degree clip stretched over a bigger turn, never compressed below 3/4 speed) */
+function clampTurnDur(da){ var c=(typeof NPC_CLIP_SRC!=='undefined')?(NPC_CLIP_SRC.turnL90||NPC_CLIP_SRC.turnR90):null, base=c?c.duration:0.7;
+  var d=base*Math.abs(da)/(Math.PI/2); return Math.max(base*0.75,Math.min(base*1.9,d)); }
 var MOVE={
   walkAccel:12.0,   /* OWNER-VERDICT FIX (item 10, 2026-12-21): 9.25 -> 12.0 m/s^2 — PC keyboard movement must bite immediately, no slow wind-up (PHYS-IV had traded response for lean-spring show) */
   sprintAccel:11.0, /* OWNER-VERDICT FIX item 10: 8.5 -> 11.0 m/s^2 while the sprint ramp is engaged */
@@ -6618,10 +6622,33 @@ var MOVE={
     var spd=Math.hypot(st.vx,st.vz), ta=null;
     if(spd>0.4)ta=Math.atan2(st.vx,st.vz);
     else if(inp&&inp.mag>0.05)ta=Math.atan2(inp.dx,inp.dz);
-    if(ta===null){st.faceDa=0;return;}
+    /* PASS 3 — SNAP-TURN KILL (micro-detail audit item 10, hero half): the old standstill
+       exponential chase (k=10, ~0.1 s) rotated him like a turret. Now a turnClip state, started
+       on the INPUT EDGE from near-still (frame-rate independent: one 0.05 s frame at 12 m/s^2
+       already puts spd at 0.6, so a spd<0.3 gate would almost never fire), drives the facing
+       along the turn clip's own duration while heroTick plays turnL90/turnR90 in sync; small
+       standstill corrections are hard-capped at 3.6 rad/s with the walk-shuffle under them.
+       While moving, facing still chases the (already rate-limited) velocity direction. */
+    if(st.turnClip){ var tc=st.turnClip; tc.t+=dt;
+      if(tc.t>=tc.dur){ st.angle=tc.to; st.turnClip=null; }
+      else { var pr=tc.t/tc.dur, ez=pr*pr*(3-2*pr); st.angle=tc.from+(tc.to-tc.from)*ez; }
+      st.faceDa=(ta!==null)?(function(){var d2=ta-st.angle; while(d2>Math.PI)d2-=Math.PI*2; while(d2<-Math.PI)d2+=Math.PI*2; return d2;})():0;
+      st.inpPrev=inp?inp.mag:0; return;
+    }
+    if(ta===null){st.faceDa=0; st.inpPrev=inp?inp.mag:0; return;}
     var da=ta-st.angle; while(da>Math.PI)da-=Math.PI*2; while(da<-Math.PI)da+=Math.PI*2;
     st.faceDa=da;
-    var k=spd<0.3?10:Math.max(4.5,Math.min(9,9-spd*0.55));
+    if((st.inpPrev||0)<=0.05&&inp&&inp.mag>0.05&&spd<1.2&&Math.abs(da)>0.65&&typeof NPC_CLIP_SRC!=='undefined'&&((da>0&&NPC_CLIP_SRC.turnL90)||(da<0&&NPC_CLIP_SRC.turnR90))){
+      /* sign convention (verified against the rig + CMU): facing +Z, his LEFT is +X, so
+         da>0 (angle increasing toward +X) is a LEFT turn */
+      var durT=clampTurnDur(Math.abs(da)); st.turnClip={dir:da>0?1:-1,from:st.angle,to:ta,t:0,dur:durT,fresh:1}; st.inpPrev=inp.mag; return;
+    }
+    st.inpPrev=inp?inp.mag:0;
+    if(spd<0.3){
+      var mxT=3.6*dt; st.angle+=da>mxT?mxT:(da<-mxT?-mxT:da);
+      return;
+    }
+    var k=Math.max(4.5,Math.min(9,9-spd*0.55));
     st.angle+=da*Math.min(1,dt*k);
   }
 };
@@ -11191,9 +11218,9 @@ function npcTick(dt,t){
     if((tx!==n.homeX||tz!==n.homeZ)&&(inFootprint(tx,tz,0.45)||collide(tx,tz,0.3))){tx=n.homeX; tz=n.homeZ;}
     var held=(talkNpc===n&&dlg.open); if(held){tx=n.curX; tz=n.curZ;} /* OWNER 12-13: whoever Jo is talking to stops and stays put */
     n.moving=false; var nsp=n.speed||1.05;
-    if(n.beh==='walk'&&!held){var wdx=n.wx-n.curX, wdz=n.wz-n.curZ, wd=Math.hypot(wdx,wdz); if(wd<0.7){var ox=n.homeX,oz=n.homeZ; n.homeX=n.wx; n.homeZ=n.wz; n.wx=ox; n.wz=oz;} else {n.curX+=wdx/wd*nsp*dt; n.curZ+=wdz/wd*nsp*dt; n.g.rotation.y=Math.atan2(wdx,wdz); n.moving=true;}}
+    if(n.beh==='walk'&&!held){var wdx=n.wx-n.curX, wdz=n.wz-n.curZ, wd=Math.hypot(wdx,wdz); if(wd<0.7){var ox=n.homeX,oz=n.homeZ; n.homeX=n.wx; n.homeZ=n.wz; n.wx=ox; n.wz=oz;} else {n.curX+=wdx/wd*nsp*dt; n.curZ+=wdz/wd*nsp*dt; var _ta1=Math.atan2(wdx,wdz), _da1=_ta1-n.g.rotation.y; while(_da1>Math.PI)_da1-=Math.PI*2; while(_da1<-Math.PI)_da1+=Math.PI*2; var _mx1=5.0*dt; n.g.rotation.y+=_da1>_mx1?_mx1:(_da1<-_mx1?-_mx1:_da1); n.moving=true;}} /* PASS 3: heading rate-capped at 5 rad/s (audit item 10, NPC half — was an atan2 snap) */
     else{var rdx=tx-n.curX, rdz=tz-n.curZ, rd=Math.hypot(rdx,rdz);
-      if(rd>0.15){var stp=Math.min(rd,nsp*dt); n.curX+=rdx/rd*stp; n.curZ+=rdz/rd*stp; n.g.rotation.y=Math.atan2(rdx,rdz); n.moving=true;} /* CAST: routine waypoints are WALKED (the walk clip plays), not lerped; LIFE-FIX 12-10: walked to within 15 cm (the old 0.6 m lerp read as a glide on idle clips) */
+      if(rd>0.15){var stp=Math.min(rd,nsp*dt); n.curX+=rdx/rd*stp; n.curZ+=rdz/rd*stp; var _ta2=Math.atan2(rdx,rdz), _da2=_ta2-n.g.rotation.y; while(_da2>Math.PI)_da2-=Math.PI*2; while(_da2<-Math.PI)_da2+=Math.PI*2; var _mx2=5.0*dt; n.g.rotation.y+=_da2>_mx2?_mx2:(_da2<-_mx2?-_mx2:_da2); n.moving=true;} /* CAST: routine waypoints are WALKED (the walk clip plays), not lerped; LIFE-FIX 12-10: walked to within 15 cm (the old 0.6 m lerp read as a glide on idle clips); PASS 3: heading rate-capped like above */
       else{n.curX+=(tx-n.curX)*Math.min(1,dt*2); n.curZ+=(tz-n.curZ)*Math.min(1,dt*2);}}
     fenceClamp(n); if(n.moving&&inFootprint(n.curX,n.curZ,0.3)){var rrF=resolve(n.curX,n.curZ,0.35); n.curX=rrF.x; n.curZ=rrF.z;} /* P29: a walking NPC never passes through a facade */
     var gy=((n.floorY!=null&&!n.moving)?n.floorY:groundH(n.curX,n.curZ))+((n.beh==='sit'&&!n.moving)?(n.seatY||0.3):0); /* floorY: a raised floor under the seat (Unc's stoop top) */
@@ -11536,7 +11563,7 @@ function followTick(dt){
     n.followT-=dt;
     var car=n.followCar||curCar; if(!car){n.followT=0; return;}
     var dx=car.x-n.curX, dz=car.z-n.curZ, d=Math.hypot(dx,dz);
-    if(d>2.6){var sp=2.6*dt; n.curX+=dx/d*sp; n.curZ+=dz/d*sp; n.g.position.set(n.curX,groundH(n.curX,n.curZ),n.curZ); n.g.rotation.y=Math.atan2(dx,dz); poseWalk(n,performance.now()/1000);}
+    if(d>2.6){var sp=2.6*dt; n.curX+=dx/d*sp; n.curZ+=dz/d*sp; n.g.position.set(n.curX,groundH(n.curX,n.curZ),n.curZ); var _ta3=Math.atan2(dx,dz), _da3=_ta3-n.g.rotation.y; while(_da3>Math.PI)_da3-=Math.PI*2; while(_da3<-Math.PI)_da3+=Math.PI*2; var _mx3=5.0*dt; n.g.rotation.y+=_da3>_mx3?_mx3:(_da3<-_mx3?-_mx3:_da3); poseWalk(n,performance.now()/1000);} /* PASS 3: heading rate-capped at 5 rad/s */
     else{n.followT=0;
       if(breakdown&&breakdown.stage==='dead'&&car===breakdown.car){if(Math.hypot(P.x-n.curX,P.z-n.curZ)<7)larryJumpDlg();}
       else if(car.damage>0){car.damage=0; npcMem(n).affinity=Math.min(1,npcMem(n).affinity+0.05); toast('Larry went over her — sorted. Damage cleared.');}
@@ -13046,7 +13073,9 @@ function npcBodyTick(dt){
     }
     if(!n.curAction){ if(n.bodyWrap)n.bodyWrap.visible=false; continue; } /* no clip yet: hidden, never a T-pose frame */
     var ck=n.curClipKey, stride=((window.__HERO_CFG&&window.__HERO_CFG.strideSpeed)||1.42);
-    if(ck==='walk'||ck==='walk2'||ck==='strut')n.curAction.setEffectiveTimeScale((n.speed||1.05)/stride); /* feet planted at the NPC's ground speed */
+    var smV=(window.__HERO_CFG&&window.__HERO_CFG.strideMap)?window.__HERO_CFG.strideMap[ck]:0;
+    if(smV)n.curAction.setEffectiveTimeScale(THREE.MathUtils.clamp((n.speed||smV)/smV,0.55,2.2)); /* PASS 3: every gait clip warps by its MEASURED stride speed (table filled by the hero rig measurement) */
+    else if(ck==='walk'||ck==='walk2'||ck==='strut')n.curAction.setEffectiveTimeScale((n.speed||1.05)/stride); /* feet planted at the NPC's ground speed */
     else if(ck==='textwalk')n.curAction.setEffectiveTimeScale((n.speed||1.05)/1.15);
     else if(ck==='jog')n.curAction.setEffectiveTimeScale((n.speed||2.3)/2.4);
     n.mixer.update(dt);
@@ -16673,6 +16702,19 @@ console.log('TORLINA WORLD DETAIL: '+JSON.stringify({materials:WD.materials,deca
     run:{strideK:0.8,armK:0.7,lean:0.14,armBend:0.75},
     wheel:{ua:0.0,fa:0.0}, turnLeanK:0.012,
     look:{yawMax:0.75,pitchMax:0.35,rate:4.5}};
+  /* PASS 3 (2026-12-22, OUTSOURCE-PLAN §1): per-gait MEASURED stride speeds. measureRig fills
+     CFG.strideMap for every gait clip on disk (same stance-foot method as the walk measurement);
+     the fallbacks are the old hand constants, used only until a clip is measured. The hero blends
+     walk->jog->run->sprint continuously across these anchors with timeScale = spd/stride per gait
+     (clamped 0.7-1.4, plan §1.6) instead of one walk clip + a procedural stride fudge. */
+  CFG.strideMap={walk:1.42,walk2:1.42,walk3:1.42,walk4:1.42,strut:1.42,jog:2.4,jogf:2.4,run:4.3,sprint:6.2,injwalk:1.0,sadwalk:1.1,textwalk:1.15,walkL:1.3,walkR:1.3,walkB:1.1,runL:3.6,runR:3.6};
+  CFG.strideDone={};
+  var STRIDE_KEYS=['walk','walk2','walk3','walk4','strut','jog','jogf','run','sprint','injwalk','sadwalk','textwalk','walkL','walkR','walkB','runL','runR'];
+  /* gait + transition clips warm-load on the first heroTick (some NPC_CLIP_FILES keys are only
+     assigned by later sections, so loading waits until the whole script has run; the lazy loader
+     is idempotent) — measureRig can then measure them and the hero blends them on first move */
+  var WARM_KEYS=['jog','run','sprint','walk2','walk3','walk4','strut','jogf','injwalk','sadwalk','textwalk','startwalk','stopwalk','stoprun','walkL','walkR','walkB','runL','runR','turnL90','turnR90'];
+  function warmClips(){ WARM_KEYS.forEach(function(k){ try{loadNpcClip(k,false);}catch(e){} }); }
   if(!Array.isArray(window.__ESSENTIAL_LABELS))window.__ESSENTIAL_LABELS=[];
   ['Josiah body','NPC clip idle','NPC clip walk','NPC clip sit3','NPC clip talk','NPC clip drive'].forEach(function(l){if(window.__ESSENTIAL_LABELS.indexOf(l)<0)window.__ESSENTIAL_LABELS.push(l);});
   var HERO={root:null,wrap:null,bones:{},mixer:null,act:{},ready:false,shown:false,bodyMat:null,baseImg:null,canvas:null,tex:null,
@@ -17129,6 +17171,28 @@ console.log('TORLINA WORLD DETAIL: '+JSON.stringify({materials:WD.materials,deca
   }
   queueGLTF('assets/models/people/mix/'+CFG.file+'.glb','Josiah body',function(gltf){ try{heroAttach(gltf);}catch(e){modelLoadError('Josiah body','assets/models/people/mix/'+CFG.file+'.glb',e);} });
 
+  /* PASS 3: stance-foot stride speed of ANY gait clip, measured on the hero rig with the same
+     method measureRig uses for walk (lowest foot's horizontal speed while it is the stance foot).
+     Saves/restores the full bone pose, so it is safe to call late (heroTick re-measures clips
+     that warm-load after the initial rig measurement, before that frame's mixer update). */
+  function measureStrideClip(key){
+    try{ return measureStrideClipInner(key); }catch(e){ CFG.strideErr=CFG.strideErr||{}; CFG.strideErr[key]=String(e&&e.message||e).slice(0,80); return 0; }
+  }
+  function measureStrideClipInner(key){
+    var src=NPC_CLIP_SRC[key]; if(!src||!HERO.root||!HERO.bones['DEF-hips'])return 0;
+    var b=HERO.bones, root=HERO.root, w=HERO.wrap; player.updateWorldMatrix(true,true);
+    function L(bone){ bone.getWorldPosition(_v); return w.worldToLocal(_v.clone()); }
+    var saved=[]; Object.keys(b).forEach(function(k){saved.push([b[k],b[k].position.clone(),b[k].quaternion.clone(),b[k].scale.clone()]);});
+    var mixer=new THREE.AnimationMixer(root);
+    var clip=npcRetarget(src,b['DEF-hips'],key), a=mixer.clipAction(clip); a.play(); a.setEffectiveWeight(1);
+    var N=48, dur=clip.duration, prev=null, sum=0, cnt=0;
+    for(var i=0;i<=N;i++){ mixer.setTime(dur*(i%N)/N); root.updateMatrixWorld(true); var cur={l:L(b['DEF-foot.L']),r:L(b['DEF-foot.R'])};
+      if(prev){ var low=Math.min(cur.l.y,cur.r.y); ['l','r'].forEach(function(k){ if(cur[k].y>low+0.02)return; sum+=Math.hypot(cur[k].x-prev[k].x,cur[k].z-prev[k].z)/(dur/N); cnt++; }); }
+      prev=cur; }
+    a.stop(); try{mixer.uncacheClip(clip);}catch(e){} mixer.stopAllAction();
+    saved.forEach(function(e){e[0].position.copy(e[1]); e[0].quaternion.copy(e[2]); e[0].scale.copy(e[3]);}); root.updateMatrixWorld(true);
+    return cnt?clamp(sum/cnt*(CFG.scale||1),0.4,9.0):0;
+  }
   /* measure the rig once the clips are in (bind pose still intact): seated heights, stride speed, facing */
   function measureRig(){
     var b=HERO.bones, root=HERO.root, w=HERO.wrap; player.updateWorldMatrix(true,true);
@@ -17155,6 +17219,10 @@ console.log('TORLINA WORLD DETAIL: '+JSON.stringify({materials:WD.materials,deca
     aw.stop(); mixer.uncacheClip(walkClip); mixer.stopAllAction();
     saved.forEach(function(e){e[0].position.copy(e[1]); e[0].quaternion.copy(e[2]); e[0].scale.copy(e[3]);}); root.updateMatrixWorld(true);
     if(cnt)CFG.strideSpeed=clamp(sum/cnt*sc,0.6,3.0);
+    CFG.strideMap.walk=CFG.strideSpeed; CFG.strideDone.walk=1;
+    /* PASS 3: measure every other gait clip that has arrived by now; late arrivals are
+       re-measured from heroTick (measureStrideClip) until the whole table is real */
+    STRIDE_KEYS.forEach(function(k){ if(k==='walk')return; if(NPC_CLIP_SRC[k]){ var v=measureStrideClip(k); if(v>0){CFG.strideMap[k]=v; CFG.strideDone[k]=1;} } });
     CFG.faceFlip=dzSum>0; /* the stance foot slides toward -facing */
     if(CFG.faceFlip){CFG.sit.hipsX=-CFG.sit.hipsX; CFG.sit.hipsZ=-CFG.sit.hipsZ;}
     w.rotation.y=CFG.faceFlip?Math.PI:0; root.updateMatrixWorld(true);
@@ -17234,7 +17302,13 @@ console.log('TORLINA WORLD DETAIL: '+JSON.stringify({materials:WD.materials,deca
     var now=performance.now(), rawDt=HERO.last?Math.min(0.5,(now-HERO.last)/1000):0.016, dt=Math.min(0.05,rawDt); HERO.last=now;
     if(!HERO.ready)return;
     if(!HERO.measured){ if(NPC_CLIP_SRC.drive&&NPC_CLIP_SRC.walk&&NPC_CLIP_SRC.idle){ try{measureRig(); placeProps();}catch(e){ HERO.measured=true; console.warn('TORLINA CHARACTER: rig measurement failed',e);} } else return; }
+    if(!HERO.warm){HERO.warm=1; warmClips();}
+    /* PASS 3: late stride measurement — one unmeasured gait clip per 0.75 s until the table is
+       real (safe here: this frame's mixer.update below re-poses the body afterwards) */
+    HERO.strideT=(HERO.strideT||0)+rawDt;
+    if(HERO.strideT>0.75){ HERO.strideT=0; CFG.strideFail=CFG.strideFail||{}; for(var ski=0;ski<STRIDE_KEYS.length;ski++){ var skk=STRIDE_KEYS[ski]; if(CFG.strideDone[skk]||!NPC_CLIP_SRC[skk]||(CFG.strideFail[skk]||0)>=3)continue; var svv=measureStrideClip(skk); if(svv>0){CFG.strideMap[skk]=svv; CFG.strideDone[skk]=1; break;} CFG.strideFail[skk]=(CFG.strideFail[skk]||0)+1; } }
     var aIdle=heroAction('idle'), aWalk=heroAction('walk'), aSit=heroAction('drive'), aTalk=heroAction('talk');
+    var aJog=heroAction('jog'), aRun=heroAction('run'), aSprint=heroAction('sprint');
     if(!aIdle||!aWalk)return;                       /* clips not in yet: the body stays hidden — never a T-pose frame */
     if(!HERO.shown){ /* hide the kit only now: it was the fallback until the skinned body can really take over */
       player.traverse(function(o){ if(o.isMesh&&!o.userData.hero&&!o.userData.keep){o.visible=false; HERO.kit.push(o);} });
@@ -17247,15 +17321,77 @@ console.log('TORLINA WORLD DETAIL: '+JSON.stringify({materials:WD.materials,deca
     var sitT=inCar?1:0; if(tr)sitT=(tr.type==='enter')?e:(1-e);
     HERO.sitBlend+=(sitT-HERO.sitBlend)*Math.min(1,rawDt/CFG.fade); if(Math.abs(HERO.sitBlend-sitT)<0.003)HERO.sitBlend=sitT;
     var s=HERO.sitBlend, talking=!inCar&&dlg&&dlg.open;
-    var wIdle=(1-gb)*(1-s), wWalk=gb*(1-s), wSit=aSit?s:0, wTalk=0; if(!aSit)wIdle+=s;
+    var wIdle=(1-gb)*(1-s), wSit=aSit?s:0, wTalk=0; if(!aSit)wIdle+=s;
     if(talking&&aTalk){wTalk=wIdle; wIdle=0;}
-    aIdle.setEffectiveWeight(wIdle); aWalk.setEffectiveWeight(wWalk); if(aSit)aSit.setEffectiveWeight(wSit); if(aTalk)aTalk.setEffectiveWeight(wTalk);
-    var strideK=1+0.3*gb+CFG.run.strideK*rb, ts=gb>0.03?clamp(spd/(CFG.strideSpeed*strideK),0.55,3.0):1; aWalk.setEffectiveTimeScale(ts);
+    /* ================= PASS 3 GAIT BLEND (OUTSOURCE-PLAN §1.1/§1.6) =================
+       Continuous speed blending across the REAL gait clips: weights are a piecewise-linear
+       split of spd between the measured stride-speed anchors (walk|jog|run|sprint), and every
+       gait's timeScale = spd / its own measured stride speed, clamped 0.7-1.4 — beyond the
+       clamp the next gait's weight takes over. This replaces the single walk clip + strideK
+       fudge (timeScale up to 3.0 through one clip = the skating/gear-change tell). */
+    /* managed actions default to 0 every frame; the blocks below set the live ones */
+    ['jog','run','sprint','injwalk','startwalk','stopwalk','stoprun','walkL','walkR','walkB','turnL90','turnR90'].forEach(function(k){ if(HERO.act[k])HERO.act[k].setEffectiveWeight(0); });
+    var SM=CFG.strideMap, gA=[SM.walk||1.42,SM.jog||2.4,SM.run||4.3,SM.sprint||6.2];
+    var gActs=[aWalk,aJog,aRun,aSprint], gW=[0,0,0,0], gi;
+    if(spd>0.02){ if(spd<=gA[0])gW[0]=1; else if(spd>=gA[3])gW[3]=1;
+      else for(gi=0;gi<3;gi++){ if(spd>=gA[gi]&&spd<gA[gi+1]){ var gf=(spd-gA[gi])/(gA[gi+1]-gA[gi]); gW[gi]=1-gf; gW[gi+1]=gf; break; } } }
+    for(gi=0;gi<4;gi++){ if(!gActs[gi]&&gW[gi]>0){ gW[0]+=gW[gi]; gW[gi]=0; } } /* clip still loading: fold onto walk */
+    /* injured gait: at low health the walk anchor IS the injured walk (clip already on disk) */
+    var hpFrac=(typeof P!=='undefined'&&P.hpMax)?(P.hp/P.hpMax):1;
+    if(hpFrac<0.35&&spd>0.02&&spd<gA[1]){ var aInj=heroAction('injwalk'); if(aInj){ aInj.setEffectiveWeight(gb*(1-s)*gW[0]); aInj.setEffectiveTimeScale(clamp(spd/(SM.injwalk||1.0),0.7,1.4)); gW[0]=0; } }
+    /* ---- start/stop transitions own the body briefly (plan tell #1) ---- */
+    var inputOn=false; try{ inputOn=!!(keys['KeyW']||keys['KeyA']||keys['KeyS']||keys['KeyD']||keys['ArrowUp']||keys['ArrowDown']||keys['ArrowLeft']||keys['ArrowRight']||(typeof PAD!=='undefined'&&PAD&&PAD.active&&PAD.mag>0.2)||(typeof joy!=='undefined'&&(Math.abs(joy.x)>0.2||Math.abs(joy.y)>0.2))); }catch(e){}
+    if(!HERO.gTrans&&!inCar&&!talking&&(now-(HERO.gTransCool||0)>900)){
+      if(HERO.prevSpd!==undefined&&HERO.prevSpd<0.32&&spd>=0.32&&inputOn){ var aSt=heroAction('startwalk'); if(aSt){ aSt.reset(); HERO.gTrans={key:'startwalk',act:aSt,t:0,dur:(NPC_CLIP_SRC.startwalk?NPC_CLIP_SRC.startwalk.duration:0.9),ts:1}; } }
+      else if(!inputOn&&gb>0.3&&spd>0.45&&spd<2.3){ var aSp2=heroAction('stopwalk'); if(aSp2){ aSp2.reset(); var dSp=NPC_CLIP_SRC.stopwalk?NPC_CLIP_SRC.stopwalk.duration:0.8; HERO.gTrans={key:'stopwalk',act:aSp2,t:0,dur:dSp,ts:clamp(dSp/Math.max(0.35,spd/7),0.8,2.0)}; } }
+      else if(!inputOn&&gb>0.5&&spd>=3.2){ var aSr2=heroAction('stoprun'); if(aSr2){ aSr2.reset(); var dSr=NPC_CLIP_SRC.stoprun?NPC_CLIP_SRC.stoprun.duration:0.9; HERO.gTrans={key:'stoprun',act:aSr2,t:0,dur:dSr,ts:clamp(dSr/Math.max(0.4,spd/9),0.8,1.8)}; } }
+    }
+    if(HERO.gTrans)HERO.gTransLast=HERO.gTrans.key; /* latched for telemetry (transitions are brief) */
+    HERO.prevSpd=spd;
+    var gEnv=0;
+    if(HERO.gTrans){ var g2=HERO.gTrans; g2.t+=rawDt; var gp2=Math.min(1,g2.t/g2.dur); gEnv=Math.pow(Math.sin(gp2*Math.PI),0.65);
+      g2.act.setEffectiveWeight(gEnv*(1-s)); g2.act.setEffectiveTimeScale(g2.ts);
+      if(gp2>=1){ g2.act.setEffectiveWeight(0); HERO.gTrans=null; HERO.gTransCool=now; gEnv=0; } }
+    var gScale=(1-gEnv*0.8)*(1-s);
+    /* timeScale clamps widen up the ladder: the shipped clips are slow-tempo in-place exports
+       (measured anchors top out well under the game's 7.6 m/s sprint), so the top gait needs
+       the headroom or the feet skate at speed. The top clamp self-sizes from the measured
+       sprint anchor so foot speed can always reach the game's top speed. */
+    var tsMaxTop=clamp(7.7/(SM.sprint||6.2),1.4,2.6), tsMax=[1.25,1.5,1.85,tsMaxTop];
+    for(gi=0;gi<4;gi++){ if(gActs[gi]){ gActs[gi].setEffectiveWeight(gb*gScale*gW[gi]); gActs[gi].setEffectiveTimeScale(gb>0.03?clamp(spd/gA[gi],0.7,tsMax[gi]):1); } }
+    HERO.gaitW={walk:gW[0],jog:gW[1],run:gW[2],sprint:gW[3]};
+    /* ---- directional set: strafe / backpedal clips when velocity leaves the facing axis ---- */
+    HERO.dirW=null;
+    if(!inCar&&spd>0.3){
+      var fwdV=(P.vx||0)*Math.sin(P.angle)+(P.vz||0)*Math.cos(P.angle), latV=(P.vx||0)*Math.cos(P.angle)-(P.vz||0)*Math.sin(P.angle);
+      var aiming=(typeof aimingNow!=='undefined'&&aimingNow);
+      if(aiming||Math.abs(latV)>Math.abs(fwdV)*1.15||fwdV<-0.25){
+        var aL=heroAction('walkL'), aR=heroAction('walkR'), aB=heroAction('walkB');
+        if(aL||aR||aB){
+          var dMix=clamp((Math.abs(latV)+Math.max(0,-fwdV))/Math.max(spd,0.01),0,1)*0.85;
+          var dTot=gb*gScale*dMix, cB=Math.max(0,-fwdV)/spd, cL=Math.max(0,latV)/spd, cR=Math.max(0,-latV)/spd; /* latV is along (cosA,-sinA) = his LEFT at facing +Z (rig-verified) */
+          var dUsed=0;
+          if(aL){ aL.setEffectiveWeight(dTot*cL); aL.setEffectiveTimeScale(clamp(spd/(SM.walkL||1.3),0.7,1.4)); dUsed+=cL; }
+          if(aR){ aR.setEffectiveWeight(dTot*cR); aR.setEffectiveTimeScale(clamp(spd/(SM.walkR||1.3),0.7,1.4)); dUsed+=cR; }
+          if(aB){ aB.setEffectiveWeight(dTot*cB); aB.setEffectiveTimeScale(clamp(spd/(SM.walkB||1.1),0.7,1.4)); dUsed+=cB; }
+          /* the gait blend keeps the forward share + any share whose clip is missing */
+          for(gi=0;gi<4;gi++){ if(gActs[gi])gActs[gi].setEffectiveWeight(gb*gScale*(1-dMix*dUsed)*gW[gi]); }
+          HERO.dirW={mix:+dMix.toFixed(2),L:+(dTot*cL).toFixed(2),R:+(dTot*cR).toFixed(2),B:+(dTot*cB).toFixed(2)};
+        }
+      }
+    }
+    /* ---- in-place turn: turn clip if one is running, else the walk-shuffle (snap-turn kill) ---- */
+    var tc3=P.turnClip;
+    if(tc3){ var aTc=heroAction(tc3.dir>0?'turnL90':'turnR90'); if(aTc){ if(tc3.fresh){aTc.reset(); tc3.fresh=0;} aTc.setEffectiveWeight(Math.sin(clamp(tc3.t/tc3.dur,0,1)*Math.PI)*(1-s)*0.95); var srcTc=NPC_CLIP_SRC[tc3.dir>0?'turnL90':'turnR90']; aTc.setEffectiveTimeScale(srcTc?clamp(srcTc.duration/Math.max(0.2,tc3.dur),0.55,1.35):1); } }
+    else if(!inCar&&spd<0.35&&Math.abs(P.faceDa||0)>0.4){ var shuf=clamp((Math.abs(P.faceDa)-0.4)*0.9,0,0.5)*(1-s);
+      if(shuf>0.02&&aWalk.getEffectiveWeight()<shuf){ aWalk.setEffectiveWeight(shuf); aWalk.setEffectiveTimeScale(clamp(Math.abs(P.faceDa)*0.9,0.6,1.5)); } }
+    aIdle.setEffectiveWeight(wIdle); if(aSit)aSit.setEffectiveWeight(wSit); if(aTalk)aTalk.setEffectiveWeight(wTalk);
     HERO.mixer.update(dt);
     var R=bodyRight();
-    /* run layer: longer strides + bigger arm swing + forward lean + bent arms (no run clip exists) */
-    if(!inCar&&gb>0.02){ var kLeg=1+(strideK-1)*gb, kArm=1+(0.15+CFG.run.armK*rb)*gb;
-      amplify(b['DEF-thigh.L'],kLeg); amplify(b['DEF-thigh.R'],kLeg); amplify(b['DEF-upper_arm.L'],kArm); amplify(b['DEF-upper_arm.R'],kArm);
+    /* run layer: arm swing + forward lean + bent arms (the real jog/run/sprint clips carry the
+       stride now — the old thigh amplify over the walk clip is retired) */
+    if(!inCar&&gb>0.02){ var kArm=1+(0.1+CFG.run.armK*0.5*rb)*gb;
+      amplify(b['DEF-upper_arm.L'],kArm); amplify(b['DEF-upper_arm.R'],kArm);
       if(rb>0.01){ addWorldRot(b['DEF-spine.001'],R,CFG.run.lean*rb); addWorldRot(b['DEF-forearm.L'],R,-CFG.run.armBend*rb); addWorldRot(b['DEF-forearm.R'],R,-CFG.run.armBend*rb); } }
     /* turning lean: bank the torso into the turn by yaw rate x ground speed (subtle at a walk, up to ~11 deg at a run) */
     var yawNow=player.rotation.y; if(HERO.prevYaw===undefined)HERO.prevYaw=yawNow;
@@ -17393,7 +17529,8 @@ console.log('TORLINA WORLD DETAIL: '+JSON.stringify({materials:WD.materials,deca
     return _render.apply(this,arguments);
   };
   window.__CHARACTER={hero:HERO,cfg:CFG,peds:function(){return peds.map(function(p){return {body:!!p.body,mixer:!!p.mixer,walkW:p.walkW!=null?+p.walkW.toFixed(2):null,shown:!!p.shown,x:+p.x.toFixed(1),z:+p.z.toFixed(1)};});},
-    state:function(){return {ready:HERO.ready,measured:HERO.measured,shown:HERO.shown,outfit:HERO.outfit,clips:Object.keys(HERO.act),sit:+HERO.sitBlend.toFixed(2),trans:HERO.trans?HERO.trans.type:null,sitPos:HERO.sitPos,kitHidden:HERO.kit.length,look:{yaw:+HERO.look.yaw.toFixed(2),pitch:+HERO.look.pitch.toFixed(2)},wrapY:HERO.wrap?+HERO.wrap.position.y.toFixed(3):null,weights:Object.keys(HERO.act).map(function(k){return k+':'+HERO.act[k].getEffectiveWeight().toFixed(2);}),ts:HERO.act.walk?+HERO.act.walk.getEffectiveTimeScale().toFixed(2):null,cfg:{stride:+CFG.strideSpeed.toFixed(2),flip:CFG.faceFlip,sit:CFG.sit,stand:HERO.standHeight}};},
+    state:function(){return {ready:HERO.ready,measured:HERO.measured,shown:HERO.shown,outfit:HERO.outfit,clips:Object.keys(HERO.act),sit:+HERO.sitBlend.toFixed(2),trans:HERO.trans?HERO.trans.type:null,sitPos:HERO.sitPos,kitHidden:HERO.kit.length,look:{yaw:+HERO.look.yaw.toFixed(2),pitch:+HERO.look.pitch.toFixed(2)},wrapY:HERO.wrap?+HERO.wrap.position.y.toFixed(3):null,weights:Object.keys(HERO.act).map(function(k){return k+':'+HERO.act[k].getEffectiveWeight().toFixed(2);}),ts:HERO.act.walk?+HERO.act.walk.getEffectiveTimeScale().toFixed(2):null,cfg:{stride:+CFG.strideSpeed.toFixed(2),flip:CFG.faceFlip,sit:CFG.sit,stand:HERO.standHeight},
+      p3:{strideMap:CFG.strideMap,strideDone:CFG.strideDone,strideErr:CFG.strideErr||null,gaitW:HERO.gaitW||null,dirW:HERO.dirW||null,gTrans:HERO.gTrans?HERO.gTrans.key:null,gTransLast:HERO.gTransLast||null,turnClip:(typeof P!=='undefined'&&P.turnClip)?{dir:P.turnClip.dir,t:+P.turnClip.t.toFixed(2),dur:+P.turnClip.dur.toFixed(2)}:null,faceDa:(typeof P!=='undefined')?+(P.faceDa||0).toFixed(2):0,lean:{mv:+(HERO.mvLean||0).toFixed(3),roll:+(HERO.mvRoll||0).toFixed(3),turn:+(HERO.turn||0).toFixed(2)},feet:(function(){ try{ var v=new THREE.Vector3(), o={}; ['DEF-foot.L','DEF-foot.R'].forEach(function(k){ HERO.bones[k].getWorldPosition(v); o[k]=[+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)]; }); return o; }catch(e){ return null; } })()}};},
     retint:heroRetint,pedRetint:function(){peds.forEach(pedRetint);},carSeatGeom:carSeatGeom};
 })();
 /* @@DEPT:CHARACTER:END@@ */
@@ -17777,6 +17914,10 @@ var CL_GENERIC={greet:['Hey.','Hey, Josiah.','What\'s good.'],late:['Late night,
 /* ------------------------------------------------------------------ CAST_LIFE: scheduler + task queue + mind + proximity + barks + arcs ------------------------------------------------------------------ */
 NPC_CLIP_FILES.injwalk='Injured_Walking'; NPC_CLIP_FILES.sadwalk='Sad_Walk'; NPC_CLIP_FILES.phonepace='Pacing_And_Talking_On_A_Phone'; NPC_CLIP_FILES.talk5='Talking_5';
 NPC_CLIP_FILES.walk3='Walking_3'; NPC_CLIP_FILES.walk4='Walking_4'; NPC_CLIP_FILES.jogf='Jog_Forward'; NPC_CLIP_FILES.dance2='Hip_Hop_Dancing_2'; NPC_CLIP_FILES.startwalk='Start_Walking'; NPC_CLIP_FILES.yell2='Yelling';
+/* PASS 3 (2026-12-22): CMU mocap retargets (free for all uses; data from mocap.cs.cmu.edu —
+   see clips/ATTRIBUTION.md): directional locomotion + stop/turn transitions for the hero rig */
+NPC_CLIP_FILES.walkB='Walk_Backwards'; NPC_CLIP_FILES.walkL='Strafe_Left'; NPC_CLIP_FILES.walkR='Strafe_Right';
+NPC_CLIP_FILES.stopwalk='Stop_Walking'; NPC_CLIP_FILES.stoprun='Stop_Running'; NPC_CLIP_FILES.turnL90='Turn_Left_90'; NPC_CLIP_FILES.turnR90='Turn_Right_90';
 var CL_PORTALS={MV_W:1,MV_E:1,NE:1,LAF_N:1,LAF_S:1,CHURCH:1};
 var CL_WALKS={walk:1,walk2:1,strut:1,jog:1,run:1,textwalk:1,injwalk:1,sadwalk:1,walk3:1,walk4:1,jogf:1,phonepace:1};
 CAST_LIFE=(function(){
