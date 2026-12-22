@@ -262,3 +262,57 @@ Door-46 recipe at identical staging, A/B: base `4a26629` 831/831 draws; this bui
 5. DC street frame — car method on MLK Jr Ave (on-foot staging lands in open ground).
 6. Oak canopy % — `__VEG.spots` was empty at census time; the coverage figure is still unmeasured.
 7. Owner hardware verdict outranks this file, as always: density and feel on a real GPU at real frame rates are the grade that counts.
+
+---
+
+## RE-CHECK — 2026-12-21 (Pass 1), against main `9a48424`
+
+**Build:** `9a484240cc58efe881f1f32bbda397001cef5fef` on base `385c388`. Live byte-identity verified by unauthenticated fetch (sha256 `73335484…`, 3,648,053 bytes, exact match). **Method:** full node baseline suite (all green at exact base counts) + runtime A/B probes on the refreshed serve tree at identical staging (base vs patched, **0 page errors both runs**) + synthetic-tick traffic censuses (rig time dilation ~1.4% — mechanism evidence, named as such) + direct CARCOL state readouts. **Frame honesty:** this pass's on-foot corridor stagings failed on BOTH runs (camera inside deck/building geometry at the teleport points) — no Pass 1 frame is cited as evidence for any cell; flips below rest on census/mechanism proof only, and the frame debt is carried into Pass 2.
+
+**Headline:** the grid has **no EMPTY cell left** — C3 ambient flips on a dedicated mid-corridor flock. Freeway traffic stops being identical: the base census read 7 freeway cars at exactly 22.5 m/s each; the patched census reads cruise targets spread 18.0–23.3 m/s (8 unique values in 8 cars) with platoon compression visible in the same readout. City streets get their own traffic budget. And the collision stream lands: traffic cars brake for side contact instead of ghosting through it, and the aliveness furniture (lamps, signs, billboard poles, verge trees) is solid.
+
+### What changed, per cell
+
+#### C3 — VA-123 corridor
+(e) **EMPTY → THIN** — new `c3mid` flock anchored mid-corridor: 19 perches sampled on the corridor's own planted trees (middle 38–62% of G4ROAD, roost +7.5 m), 10 birds on the shared Points cloud (zero added draws). Census-proven (`__ALV.state().flocks.c3mid` present, birds 72 → 82). One local system = THIN by the rubric; ALIVE needs a second mid-corridor system (Pass 2: rest-stop scenelet / service anchor).
+(a)(c)(d)(g) **THIN** (=) — VA123S lanes now draw on the city budget (below); lamp/sign/tree furniture on this corridor gained colliders (see annex).
+
+#### C2 — I-95 mainline + I-495 W leg
+(a) **ALIVE** (=, strengthened) — per-car cruise speeds: class factors around the shipped 22.5 m/s base (movers 0.80–0.88×, parcel 0.88–0.97×, cars 0.92–1.12×) + paired-trench-lane bias (…1 ×0.96 / …2 ×1.05) so lane discipline emerges from the shipped car-following. Synthetic census, midday, mid-corridor: 8 freeway cars, cruise targets 18.0–23.3 (all unique), one car read at 5.1 m/s against a 21.9 target — platoon compression behind a slower leader, in the numbers. Budgets: midday cap 8→10, weekday rush 10→12, late-night 2→3. Base comparison at identical staging: 7 cars, every one at exactly 22.5.
+(c) **THIN** (=) — +2 mainline mileage signs (SB "WOODLAWN 2 KM" z 5050, NB "SECURITY BLVD 2 KM" z 3350); signs total 10 → 13. No frame this pass.
+(g) **THIN** (=) — night headlight density rises with the late-night freeway cap (2→3); no night frame.
+
+#### C4 — DC-295 leg + Sousa causeway
+(c) **THIN** (=) — +1 mid-leg advance sign ("DC-295 NORTH · I-95 1 KM"). Other cells unchanged.
+
+#### Regions — Tysons / Vienna / Southeast DC / Georgetown
+(a) **THIN** (=, all four) — new **CITY lane class**: region street lanes no longer share the Oak surface table (midday world cap 4); they draw on their own budget + timer (midday cap 5 / ivl 5.0, rush 7). Mechanism-proven at Vienna: synthetic ticks hold cityNow 2–3 on MAPLE/CENTER lanes against cap 5 (short per-segment lanes despawn at segment ends, which caps the steady state — lane chaining is the Pass 2 fix). Not graded up: visible density in a drive is still below the ALIVE bar.
+
+### Collision annex (owner add-on 2026-12-21 22:21 ET — not a grid component)
+
+- **THRU contact brake (new):** a THRU car with the player's car within 4.6 m in ANY direction brakes hard (decel allowance 9 m/s²) until clear. Base probe, T-bone staging: traffic car set to 20 m/s with the player car 3 m abeam **accelerated through the contact to 22.5** (ghost-through, in numbers). Patched: brake fired (`contactStops` 0→1) and the car recovered to its 18.0 cruise after clearing. Named limit: THRU cars are lane-locked kinematics — they brake, they cannot be deflected; from the player's side CARCOL already treats them as walls with full impulse.
+- **Car-car (audited, unchanged):** shipped CARCOL already does mass-shared separation, impulse at e=0.1 (spec §4.5 band 0.08–0.12), contact-offset yaw into movable struck cars, and damage both sides. Probe (head-on, 18 m/s into a parked car): player 18 → 7.4 m/s, struck car displaced 0.86 m, damage 9 (struck) / 4 (player) — identical class of result on base (18 → 8.1, 0.84 m). A dead-centre hit yields ~0 yaw on both builds — correct r×F behaviour, not a defect.
+- **Car-world furniture (new colliders):** the aliveness build registered **zero** colliders — base probe: billboard poles and even the pre-existing z 2600 sign read `hitWorld = null`. Patched: **+183 colliders** (2530 → 2713) — 89 corridor lamp poles, 13 sign posts, 16 billboard poles, 65 verge tree trunks (ring-tested at 6.5 m against each region's asphalt oracle, budget-capped at 400 for CARCOL's linear scan; the deep belts stay collider-free behind the rail colliders). Probe: billboard poles HIT (pen 1.21), all three probed signs HIT (pen 1.41), deck-centre control null.
+- **Freeway rails (audited, already solid):** hitWorld scan across the I-95 centreline at z 4300 — first contact at ±7 m (base) / ±8 m (patched, different probe car) — the shipped stepped rail colliders hold; no car leaves the deck through a rail.
+
+### Perf
+
+Door-46 at identical staging, A/B: base 1131–1138 draws, patched **987** — no measurable increase (this staging's run-to-run variance is large; the aliveness-era A/B at a longer settle read 831/975). The +40 guardrail is respected with margin: every Pass 1 addition is instanced, merged, pooled, or draw-free (colliders and Points-cloud birds cost no draws; +3 signs are the only new meshes).
+
+### Score movement
+
+| | ALIVE | THIN | EMPTY |
+|---|---|---|---|
+| First audit (`768f572`) | 8 | 55 | 14 |
+| Aliveness re-check (`693104d`) | 10 | 66 | 1 |
+| Pass 1 re-check (`9a48424`) | **10** | **67** | **0** |
+
+### Parked / Pass 2 targets
+
+1. **Frames owed, again:** working corridor staging for driven frames (this pass's on-foot teleports landed inside geometry on both runs) — C2/C3/C5 driven frames + one night frame per region remain the grid's standing evidence debt.
+2. **City lane chaining:** region lanes are per-segment; cars despawn at segment ends. Chaining segments into through-routes is the single biggest city-traffic win left.
+3. **Signal compliance for THRU:** the ALV signal heads don't export governed stop points; THRU cars still cross cycled intersections on their lane logic. Needs a stop-point export + direction matching.
+4. **C3 ambient second system** (rest-stop scenelet or a mid-corridor service loop) — the flip to ALIVE.
+5. **THRU lateral deflection** — impossible inside the kinematic lane model; would need a post-contact lane-offset state. Parked with the limit named, not hidden.
+6. **GW2 island trees** (Oak/DC/Georgetown plantings) have no trunk colliders — only ALV plantings were covered this pass; kit trees already collide (VP-057).
+7. Owner hardware verdict outranks this file: IV feel at speed is his call on a real GPU.
