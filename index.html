@@ -15291,7 +15291,7 @@ var AudioDept=(function(){
       var tx=(b.def.texts||[])[idx]; if(h&&opt.sub&&tx){ try{ subLine(opt.sub+': "'+tx+'"',Math.max(2200,tx.length*70)); }catch(e){} } if(h)wn(id); return h; }
     if(b.state==='ready')return go(); var p=bankLoad(id); if(p)p.then(go,function(){}); return null; }
   function vehAt(x,z,r){ var best=null, bd=r||6; function chk(c){ if(!c||!c.g||typeof c.x!=='number')return; var d=Math.hypot(c.x-x,c.z-z); if(d<bd){ bd=d; best=c; } }
-    try{ (TRAFFIC.ai||[]).forEach(chk); (TRAFFIC.cars||[]).forEach(chk); (BGLIFE.POOL||[]).forEach(function(r){ chk(r.c); }); }catch(e){} return best; }
+    try{ (TRAFFIC.ai||[]).forEach(chk); (TRAFFIC.cars||[]).forEach(chk); (BGLIFE.POOL||[]).forEach(function(r){ chk(r.c); }); (THRU.cars||[]).forEach(function(k){ chk(k.c); }); }catch(e){} return best; }
   function surfAtXZ(x,z){ var s='concrete'; if(onTrail(x,z))return 'gravel'; try{ s=surfaceAt(x,z); }catch(e){} if(s==='asphalt')return 'asphalt'; if(s==='grass'){ var w=0; try{ w=WET.v; }catch(e){} return w>0.55?'mud':(Math.random()<0.25?'leaves':'grass'); } return 'concrete'; }
   /* ---- player car: engine per class (engineFrame mutes the legacy pair once it plays) + continuous layers (2D, traffic bus) ---- */
   function wirePlayerEng(rpm,load){ var c=null; try{ c=curCar; }catch(e){}
@@ -15324,7 +15324,7 @@ var AudioDept=(function(){
       try{ (BGLIFE.BUS.active||[]).forEach(function(r){ if(r&&r.mesh)list.push({c:r.mesh,cls:r.kind==='school'?'school':'bus',sp:r.v||0,bus:1}); }); }catch(e){}
       try{ if(typeof WN!=='undefined'&&WN&&WN.pursuers)(WN.pursuers||[]).forEach(function(q){ if(q&&q.c&&q.c.g&&q.c.g.visible)list.push({c:q.c,cls:carCls(q.c),sp:Math.abs(q.speed!=null?q.speed:(q.c.speed||0))}); }); }catch(e){} /* JOB 07: Job 09 pursuers join the same keep-list (shared 5-voice world cap) */ }
     list.forEach(function(o){ var p=posOf(o.c); o.d=p?Math.hypot(p.x-PL.x,p.z-PL.z):1e9; }); list.sort(function(a,b){ return a.d-b.d; });
-    var keep=[]; list.forEach(function(o){ if(keep.length<5&&o.d<(o.bus?150:90)&&!(o.thru&&o.d>45))keep.push(o.c); });
+    var keep=[]; list.forEach(function(o){ if(keep.length<5&&o.d<(o.bus?150:90) /* ALIVENESS: THRU cars now ride the same 90 m positional-engine range as other AI (was capped at 45 m) */)keep.push(o.c); });
     WIRE.ai.forEach(function(c){ if(keep.indexOf(c)<0){ engineLoop(c,{off:true}); try{ if(c.__L&&!c.__L.ai&&c.__L.state==='parked'&&PL&&Math.hypot(c.x-PL.x,c.z-PL.z)<40&&soon('car.engine_off',{pos:{x:c.x,y:0.6,z:c.z},gain:0.7}))wn('ai.engine_off'); }catch(e){} } });
     var nNew=0; list.forEach(function(o){ if(keep.indexOf(o.c)<0)return; var e=o.c.__sndEng; if(!e||e.dead()){ if(nNew++>=1)return; e=engineLoop(o.c,{id:engId(o.cls),cls:o.cls,gain:o.bus?0.9:0.7}); wn('aiEngine:'+o.cls); } /* SND FIX m1: at most one new engine voice per tick */
       if(e)e.setRpm(0.18+clamp(o.sp/14,0,1)*0.62); }); /* (engineLoop call above passes cls through for the ENGSYN resolver) */
@@ -19171,7 +19171,7 @@ BGLIFE=(function(){
     g.position.set(0,d.h+0.06,(d.zf+d.zr)/2+0.4); WL.noPerf(g); c.g.add(g); g.userData={a:mA,b:mB,kind:kind,on:false}; return g; }
   B.vehicle=function(kind){
     for(var i=0;i<POOL.length;i++){ var p=POOL[i]; if(!p.busy&&p.kind===kind){ p.busy=true; return p; } }
-    if(POOL.length>=14)return null; /* hidden pool: built lazily, reused by kind */
+    if(POOL.length>=30)return null; /* ALIVENESS: pool raised 14 -> 30 so THRU freeway budgets (MAXTHRU 24) plus BGLIFE services can coexist; garaged records are hidden and cost no draws */
     var k=KIND[kind]||KIND.sedan, c;
     try{ c=makeCar(k.fleet==='express'||k.fleet==='explorer'?'suv':'sedan','Pool '+kind,k.color,0,-150,0); }catch(e){ WL.werr('pool.make',e); return null; }
     var ix=cars.indexOf(c); if(ix>=0)cars.splice(ix,1);
@@ -19555,7 +19555,7 @@ var THRU=(function(B,T){
      Sunday lightest; midday moderate; late night sparse. PERF CAP: MAXTHRU=8 concurrent through cars —
      each is a pooled detailed-GLB vehicle shared with the BGLIFE services (pool max 14 records), and
      spawns stay proximity-gated to the player, so off-screen roads never burn draw calls. */
-  var MAXTHRU=8;
+  var MAXTHRU=24; /* ALIVENESS: raised 8 -> 24 with lane-class budgets below (surface keeps the shipped density table; freeway lanes get their own budget) */
   function density(m){
     var dt2=WL.dayType(), wk=dt2==='wk', sat=dt2==='sat';
     if(m>=420&&m<570) return wk?{cap:8,ivl:2.8}:(sat?{cap:6,ivl:4.2}:{cap:5,ivl:5.5});    /* 07:00-09:30 morning rush */
@@ -19568,6 +19568,38 @@ var THRU=(function(B,T){
   }
   function rate(m){ return density(m).ivl; }
   H.densityAt=density; H.MAXTHRU=MAXTHRU;
+  /* ALIVENESS (2026-12-21): lane classes + freeway budget. The shipped spawn gate used lane
+     MIDPOINT distance (<170 m), which starves any lane longer than ~350 m — the 5.7 km I-95
+     lanes could essentially never spawn except at their ends. Freeway lanes now spawn by
+     SEGMENT distance with mid-lane entries ahead of / behind the player. */
+  function laneCls(L){ if(L._cls)return L._cls; var n=L.n||'', len=hyp(L.a[0],L.a[1],L.b[0],L.b[1]);
+    L._cls=(/^(I95|I495|HWY|RING|SPUR|CONN|VA7|DC295|GWP|CT)/.test(n)||len>900)?'fw':'surface'; return L._cls; }
+  function fwDensity(m){ var dt2=WL.dayType(), wk=dt2==='wk';
+    if(m>=420&&m<570) return wk?{cap:10,ivl:1.7}:{cap:7,ivl:2.6};
+    if(m>=960&&m<1140) return wk?{cap:10,ivl:1.8}:{cap:7,ivl:2.8};
+    if((m>=570&&m<660)||(m>=900&&m<960)||(m>=1140&&m<1230)) return {cap:6,ivl:3.2};
+    if(m>=660&&m<900) return {cap:8,ivl:2.4};
+    if(m>=1230&&m<1380) return {cap:5,ivl:4.2};
+    if(m>=300&&m<420) return {cap:3,ivl:6.5};
+    return {cap:2,ivl:11}; }
+  H.fwDensityAt=fwDensity; H.laneCls=laneCls;
+  function segInfo(L,x,z){ var dx=L.b[0]-L.a[0], dz=L.b[1]-L.a[1], len=Math.hypot(dx,dz)||1;
+    var t=((x-L.a[0])*dx+(z-L.a[1])*dz)/(len*len); t=t<0?0:(t>1?1:t);
+    var px=L.a[0]+dx*t, pz=L.a[1]+dz*t; return {d:hyp(x,z,px,pz), s:t*len, len:len}; }
+  H.segInfo=segInfo;
+  function spawnCar(L,s0){ var len=hyp(L.a[0],L.a[1],L.b[0],L.b[1]); if(len<40)return false;
+    var dx=(L.b[0]-L.a[0])/len, dz=(L.b[1]-L.a[1])/len, fw=laneCls(L)==='fw';
+    var tries=[s0]; if(fw){ tries.push(s0-300); tries.push(s0+380); }
+    for(var ti=0;ti<tries.length;ti++){ var ss=Math.max(20,Math.min(len-20,tries[ti]));
+      var px=L.a[0]+dx*ss, pz=L.a[1]+dz*ss;
+      var occ=T.ai.some(function(o){return hyp(o.x,o.z,px,pz)<16;})||H.cars.some(function(k2){return hyp(k2.c.x,k2.c.z,px,pz)<16;})||(B.BUS&&B.BUS.active||[]).some(function(r){return Math.abs(r.x-px)<20&&Math.abs(r.z-pz)<6;});
+      if(occ||seen(px,pz,3))continue;
+      var kind; if(fw){ var rr=Math.random(); kind=rr<0.60?'sedan':(rr<0.80?'hatch':(rr<0.91?'parcel':'move')); } else kind=Math.random()<0.5?'sedan':'hatch';
+      var V=B.vehicle(kind); if(!V)return false;
+      var c=V.c; if(c.__glbPaint)c.__glbPaint.color.setHex(COLS[Math.floor(Math.random()*COLS.length)]);
+      T.ungarage(c); c.x=px; c.z=pz; c.ang=Math.atan2(dx,dz); c.engine=true;
+      H.cars.push({V:V,c:c,L:L,v:11,len:len,s:ss,fw:fw}); H.stats++; T.stats.through++; return true; }
+    return false; }
   var COLS=CAR_PALETTE;
   /* LIFE-FIX: lane ends are pulled in to the drawn road (verifier: a car at the north end of x=110, on the grass) */
   function trimLanes(){ H.lanes.forEach(function(L){ var dx=L.b[0]-L.a[0], dz=L.b[1]-L.a[1], l=Math.hypot(dx,dz); dx/=l; dz/=l; var a=L.a.slice(), b=L.b.slice(), k;
@@ -19576,21 +19608,26 @@ var THRU=(function(B,T){
       if(hyp(a[0],a[1],b[0],b[1])>20){ L.a=a; L.b=b; } }); H.trimmed=true; }
   H.tick=function(dt){
     if(!H.trimmed)trimLanes();
-    var DEN=density(clockMin); H.capNow=DEN.cap; H.ivlNow=DEN.ivl;
+    var DEN=density(clockMin), FD=fwDensity(clockMin); H.capNow=DEN.cap; H.ivlNow=DEN.ivl; H.fwCapNow=FD.cap; H.fwIvlNow=FD.ivl;
+    var surfN=0, fwN=0; H.cars.forEach(function(k){ if(k.fw)fwN++; else surfN++; }); H.surfNow=surfN; H.fwNow=fwN;
     H.t-=dt; if(H.t<=0){ H.t=rate(clockMin)*(0.8+Math.random()*0.4);
-      if(H.cars.length<DEN.cap&&!inside){ var cand=H.lanes.filter(function(L){ var mx=(L.a[0]+L.b[0])/2, mz=(L.a[1]+L.b[1])/2; return hyp(P.x,P.z,mx,mz)<170||hyp(P.x,P.z,L.a[0],L.a[1])<120; });
-        if(cand.length){ var mvL=cand.filter(function(L){ return L.n.indexOf('MV')===0; }); var L=(mvL.length&&Math.random()<0.5)?mvL[Math.floor(Math.random()*mvL.length)]:cand[Math.floor(Math.random()*cand.length)]; var occ=T.ai.some(function(o){return hyp(o.x,o.z,L.a[0],L.a[1])<14;})||H.cars.some(function(k2){return hyp(k2.c.x,k2.c.z,L.a[0],L.a[1])<14;})||(B.BUS.active||[]).some(function(r){return Math.abs(r.x-L.a[0])<18&&Math.abs(r.z-L.a[1])<4;}); if(!seen(L.a[0],L.a[1],3)&&!occ){ var V=B.vehicle(Math.random()<0.5?'sedan':'hatch'); if(V){ var c=V.c; if(c.__glbPaint)c.__glbPaint.color.setHex(COLS[Math.floor(Math.random()*COLS.length)]);
-          T.ungarage(c); var ang=Math.atan2(L.b[0]-L.a[0],L.b[1]-L.a[1]); c.x=L.a[0]; c.z=L.a[1]; c.ang=ang; c.engine=true; H.cars.push({V:V,c:c,L:L,v:11,len:hyp(L.a[0],L.a[1],L.b[0],L.b[1]),s:0}); H.stats++; T.stats.through++; } } } } }
+      if(surfN<DEN.cap&&H.cars.length<MAXTHRU&&!inside){ var cand=H.lanes.filter(function(L){ if(laneCls(L)!=='surface')return false; var mx=(L.a[0]+L.b[0])/2, mz=(L.a[1]+L.b[1])/2; return hyp(P.x,P.z,mx,mz)<170||hyp(P.x,P.z,L.a[0],L.a[1])<120; });
+        if(cand.length){ var mvL=cand.filter(function(L){ return L.n.indexOf('MV')===0; }); var L=(mvL.length&&Math.random()<0.5)?mvL[Math.floor(Math.random()*mvL.length)]:cand[Math.floor(Math.random()*cand.length)]; if(spawnCar(L,0))surfN++; } } }
+    H.ft=(H.ft==null?0.5:H.ft-dt);
+    if(H.ft<=0){ H.ft=FD.ivl*(0.75+Math.random()*0.5);
+      if(fwN<FD.cap&&H.cars.length<MAXTHRU&&!inside){ var fc=[]; H.lanes.forEach(function(L){ if(laneCls(L)!=='fw')return; var inf=segInfo(L,P.x,P.z); if(inf.d<340)fc.push({L:L,inf:inf}); });
+        fc.sort(function(a,b){return a.inf.d-b.inf.d;});
+        if(fc.length){ var pick=fc[Math.min(fc.length-1,Math.floor(Math.pow(Math.random(),1.6)*Math.min(4,fc.length)))];
+          var s0=pick.inf.s+(Math.random()<0.62?1:-1)*(200+Math.random()*280); if(spawnCar(pick.L,s0))fwN++; } } }
     for(var i=H.cars.length-1;i>=0;i--){ var k=H.cars[i], c=k.c, L=k.L, dx=(L.b[0]-L.a[0])/k.len, dz=(L.b[1]-L.a[1])/k.len;
-      var vt=12.5, ax=c.x, az=c.z;
-      /* LIFE-FIX: gap = distance to the obstacle's near end (car 4.6 m, bus 8.4 m), kinematic braking from 30-40 m (verifier: a car ran into a stopped bus) */
+      var vt=k.fw?22.5:12.5, ax=c.x, az=c.z;
       function ahead(ox,oz,r,md){ var rx=ox-ax, rz=oz-az, al=rx*dx+rz*dz; if(al<1||al>(md||30))return 99; var lat=Math.abs(rx*dz-rz*dx); return lat<r?al:99; }
       var blk=Math.min(curCar?ahead(curCar.x,curCar.z,2.4)-4.6:ahead(P.x,P.z,1.6)-2.4, H.cars.reduce(function(m,o){return o===k?m:Math.min(m,ahead(o.c.x,o.c.z,2)-4.6);},99));
       T.ai.forEach(function(o){ blk=Math.min(blk,ahead(o.x,o.z,2.2)-4.6); });
       if(BGLIFE.BUS&&BGLIFE.BUS.active)BGLIFE.BUS.active.forEach(function(r){ if(r.phase!=='hold')blk=Math.min(blk,ahead(r.x,r.z,2.4,42)-8.4); });
       if(blk<90)vt=Math.min(vt,Math.sqrt(Math.max(0,2*4*(blk-1.6))));
       k.v+=clamp(vt-k.v,-5*dt,2.5*dt); if(k.v<0)k.v=0; k.s+=k.v*dt; c.x=L.a[0]+dx*k.s; c.z=L.a[1]+dz*k.s; c.speed=k.v; T.poseCar(c); T.lightsSet(c,{head:true,brake:vt<k.v-0.5});
-      if(k.s>=k.len||(k.s>k.len-40&&!seen(c.x,c.z,3)&&hyp(P.x,P.z,c.x,c.z)>60)){ T.garageCar(c); B.freeVehicle(k.V); H.cars.splice(i,1); } }
+      if(k.s>=k.len||(k.s>k.len-40&&!seen(c.x,c.z,3)&&hyp(P.x,P.z,c.x,c.z)>60)||(k.fw&&hyp(P.x,P.z,c.x,c.z)>850)){ T.garageCar(c); B.freeVehicle(k.V); H.cars.splice(i,1); } }
   };
   H.clear=function(){ H.cars.forEach(function(k){ T.garageCar(k.c); B.freeVehicle(k.V); }); H.cars=[]; };
   return H;
@@ -41312,6 +41349,565 @@ setInterval(function(){
 console.info('MODESEP: GTA V mode separation live - phone profiles, boot mode select, save v2 namespaces ('+MS_KEY+'), init gating.');
 })();
 /*__MODESEP_END__*/
+</script>
+
+<script>
+/* ===================== ALIVENESS BUILD (2026-12-21) =====================
+   Rockstar Detail Aliveness Check flips vs the first audit (77 cells:
+   ALIVE 8 / THIN 55 / EMPTY 14). One appended module: corridor forests +
+   land skirts, region bird flocks, lit-window variance for G4/G6/G7,
+   late GLB ped-body attach for the region walkers the first render pass
+   missed, CAST_LIFE-lite for the 26 region NPCs, BGLIFE-lite service
+   loops, a cycling signal controller, billboards, corridor signage,
+   moving + bobbing boats, wind-waved flags, flock-keyed bird audio and
+   the Oak tree census. Everything instanced or merged; census at
+   window.__ALV. Gantries stay parked (owner / design-doc call). */
+(function(){
+'use strict';
+var A={version:'2026-12-21-aliveness-1',err:[],counts:{trees:0,brush:0,lamps:0,signs:0,billboards:0,litWindows:0,perches:0,birds:0,regionNPCs:0,habits:0,postSwaps:0,signalHeads:0,flags:0,boats:0,mooredBobbing:0,latePedQueued:0,latePedAttached:0,serviceLoops:0,scenelets:0,skirts:0},
+  buildings:{vienna:[],dc:[],georgetown:[]},perches:{vienna:[],dc:[],georgetown:[],tysons:[]},flocks:{},signals:[],flags:[],boats:[],service:[],scenes:[],npcs:[],oakCensus:null,birdAudio:0};
+window.__ALV=A;
+function err(tag,e){ A.err.push(tag+': '+((e&&e.message)||e)); if(A.err.length>40)A.err.shift(); }
+function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+function lerp(a,b,t){ return a+(b-a)*t; }
+function hyp(ax,az,bx,bz){ var dx=ax-bx,dz=az-bz; return Math.sqrt(dx*dx+dz*dz); }
+function rng(seed){ var a=seed>>>0; return function(){ a|=0; a=a+0x6D2B79F5|0; var t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+var R=rng(20261221);
+var root=null;
+/* BRIDGE FIX (2026-12-21, verify pass): the main script is a setTimeout
+   closure — NONE of its vars (world, groundH, clockMin, peds, the GEO road
+   registries...) are globals in this script block. The first version of this
+   module used bare `world` on the line below's original form and died at
+   load with one uncaught 'world is not defined' pageerror, so NOTHING in
+   the module ever ran (probe 2026-12-21: __ALV.state missing, counts zero).
+   All game bindings are now captured through window.__INT46_CTX — the
+   sanctioned bridge (.world/.P/.player plus .ev(), which evals inside the
+   main closure) — and init is deferred until the bridge exists and the
+   game has started. Mutable primitives (clockMin/started/paused) are
+   locals refreshed from the closure by the slow interval. */
+var C=null, world=null, P=null, player=null;
+var groundH=null, nightFactor=null, j3Sign=null, j3Merge=null, J3G=null,
+  J3TYFLATS=null, J3TYOFF=null, tysonsGround=null,
+  J3ASPHALT=null, J3HEIGHT=null, J3SEA=null, J3GRASS=null, J3RAILMAT=null,
+  G4ROAD=null, G4ASPHALT=null, G4HEIGHT=null,
+  G6ROAD=null, G6VROADS=null, G6ASPHALT=null, G6HEIGHT=null, G6CHAN=null,
+  G7ROADA=null, G7ROADB=null, G7ASPHALT=null, G7HEIGHT=null, G7CHAN=null,
+  AudioDept=null, BGLIFE=null, TRAFFIC=null, peds=null, npcs=null,
+  queueGLTF=null, npcBodyMaterials=null, npcBodyStrip=null, npcBone=null,
+  npcFootOffsets=null, LOD=null, subLine=null, birdAirborne=null;
+var clockMin=720, started=false, paused=false;
+function EV(s){ try{ return C.ev(s); }catch(e){ return undefined; } }
+function alvBind(){ world=C.world; P=C.P; player=C.player;
+  groundH=EV('groundH'); nightFactor=EV('nightFactor');
+  j3Sign=EV('j3Sign'); j3Merge=EV('j3Merge'); J3G=EV('J3G');
+  J3TYFLATS=EV('J3TYFLATS'); J3TYOFF=EV('J3TYOFF'); tysonsGround=EV('tysonsGround');
+  J3ASPHALT=EV('J3ASPHALT'); J3HEIGHT=EV('J3HEIGHT'); J3SEA=EV('J3SEA'); J3GRASS=EV('J3GRASS'); J3RAILMAT=EV('J3RAILMAT');
+  G4ROAD=EV('G4ROAD'); G4ASPHALT=EV('G4ASPHALT'); G4HEIGHT=EV('G4HEIGHT');
+  G6ROAD=EV('G6ROAD'); G6VROADS=EV('G6VROADS'); G6ASPHALT=EV('G6ASPHALT'); G6HEIGHT=EV('G6HEIGHT'); G6CHAN=EV('G6CHAN');
+  G7ROADA=EV('G7ROADA'); G7ROADB=EV('G7ROADB'); G7ASPHALT=EV('G7ASPHALT'); G7HEIGHT=EV('G7HEIGHT'); G7CHAN=EV('G7CHAN');
+  AudioDept=EV('AudioDept'); BGLIFE=EV('BGLIFE'); TRAFFIC=EV('TRAFFIC');
+  peds=EV('peds'); npcs=EV('npcs'); queueGLTF=EV('queueGLTF');
+  npcBodyMaterials=EV('npcBodyMaterials'); npcBodyStrip=EV('npcBodyStrip'); npcBone=EV('npcBone');
+  npcFootOffsets=EV('npcFootOffsets'); LOD=EV('LOD'); subLine=EV('subLine'); birdAirborne=EV('birdAirborne');
+  root=new THREE.Group(); root.name='ALIVENESS — corridor forests, region life, signals, flags, boats'; world.add(root); A.root=root; }
+function lineData(pts,closed){ var cum=[0]; for(var i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+  var len=cum[cum.length-1]; if(closed&&pts.length>2)len+=Math.hypot(pts[0][0]-pts[pts.length-1][0],pts[0][1]-pts[pts.length-1][1]);
+  return {pts:pts,cum:cum,len:len,closed:!!closed}; }
+function linePoint(D,s){ s=D.closed?((s%D.len)+D.len)%D.len:clamp(s,0,D.len);
+  var pts=D.pts, n=pts.length, i=1; if(D.closed&&s>D.cum[n-1]){ var seg=D.len-D.cum[n-1], t=seg?(s-D.cum[n-1])/seg:0;
+      var ax=pts[n-1][0],az=pts[n-1][1],bx=pts[0][0],bz=pts[0][1],dx=bx-ax,dz=bz-az,L=Math.hypot(dx,dz)||1;
+      return {x:ax+dx*t,z:az+dz*t,tx:dx/L,tz:dz/L}; }
+  while(i<n-1&&D.cum[i]<s)i++; var a=pts[i-1],b=pts[i],sg=D.cum[i]-D.cum[i-1],t=sg?(s-D.cum[i-1])/sg:0;
+  var dx2=b[0]-a[0],dz2=b[1]-a[1],L2=Math.hypot(dx2,dz2)||1; return {x:a[0]+dx2*t,z:a[1]+dz2*t,tx:dx2/L2,tz:dz2/L2}; }
+function xform(lx,lz,ry){ var c=Math.cos(ry),s=Math.sin(ry); return {x:lx*c+lz*s, z:-lx*s+lz*c}; }
+
+/* ---------------- land skirts (GEO5 trench precedent) ---------------- */
+function buildSkirts(){ try{
+  var pos=[],idx=[];
+  function strip(axis,center,a,b,step,profile){ var base=pos.length/3;
+    for(var t=a;t<=b;t+=step){ for(var j=0;j<profile.length;j++){ var off=profile[j][0], y=profile[j][1];
+      if(axis==='z')pos.push(center+off,y,t); else pos.push(t,y,center+off); } }
+    var rows=Math.floor((b-a)/step)+1, w=profile.length;
+    for(var r2=0;r2<rows-1;r2++)for(var c2=0;c2<w-1;c2++){ var n0=base+r2*w+c2; idx.push(n0,n0+w,n0+1, n0+1,n0+w,n0+w+1); } }
+  var profW=[[-18,-5.8],[-38,-6.4],[-58,-10],[-80,-19.8]], profE=[[18,-5.8],[38,-6.4],[58,-10],[80,-19.8]];
+  strip('z',-1200,2350,5950,100,profW); strip('z',-1200,2350,5950,100,profE);
+  var profN=[[-18,-5.8],[-38,-6.4],[-58,-10],[-80,-19.8]], profS=[[18,-5.8],[38,-6.4],[58,-10],[80,-19.8]];
+  strip('x',7450,-3600,-1600,100,profN); strip('x',7450,-3600,-1600,100,profS);
+  var g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setIndex(idx); g.computeVertexNormals();
+  var m=new THREE.Mesh(g,(typeof J3GRASS!=='undefined'&&J3GRASS)?J3GRASS:new THREE.MeshStandardMaterial({color:0x51683a,roughness:1}));
+  m.userData.noStaticBatch=true; root.add(m); A.counts.skirts=4;
+}catch(e){ err('skirts',e); } }
+function skirtYC2(x){ var d=Math.abs(x+1200); if(d<=38)return -6.35; if(d<=58)return lerp(-6.35,-10.2,(d-38)/20); return -19.5; }
+function skirtY495(z){ var d=Math.abs(z-7450); if(d<=38)return -6.35; if(d<=58)return lerp(-6.35,-10.2,(d-38)/20); return -19.5; }
+
+/* ---------------- instanced corridor forests + brush ---------------- */
+var trunkGeo=new THREE.CylinderGeometry(0.13,0.22,3.4,5); trunkGeo.translate(0,1.7,0);
+var decidGeo=new THREE.IcosahedronGeometry(2.15,1); decidGeo.scale(1,0.82,1); decidGeo.translate(0,4.7,0);
+var pineGeo=new THREE.ConeGeometry(1.65,4.8,7); pineGeo.translate(0,4.6,0);
+var trunkMat=new THREE.MeshStandardMaterial({color:0x5b4632,roughness:1});
+var decidMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1});
+var pineMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1});
+var brushMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1});
+var DECID_COLS=[0x3f6b2f,0x4d7a35,0x5b8739,0x6b8f3f,0x466f38], PINE_COLS=[0x24402c,0x2c5233,0x365c38];
+var dummy=new THREE.Object3D(), tmpCol=new THREE.Color();
+function addInstances(name,trees,brush){
+  function build(geo,mat,list,mode){ if(!list.length)return null;
+    var im=new THREE.InstancedMesh(geo,mat,list.length); im.castShadow=false; im.receiveShadow=false; im.userData.noStaticBatch=true;
+    for(var i=0;i<list.length;i++){ var t=list[i];
+      if(mode==='trunk'){ dummy.position.set(t.x,t.y,t.z); dummy.scale.set(t.s,t.h,t.s); }
+      else if(mode==='brush'){ dummy.position.set(t.x,t.y+0.15,t.z); dummy.scale.set(t.s*0.32,t.s*0.30,t.s*0.32); }
+      else { dummy.position.set(t.x,t.y,t.z); dummy.scale.set(t.s,t.s*(0.9+t.v*0.35),t.s); }
+      dummy.rotation.set(0,t.rot,0); dummy.updateMatrix(); im.setMatrixAt(i,dummy.matrix);
+      if(mode==='decid')im.setColorAt(i,tmpCol.setHex(DECID_COLS[(t.seed*DECID_COLS.length)|0]));
+      if(mode==='pine')im.setColorAt(i,tmpCol.setHex(PINE_COLS[(t.seed*PINE_COLS.length)|0]));
+      if(mode==='brush')im.setColorAt(i,tmpCol.setHex(DECID_COLS[(t.seed*DECID_COLS.length)|0]).multiplyScalar(0.72)); }
+    if(im.instanceColor)im.instanceColor.needsUpdate=true;
+    if(im.computeBoundingSphere)im.computeBoundingSphere();
+    im.name='ALV trees '+name+' '+mode; root.add(im); return im; }
+  var dec=trees.filter(function(t){return t.sp===0;}), pin=trees.filter(function(t){return t.sp===1;});
+  build(trunkGeo,trunkMat,trees,'trunk'); build(decidGeo,decidMat,dec,'decid'); build(pineGeo,pineMat,pin,'pine'); build(decidGeo,brushMat,brush,'brush');
+  A.counts.trees+=trees.length; A.counts.brush+=brush.length; }
+function mkTree(x,y,z){ return {x:x,y:y,z:z,s:0.8+R()*0.7,h:0.85+R()*0.5,rot:R()*6.283,sp:R()<0.28?1:0,v:R(),seed:R()}; }
+function plantAll(){ try{
+  /* C2 I-95 mainline belts, 3 chunks */
+  var chunks=[[],[],[]], brush=[];
+  for(var z=2380;z<5920;z+=5.2){ var ci=z<3550?0:(z<4750?1:2);
+    for(var sd=-1;sd<=1;sd+=2){ var nP=R()<0.82?1:0; if(R()<0.38)nP++;
+      for(var q=0;q<nP;q++){ var lat=24+R()*27, x=-1200+sd*lat;
+        if(typeof J3ASPHALT==='function'&&J3ASPHALT(x,z,3))continue;
+        chunks[ci].push(mkTree(x,skirtYC2(x)+(R()-0.5)*0.5,z+(R()-0.5)*3)); }
+      if(R()<0.34)brush.push(mkTree(-1200+sd*(20+R()*44),skirtYC2(-1200+sd*30),z+(R()-0.5)*3)); } }
+  chunks.forEach(function(c,i){ addInstances('c2-'+i,c,[]); }); addInstances('c2-brush',[],brush);
+  /* I-495 west leg belts */
+  var leg=[], legBrush=[];
+  for(var x=-3560;x<-1640;x+=6.5){ for(var sd2=-1;sd2<=1;sd2+=2){ if(R()>0.58)continue; var zz=7450+sd2*(24+R()*26);
+      if(typeof J3ASPHALT==='function'&&J3ASPHALT(x,zz,3))continue; leg.push(mkTree(x+(R()-0.5)*3,skirtY495(zz),zz)); }
+    if(R()<0.3)legBrush.push(mkTree(x,skirtY495(7450+30),7450+(R()<0.5?-1:1)*(22+R()*40))); }
+  addInstances('i495w',leg,legBrush);
+  /* C5 GW Parkway */
+  var D5=lineData(G7ROADA), c5=[], c5b=[];
+  for(var s5=16;s5<D5.len-14;s5+=11){ for(var sd5=-1;sd5<=1;sd5+=2){ if(R()>0.9)continue; var p5=linePoint(D5,s5), off=14+R()*16;
+      var x5=p5.x-p5.tz*off*sd5, z5=p5.z+p5.tx*off*sd5; if(typeof G7ASPHALT==='function'&&G7ASPHALT(x5,z5,2))continue;
+      var y5=(typeof G7HEIGHT==='function')?G7HEIGHT(x5,z5):null; if(y5===null||y5<=-15)continue; c5.push(mkTree(x5,y5,z5)); }
+    if(R()<0.4){ var pb=linePoint(D5,s5), xb=pb.x-pb.tz*20, zb=pb.z+pb.tx*20, yb=(typeof G7HEIGHT==='function')?G7HEIGHT(xb,zb):null; if(yb!==null&&yb>-15)c5b.push(mkTree(xb,yb,zb)); } }
+  addInstances('c5',c5,c5b);
+  /* C3 VA-123 */
+  var D3=lineData(G4ROAD), c3=[], c3b=[];
+  for(var s3=30;s3<D3.len-30;s3+=10){ var sd3=R()<0.5?-1:1, p3=linePoint(D3,s3), off3=15+R()*27;
+    var x3=p3.x-p3.tz*off3*sd3, z3=p3.z+p3.tx*off3*sd3;
+    if(!(typeof G4ASPHALT==='function'&&G4ASPHALT(x3,z3,2))){ var y3=(typeof G4HEIGHT==='function')?G4HEIGHT(x3,z3):null; if(y3!==null&&y3>-10&&c3.length<390)c3.push(mkTree(x3,y3,z3)); }
+    if(R()<0.14){ var p3b=linePoint(D3,s3), x3b=p3b.x+p3b.tz*off3*sd3, z3b=p3b.z-p3b.tx*off3*sd3, y3b=(typeof G4HEIGHT==='function')?G4HEIGHT(x3b,z3b):null;
+      if(y3b!==null&&y3b>-10&&!(typeof G4ASPHALT==='function'&&G4ASPHALT(x3b,z3b,2)))c3.push(mkTree(x3b,y3b,z3b)); }
+    if(R()<0.25){ var p3c=linePoint(D3,s3), x3c=p3c.x-p3c.tz*19, z3c=p3c.z+p3c.tx*19, y3c=(typeof G4HEIGHT==='function')?G4HEIGHT(x3c,z3c):null; if(y3c!==null&&y3c>-10)c3b.push(mkTree(x3c,y3c,z3c)); } }
+  addInstances('c3',c3,c3b);
+  /* C4 DC-295 banks */
+  var D4=lineData(G6ROAD), c4=[];
+  for(var s4=26;s4<D4.len-26;s4+=14){ for(var sd4=-1;sd4<=1;sd4+=2){ if(R()>0.55)continue; var p4=linePoint(D4,s4), off4=14+R()*20;
+      var x4=p4.x-p4.tz*off4*sd4, z4=p4.z+p4.tx*off4*sd4; if(typeof G6ASPHALT==='function'&&G6ASPHALT(x4,z4,2))continue;
+      var y4=(typeof G6HEIGHT==='function')?G6HEIGHT(x4,z4):null; if(y4===null||y4<=-15)continue; if(c4.length<140)c4.push(mkTree(x4,y4,z4)); } }
+  addInstances('c4',c4,[]);
+}catch(e){ err('plant',e); } }
+
+/* ---------------- corridor lamps (instanced) ---------------- */
+var lampHeadMat=new THREE.MeshStandardMaterial({color:0x3a3f45,roughness:0.6,metalness:0.3,emissive:0xffd9a0,emissiveIntensity:0});
+function buildLamps(){ try{
+  var poles=[], heads=[];
+  var D3=lineData(G4ROAD), k=0;
+  for(var s=45;s<D3.len-40;s+=58,k++){ var side=(k%2)?1:-1, p=linePoint(D3,s), off=7.6;
+    var x=p.x-p.tz*off*side, z=p.z+p.tx*off*side, y=(typeof G4HEIGHT==='function')?G4HEIGHT(x,z):null; if(y===null)continue;
+    poles.push({x:x,y:y,z:z,rot:0,s:1,h:1,seed:0}); heads.push({x:x+p.tz*0.55*side,y:y,z:z-p.tx*0.55*side,ry:Math.atan2(p.tx,p.tz)+Math.PI/2}); }
+  var D5=lineData(G7ROADA); k=0;
+  for(var s5=35;s5<D5.len-20;s5+=45,k++){ var side5=(k%2)?1:-1, p5=linePoint(D5,s5), off5=8.5;
+    var x5=p5.x-p5.tz*off5*side5, z5=p5.z+p5.tx*off5*side5, y5=(typeof G7HEIGHT==='function')?G7HEIGHT(x5,z5):null; if(y5===null||y5<=-15)continue;
+    poles.push({x:x5,y:y5,z:z5,rot:0,s:1,h:1,seed:0}); heads.push({x:x5+p5.tz*0.55*side5,y:y5,z:z5-p5.tx*0.55*side5,ry:Math.atan2(p5.tx,p5.tz)+Math.PI/2}); }
+  var poleGeo=new THREE.CylinderGeometry(0.07,0.09,6.2,6); poleGeo.translate(0,3.1,0);
+  var pm=new THREE.InstancedMesh(poleGeo,new THREE.MeshStandardMaterial({color:0x2c2f33,roughness:0.6,metalness:0.4}),poles.length);
+  pm.userData.noStaticBatch=true;
+  poles.forEach(function(pp,i){ dummy.position.set(pp.x,pp.y,pp.z); dummy.rotation.set(0,0,0); dummy.scale.set(1,1,1); dummy.updateMatrix(); pm.setMatrixAt(i,dummy.matrix); });
+  if(pm.computeBoundingSphere)pm.computeBoundingSphere(); pm.name='ALV corridor lamp poles'; root.add(pm);
+  var headGeo=new THREE.BoxGeometry(0.28,0.12,0.72);
+  var hm=new THREE.InstancedMesh(headGeo,lampHeadMat,heads.length); hm.userData.noStaticBatch=true;
+  heads.forEach(function(hh,i){ dummy.position.set(hh.x,hh.y+6.15,hh.z); dummy.rotation.set(0,hh.ry,0); dummy.scale.set(1,1,1); dummy.updateMatrix(); hm.setMatrixAt(i,dummy.matrix); });
+  if(hm.computeBoundingSphere)hm.computeBoundingSphere(); hm.name='ALV corridor lamp heads'; root.add(hm);
+  A.counts.lamps=poles.length;
+}catch(e){ err('lamps',e); } }
+
+/* ---------------- corridor signage (shipped j3Sign) ---------------- */
+function buildSigns(){ try{
+  if(typeof j3Sign!=='function')return;
+  function S(lines,x,z,ry){ j3Sign(lines,x,z,ry,(typeof J3G!=='undefined')?J3G.freeway:undefined); A.counts.signs++; }
+  S(['I-95 SOUTH','TYSONS  5 KM'],-1214,2600,Math.PI);
+  S(['I-495 WEST','TYSONS CORNER  3 KM'],-1214,4100,Math.PI);
+  S(['I-95 NORTH','GWYNN OAK  3 KM'],-1186,4700,0);
+  S(['I-95 NORTH','BALTIMORE  34 KM'],-1186,5600,0);
+  function along(pts,s,off,lines,rev){ var D=lineData(pts), p=linePoint(D,s), x=p.x-p.tz*off, z=p.z+p.tx*off;
+    var ry=rev?Math.atan2(p.tx,p.tz):Math.atan2(-p.tx,-p.tz); S(lines,x,z,ry); }
+  along(G6ROAD,500,-12,['DC-295 SOUTH','SOUTHEAST DC  2 KM'],false);
+  along(G6ROAD,1500,12,['DC-295 NORTH','I-95  2 KM'],true);
+  along(G7ROADA,300,-11,['GW PARKWAY','GEORGETOWN  1 KM'],false);
+  along(G7ROADA,700,11,['I-495','TYSONS CORNER'],true);
+  along(G7ROADB,450,-11,['CROSS-TOWN','SOUTHEAST DC'],false);
+  along(G7ROADB,950,11,['GEORGETOWN','M STREET NW'],true);
+}catch(e){ err('signs',e); } }
+
+/* ---------------- billboards (merged statics, atlas panels) ---------------- */
+function buildBillboards(){ try{
+  var cv=document.createElement('canvas'); cv.width=2048; cv.height=512; var g=cv.getContext('2d');
+  var brands=[['#101418','#f5b81e','KING TUSK','SMOKE SHOP · SECURITY BLVD'],['#12315e','#ff7a1a','OAK FUEL','EXIT 2 · OPEN 24 HRS'],['#17351f','#e8dfc8','SMOKE CARTEL LLC','EST. GWYNN OAK, MD'],['#101418','#f5b81e','KING TUSK','SMOKE SHOP · SECURITY BLVD']];
+  brands.forEach(function(b,i){ var x0=i*512; g.fillStyle=b[0]; g.fillRect(x0,0,512,512); g.strokeStyle=b[1]; g.lineWidth=14; g.strokeRect(x0+14,14,484,484);
+    g.fillStyle=b[1]; g.textAlign='center'; g.textBaseline='middle';
+    g.font='bold '+(b[2].length>13?64:92)+'px Arial, sans-serif'; g.fillText(b[2],x0+256,208);
+    g.fillStyle='#f2f2ee'; g.font='bold 40px Arial, sans-serif'; g.fillText(b[3],x0+256,330); });
+  var tex=new THREE.CanvasTexture(cv); tex.anisotropy=4;
+  var spots=[ {x:-1252,z:2900,ry:Math.PI,y:skirtYC2(-1252)}, {x:-1148,z:3600,ry:0,y:skirtYC2(-1148)},
+    {x:-1252,z:4300,ry:Math.PI,y:skirtYC2(-1252)}, {x:-1148,z:5100,ry:0,y:skirtYC2(-1148)},
+    {x:-2400,z:7518,ry:-Math.PI/2,y:skirtY495(7518)}, {x:-3100,z:7382,ry:Math.PI/2,y:skirtY495(7382)},
+    {x:-3705,z:6600,ry:0,y:null}, {x:-3000,z:6640,ry:Math.PI,y:null} ];
+  var panelGeos=[], staticGeos=[];
+  spots.forEach(function(sp,i){ var base=(sp.y!==null)?sp.y:((typeof J3HEIGHT==='function'&&J3HEIGHT(sp.x,sp.z))||0);
+    var pg=new THREE.PlaneGeometry(13,6.2), uv=pg.attributes.uv;
+    for(var u=0;u<uv.count;u++)uv.setX(u,(uv.getX(u)+i%4)/4);
+    var mtx=new THREE.Matrix4().compose(new THREE.Vector3(sp.x,base+10.3,sp.z),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,sp.ry,0)),new THREE.Vector3(1,1,1));
+    pg.applyMatrix4(mtx); panelGeos.push(pg);
+    var bk=new THREE.BoxGeometry(13.2,6.4,0.18); bk.applyMatrix4(mtx); staticGeos.push(bk);
+    var lx=Math.cos(sp.ry), lz=-Math.sin(sp.ry);
+    [-4.5,4.5].forEach(function(o){ var pole=new THREE.BoxGeometry(0.35,10.3,0.35);
+      pole.applyMatrix4(new THREE.Matrix4().makeTranslation(sp.x+lx*o,base+5.15,sp.z+lz*o)); staticGeos.push(pole); }); });
+  var merged=(typeof j3Merge==='function')?j3Merge(panelGeos):null;
+  if(merged){ var pm2=new THREE.Mesh(merged,new THREE.MeshStandardMaterial({map:tex,roughness:0.65,emissive:0xffffff,emissiveMap:tex,emissiveIntensity:0.10}));
+    pm2.userData.noStaticBatch=true; pm2.name='ALV billboard panels'; root.add(pm2); }
+  var sm=(typeof j3Merge==='function')?j3Merge(staticGeos):null;
+  if(sm){ var smm=new THREE.Mesh(sm,(typeof J3RAILMAT!=='undefined')?J3RAILMAT:new THREE.MeshStandardMaterial({color:0x8a9094,roughness:0.5,metalness:0.5}));
+    smm.userData.noStaticBatch=true; smm.name='ALV billboard statics'; root.add(smm); }
+  A.counts.billboards=spots.length;
+}catch(e){ err('billboards',e); } }
+
+/* ---------------- G4/G6/G7 buildings: lit windows + bird perches ---------------- */
+var litMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0});
+function collectBuildings(){ try{
+  var defs=[['vienna','GEO PHASE 4'],['dc','GEO PHASE 6'],['georgetown','GEO PHASE 7']];
+  defs.forEach(function(df){ var region=df[0], grp=null;
+    for(var ci=0;ci<world.children.length;ci++){ if(world.children[ci].name&&world.children[ci].name.indexOf(df[1])===0){ grp=world.children[ci]; break; } }
+    if(!grp){ err('bldg-'+region,new Error('group not found')); return; }
+    var litMats=[];
+    grp.children.forEach(function(ch,bi){ if(!ch.isGroup||!ch.children||!ch.children[0]||!ch.children[0].isMesh)return;
+      var geo=ch.children[0].geometry; if(!geo||!geo.parameters)return;
+      var w=geo.parameters.width, h=geo.parameters.height, d=geo.parameters.depth;
+      if(!(w>=3&&w<=40&&h>=3&&h<=30&&d>=3&&d<=40))return;
+      var rec={region:region,x:ch.position.x,y:ch.position.y,z:ch.position.z,ry:ch.rotation.y||0,w:w,h:h,d:d};
+      A.buildings[region].push(rec);
+      var lr=rng(77000+bi*131+region.length*991);
+      [[-w*0.3,d/2],[w*0.3,d/2],[0,-d*0.25]].forEach(function(lp){ var wp=xform(lp[0],lp[1],rec.ry);
+        A.perches[region].push({x:rec.x+wp.x,y:rec.y+h+0.45,z:rec.z+wp.z}); });
+      var ratio=0.16+lr()*0.26;
+      for(var wy=1.7;wy<h-0.9;wy+=2.2){ for(var wx=-w/2+1.2;wx<=w/2-1.1;wx+=1.7){ if(lr()>=ratio)continue;
+        var wp2=xform(wx,d/2+0.07,rec.ry);
+        litMats.push({x:rec.x+wp2.x,y:rec.y+wy,z:rec.z+wp2.z,ry:rec.ry,shade:lr()}); } } });
+    if(litMats.length){ var geo2=new THREE.PlaneGeometry(0.78,1.08);
+      var im=new THREE.InstancedMesh(geo2,litMat,litMats.length); im.userData.noStaticBatch=true;
+      litMats.forEach(function(w2,i){ dummy.position.set(w2.x,w2.y,w2.z); dummy.rotation.set(0,w2.ry,0); dummy.scale.set(1,1,1); dummy.updateMatrix();
+        im.setMatrixAt(i,dummy.matrix); im.setColorAt(i,tmpCol.setHex(w2.shade<0.72?0xffc978:0xdfe8ff).multiplyScalar(0.75+w2.shade*0.4)); });
+      if(im.instanceColor)im.instanceColor.needsUpdate=true;
+      if(im.computeBoundingSphere)im.computeBoundingSphere();
+      im.name='ALV lit windows '+region; root.add(im); A.counts.litWindows+=litMats.length; }
+    A.counts.perches+=A.perches[region].length; });
+  /* Tysons perches: J3TYFLATS roofs + the two malls (local -> world mirror) */
+  try{ if(typeof J3TYFLATS!=='undefined'&&typeof J3TYOFF!=='undefined'){ J3TYFLATS.forEach(function(F){
+      A.perches.tysons.push({x:J3TYOFF.dx-F[0],y:F[5]+9.5,z:F[1]+J3TYOFF.dz}); }); }
+    if(typeof tysonsGround==='function'){ [[1560,1255,13],[1530,1055,11]].forEach(function(mp){
+      A.perches.tysons.push({x:J3TYOFF.dx-mp[0],y:tysonsGround(mp[0],mp[1])+mp[2]+0.5,z:mp[1]+J3TYOFF.dz}); }); }
+    A.counts.perches+=A.perches.tysons.length; }catch(e){ err('tysons-perches',e); }
+}catch(e){ err('buildings',e); } }
+
+/* ---------------- region bird flocks ---------------- */
+var birdPts=null, birdPos=null, birdAgents=[];
+function buildFlocks(){ try{
+  var regions=['vienna','dc','georgetown','tysons'], total=0;
+  regions.forEach(function(rg){ var list=A.perches[rg]; if(!list||!list.length)return;
+    var cx=0,cz=0; list.forEach(function(p){ cx+=p.x; cz+=p.z; }); cx/=list.length; cz/=list.length;
+    A.flocks[rg]={anchor:{x:cx,z:cz},perches:list.length};
+    for(var i=0;i<18;i++){ var p=list[(R()*list.length)|0];
+      birdAgents.push({region:rg,perch:p,from:p,to:p,t:1,dur:1,wait:R()*14,pos:{x:p.x,y:p.y,z:p.z},seed:R()*10}); total++; } });
+  birdPos=new Float32Array(total*3);
+  var geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.BufferAttribute(birdPos,3).setUsage(THREE.DynamicDrawUsage));
+  birdPts=new THREE.Points(geo,new THREE.PointsMaterial({color:0x20242a,size:1.5,sizeAttenuation:true,transparent:true,opacity:0.95,depthWrite:false}));
+  birdPts.frustumCulled=false; birdPts.userData.noStaticBatch=true; birdPts.name='ALV region birds'; root.add(birdPts);
+  A.counts.birds=total; A.birdAgents=birdAgents;
+}catch(e){ err('flocks',e); } }
+function tickBirds(dt){ if(!birdPts)return; var cm=(typeof clockMin==='number')?clockMin:720, night=(cm>=1380||cm<300);
+  for(var i=0;i<birdAgents.length;i++){ var a=birdAgents[i];
+    if(a.t<1){ a.t=Math.min(1,a.t+dt/a.dur); var e2=a.t*a.t*(3-2*a.t);
+      a.pos.x=lerp(a.from.x,a.to.x,e2); a.pos.z=lerp(a.from.z,a.to.z,e2);
+      a.pos.y=lerp(a.from.y,a.to.y,e2)+Math.sin(a.t*Math.PI)*(2.5+a.seed); }
+    else if(!night){ a.wait-=dt; if(a.wait<=0){ var list=A.perches[a.region]; if(list&&list.length){ a.from=a.perch; a.to=list[(R()*list.length)|0]; a.perch=a.to;
+        var dd=hyp(a.from.x,a.from.z,a.to.x,a.to.z); a.dur=Math.max(2.5,dd/10); a.t=0; a.wait=6+R()*22; } } }
+    birdPos[i*3]=a.pos.x; birdPos[i*3+1]=a.pos.y; birdPos[i*3+2]=a.pos.z; }
+  birdPts.geometry.attributes.position.needsUpdate=true; }
+
+/* ---------------- late GLB ped-body attach (item 6) ---------------- */
+var PED_SRC_ALV=['ped01','ped02','ped03','ped04','ped05','ped06','ped07','ped08','ped11','ped10','ped11','ped12'];
+function pedAttachReplica(p,i,rootObj){ var hips=null;
+  rootObj.traverse(function(o){ o.userData.hero=false; if(o.isMesh){ o.castShadow=true; o.frustumCulled=false; } if(o.isBone&&o.name==='DEF-hips')hips=o; });
+  if(!hips)throw new Error('ped body has no DEF-hips');
+  hips.userData.restY=hips.position.y;
+  if(typeof npcBodyMaterials==='function')npcBodyMaterials(rootObj,PED_SRC_ALV[i%PED_SRC_ALV.length]);
+  if(typeof npcBodyStrip==='function')npcBodyStrip(rootObj);
+  var wrap=new THREE.Group(); wrap.name='pedBody'; wrap.add(rootObj); wrap.visible=false; p.g.add(wrap);
+  if(typeof LOD!=='undefined'&&LOD&&LOD.skinned)LOD.skinned(rootObj,'assets/models/people/mix/'+PED_SRC_ALV[i%PED_SRC_ALV.length]+'.glb');
+  p.body=wrap; p.hips=hips; p.mixer=new THREE.AnimationMixer(rootObj); p.act={}; p.walkW=0; p.shown=false; p.tinted=true;
+  p.bodyWrap=wrap; p.bodyBones={};
+  ['DEF-hips','DEF-toe.L','DEF-toe.R','DEF-foot.L','DEF-foot.R','DEF-shin.L','DEF-shin.R'].forEach(function(nm){ p.bodyBones[nm]=(typeof npcBone==='function')?npcBone(rootObj,nm):null; });
+  p.footOff=(typeof npcFootOffsets==='function')?npcFootOffsets(wrap,rootObj):null; p.poseMin={}; p.liftInit=undefined;
+  p.g.children.forEach(function(ch){ if(ch!==wrap&&ch!==p.um)ch.visible=false; }); }
+function latePedAttach(){ try{
+  if(typeof queueGLTF!=='function'||typeof peds==='undefined')return;
+  peds.forEach(function(p,i){ if(!(p.vienna||p.dc)||p.body||p.bodyFailed||p.__alvQueued)return; p.__alvQueued=true; A.counts.latePedQueued++;
+    var file=PED_SRC_ALV[i%PED_SRC_ALV.length], url='assets/models/people/mix/'+file+'.glb';
+    queueGLTF(url,'Aliveness late ped body '+(i+1),function(gltf){ try{ pedAttachReplica(p,i,gltf.scene); A.counts.latePedAttached++; }catch(e){ p.bodyFailed=true; err('latePed',e); } }); });
+}catch(e){ err('latePedAttach',e); } }
+
+/* ---------------- CAST_LIFE-lite: habits + day/night post swap ---------------- */
+var HABIT_POOLS={young:['text','look','laugh'],auntie:['talk3','look','idle2'],oldtimer:['smoke','look','idle3'],carguy:['look','smoke','idle2']};
+function setupNPCs(){ try{
+  if(typeof npcs==='undefined')return;
+  A.npcs=npcs.filter(function(n){ return n.tysons||n.vienna||n.dc; });
+  A.counts.regionNPCs=A.npcs.length;
+  A.npcs.forEach(function(n,i){ if(!n.habits||!n.habits.length){ n.habits=HABIT_POOLS[n.trait]||['look','idle2','textstand']; A.counts.habits++; }
+    var hx=(typeof n.homeX==='number')?n.homeX:n.curX, hz=(typeof n.homeZ==='number')?n.homeZ:n.curZ, fc=(typeof n.face==='number')?n.face:(n.g?n.g.rotation.y:0);
+    n.__alvHome={x:hx,z:hz,face:fc};
+    n.__alvAlt={x:hx+Math.sin(fc)*7+((i%3)-1)*2.5, z:hz+Math.cos(fc)*7+(((i+1)%3)-1)*2.5, face:fc+Math.PI}; });
+}catch(e){ err('npcs',e); } }
+var lastPeriod=null;
+function npcPostSwap(){ try{ var cm=(typeof clockMin==='number')?clockMin:720, period=(cm>=420&&cm<1140)?'day':'night';
+  if(lastPeriod===null){ lastPeriod=period; return; } if(period===lastPeriod)return; lastPeriod=period;
+  if(typeof P==='undefined')return;
+  A.npcs.forEach(function(n){ try{ if(n.away||n.beh!=='loiter')return; if(hyp(P.x,P.z,n.curX,n.curZ)<55)return;
+    var tg=(period==='day')?n.__alvHome:n.__alvAlt; if(!tg)return;
+    n.homeX=tg.x; n.homeZ=tg.z; n.curX=tg.x; n.curZ=tg.z; n.face=tg.face;
+    if(n.g){ n.g.position.set(tg.x,(typeof groundH==='function')?groundH(tg.x,tg.z):n.g.position.y,tg.z); n.g.rotation.y=tg.face; }
+    A.counts.postSwaps++; }catch(e){} }); }catch(e){ err('postSwap',e); } }
+
+/* ---------------- LIFE_EVT-style scenelets at region cast spots ---------------- */
+var SCENE_LINES=[['You see this traffic lately?','Every light, every day. City keeps moving though.'],
+  ['Heard they are putting a new shop up on Security.','About time. That corner needed some life.'],
+  ['Bus is late again.','It will come. Everything out here runs on its own clock.'],
+  ['Nice day for a walk.','Best block in the city when the sun is out.']];
+function setupScenes(){ try{
+  var used=[], pairs=[];
+  for(var i=0;i<A.npcs.length&&pairs.length<3;i++){ for(var j=i+1;j<A.npcs.length;j++){ var a=A.npcs[i], b=A.npcs[j];
+    if(used.indexOf(a)>=0||used.indexOf(b)>=0)continue; if(a.name===b.name)continue;
+    var d=hyp(a.homeX,a.homeZ,b.homeX,b.homeZ); if(d<8||d>45)continue;
+    var clash=false; pairs.forEach(function(pr){ if(hyp(pr.mx,pr.mz,(a.homeX+b.homeX)/2,(a.homeZ+b.homeZ)/2)<100)clash=true; });
+    if(clash)continue; pairs.push({a:a,b:b,mx:(a.homeX+b.homeX)/2,mz:(a.homeZ+b.homeZ)/2}); used.push(a,b); break; } }
+  A.scenes=pairs.map(function(pr,i){ return {a:pr.a,b:pr.b,mx:pr.mx,mz:pr.mz,active:false,t:0,cool:20+i*47,li:i%SCENE_LINES.length,said:0}; });
+  A.counts.scenelets=A.scenes.length;
+}catch(e){ err('scenes',e); } }
+function tickScenes(dt){ if(typeof P==='undefined')return;
+  A.scenes.forEach(function(sc){ try{
+    if(!sc.active){ sc.cool-=dt; if(sc.cool<=0&&hyp(P.x,P.z,sc.mx,sc.mz)<75){ sc.active=true; sc.t=0; sc.said=0; } return; }
+    sc.t+=dt; var a=sc.a, b=sc.b;
+    if(a.g)a.g.rotation.y=Math.atan2(b.curX-a.curX,b.curZ-a.curZ);
+    if(b.g)b.g.rotation.y=Math.atan2(a.curX-b.curX,a.curZ-b.curZ);
+    if(sc.said===0){ sc.said=1; if(typeof subLine==='function')subLine(a.name+': "'+SCENE_LINES[sc.li][0]+'"',3200); }
+    if(sc.t>3.6&&sc.said===1){ sc.said=2; if(typeof subLine==='function')subLine(b.name+': "'+SCENE_LINES[sc.li][1]+'"',3200); }
+    if(sc.t>7.5){ sc.active=false; sc.cool=170+R()*140; sc.li=(sc.li+1)%SCENE_LINES.length; }
+  }catch(e){} }); }
+
+/* ---------------- BGLIFE-lite service loops (Tysons + Southeast DC) ---------------- */
+function makeBus(color){ var grp=new THREE.Group();
+  var body=new THREE.Mesh(new THREE.BoxGeometry(2.5,2.5,11),new THREE.MeshStandardMaterial({color:color,roughness:0.55,metalness:0.15})); body.position.y=1.95; grp.add(body);
+  var band=new THREE.Mesh(new THREE.BoxGeometry(2.54,0.85,10.4),new THREE.MeshStandardMaterial({color:0x1c2733,roughness:0.25,metalness:0.3})); band.position.y=2.55; grp.add(band);
+  var skirt=new THREE.Mesh(new THREE.BoxGeometry(2.54,0.5,11.02),new THREE.MeshStandardMaterial({color:0x22262b,roughness:0.7})); skirt.position.y=0.55; grp.add(skirt);
+  var wg=new THREE.CylinderGeometry(0.52,0.52,0.3,10); wg.rotateZ(Math.PI/2);
+  var wm=new THREE.MeshStandardMaterial({color:0x14161a,roughness:0.8});
+  [[-1.15,3.6],[1.15,3.6],[-1.15,-3.6],[1.15,-3.6]].forEach(function(wp){ var wh=new THREE.Mesh(wg,wm); wh.position.set(wp[0],0.52,wp[1]); grp.add(wh); });
+  grp.traverse(function(o){ o.userData.noStaticBatch=true; }); root.add(grp); return grp; }
+function makeDriver(route,closed,speed,stops){ var D=lineData(route,closed);
+  return {D:D,s:R()*D.len*0.5,speed:speed,dir:1,pauseT:0,stops:stops||[]}; }
+function driveStep(dv,dt,setPose){ if(dv.pauseT>0){ dv.pauseT-=dt; return; }
+  dv.s+=dv.speed*dv.dir*dt;
+  if(dv.D.closed){ dv.s=((dv.s%dv.D.len)+dv.D.len)%dv.D.len; }
+  else { if(dv.s>=dv.D.len){ dv.s=dv.D.len; dv.dir=-1; dv.pauseT=6; } if(dv.s<=0){ dv.s=0; dv.dir=1; dv.pauseT=6; } }
+  for(var i=0;i<dv.stops.length;i++){ var st=dv.stops[i];
+    if(Math.abs(dv.s-st)<2&&dv.pauseT<=0&&(!dv._lastStop||performance.now()-dv._lastStop>30000)){ dv.pauseT=6+R()*4; dv._lastStop=performance.now(); } }
+  var p=linePoint(dv.D,dv.s), ang=Math.atan2(p.tx*dv.dir,p.tz*dv.dir);
+  var y=(typeof groundH==='function')?groundH(p.x,p.z):0; setPose(p.x,y,p.z,ang,dv.pauseT>0?0:dv.speed); }
+var serviceInit=false;
+function setupService(){ try{
+  if(serviceInit)return;
+  if(typeof BGLIFE==='undefined'||!BGLIFE||typeof BGLIFE.vehicle!=='function'||typeof TRAFFIC==='undefined'||!TRAFFIC)return;
+  var tyRect=[[-3260,6520],[-3605,6520],[-3605,6790],[-3260,6790]];
+  var bus1=makeBus(0x2e6e8e), drv1=makeDriver(tyRect,true,7.5,[40,420]);
+  A.service.push({kind:'bus',grp:bus1,drv:drv1,region:'tysons',pose:function(x,y,z,ang){ bus1.position.set(x,y,z); bus1.rotation.y=ang; }});
+  var scap=(typeof G6VROADS!=='undefined')?G6VROADS[0].pts:G6ROAD;
+  var bus2=makeBus(0x7a2e2e), drv2=makeDriver(scap,false,7.5,[120,700]);
+  A.service.push({kind:'bus',grp:bus2,drv:drv2,region:'dc',pose:function(x,y,z,ang){ bus2.position.set(x,y,z); bus2.rotation.y=ang; }});
+  [['tysons',tyRect,'parcel'],['dc',(typeof G6VROADS!=='undefined')?G6VROADS[2].pts:G6ROAD,'move']].forEach(function(cfg){
+    var rec=BGLIFE.vehicle(cfg[2]); if(!rec||!rec.c)return;
+    var c=rec.c; try{ TRAFFIC.ungarage(c); }catch(e){}
+    c.engine=true;
+    var drv=makeDriver(cfg[1],cfg[0]==='tysons',8.5,[80,300]);
+    A.service.push({kind:'truck',rec:rec,c:c,drv:drv,region:cfg[0],pose:function(x,y,z,ang,sp){ c.x=x; c.z=z; c.ang=ang; c.speed=sp||0;
+      if(typeof TRAFFIC.poseCar==='function')TRAFFIC.poseCar(c); else if(c.g){ c.g.position.set(x,y,z); c.g.rotation.y=ang; } }}); });
+  serviceInit=true; A.counts.serviceLoops=A.service.length;
+}catch(e){ err('service',e); } }
+function tickService(dt){ var cm=(typeof clockMin==='number')?clockMin:720, day=(cm>=360&&cm<1380);
+  A.service.forEach(function(sv){ try{
+    if(sv.grp)sv.grp.visible=day; if(sv.c&&sv.c.g)sv.c.g.visible=day;
+    if(!day)return; driveStep(sv.drv,dt,sv.pose); }catch(e){} }); }
+
+/* ---------------- traffic signals: one cycling controller ---------------- */
+var SIG_MATS={ rL:new THREE.MeshBasicMaterial({color:0xff2a20}), rD:new THREE.MeshBasicMaterial({color:0x38100d}),
+  yL:new THREE.MeshBasicMaterial({color:0xffb020}), yD:new THREE.MeshBasicMaterial({color:0x38290a}),
+  gL:new THREE.MeshBasicMaterial({color:0x2aff5a}), gD:new THREE.MeshBasicMaterial({color:0x0d3818}) };
+var sigLensGeo=new THREE.CircleGeometry(0.13,10);
+function sigHead(parent,x,y,z,ry,axis,off,withStatic,staticGeos){ var lenses=[];
+  if(withStatic&&staticGeos){ var pg=new THREE.CylinderGeometry(0.07,0.09,5.2,6); pg.translate(0,2.6,0);
+    pg.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion(),new THREE.Vector3(1,1,1))); staticGeos.push(pg);
+    var bg=new THREE.BoxGeometry(0.42,1.15,0.18);
+    bg.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x,y+5.0,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,ry,0)),new THREE.Vector3(1,1,1))); staticGeos.push(bg); }
+  var holder=parent;
+  [0.32,0,-0.32].forEach(function(dy,li){ var lm=new THREE.Mesh(sigLensGeo,SIG_MATS.rD);
+    if(withStatic){ lm.position.set(x+Math.sin(ry)*0.11,y+5.0+dy,z+Math.cos(ry)*0.11); }
+    else { lm.position.set(x,y+5.0+dy,z); }
+    lm.rotation.y=ry; lm.userData.noStaticBatch=true; holder.add(lm); lenses[li]=lm; });
+  if(!withStatic){ /* Tysons overlay: plate is a child mesh so it rides the mirrored group */
+    var plate=new THREE.Mesh(new THREE.BoxGeometry(0.42,1.15,0.18),new THREE.MeshStandardMaterial({color:0x14161a,roughness:0.6}));
+    plate.position.set(x,y+5.0,z); plate.rotation.y=ry; plate.userData.noStaticBatch=true; parent.add(plate);
+    lenses.forEach(function(lm){ lm.position.x+=Math.sin(ry)*0.11; lm.position.z+=Math.cos(ry)*0.11; }); }
+  A.signals.push({lenses:lenses,axis:axis,off:off||0}); A.counts.signalHeads++; }
+function buildSignals(){ try{
+  var statics=[];
+  function inter(cx,cz,ryA,ryB,axisOff){ sigHead(root,cx-9,groundH(cx-9,cz-8),cz-8,ryA,0,axisOff,true,statics);
+    sigHead(root,cx+9,groundH(cx+9,cz+8),cz+8,ryB,1,axisOff,true,statics); }
+  inter(-52,126,0,Math.PI,0);            /* Security Blvd x Torlina Ct entry (Oak) */
+  inter(89,126,0,Math.PI,3);             /* Security Blvd x LaFontaine (Oak) */
+  inter(-2870,11900,-2.36,0.79,6);       /* Vienna Maple x Center */
+  inter(-950,10400,0.6,0.6+Math.PI,9);   /* SE DC MLK x Good Hope */
+  inter(-2200,8200,0,Math.PI,12);        /* Georgetown M x Wisconsin */
+  if(statics.length){ var sm=(typeof j3Merge==='function')?j3Merge(statics):null;
+    if(sm){ var m=new THREE.Mesh(sm,new THREE.MeshStandardMaterial({color:0x2c2f33,roughness:0.6,metalness:0.4})); m.userData.noStaticBatch=true; m.name='ALV signal statics'; root.add(m); } }
+  if(typeof J3G!=='undefined'&&J3G.tysons&&typeof tysonsGround==='function'){
+    [[1530.5,1140.5,2.35],[1549.5,1140.5,-2.35],[1530.5,1159.5,0.79],[1549.5,1159.5,-0.79],[1734.5,1140.5,2.35],[1755.5,1159.5,-0.79]].forEach(function(sp,i){
+      sigHead(J3G.tysons,sp[0],tysonsGround(sp[0],sp[1]),sp[1],sp[2],i%2,(i/2|0)*3,false,null); }); }
+}catch(e){ err('signals',e); } }
+function tickSignals(){ var t=performance.now()/1000;
+  A.signals.forEach(function(sg){ var pt=(t+sg.off)%20, ph;
+    if(sg.axis===0)ph=pt<8?'g':(pt<10?'y':'r'); else ph=(pt>=10&&pt<18)?'g':(pt>=18?'y':'r');
+    sg.lenses[0].material=(ph==='r')?SIG_MATS.rL:SIG_MATS.rD;
+    sg.lenses[1].material=(ph==='y')?SIG_MATS.yL:SIG_MATS.yD;
+    sg.lenses[2].material=(ph==='g')?SIG_MATS.gL:SIG_MATS.gD; }); }
+
+/* ---------------- flags (W1-wind-waved) ---------------- */
+function flagTexture(){ var cv=document.createElement('canvas'); cv.width=190; cv.height=110; var g=cv.getContext('2d');
+  for(var i=0;i<13;i++){ g.fillStyle=i%2?'#ffffff':'#b22234'; g.fillRect(0,i*(110/13),190,110/13+1); }
+  g.fillStyle='#3c3b6e'; g.fillRect(0,0,76,110*7/13);
+  g.fillStyle='#ffffff'; for(var r2=0;r2<5;r2++)for(var c2=0;c2<6;c2++){ g.beginPath(); g.arc(7+c2*12,7+r2*11,2.1,0,6.3); g.fill(); }
+  var tx=new THREE.CanvasTexture(cv); return tx; }
+function buildFlags(){ try{
+  var sites=[[-38,-700],[-44,-330],[89,-3.8],[-3420,6745],[-2850,12082],[-1080,10455],[-2548,7840]];
+  var poleGeos=[], tex=flagTexture();
+  var fmat=new THREE.MeshStandardMaterial({map:tex,side:THREE.DoubleSide,roughness:0.85});
+  sites.forEach(function(st,i){ var gy=(typeof groundH==='function')?groundH(st[0],st[1]):0;
+    var pg=new THREE.CylinderGeometry(0.06,0.08,7.6,6); pg.translate(st[0],gy+3.8,st[1]); poleGeos.push(pg);
+    var fg=new THREE.PlaneGeometry(1.9,1.15,8,4); fg.translate(0.98,0,0);
+    var fm=new THREE.Mesh(fg,fmat); fm.position.set(st[0],gy+7.0,st[1]); fm.rotation.y=R()*6.28; fm.userData.noStaticBatch=true;
+    root.add(fm); A.flags.push({mesh:fm,base:fg.attributes.position.array.slice(),phase:i*1.7}); });
+  var sm=(typeof j3Merge==='function')?j3Merge(poleGeos):null;
+  if(sm){ var m=new THREE.Mesh(sm,new THREE.MeshStandardMaterial({color:0x9aa0a4,roughness:0.42,metalness:0.65})); m.userData.noStaticBatch=true; m.name='ALV flag poles'; root.add(m); }
+  A.counts.flags=A.flags.length;
+}catch(e){ err('flags',e); } }
+function tickFlags(t){ var wind=8, gust=14;
+  try{ if(window.__W1&&__W1.state){ var L=__W1.state().live; wind=L.windMph; gust=L.gustMph; } }catch(e){}
+  var amp=0.05+Math.min(0.16,wind/140), sp=3+wind*0.35+gust*0.08;
+  A.flags.forEach(function(fl){ var pos=fl.mesh.geometry.attributes.position, base=fl.base;
+    for(var i=0;i<pos.count;i++){ var bx=base[i*3], by=base[i*3+1];
+      pos.setZ(i,Math.sin(bx*2.6-t*sp+fl.phase)*amp*(bx/1.9));
+      pos.setY(i,by+Math.sin(bx*1.8-t*sp*0.7+fl.phase)*amp*0.3*(bx/1.9)); }
+    pos.needsUpdate=true; fl.mesh.rotation.y+=Math.sin(t*0.23+fl.phase)*0.0006; }); }
+
+/* ---------------- boats: 2 looped paths + bobbing moored fleet ---------------- */
+function makeBoat(color){ var grp=new THREE.Group();
+  var hull=new THREE.Mesh(new THREE.BoxGeometry(2.4,1.1,7.5),new THREE.MeshStandardMaterial({color:color,roughness:0.5})); hull.position.y=0.55; grp.add(hull);
+  var cab=new THREE.Mesh(new THREE.BoxGeometry(1.7,0.8,3.2),new THREE.MeshStandardMaterial({color:0xe8e4da,roughness:0.5})); cab.position.y=1.5; grp.add(cab);
+  var mast=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,6.5,5),new THREE.MeshStandardMaterial({color:0x9aa0a4,roughness:0.4,metalness:0.6})); mast.position.set(0,3.6,-1.2); grp.add(mast);
+  grp.traverse(function(o){ o.userData.noStaticBatch=true; }); root.add(grp); return grp; }
+var moored=[];
+function buildBoats(){ try{
+  var sea=(typeof J3SEA==='number')?J3SEA:-19.5;
+  if(typeof G7CHAN!=='undefined'){ var b1=makeBoat(0x2e4a6e), d1=makeDriver(G7CHAN,false,2.3,[]);
+    A.boats.push({grp:b1,drv:d1,sea:sea,ph:0.4}); }
+  if(typeof G6CHAN!=='undefined'){ var b2=makeBoat(0x7a2e2e), d2=makeDriver(G6CHAN,false,2.0,[]);
+    A.boats.push({grp:b2,drv:d2,sea:sea,ph:2.2}); }
+  A.boats.forEach(function(bt){ bt.pose=function(x,y,z,ang){ bt.grp.position.set(x,bt.sea+0.35,z); bt.grp.rotation.y=ang; }; });
+  A.counts.boats=A.boats.length;
+  var gt=null; for(var ci=0;ci<world.children.length;ci++){ if(world.children[ci].name&&world.children[ci].name.indexOf('GEO PHASE 7')===0){ gt=world.children[ci]; break; } }
+  if(gt){ gt.children.forEach(function(o){ if(!o.isMesh)return; var p=o.position;
+      if(p.x>-2700&&p.x<-1650&&p.z>8860&&p.z<8930&&p.y>sea-1&&p.y<sea+4.5){ o.userData.__alvBaseY=p.y; o.userData.__alvPh=(Math.abs(p.x)%97)*0.37; moored.push(o); } });
+    A.counts.mooredBobbing=moored.length; }
+}catch(e){ err('boats',e); } }
+function tickBoats(dt,t){ A.boats.forEach(function(bt){ try{ driveStep(bt.drv,dt,bt.pose);
+    bt.grp.position.y=bt.sea+0.35+Math.sin(t*0.9+bt.ph)*0.08; bt.grp.rotation.z=Math.sin(t*0.7+bt.ph)*0.012; bt.grp.rotation.x=Math.sin(t*0.55+bt.ph)*0.008; }catch(e){} });
+  for(var i=0;i<moored.length;i++){ var o=moored[i]; o.position.y=o.userData.__alvBaseY+Math.sin(t*0.9+o.userData.__alvPh)*0.07; } }
+
+/* ---------------- Oak tree census (evidence item 15) ---------------- */
+function oakCensus(){ try{ var V=window.__VEG; if(!V){ A.oakCensus={missing:'__VEG'}; return; }
+  var spots=(V.spots||[]).filter(function(s2){ return s2&&typeof s2.x==='number'&&typeof s2.z==='number'; });
+  var cover=null;
+  if(spots.length){ var hash={}; spots.forEach(function(s2){ var k=Math.floor(s2.x/9)+':'+Math.floor(s2.z/9); (hash[k]=hash[k]||[]).push(s2); });
+    var tot=0, cov=0;
+    for(var gx=-180;gx<=180;gx+=6)for(var gz=-180;gz<=180;gz+=6){ tot++;
+      var hk=Math.floor(gx/9)+':'+Math.floor(gz/9), found=false;
+      for(var ax=-1;ax<=1&&!found;ax++)for(var az=-1;az<=1&&!found;az++){ var cell=hash[(Math.floor(gx/9)+ax)+':'+(Math.floor(gz/9)+az)]; if(!cell)continue;
+        for(var si=0;si<cell.length;si++){ if(hyp(gx,gz,cell[si].x,cell[si].z)<9){ found=true; break; } } }
+      if(found)cov++; }
+    cover=Math.round(cov/tot*1000)/10; }
+  A.oakCensus={trees:(typeof V.trees==='number')?V.trees:null,spots:spots.length,canopyCoverPct:cover,woods:(typeof V.woods==='number')?V.woods:null,edge:(typeof V.edge==='number')?V.edge:null};
+}catch(e){ err('census',e); } }
+
+/* ---------------- drivers: rAF + slow tick ---------------- */
+var lastNow=performance.now(), birdSfxT=0;
+function alvTick(){ requestAnimationFrame(alvTick); var now=performance.now(), dt=Math.min(0.05,(now-lastNow)/1000); lastNow=now;
+  var live=false; try{ live=(typeof started!=='undefined'&&started&&typeof paused!=='undefined'&&!paused); }catch(e){}
+  if(!live)return; var t=now/1000;
+  try{ tickBirds(dt); }catch(e){}
+  try{ tickService(dt); }catch(e){}
+  try{ tickBoats(dt,t); }catch(e){}
+  try{ tickFlags(t); }catch(e){}
+  try{ tickScenes(dt); }catch(e){} }
+setInterval(function(){ try{
+  if(C){ var cmR=EV('clockMin'); if(typeof cmR==='number')clockMin=cmR;
+    var stR=EV('started'); if(typeof stR==='boolean')started=stR;
+    var pzR=EV('paused'); if(typeof pzR==='boolean')paused=pzR; }
+  var nf=(typeof nightFactor==='function'&&typeof clockMin==='number')?nightFactor(clockMin):0;
+  lampHeadMat.emissiveIntensity=nf*1.6; litMat.opacity=nf*0.92;
+  tickSignals(); npcPostSwap(); setupService();
+  var now=performance.now();
+  if(now-birdSfxT>8000){ var air=0, near=null;
+    birdAgents.forEach(function(a){ if(a.t<1){ air++; if(typeof P!=='undefined'){ var d=hyp(P.x,P.z,a.pos.x,a.pos.z); if(near===null||d<near)near=d; } } });
+    try{ ['crow','starling','pigeon','sparrow','hawk'].forEach(function(sp){ if(typeof birdAirborne==='function')air+=birdAirborne(sp); }); }catch(e){}
+    if(air>0&&(near===null||near<220)&&window.AudioDept&&AudioDept.event){ AudioDept.event('birds',{pos:(typeof P!=='undefined')?{x:P.x,z:P.z}:null,gain:0.16}); A.birdAudio++; birdSfxT=now; } }
+}catch(e){ err('slow',e); } },200);
+
+/* ---------------- init (deferred: bridge + game start, see BRIDGE FIX) ---------------- */
+var alvBooted=false, alvTries=0;
+function alvBoot(){ if(alvBooted)return;
+  C=window.__INT46_CTX||null;
+  var ready=false;
+  if(C&&C.world&&typeof C.ev==='function'){ var stB=EV('started'); if(typeof stB==='boolean'){ started=stB; ready=stB; } }
+  if(!ready){ if(++alvTries<480)setTimeout(alvBoot,500); else err('boot',new Error('bridge/game-start never ready')); return; }
+  alvBooted=true;
+  try{ alvBind(); }catch(e){ err('bind',e); return; }
+  buildSkirts(); plantAll(); buildLamps(); buildSigns(); buildBillboards();
+  collectBuildings(); buildFlocks(); latePedAttach(); setTimeout(latePedAttach,6000);
+  setupNPCs(); setupScenes(); buildSignals(); buildFlags(); buildBoats(); oakCensus();
+  A.state=function(){ return {version:A.version,counts:A.counts,flocks:A.flocks,oakCensus:A.oakCensus,birdAudio:A.birdAudio,
+    thru:(typeof window.__THRU!=='undefined'&&window.__THRU)?{cars:window.__THRU.cars.length,fwNow:window.__THRU.fwNow,surfNow:window.__THRU.surfNow,MAXTHRU:window.__THRU.MAXTHRU}:null,err:A.err.slice(-8)}; };
+  requestAnimationFrame(alvTick);
+  console.info('ALIVENESS: corridor forests, region flocks, signals, flags, boats live — census at window.__ALV'); }
+setTimeout(alvBoot,400);
+})();
+
 </script>
 </body></body>
 </html>
