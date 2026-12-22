@@ -2737,7 +2737,180 @@ function flatTarget(F){
   if(Math.abs(det)>1e-6){a=(cxy*czz-czy*cxz)/det; b=(czy*cxx-cxy*cxz)/det;}
   F.pl={a:a,b:b,mx:mx,mz:mz,my:my}; F.t=1; return F.t;
 }
+/* === SLOPE FIX 2026-12-22 — ROADBED (owner: "Fix all unrealistic slopes and
+   hills where there are streets and roads"): the slab's streets were laid over
+   the raw DEM, so they inherited its 25%-cap cells (measured on the shipped
+   build: street grades to 55%, crossfall to 63%, Security Blvd undulating
+   +4.5..-17 through the clamped south-grid pit). The bed makes TERRAIN CONFORM
+   TO ROADS: each street gets a profile = its own demHeight centreline,
+   grade-limited to 8% with endpoints and crossings pinned; demHeight returns
+   the profile inside the pavement and blends back to natural terrain over a
+   6 m graded shoulder — no dirt walls at the shoulder, no absurd streets.
+   Off-road terrain (buildings, pads, the bowl) is untouched. Built lazily on
+   the first demHeight call after ROAD_DATA exists (before the road planes
+   bake), then the ground mesh is re-dipped so mesh and oracle agree.
+   Security Blvd's endpoints are pinned to the G2 boulevard's frozen edge
+   heights (G2HEIGHT(-180,126)=1.63, G2HEIGHT(180,126)=1.78, measured on the
+   shipped build; the G1+G2 slice is geo5-golden source-frozen, so the seam
+   is closed from this side). === */
+var RB_DONE=false, RB_ON=false, RB_ROADS=[], RB_GRID={};
+var RB_BAKED=false, RB_DELTA=null, RB_GX=-232, RB_GZ=-212, RB_GS=2, RB_GW=232, RB_GH=212;
+function rbDeltaAt(x,z){
+  var fx=(x-RB_GX)/RB_GS, fz=(z-RB_GZ)/RB_GS;
+  if(fx<0||fz<0||fx>RB_GW-1||fz>RB_GH-1)return 0;
+  var ix=Math.min(RB_GW-2,Math.floor(fx)), iz=Math.min(RB_GH-2,Math.floor(fz)), tx=fx-ix, tz=fz-iz;
+  var a=RB_DELTA[iz*RB_GW+ix], b=RB_DELTA[iz*RB_GW+ix+1], c=RB_DELTA[(iz+1)*RB_GW+ix], d=RB_DELTA[(iz+1)*RB_GW+ix+1];
+  return (a*(1-tx)+b*tx)*(1-tz)+(c*(1-tx)+d*tx)*tz;
+}
+function rbCum(pts){ var c=[0]; for(var i=1;i<pts.length;i++)c.push(c[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1])); return c; }
+function rbPoint(R,s){ s=Math.max(0,Math.min(R.len,s)); var i=1; while(i<R.cum.length-1&&R.cum[i]<s)i++; var a=R.pts[i-1], b=R.pts[i], seg=R.cum[i]-R.cum[i-1], t=seg?(s-R.cum[i-1])/seg:0; return {x:a[0]+(b[0]-a[0])*t, z:a[1]+(b[1]-a[1])*t}; }
+function rbLimit(ys,ds,pins){
+  /* Lipschitz-envelope profile: L = largest 8%-Lipschitz function <= data,
+     U = smallest >= data (pins folded in as extra data constraints); the
+     midpoint is 8%-Lipschitz, equals the data wherever the data already is,
+     and bridges cliffs with honest ramps. (An earlier clamp-and-pin version
+     oscillated: several streets join terrain levels >8% x length apart, so
+     fixed endpoint pins are infeasible — endpoints must float.) Two
+     smooth + re-project rounds soften the envelope's tent corners. */
+  var n=ys.length, G=0.08*ds;
+  function envelope(src){
+    var L=new Array(n), U=new Array(n), i, j;
+    for(i=0;i<n;i++){ L[i]=-Infinity; U[i]=Infinity; }
+    for(i=0;i<n;i++)for(j=0;j<n;j++){ var d=G*(i>j?i-j:j-i), lo=src[j]-d, hi=src[j]+d; if(lo>L[i])L[i]=lo; if(hi<U[i])U[i]=hi; }
+    for(var k in pins){ var pi=+k, pv=pins[k]; for(i=0;i<n;i++){ var d2=G*(i>pi?i-pi:pi-i); if(pv-d2>L[i])L[i]=pv-d2; if(pv+d2<U[i])U[i]=pv+d2; } }
+    var out=new Array(n); for(i=0;i<n;i++)out[i]=(L[i]+U[i])/2;
+    return out;
+  }
+  var out=envelope(ys);
+  for(var r=0;r<2;r++){
+    var sm=out.slice();
+    for(var m=1;m<n-1;m++)sm[m]=(out[m-1]+2*out[m]+out[m+1])/4;
+    out=envelope(sm);
+  }
+  /* hard-project the pins: clamping a Lipschitz profile by a pin's Lipschitz
+     cone keeps it Lipschitz and makes the pin exact — crossings and the
+     Security/G2 seam heights must agree to the centimetre, not on average. */
+  for(var k2 in pins){ var pi2=+k2, pv2=pins[k2];
+    for(var i2=0;i2<n;i2++){ var d3=G*(i2>pi2?i2-pi2:pi2-i2); if(out[i2]<pv2-d3)out[i2]=pv2-d3; else if(out[i2]>pv2+d3)out[i2]=pv2+d3; }
+  }
+  return out;
+}
+function rbProfAt(R,s){ var i=Math.max(0,Math.min(R.ys.length-2,Math.floor(s/R.ds))); var t=(s-i*R.ds)/R.ds; return R.ys[i]+(R.ys[i+1]-R.ys[i])*Math.max(0,Math.min(1,t)); }
+function rbMaxGrade(R){ var m=0; for(var i=1;i<R.ys.length;i++)m=Math.max(m,Math.abs(R.ys[i]-R.ys[i-1])/R.ds); return m; }
+function rbBuild(){
+  RB_DONE=true;
+  var DEFS=[
+    {pts:[[-180,126],[180,126]],hw:7.5,endPins:[1.63,1.78],id:'security'},
+    {pts:[[110,-160],[110,160]],hw:9.5,id:'arterial110'},
+    {pts:[[62,-100],[-180,-100]],hw:3.75,id:'northroad'},
+    {pts:[[-160,50],[-160,-150]],hw:3.5,id:'eberhart'},
+    {pts:ROAD_DATA.torlina,hw:3.4,id:'torlina'},
+    {pts:ROAD_DATA.lafontaine,hw:3.4,id:'lafontaine'},
+    {pts:[[86,70],[86,150]],hw:5.5,id:'connector86'},
+    {pts:[[-52,100],[48,100]],hw:3.2,id:'ingleside'},
+    {pts:[[56,-160],[56,-32]],hw:3.2,id:'champlain'},
+    {pts:[[71,-79],[118,-79]],hw:5,id:'nestreet'},
+    {pts:[[104.5,-121],[104.5,-84]],hw:5,id:'conn104'}
+  ];
+  DEFS.forEach(function(D){
+    var cum=rbCum(D.pts), len=cum[cum.length-1], n=Math.max(2,Math.round(len/2)+1);
+    var R={pts:D.pts,cum:cum,len:len,ds:len/(n-1),hw:D.hw,id:D.id,samples:[],endPins:D.endPins||null,ys:null};
+    for(var i=0;i<n;i++){ var p=rbPoint(R,i*R.ds); R.samples.push({x:p.x,z:p.z,y0:demHeight(p.x,p.z)}); }
+    RB_ROADS.push(R);
+  });
+  var crosses=[];
+  for(var a=0;a<RB_ROADS.length;a++)for(var b=a+1;b<RB_ROADS.length;b++){
+    var A=RB_ROADS[a], B=RB_ROADS[b];
+    for(var i=0;i<A.pts.length-1;i++)for(var j=0;j<B.pts.length-1;j++){
+      var x1=A.pts[i][0],z1=A.pts[i][1],x2=A.pts[i+1][0],z2=A.pts[i+1][1],x3=B.pts[j][0],z3=B.pts[j][1],x4=B.pts[j+1][0],z4=B.pts[j+1][1];
+      var den=(x2-x1)*(z4-z3)-(z2-z1)*(x4-x3); if(Math.abs(den)<1e-9)continue;
+      var t=((x3-x1)*(z4-z3)-(z3-z1)*(x4-x3))/den, u=((x3-x1)*(z2-z1)-(z3-z1)*(x2-x1))/den;
+      if(t>0.02&&t<0.98&&u>0.02&&u<0.98)crosses.push({A:A,sA:A.cum[i]+t*(A.cum[i+1]-A.cum[i]),B:B,sB:B.cum[j]+u*(B.cum[j+1]-B.cum[j])});
+    }
+  }
+  /* Joint solve: crossings are equality constraints between two roads'
+     profiles. Gauss-Seidel iteration (average -> pin -> re-solve both roads)
+     until the profiles agree at every crossing. Endpoint heights FLOAT on
+     the data envelope — pinning them to raw terrain made whole pin sets
+     infeasible (a street's end can sit further than 8% x distance from its
+     own crossing, and sequential cone clamps then let the last pin wreck
+     the rest; measured: the arterial's Security-crossing pin was clamped
+     away by its own south-end pin). Security Blvd's G2 seam heights are
+     the only fixed pins, and they are what the arterial crossing converges
+     to (the boulevard's east ramp sets the junction height). */
+  var pinSets=RB_ROADS.map(function(){ return {}; });
+  RB_ROADS.forEach(function(R,ri){ if(R.endPins){ pinSets[ri][0]=R.endPins[0]; pinSets[ri][R.samples.length-1]=R.endPins[1]; } });
+  function solveRoad(ri){ var R=RB_ROADS[ri]; R.ys=rbLimit(R.samples.map(function(sm){return sm.y0;}),R.ds,pinSets[ri]); }
+  RB_ROADS.forEach(function(R,ri){ solveRoad(ri); });
+  var rbRounds=0, rbDelta=0;
+  for(var round=0;round<40;round++){
+    rbRounds=round+1; var maxDelta=0;
+    crosses.forEach(function(c){
+      var ia=RB_ROADS.indexOf(c.A), ib=RB_ROADS.indexOf(c.B);
+      var va=rbProfAt(c.A,c.sA), vb=rbProfAt(c.B,c.sB), v=(va+vb)/2;
+      maxDelta=Math.max(maxDelta,Math.abs(va-vb));
+      if(Math.abs(va-vb)<0.02)return;
+      pinSets[ia][Math.max(0,Math.min(c.A.samples.length-1,Math.round(c.sA/c.A.ds)))]=v;
+      pinSets[ib][Math.max(0,Math.min(c.B.samples.length-1,Math.round(c.sB/c.B.ds)))]=v;
+      solveRoad(ia); solveRoad(ib);
+    });
+    /* the south connector leaves Security Blvd at a ramp grade, not into the pit */
+    pinSets[6][RB_ROADS[6].samples.length-1]=rbProfAt(RB_ROADS[0],266)-0.05*(150-126);
+    solveRoad(6);
+    rbDelta=maxDelta;
+    if(maxDelta<0.02)break;
+  }
+  RB_ROADS.forEach(function(R){ R.samples.forEach(function(sm,i){ sm.y=R.ys[i]; }); });
+  RB_ROADS.forEach(function(R){ var rad=R.hw+38;
+    R.samples.forEach(function(sm,i){
+      var gx0=Math.floor((sm.x-rad)/10), gx1=Math.floor((sm.x+rad)/10), gz0=Math.floor((sm.z-rad)/10), gz1=Math.floor((sm.z+rad)/10);
+      for(var gx=gx0;gx<=gx1;gx++)for(var gz=gz0;gz<=gz1;gz++){ var k=gx+','+gz; (RB_GRID[k]||(RB_GRID[k]=[])).push({R:R,i:i}); }
+    });
+  });
+  RB_ON=true;
+  /* Bake the bed into a delta heightfield before anything else consumes it:
+     the world build calls demHeight millions of times, and the per-call
+     rbNear search made the boot crawl (measured on the rig: the full build
+     never reached started in 900 s, while the same build with the bed
+     disabled booted in 207 s). The delta field is smooth (blend widths
+     >= 6 m), so a 2 m bilinear grid reproduces it to ~cm, and grid nodes
+     are exact (the G1 corridor anchor at (-180,-100) sits on a node). */
+  RB_DELTA=new Float32Array(RB_GW*RB_GH);
+  for(var gz2=0;gz2<RB_GH;gz2++)for(var gx2=0;gx2<RB_GW;gx2++){
+    var wx=RB_GX+gx2*RB_GS, wz=RB_GZ+gz2*RB_GS;
+    RB_ON=false; var yN=demHeight(wx,wz);
+    RB_ON=true; var yB=demHeight(wx,wz);
+    RB_DELTA[gz2*RB_GW+gx2]=yB-yN;
+  }
+  RB_BAKED=true;
+  if(typeof groundGeo!=='undefined'&&groundGeo){ var pa=groundGeo.attributes.position; for(var vi=0;vi<pa.count;vi++){ pa.setY(vi,demHeight(pa.getX(vi),pa.getZ(vi))); } pa.needsUpdate=true; groundGeo.computeVertexNormals(); }
+  window.__ROADBED={roads:RB_ROADS.map(function(R){return {id:R.id,len:Math.round(R.len),maxGrade:+rbMaxGrade(R).toFixed(3)};}),crossings:crosses.length,rounds:rbRounds,crossDelta:+rbDelta.toFixed(3)};
+}
+function rbNear(x,z){
+  var cell=RB_GRID[Math.floor(x/10)+','+Math.floor(z/10)]; if(!cell)return null;
+  var best=null, best2=null;
+  for(var k=0;k<cell.length;k++){ var R=cell[k].R, i=cell[k].i;
+    for(var j=Math.max(0,i-1);j<=Math.min(R.samples.length-2,i);j++){
+      var a=R.samples[j], b=R.samples[j+1];
+      var dx=b.x-a.x, dz=b.z-a.z, q=dx*dx+dz*dz, t=q?Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/q)):0;
+      var px=a.x+dx*t, pz=a.z+dz*t, d=Math.hypot(x-px,z-pz);
+      if(d>R.hw+38)continue;
+      var cand={d:d,hw:R.hw,y:a.y+(b.y-a.y)*t,R:R};
+      if(!best||d<best.d){ if(best&&best.R!==R)best2=best; best=cand; }
+      else if(best&&R!==best.R&&(!best2||d<best2.d))best2=cand;
+    }
+  }
+  if(best&&best2){ /* junction blend: near a crossing the corner terrain is
+     graded to BOTH streets (inverse-square mix), not winner-take-all — two
+     8% streets leaving a pinned crossing in different directions otherwise
+     leave a 4-6 m wedge on the corner. */
+    var wa=1/((best.d+0.5)*(best.d+0.5)), wb=1/((best2.d+0.5)*(best2.d+0.5));
+    best.y=(best.y*wa+best2.y*wb)/(wa+wb);
+  }
+  return best;
+}
 function demHeight(x,z){
+  if(!RB_DONE&&typeof ROAD_DATA!=='undefined')rbBuild();
   var y=demBase(x,z), inPad=-1;
   for(var fi=0;fi<FLATS.length;fi++){
     var F=FLATS[fi]; if(F.lot&&inPad>=0)continue;
@@ -2764,6 +2937,18 @@ function demHeight(x,z){
     var cw2=cs2.d<=1.6?1:1-((cs2.d-1.6)/2.4); cw2=cw2*cw2*(3-2*cw2);
     y+=(corridorProfileY(cs2.s)-y)*cw2;
   }
+  /* SLOPE FIX: roadbed — inside the pavement the street profile rules; the
+     shoulder blends back to natural terrain with a graded falloff that widens
+     where the disagreement is large (a street bridging a fake DEM pit sits on
+     a proper embankment, not a dirt wall). Building pads keep their seats:
+     deep inside a pad the pad wins, but several auto-generated lot rects
+     overlap street edges — within 6 m of the pavement the height ramps from
+     the roadbed to the pad, so no pad step ever stamps across a carriageway
+     or drops a cliff at its edge. */
+  if(RB_ON){ if(RB_BAKED)y+=rbDeltaAt(x,z); else { var rb=rbNear(x,z); if(rb){ var yBed=null;
+    if(rb.d<=rb.hw)yBed=rb.y; else { var wdt=6+Math.min(30,Math.max(0,Math.abs(rb.y-y)-1.5)*4); if(rb.d<rb.hw+wdt){ var bw3=1-(rb.d-rb.hw)/wdt; bw3=bw3*bw3*(3-2*bw3); yBed=y+(rb.y-y)*bw3; } }
+    if(yBed!==null){ if(inPad>=0&&rb.d>rb.hw){ var pw=(rb.d-rb.hw)/6; pw=pw*pw*(3-2*pw); y=yBed+(y-yBed)*pw; } else y=yBed; }
+  } } }
   return y;
 }
 window.__DEM={grid:'USGS 3DEP 1m via elevation-grid.json (47x50 @5u, rel pool datum)',spot:{door46:+demGrid(9.5,6.1).toFixed(2),bulb:+demGrid(-3,17).toFixed(2),pool:+demGrid(0,-40).toFixed(2),swale:+demGrid(0,-83).toFixed(2),swBench:+demGrid(-80,84).toFixed(2)}};
@@ -24872,7 +25057,12 @@ function tysonsRaw(x,z){
 }
 var J3TYFLATS=[ /* cx,cz,halfW,halfD,margin,target(filled at init) */
   [1500,1150,340,17,34,0],[1540,1150,17,300,34,0],[1745,1150,18,280,34,0],[1400,1150,15,215,28,0],
-  [1500,1030,280,14,28,0],[1500,1300,280,14,28,0],[1560,1255,200,100,28,0],[1530,1055,160,85,28,0],[1700,1085,65,65,26,0]];
+  [1500,1030,280,14,28,0],[1500,1300,280,14,28,0],[1560,1255,200,100,28,0],[1530,1055,160,85,28,0],[1700,1085,65,65,26,0],
+  /* SLOPE FIX 2026-12-22: the four J3TYROADS without a flat of their own
+     (1560,1168 / 1560,1342 / 1465,1255 / 1655,1255) rode raw sine terrain
+     with winner-take-all kinks from neighbouring pads — measured breaks to
+     59.7pp and 35% crossfall. Targets auto-fill from tysonsRaw in j3InitPure. */
+  [1560,1168,190,10.5,20,0],[1560,1342,190,10.5,20,0],[1465,1255,10.5,90,20,0],[1655,1255,10.5,90,20,0]];
 var J3TYROADS=[ /* cx,cz,w,d */
   [1500,1150,680,15],[1540,1150,13,600],[1745,1150,19,560],[1400,1150,9,430],[1500,1030,560,9],[1500,1300,560,9],
   [1560,1168,380,7],[1560,1342,380,7],[1465,1255,7,180],[1655,1255,7,180]];
@@ -24880,9 +25070,15 @@ function j3ConnH(lz){ if(!J3CONNPROF)return null; var C=J3CONNPROF; /* [localZ d
   if(lz>=C[0][0])return C[0][1]; if(lz<=C[C.length-1][0])return C[C.length-1][1];
   for(var i=0;i<C.length-1;i++){ if(lz<=C[i][0]&&lz>=C[i+1][0]){ var t=(C[i][0]-lz)/((C[i][0]-C[i+1][0])||1); return C[i][1]+(C[i+1][1]-C[i][1])*t; } }
   return null; }
-function tysonsGround(x,z){ var raw=tysonsRaw(x,z), bw=0, bt=0;
-  for(var i=0;i<J3TYFLATS.length;i++){ var F=J3TYFLATS[i], dx=Math.max(Math.abs(x-F[0])-F[2],0), dz=Math.max(Math.abs(z-F[1])-F[3],0), d=Math.max(dx,dz); if(d>=F[4])continue; var w=1-(d/F[4]); w=w*w*(3-2*w); if(w>bw){ bw=w; bt=F[5]; } }
-  var h=bw>0? raw+(bt-raw)*bw : raw;
+function tysonsGround(x,z){ var raw=tysonsRaw(x,z), sw=0, st=0;
+  /* SLOPE FIX 2026-12-22: normalized multi-flat blend. The old winner-take-all
+     (max weight wins) made tysonsGround piecewise-CONSTANT with hard cliffs
+     where flats overlap — measured 3.32 m steps mid-street (z=1030 street:
+     0.58 -> 3.90 where the N-S arterial flat crosses it). Weight-normalizing
+     keeps every single-flat zone byte-identical (w=1 -> target, w<1 -> the
+     same raw blend) and interpolates smoothly only where flats overlap. */
+  for(var i=0;i<J3TYFLATS.length;i++){ var F=J3TYFLATS[i], dx=Math.max(Math.abs(x-F[0])-F[2],0), dz=Math.max(Math.abs(z-F[1])-F[3],0), d=Math.max(dx,dz); if(d>=F[4])continue; var w=1-(d/F[4]); w=w*w*(3-2*w); sw+=w; st+=w*F[5]; }
+  var h=sw>0? (raw*Math.max(0,1-sw)+st)/Math.max(1,sw) : raw;
   /* landfall road cut: along the VA-123 connector corridor (local x=1540, entering the
      island's south edge) the terrain is capped at the connector profile, so the shore
      hill can never poke through the deck (mesh and oracle agree) */
@@ -26899,7 +27095,14 @@ function viennaRawBase(x,z){
   var ax=3010,az=11400,bx=2975,bz=11550, vx=bx-ax, vz=bz-az, wx=x-ax, wz=z-az;
   var tt=Math.max(0,Math.min(1,(wx*vx+wz*vz)/(vx*vx+vz*vz)));
   var dSeg=Math.hypot(x-(ax+vx*tt),z-(az+vz*tt));
-  var dEff=Math.min(d,Math.max(0,dSeg-26)), t=Math.min(1,dEff/100), s=t*t*(3-2*t);
+  var dEff=Math.min(d,Math.max(0,dSeg-26));
+  /* SLOPE FIX 2026-12-22: the rim falloff is also propped near every Vienna
+     street (base-frame twins above), so street ends no longer dive off the
+     plateau — measured: Maple Ave's centreline fell 2.08 -> -5.96 over its
+     last ~45 m (30.8% sustained), Church 28.4%, Nutley 36.8%. Interior
+     points (d=0) are untouched, so the geo5 viennaGround goldens hold. */
+  if(typeof G4VROADS_BF!=='undefined'){ for(var ri4=0;ri4<G4VROADS_BF.length;ri4++){ var pr4=g4ProjOn(G4VROADS_BF[ri4].pts,G4VROADS_BF[ri4].cum,x,z); if(pr4.d<126)dEff=Math.min(dEff,Math.max(0,pr4.d-26)); } }
+  var t=Math.min(1,dEff/100), s=t*t*(3-2*t);
   return h-26*s; }
 function viennaRaw(x,z){ return viennaRawBase(-x,z); } /* GEOGRAPHY FLIP: callers pass mirrored world coords; the base keeps its original frame (plateau rect + causeway segment inside are pre-flip) */
 var G4VROADS=[ /* Vienna streets, OSM pattern: [id, centreline pts, halfWidth] */
@@ -26909,6 +27112,7 @@ var G4VROADS=[ /* Vienna streets, OSM pattern: [id, centreline pts, halfWidth] *
   {id:'park',  pts:[[-2950,11980],[-3150,12100],[-3300,12200]], w:4.5},
   {id:'nutley',pts:[[-2580,11850],[-2620,12150],[-2660,12320]], w:5.5} ];
 G4VROADS.forEach(function(R){ R.cum=g4CumOf(R.pts); R.len=R.cum[R.cum.length-1]; });
+var G4VROADS_BF=G4VROADS.map(function(R){ return {pts:R.pts.map(function(p){ return [-p[0],p[1]]; }),cum:R.cum}; }); /* SLOPE FIX: base-frame (pre-flip) twins for viennaRawBase's road hold */
 function viennaGround(x,z){ var h=viennaRaw(x,z);
   for(var i=0;i<G4VROADS.length;i++){ var R=G4VROADS[i], pr=g4ProjOn(R.pts,R.cum,x,z);
     if(pr.d>=R.w+16)continue;
@@ -26929,6 +27133,12 @@ function G4TERRAIN(x,z){ /* corridor land (G1 pattern); null = not corridor land
   if(x>=G4B.x0&&x<=G4B.x1&&z>=G4B.z0&&z<=G4B.z1)return null; /* island rules inside its bounds */
   var pr=G4PROJ(x,z); if(pr.d>36)return null;
   var h=G4PROFH(pr.s);
+  /* SLOPE FIX 2026-12-22: land the profile on Vienna's own ground over the
+     final 240 m — the hard oracle switch at the island boundary stepped
+     0.76 m (profile 2.95 vs viennaGround 2.17 at s=4025). The blend target
+     is Vienna's ground at the CENTRELINE point, so the corridor's own cross
+     shape is preserved while its height lands on the island's. */
+  if(pr.s>G4LEN-240){ var bw4=g4Smooth((pr.s-(G4LEN-240))/240), cp4=G4POINT(pr.s); h+=(viennaGround(cp4.x,cp4.z)-h)*bw4; }
   if(pr.d>24)h+=(-21.5-h)*g4Smooth((pr.d-24)/10); /* land strip falls to the sea at its edges */
   return h; }
 function G4ASPHALT(x,z,m){ m=m||0;
@@ -27431,7 +27641,20 @@ var G6BRIDGE=[[-1990,10410],[-1080,10455]]; /* Sousa Bridge causeway segment (Pe
 function dcRawBase(x,z){
   var h=2.6+1.0*Math.sin(x*0.009+1.3)*Math.cos(z*0.011+0.4)+0.6*Math.sin(x*0.019+0.6)*Math.sin(z*0.016+2.1)+0.3*Math.sin(x*0.041+2.4)*Math.cos(z*0.035+1.2);
   var dx=Math.max(-2000-x,0,x+400), dz=Math.max(9900-z,0,z-11000), d=Math.sqrt(dx*dx+dz*dz);
-  var t=Math.min(1,d/100), s=t*t*(3-2*t);
+  /* SLOPE FIX 2026-12-22: causeway hold (the Vienna pattern) — the rim falloff
+     is propped near the DC-295 approach segment and every island street, so
+     roads no longer dive off the plateau edge. Measured on the shipped build:
+     the corridor surface fell 3.28 -> -7.45 in 15 m at the island boundary
+     (z~9856) and South Capitol St's end fell at 19%. Interior (d=0) is
+     untouched; the Anacostia channel dive below is a separate term and is
+     NOT held (the river stays a river). */
+  var dEff=d;
+  { var ax2=-1130,az2=9750,bx2=-1050,bz2=9900, vx2=bx2-ax2, vz2=bz2-az2, wx2=x-ax2, wz2=z-az2;
+    var tt2=Math.max(0,Math.min(1,(wx2*vx2+wz2*vz2)/(vx2*vx2+vz2*vz2)));
+    var dSeg2=Math.hypot(x-(ax2+vx2*tt2),z-(az2+vz2*tt2));
+    dEff=Math.min(dEff,Math.max(0,dSeg2-26)); }
+  if(typeof G6VROADS!=='undefined'){ for(var ri6=0;ri6<G6VROADS.length;ri6++){ var pr6=g6ProjOn(G6VROADS[ri6].pts,G6VROADS[ri6].cum,x,z); if(pr6.d<126)dEff=Math.min(dEff,Math.max(0,pr6.d-26)); } }
+  var t=Math.min(1,dEff/100), s=t*t*(3-2*t);
   h=h-26*s;
   /* the river: bed dives below the sea inside the channel band — except under the
      Sousa Bridge causeway segment, which holds plateau height (Vienna pattern) */
@@ -27471,6 +27694,11 @@ function G6TERRAIN(x,z){ /* DC-295 corridor land (G4 pattern); null = not corrid
   if(x>=G6B.x0&&x<=G6B.x1&&z>=G6B.z0&&z<=G6B.z1)return null; /* island rules inside its bounds */
   var pr=G6PROJ(x,z); if(pr.d>36)return null;
   var h=G6PROFH(pr.s);
+  /* SLOPE FIX 2026-12-22: land the profile on the island's own ground over
+     the final 160 m (centreline-sampled, G4 pattern) — the oracle switch at
+     the island boundary kinked where the rim-held dcGround meets the
+     profile (break 9.1pp at s~1910 even after the rim hold). */
+  if(pr.s>G6LEN-160){ var bw6=g6Smooth((pr.s-(G6LEN-160))/160), cp6=G6POINT(pr.s); h+=(dcGround(cp6.x,cp6.z)-h)*bw6; }
   if(pr.d>24)h+=(-21.5-h)*g6Smooth((pr.d-24)/10); /* land strip falls to the sea at its edges */
   return h; }
 function G6ASPHALT(x,z,m){ m=m||0;
@@ -27973,7 +28201,13 @@ function gtRawBase(x,z){
   var dSeg=Math.hypot(x-(ax+vx*tt),z-(az+vz*tt));
   var kC=0; if(dSeg<8)kC=1; else if(dSeg<18)kC=1-(dSeg-8)/10; /* full under the deck, gone 18 m out */
   var dx=Math.max(-2850-x,0,x+1550), dz=Math.max(7700-z,0,z-8700), d=Math.sqrt(dx*dx+dz*dz);
-  var t=Math.min(1,d/100), s=t*t*(3-2*t);
+  /* SLOPE FIX 2026-12-22: the rim falloff is also propped along the GW
+     Parkway leg's approach (the crosstown causeway hold above covers only
+     its own segment). Measured on the shipped build: the parkway surface
+     fell 3.15 -> -8.58 over 60 m inside the island rim and then stepped
+     +11 m UP to the leg profile at the island boundary. */
+  var dEff7=Math.min(d,Math.max(0,g7ProjOn(G7ROADA,G7ACUM,x,z).d-26));
+  var t=Math.min(1,dEff7/100), s=t*t*(3-2*t);
   h=h-26*s*(1-kC);
   /* the Potomac: bed dives below the sea inside the channel band */
   var pc=g7ProjOn(G7CHAN,G7CHANCUM,x,z), dChan=pc.d;
@@ -28018,6 +28252,14 @@ function G7TERRAIN(x,z){ /* both Georgetown legs' land (G4/G6 pattern); null = n
   var pr, P; if(pa.d<=pb.d){ pr=pa; P=G7PROFA; } else { pr=pb; P=G7PROFB; }
   if(pr.d>36)return null;
   var h=g7ProfH(P,pr.s);
+  /* SLOPE FIX 2026-12-22: land the parkway profile on the island's own ground
+     with a tent blend peaking at the island-bounds switch (s~545): the leg
+     profile rides ~1.05 m BELOW the rim-held island ground at the seam
+     (measured: profile 2.36 vs gtGround 3.45 at s=540), so the road rises
+     onto the island over 200 m and settles back over the next 200 m — a
+     vertical curve, not a step. (A one-sided blend that simply ended at the
+     seam left the full 1.08 m as a step at s=545.) */
+  if(P===G7PROFA&&pr.s>345&&pr.s<745){ var bw7=pr.s<=545?g7Smooth((pr.s-345)/200):1-g7Smooth((pr.s-545)/200), cp7=G7POINTA(pr.s); h+=(gtGround(cp7.x,cp7.z)-h)*bw7; }
   if(pr.d>24)h+=(-21.5-h)*g7Smooth((pr.d-24)/10); /* land strip falls to the sea at its edges */
   return h; }
 function G7ASPHALT(x,z,m){ m=m||0;
