@@ -19629,6 +19629,33 @@ var THRU=(function(B,T){
       H.cars.push({V:V,c:c,L:L,v:Math.min(11,vT*0.85),vT:vT,len:len,s:ss,fw:fw}); H.stats++; T.stats.through++; return true; }
     return false; }
   var COLS=CAR_PALETTE;
+  /* PASS 2: CITY LANE CHAINING. Pass 1 gave region streets their own budget, but
+     the lanes are per-segment (G4/G6/G7 push one lane per polyline segment) and a
+     car died at every segment end, so the steady state sat at 2-3 against a cap of
+     5-7. Now a CITY car reaching its lane end transfers to the best continuation:
+     a city lane whose start lies within 12 m of this lane's end and whose heading
+     agrees (dot >= 0.55 — turns at intersections chain, U-turns onto the opposing
+     lane score -1 and never do). The car's live position is projected onto the
+     new lane so the transfer lands on the road, not at the registry point, and an
+     occupied transfer point refuses the chain (the car despawns instead of
+     stacking). Chained cars still clean up: >550 m from the player and unseen
+     despawns mid-lane in the drop test below. */
+  function chainNext(k){ var L=k.L, dx=(L.b[0]-L.a[0])/k.len, dz=(L.b[1]-L.a[1])/k.len;
+    var ex=L.b[0], ez=L.b[1], best=null, bestScore=-2;
+    for(var j=0;j<H.lanes.length;j++){ var M=H.lanes[j]; if(M===L||!isCityLane(M))continue;
+      var mx=M.a[0]-ex, mz=M.a[1]-ez; if(mx*mx+mz*mz>144)continue;
+      var ml=hyp(M.a[0],M.a[1],M.b[0],M.b[1]); if(ml<40)continue;
+      var dot=((M.b[0]-M.a[0])/ml)*dx+((M.b[1]-M.a[1])/ml)*dz; if(dot<0.55)continue;
+      var score=dot-Math.sqrt(mx*mx+mz*mz)*0.02; if(score>bestScore){ bestScore=score; best=M; } }
+    if(!best)return false;
+    var inf=segInfo(best,k.c.x,k.c.z); if(inf.d>6)return false;
+    var ns=Math.max(0,inf.s-2);
+    for(var q=0;q<H.cars.length;q++){ var o=H.cars[q]; if(o!==k&&o.L===best&&o.s<ns+18)return false; }
+    if(T.ai.some(function(o){ return hyp(o.x,o.z,k.c.x,k.c.z)<10; }))return false;
+    k.L=best; k.len=hyp(best.a[0],best.a[1],best.b[0],best.b[1]); k.s=ns;
+    k.chains=(k.chains||0)+1; H.chainCount=(H.chainCount||0)+1;
+    return true; }
+  H.chainNext=chainNext;
   /* LIFE-FIX: lane ends are pulled in to the drawn road (verifier: a car at the north end of x=110, on the grass) */
   function trimLanes(){ H.lanes.forEach(function(L){ var dx=L.b[0]-L.a[0], dz=L.b[1]-L.a[1], l=Math.hypot(dx,dz); dx/=l; dz/=l; var a=L.a.slice(), b=L.b.slice(), k;
       for(k=0;k<60&&!(rendAsphaltAt(a[0],a[1],0)&&rendAsphaltAt(a[0]-dx*2.6,a[1]-dz*2.6,0));k++){ a[0]+=dx; a[1]+=dz; }
@@ -19658,6 +19685,20 @@ var THRU=(function(B,T){
       T.ai.forEach(function(o){ blk=Math.min(blk,ahead(o.x,o.z,2.2)-4.6); });
       if(BGLIFE.BUS&&BGLIFE.BUS.active)BGLIFE.BUS.active.forEach(function(r){ if(r.phase!=='hold')blk=Math.min(blk,ahead(r.x,r.z,2.4,42)-8.4); });
       if(blk<90)vt=Math.min(vt,Math.sqrt(Math.max(0,2*4*(blk-1.6))));
+      /* PASS 2: SIGNAL COMPLIANCE. The ALV module exports governed stop points
+         onto surface lane objects (L.__sig = [{s, axis, off}]) for lanes passing
+         a signalised intersection, and publishes the lens phase as
+         window.__SIG.phase (same 20 s cycle tickSignals runs). Red brakes the
+         car to the stop line and holds it there (sigStops counts held cars);
+         yellow brakes only while the stop is still makeable (>5 m out). Deck
+         (fw-class) lanes never receive stop points, so freeway traffic is
+         untouched. Guarded: no export, no behaviour change. */
+      var sgL=k.L.__sig;
+      if(sgL&&typeof window!=='undefined'&&window.__SIG&&window.__SIG.phase){ for(var gi=0;gi<sgL.length;gi++){ var gp=sgL[gi], gd=gp.s-k.s;
+        if(gd>-2&&gd<42){ var gph=window.__SIG.phase(gp.axis,gp.off);
+          if(gph==='g'){ k.__sigHeld=false; }
+          else if(gph==='r'&&gd<=2.5){ vt=0; if(decN<9)decN=9; if(!k.__sigHeld){ k.__sigHeld=true; H.sigStops=(H.sigStops||0)+1; } }
+          else if(gph==='r'||(gph==='y'&&gd>5)){ var gvt=Math.sqrt(Math.max(0,2*4*Math.max(0,gd-2.2))); if(gvt<vt)vt=gvt; } } } }
       /* PASS 1 (collision stream): CONTACT BRAKE. THRU cars are lane-locked, so a player
          car that T-bones or cuts across one was invisible to the in-lane ahead() check —
          the traffic car ghosted through the contact while CARCOL shoved only the player.
@@ -19667,7 +19708,11 @@ var THRU=(function(B,T){
          hidden; from the player's side CARCOL treats it as a wall with full impulse. */
       if(curCar&&hyp(c.x,c.z,curCar.x,curCar.z)<4.6){ if(k.v>3)H.contactStops=(H.contactStops||0)+1; vt=0; decN=9; }
       k.v+=clamp(vt-k.v,-decN*dt,2.5*dt); if(k.v<0)k.v=0; k.s+=k.v*dt; c.x=L.a[0]+dx*k.s; c.z=L.a[1]+dz*k.s; c.speed=k.v; T.poseCar(c); T.lightsSet(c,{head:true,brake:vt<k.v-0.5});
-      if(k.s>=k.len||(k.s>k.len-40&&!seen(c.x,c.z,3)&&hyp(P.x,P.z,c.x,c.z)>60)||(k.fw&&hyp(P.x,P.z,c.x,c.z)>850)){ T.garageCar(c); B.freeVehicle(k.V); H.cars.splice(i,1); } }
+      var drop=(k.s>k.len-40&&!seen(c.x,c.z,3)&&hyp(P.x,P.z,c.x,c.z)>60)||(k.fw&&hyp(P.x,P.z,c.x,c.z)>850)
+        ||(!k.fw&&isCityLane(k.L)&&!seen(c.x,c.z,3)&&hyp(P.x,P.z,c.x,c.z)>550); /* PASS 2: chained city cars clean up mid-lane once the player leaves the region */
+      if(k.s>=k.len&&!k.fw&&isCityLane(k.L)&&chainNext(k)){ var NL=k.L, ndx=(NL.b[0]-NL.a[0])/k.len, ndz=(NL.b[1]-NL.a[1])/k.len;
+          c.x=NL.a[0]+ndx*k.s; c.z=NL.a[1]+ndz*k.s; c.ang=Math.atan2(ndx,ndz); c.speed=k.v; T.poseCar(c); }
+      else if(k.s>=k.len||drop){ T.garageCar(c); B.freeVehicle(k.V); H.cars.splice(i,1); } }
   };
   H.clear=function(){ H.cars.forEach(function(k){ T.garageCar(k.c); B.freeVehicle(k.V); }); H.cars=[]; };
   return H;
@@ -41828,6 +41873,19 @@ function setupService(){ try{
     var drv=makeDriver(cfg[1],cfg[0]==='tysons',8.5,[80,300]);
     A.service.push({kind:'truck',rec:rec,c:c,drv:drv,region:cfg[0],pose:function(x,y,z,ang,sp){ c.x=x; c.z=z; c.ang=ang; c.speed=sp||0;
       if(typeof TRAFFIC.poseCar==='function')TRAFFIC.poseCar(c); else if(c.g){ c.g.position.set(x,y,z); c.g.rotation.y=ang; } }}); });
+  /* PASS 2: C3 MID-CORRIDOR SERVICE — the corridor's second local ambient
+     system (Pass 1's c3mid flock was the first). A parcel truck works the
+     VA-123 line end to end on G4ROAD's own anchors and pauses at two
+     mid-corridor stops (44% / 58% of the route). Its pose grounds on
+     G4HEIGHT, the corridor's own height oracle, after poseCar runs — the
+     Oak groundH driveStep defaults to is not the corridor surface. */
+  try{ if(typeof G4ROAD!=='undefined'&&G4ROAD&&G4ROAD.length>4){ var rec3=BGLIFE.vehicle('parcel');
+    if(rec3&&rec3.c){ var c3v=rec3.c; try{ TRAFFIC.ungarage(c3v); }catch(e){} c3v.engine=true;
+      var D3sv=lineData(G4ROAD), drv3=makeDriver(G4ROAD,false,11,[Math.round(D3sv.len*0.44),Math.round(D3sv.len*0.58)]);
+      A.service.push({kind:'truck',rec:rec3,c:c3v,drv:drv3,region:'c3',pose:function(x,y,z,ang,sp){ c3v.x=x; c3v.z=z; c3v.ang=ang; c3v.speed=sp||0;
+        if(typeof TRAFFIC.poseCar==='function')TRAFFIC.poseCar(c3v);
+        if(c3v.g&&typeof G4HEIGHT==='function'){ var gy3=G4HEIGHT(x,z); if(gy3!==null&&isFinite(gy3))c3v.g.position.y=gy3; } }}); } }
+  }catch(e){ err('service-c3',e); }
   serviceInit=true; A.counts.serviceLoops=A.service.length;
 }catch(e){ err('service',e); } }
 function tickService(dt){ var cm=(typeof clockMin==='number')?clockMin:720, day=(cm>=360&&cm<1380);
@@ -41854,7 +41912,7 @@ function sigHead(parent,x,y,z,ry,axis,off,withStatic,staticGeos){ var lenses=[];
     var plate=new THREE.Mesh(new THREE.BoxGeometry(0.42,1.15,0.18),new THREE.MeshStandardMaterial({color:0x14161a,roughness:0.6}));
     plate.position.set(x,y+5.0,z); plate.rotation.y=ry; plate.userData.noStaticBatch=true; parent.add(plate);
     lenses.forEach(function(lm){ lm.position.x+=Math.sin(ry)*0.11; lm.position.z+=Math.cos(ry)*0.11; }); }
-  A.signals.push({lenses:lenses,axis:axis,off:off||0}); A.counts.signalHeads++; }
+  A.signals.push({lenses:lenses,axis:axis,off:off||0,x:x,z:z,ry:ry}); A.counts.signalHeads++; }
 function buildSignals(){ try{
   var statics=[];
   function inter(cx,cz,ryA,ryB,axisOff){ sigHead(root,cx-9,groundH(cx-9,cz-8),cz-8,ryA,0,axisOff,true,statics);
@@ -41876,6 +41934,119 @@ function tickSignals(){ var t=performance.now()/1000;
     sg.lenses[0].material=(ph==='r')?SIG_MATS.rL:SIG_MATS.rD;
     sg.lenses[1].material=(ph==='y')?SIG_MATS.yL:SIG_MATS.yD;
     sg.lenses[2].material=(ph==='g')?SIG_MATS.gL:SIG_MATS.gD; }); }
+
+/* ---------------- PASS 2: governed stop-point export (window.__SIG) ----------------
+   Pass 1 parked signal compliance because the heads exported nothing a car
+   could obey. This export gives every head a world position + facing (read
+   off the middle lens's matrixWorld, so the mirrored Tysons heads resolve
+   correctly), clusters heads into intersections (<=34 m apart — a pair sits
+   ~24 m diagonal) for a shared stop-line centre, and registers a stop point
+   on every SURFACE lane that passes within 9 m laterally of a centre while
+   travelling the way the head faces (dot >= 0.7 with the governed direction
+   -normal: drivers move toward the face they see). The stop point sits
+   10.5 m before the centre on the car's own lane. Cross approaches with no
+   facing head stay ungoverned — that is the shipped heads' real coverage,
+   stated rather than papered over. THRU reads L.__sig + __SIG.phase each
+   tick; registrations refresh whenever the lane registry grows. */
+var SIG_HEADS=[], sigBuilt=false, sigLaneCount=-1;
+function sigPhase(axis,off){ var pt=(performance.now()/1000+(off||0))%20;
+  if(axis===0)return pt<8?'g':(pt<10?'y':'r'); return (pt>=10&&pt<18)?'g':(pt>=18?'y':'r'); }
+function buildSigExport(){ try{
+  if(sigBuilt)return;
+  var heads=[];
+  A.signals.forEach(function(sg){ var lm=sg.lenses&&sg.lenses[1]; if(!lm||!lm.matrixWorld)return;
+    var e=lm.matrixWorld.elements; var nx=e[8], nz=e[10], nl=Math.hypot(nx,nz)||1;
+    heads.push({x:e[12],z:e[14],nx:nx/nl,nz:nz/nl,axis:sg.axis,off:sg.off||0,cx:0,cz:0}); });
+  if(!heads.length)return;
+  /* matrixWorld is identity until the first real render presents — heads
+     would all read at the origin. Refuse to build on that (retry next
+     slow tick) or the export latches a useless origin cluster. */
+  var sane=false; heads.forEach(function(h){ if(Math.abs(h.x)+Math.abs(h.z)>10)sane=true; });
+  if(!sane)return;
+  var clusters=[];
+  heads.forEach(function(h){ var cl=null;
+    for(var i=0;i<clusters.length;i++){ if(hyp(h.x,h.z,clusters[i].x/clusters[i].n,clusters[i].z/clusters[i].n)<34){ cl=clusters[i]; break; } }
+    if(!cl){ cl={x:0,z:0,n:0}; clusters.push(cl); } cl.x+=h.x; cl.z+=h.z; cl.n++; h.__cl=cl; });
+  heads.forEach(function(h){ h.cx=h.__cl.x/h.__cl.n; h.cz=h.__cl.z/h.__cl.n; delete h.__cl; });
+  SIG_HEADS=heads; sigBuilt=true;
+  window.__SIG={ phase:sigPhase, heads:heads, stops:0,
+    state:function(){ return {heads:SIG_HEADS.length, stops:window.__SIG.stops, lanes:sigLaneCount, built:sigBuilt}; } };
+}catch(e){ err('sigExport',e); } }
+var sigZeroPasses=0;
+function sigRegisterLanes(){ try{
+  if(!sigBuilt)return; var TT=window.__THRU; if(!TT||!TT.lanes)return;
+  if(TT.lanes.length===sigLaneCount)return;
+  var stops=0;
+  TT.lanes.forEach(function(L){ delete L.__sig;
+    if(TT.laneCls(L)!=='surface')return; /* decks never stop at street signals */
+    var dx=L.b[0]-L.a[0], dz=L.b[1]-L.a[1], len=Math.hypot(dx,dz)||1; dx/=len; dz/=len;
+    SIG_HEADS.forEach(function(h){ var tx=-h.nx, tz=-h.nz;
+      if(dx*tx+dz*tz<0.7)return;
+      var rx=h.cx-L.a[0], rz=h.cz-L.a[1], sc=rx*dx+rz*dz, lat=Math.abs(rx*dz-rz*dx);
+      /* the approach case is a lane ENDING at the centre (G4/G6/G7 segment
+         lanes terminate at their intersections): sc ~= len is the norm, not
+         an error. Lanes starting at the centre (sc ~= 0) are the departure
+         side and stay ungoverned here. */
+      var sStop=sc-10.5;
+      if(lat>9||sc<14||sc>len+2||sStop<3||sStop>len-3)return;
+      var dup=false;
+      (L.__sig||[]).forEach(function(p2){ if(p2.axis===h.axis&&Math.abs(p2.s-sStop)<2)dup=true; });
+      if(dup)return;
+      (L.__sig=L.__sig||[]).push({s:sStop,axis:h.axis,off:h.off}); stops++; }); });
+  if(window.__SIG)window.__SIG.stops=stops;
+  /* latch the lane count only once a pass actually registers stops (or
+     after ~5 s of sane zero-stop passes) — an early pass over unposed
+     heads must not freeze the registry empty for the whole session. */
+  if(stops>0||++sigZeroPasses>=25)sigLaneCount=TT.lanes.length;
+}catch(e){ err('sigLanes',e); } }
+
+/* ---------------- PASS 2: Security Blvd through lanes ----------------
+   The THRU builder never made Oak surface lanes, so Security Blvd — the
+   Oak's signalised east-west street, with the relocated KING TUSK on its
+   frontage (door -22,113) — carried no through traffic at all. The drawn
+   carriageway is z=126 (asphalt scan on 527acb1: rendAsphaltAt true for
+   the full x -300..340 at z=126). Lanes pushed once, post-trim, with
+   endpoints exactly on the drawn road (TYNF/G4 precedent); offsets put
+   each direction on its right-hand side (SEC E z=124.1, SEC W z=127.9).
+   Torlina Ct gets NO lane: the scan shows no drawn north-south
+   carriageway at x=-52 between the home block and Security (asphalt only
+   at the z=126 crossing itself) — a lane there would run traffic over
+   grass. The Security x Torlina heads therefore govern no lane; the
+   export's real registrations are Vienna / DC / Georgetown (see the
+   signal section header). */
+var secPushed=false;
+function secLanesPush(){ try{
+  if(secPushed)return; var TT=window.__THRU; if(!TT||!TT.lanes)return; secPushed=true;
+  /* same plain {n,a,b} shape TYNF/G4 push — THRU derives len/dir/class
+     from the endpoints (midpoint (20,126) sits inside the Oak home box,
+     so these run under the surface budget, not the CITY class). */
+  TT.lanes.push({n:'SEC E',a:[-280,124.1],b:[320,124.1]});
+  TT.lanes.push({n:'SEC W',a:[320,127.9],b:[-280,127.9]});
+}catch(e){ err('secLanes',e); } }
+
+/* ---------------- PASS 2: GW2 island tree colliders ----------------
+   Pass 1 collided the ALV plantings only; the GW2-grown trees on the two DC
+   islands (Southeast DC + Georgetown) stood ghost-thin. GW2 records every
+   planted tree in __GW2._ringSpots — this pass walks that list with a
+   watermark (pine GLBs append spots asynchronously, so later spots are
+   picked up on later slow ticks) and applies the Pass 1 pattern verbatim:
+   an 8-point 6.5 m ring tested with the island's own asphalt oracle
+   (G6ASPHALT / G7ASPHALT); a tree with asphalt on its ring stands at a
+   carriageway's edge and gets a trunk collider. Batch-capped at 150 —
+   CARCOL.hitWorld scans the collider list linearly (2713 shipped). */
+var gw2ColWatermark=0, gw2ColBudget=150;
+function gw2IslandCols(){ try{
+  if(gw2ColBudget<=0)return; var G=window.__GW2; if(!G||!G._ringSpots||!(C&&C.addCollider))return;
+  var spots=G._ringSpots;
+  for(var i=gw2ColWatermark;i<spots.length;i++){ gw2ColWatermark=i+1; var sp=spots[i];
+    var dc=sp.x>=-2050&&sp.x<=-350&&sp.z>=9850&&sp.z<=11050;
+    var gt=sp.x>=-2900&&sp.x<=-1500&&sp.z>=7650&&sp.z<=8750;
+    if(!dc&&!gt)continue; var afn=dc?G6ASPHALT:G7ASPHALT; if(typeof afn!=='function')continue;
+    var near=false;
+    for(var a2=0;a2<8&&!near;a2++){ if(afn(sp.x+Math.cos(a2*0.785)*6.5,sp.z+Math.sin(a2*0.785)*6.5,1))near=true; }
+    if(near){ C.addCollider(sp.x,sp.z,0.55,0.55); A.counts.colliders++;
+      A.counts.gw2IslandCols=(A.counts.gw2IslandCols||0)+1; if(--gw2ColBudget<=0)break; } }
+}catch(e){ err('gw2cols',e); } }
 
 /* ---------------- flags (W1-wind-waved) ---------------- */
 function flagTexture(){ var cv=document.createElement('canvas'); cv.width=190; cv.height=110; var g=cv.getContext('2d');
@@ -41961,6 +42132,8 @@ setInterval(function(){ try{
   var nf=(typeof nightFactor==='function'&&typeof clockMin==='number')?nightFactor(clockMin):0;
   lampHeadMat.emissiveIntensity=nf*1.6; litMat.opacity=nf*0.92;
   tickSignals(); npcPostSwap(); setupService();
+  secLanesPush();
+  buildSigExport(); sigRegisterLanes(); gw2IslandCols(); /* PASS 2: signal export + GW2 island colliders ride the slow tick */
   var now=performance.now();
   if(now-birdSfxT>8000){ var air=0, near=null;
     birdAgents.forEach(function(a){ if(a.t<1){ air++; if(typeof P!=='undefined'){ var d=hyp(P.x,P.z,a.pos.x,a.pos.z); if(near===null||d<near)near=d; } } });
