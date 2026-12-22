@@ -3042,13 +3042,14 @@ var barrierMat=new THREE.MeshStandardMaterial({color:0xd86a1e,roughness:0.6});
 for(var bx=-6;bx<=6;bx+=3){box(2.4,1,0.6,barrierMat,bx,surfY(bx,-134)+0.5,-134);} /* HILLFIX EXPANSION: was fixed y=0.5 — floated ~1 m on the north hill */
 /* Streetlights */
 var streetLights=[], lampMatOn=new THREE.MeshBasicMaterial({color:0xffd9a0});
+var __slOnAt=-1; /* #19: wall-clock moment the streetlights last struck (stagger base) */
 /* NIGHT PASS registries: porch lights at every main entrance + warm glow
    sprites (halation) at doors and lamp heads; opacity driven by nightApply. */
 var PORCH_LIGHTS=[];
 var glowTex=(function(){var cv=document.createElement('canvas'); cv.width=cv.height=128; var gg=cv.getContext('2d'); var gr=gg.createRadialGradient(64,64,4,64,64,62); gr.addColorStop(0,'rgba(255,205,140,0.85)'); gr.addColorStop(0.4,'rgba(255,170,90,0.32)'); gr.addColorStop(1,'rgba(255,150,70,0)'); gg.fillStyle=gr; gg.fillRect(0,0,128,128); return new THREE.CanvasTexture(cv);})();
 var DOOR_GLOW_MAT=new THREE.SpriteMaterial({map:glowTex,color:0xffbe78,transparent:true,opacity:0,depthWrite:false});
 var LAMP_GLOW_MAT=new THREE.SpriteMaterial({map:glowTex,color:0xffc98a,transparent:true,opacity:0,depthWrite:false});
-function doorGlowSprite(parent,lx,y,z,sx,sy){var s=new THREE.Sprite(DOOR_GLOW_MAT); s.position.set(lx,y,z); s.scale.set(sx,sy,1); parent.add(s); return s;}
+function doorGlowSprite(parent,lx,y,z,sx,sy){var s=new THREE.Sprite(DOOR_GLOW_MAT); s.position.set(lx,y,z); s.scale.set(sx,sy,1); parent.add(s); (window.__DOOR_GLOWS=window.__DOOR_GLOWS||[]).push(s); return s;} /* SWEEP 2026-12-22: registered so nightApply can switch them off in daylight — opacity 0 still costs a draw per sprite */
 var lampGeo=new THREE.SphereGeometry(0.28,10,10);
 var poleMat=new THREE.MeshStandardMaterial({color:0x222528,roughness:0.5,metalness:0.7});
 /* VEG FIX 2026-12-08 (VL-01/02/03/29): (-10,23) stood in the bulb turnaround asphalt -> verge (-16,28); (-49,12) stood in the
@@ -3056,9 +3057,9 @@ var poleMat=new THREE.MeshStandardMaterial({color:0x222528,roughness:0.5,metalne
    guard runs in the VEG-SKY late block (lampGuard) because the stall registry / world data do not exist yet at this line. */
 [[-8,-128],[8,-112],[-10,-88],[-25,-61],[-44,-38],[-57,-16],[-43,12],[-38,22],[-16,28],[4.1,1.1],[74,-106],[94,-71.5],[94,-30],[94,18],[94,64],[-65,80]].forEach(function(p){ /* (94,-74) stood 0.4 m inside the NE street plane -> (94,-71.5) */
   var lgy=surfY(p[0],p[1]); var pole=box(0.22,5.6,0.22,poleMat,p[0],2.8+lgy,p[1]); var lamp=new THREE.Mesh(lampGeo,lampMatOn.clone()); lamp.position.set(p[0],5.7+lgy,p[1]); lamp.userData.noStaticBatch=true; world.add(lamp);
-  var pl=new THREE.PointLight(0xffc37a,0,streetLights.length%3===0?16:0.01); pl.visible=false; pl.position.set(p[0],5.5+lgy,p[1]); world.add(pl); streetLights.push({lamp:lamp,light:pl,pole:pole,pooled:streetLights.length%3===0});
+  var pl=new THREE.PointLight(0xffc37a,0,streetLights.length%3===0?16:0.01); pl.visible=false; pl.position.set(p[0],5.5+lgy,p[1]); world.add(pl); streetLights.push({lamp:lamp,light:pl,pole:pole,pooled:streetLights.length%3===0,d:2+((streetLights.length*7919)%181)/10,flick:streetLights.length===8}); /* MICRO-DETAIL #19: per-lamp strike delay 2-20 s (deterministic spread); lamp 8 — the (-16,28) Torlina bulb lamp — is the one that buzzes */
 });
-streetLights.forEach(function(sl){var gs=new THREE.Sprite(LAMP_GLOW_MAT); gs.position.copy(sl.lamp.position); gs.scale.set(2.6,2.6,1); world.add(gs);});
+streetLights.forEach(function(sl){var gs=new THREE.Sprite(LAMP_GLOW_MAT); gs.position.copy(sl.lamp.position); gs.scale.set(2.6,2.6,1); world.add(gs); sl.glow=gs;}); /* SWEEP 2026-12-22: glow sprite kept on the lamp record so the dusk tick can visibility-gate it (see the stagger block) */
 /* HAMLET WEST — 18 buildings, 1-54 Torlina Ct, units A-F per building.
    2 storeys: tan/brown variegated brick ground floor, cream siding panels up top,
    STEEP BROWN MANSARD roof with dormers = signature silhouette.
@@ -5243,10 +5244,12 @@ var G2TOTLEN=0; G2ROADS.forEach(function(R){ G2TOTLEN+=R.len; });
         var nb=Math.max(2,Math.floor((2*w-1.0)/1.1));
         for(var bi=0;bi<nb;bi++){ var off=-((nb-1)*1.1)/2+bi*1.1;
           bar(C.x+leg.ax*3.4+lx*off, C.z+leg.az*3.4+lz*off, leg.ax,leg.az, lx,lz, 1.3, 0.275, hf); }
+        window.__XWALK=window.__XWALK||[]; window.__XWALK.push({x:C.x+leg.ax*3.4, z:C.z+leg.az*3.4, ax:leg.ax, az:leg.az, w:w}); /* MICRO-DETAIL #29 registry: every painted crosswalk band, consumed by the wet-slip grip hook in the player drive block */
         var rx=leg.az, rz=-leg.ax, sgn=(rx*lx+rz*lz)>=0?1:-1;
         bar(C.x+leg.ax*1.9+lx*sgn*(w/2), C.z+leg.az*1.9+lz*sgn*(w/2), leg.ax,leg.az, lx,lz, 0.2, (w-0.4)/2, hf);
       });
     });
+    window.__XWALK_AT=function(x,z){ var B=window.__XWALK||[]; for(var i=0;i<B.length;i++){ var b=B[i], dx=x-b.x, dz=z-b.z, al=dx*b.ax+dz*b.az; if(al<-1.15||al>1.15)continue; var pe=dx*(-b.az)+dz*b.ax; if(pe<0)pe=-pe; if(pe<b.w+0.4)return true; } return false; }; /* #29: point-on-a-painted-band test (band centre +/-1.15 m along the leg axis, road half-width across) */
     /* Home-block streets: Torlina ribbon + Lafontaine edge lines */
     (function(){ var hf=function(x,z){ return surfY(x,z)+0.03; };
       for(var sd=-1;sd<=1;sd+=2){ var o1=sd*(3.0-0.47), o2=sd*(3.0-0.35); if(o1>o2){var t2=o1;o1=o2;o2=t2;}
@@ -7210,13 +7213,27 @@ var peds=[];
     var l2=l1.clone(); l2.position.x=0.14; g.add(l2);
     var um=new THREE.Group(); var umPole=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,1.35,6),new THREE.MeshStandardMaterial({color:0x1c1e22,roughness:0.5,metalness:0.4})); umPole.position.set(0.3,1.62,0.02); um.add(umPole); var umCone=new THREE.Mesh(new THREE.ConeGeometry(0.85,0.3,8),new THREE.MeshStandardMaterial({color:0x2a2d33,roughness:0.6})); umCone.position.set(0.3,2.32,0.02); um.add(umCone); um.visible=false; g.add(um); /* MICRO-DETAIL AUDIT item 3 (2026-12-21): was a bare cone floating at y=2.45 with 0.35-0.6 m of air under it and no pole/hand in all 5 regions — now a pole from hand height (1.0 m) to a canopy at held height (2.32 m), toggled as one assembly by the rain check */
     var r=routes[i%routes.length]; if(i>=routes.length)r=[r[2],r[3],r[0],r[1]];
-    peds.push({g:g,um:um,x:r[0],z:r[1],tx:r[2],tz:r[3],ox:r[0],oz:r[1],sp:0.9+wrnd()*0.5,wait:0,ph:wrnd()*6});
+    var ph1=new THREE.Mesh(new THREE.BoxGeometry(0.13,0.08,0.02),new THREE.MeshStandardMaterial({color:0x0c0d10,roughness:0.35})); ph1.position.set(0,1.52,0.26); ph1.rotation.x=-0.35; ph1.visible=false; g.add(ph1); /* SWEEP 2026-12-22: the filming walker's phone — pocketed unless filmT is running (updatePeds toggles it) */
+    peds.push({g:g,um:um,ph1:ph1,x:r[0],z:r[1],tx:r[2],tz:r[3],ox:r[0],oz:r[1],sp:0.9+wrnd()*0.5,wait:0,ph:wrnd()*6});
   }
 })();
 function updatePeds(dt,t){
   var raining=WEATHERS[wxIdx].rain;
+  var shot=null; try{ if(typeof COMBAT!=='undefined'&&COMBAT.lastShot&&Date.now()-COMBAT.lastShot.at<400)shot=COMBAT.lastShot; }catch(e){} /* PED REACTIONS (story queue, sweep 2026-12-22): the latest gunshot, if it is still fresh */
   peds.forEach(function(p){
-    p.um.visible=raining;
+    /* umbrella raise/lower (audit item 3 rider, sweep 2026-12-22): the canopy used to pop in and
+       out whole at the rain boundary — it now raises over ~0.35 s when rain starts and folds back
+       down to hand height when it stops. One toggle drives every region: all walkers share this loop. */
+    var umT=raining?1:0; if(p.umK==null)p.umK=umT; if(p.umK<umT)p.umK=Math.min(umT,p.umK+dt/0.35); else if(p.umK>umT)p.umK=Math.max(umT,p.umK-dt/0.3);
+    p.um.visible=p.umK>0.02; if(p.um.visible){ p.um.scale.set(1,Math.max(0.03,p.umK),1); p.um.position.y=0.95*(1-p.umK); }
+    /* PED REACTIONS (sweep 2026-12-22): a fresh gunshot inside earshot scatters the walking
+       population — most run from the shot, some stop and film it. Named NPCs already carry the
+       witness/startle systems; the ambient walkers had no reaction at all. */
+    if(shot&&!p.fleeT&&!p.filmT){ var sx=p.x-shot.x, sz=p.z-shot.z, sd=Math.hypot(sx,sz), hr=12+(shot.noise||5)*2.5;
+      if(sd>0.5&&sd<hr){ if(((p.ph*13.7)%10)<7){ p.fleeT=2.2+wrnd()*1.6; p.fleeDx=sx/sd+(wrnd()-0.5)*0.5; p.fleeDz=sz/sd+(wrnd()-0.5)*0.5; var fm=Math.hypot(p.fleeDx,p.fleeDz); p.fleeDx/=fm; p.fleeDz/=fm; p.wait=0; } else { p.filmT=2.5+wrnd()*2; } } }
+    if(p.ph1)p.ph1.visible=(p.filmT>0); /* the phone is up exactly while the walker is filming */
+    if(p.filmT>0){ p.filmT-=dt; var fa=Math.atan2(P.x-p.x,P.z-p.z), fd=fa-p.g.rotation.y; while(fd>Math.PI)fd-=Math.PI*2; while(fd<-Math.PI)fd+=Math.PI*2; var fx=5.0*dt; p.g.rotation.y+=fd>fx?fx:(fd<-fx?-fx:fd); p.g.position.set(p.x,groundH(p.x,p.z)+Math.abs(Math.sin(t*5+p.ph))*0.04,p.z); return; }
+    if(p.fleeT>0){ p.fleeT-=dt; p.x+=p.fleeDx*p.sp*2.4*dt; p.z+=p.fleeDz*p.sp*2.4*dt; var ta2=Math.atan2(p.fleeDx,p.fleeDz), da2=ta2-p.g.rotation.y; while(da2>Math.PI)da2-=Math.PI*2; while(da2<-Math.PI)da2+=Math.PI*2; var mx2=5.0*dt; p.g.rotation.y+=da2>mx2?mx2:(da2<-mx2?-mx2:da2); p.g.position.set(p.x,groundH(p.x,p.z)+Math.abs(Math.sin(t*5+p.ph))*0.04,p.z); p.g.visible=!inFootprint(p.x,p.z,0.3); return; }
     if(p.wait>0){p.wait-=dt; return;}
     var dx=p.tx-p.x, dz=p.tz-p.z, d=Math.hypot(dx,dz);
     if(d<0.8){var nx=p.ox,nz=p.oz; p.ox=p.tx;p.oz=p.tz;p.tx=nx;p.tz=nz; p.wait=1+wrnd()*3; return;}
@@ -7234,7 +7251,7 @@ function updatePeds(dt,t){
     if(typeof npcs!=='undefined')for(var ni=0;ni<npcs.length;ni++){ var nn=npcs[ni]; if(!nn.g.visible||nn.passenger||nn.away)continue; if(Math.abs(nn.curX-p.x)>1.5||Math.abs(nn.curZ-p.z)>1.5)continue; avoid(nn.curX,nn.curZ); }
     for(var pj=0;pj<peds.length;pj++){ var q=peds[pj]; if(q===p||!q.g.visible)continue; if(Math.abs(q.x-p.x)>1.5||Math.abs(q.z-p.z)>1.5)continue; avoid(q.x,q.z); }
     var m=Math.hypot(dx,dz); p.x+=dx/m*p.sp*dt; p.z+=dz/m*p.sp*dt;
-    p.g.position.set(p.x,groundH(p.x,p.z)+Math.abs(Math.sin(t*5+p.ph))*0.04,p.z); p.g.rotation.y=Math.atan2(dx,dz);
+    p.g.position.set(p.x,groundH(p.x,p.z)+Math.abs(Math.sin(t*5+p.ph))*0.04,p.z); var _ta=Math.atan2(dx,dz), _da=_ta-p.g.rotation.y; while(_da>Math.PI)_da-=Math.PI*2; while(_da<-Math.PI)_da+=Math.PI*2; var _mx=5.0*dt; p.g.rotation.y+=_da>_mx?_mx:(_da<-_mx?-_mx:_da); /* AUDIT item 10, ped half (sweep 2026-12-22): heading rate-capped at 5 rad/s like the named NPCs (Pass 3) — was an atan2 snap at every route reversal and avoidance sidestep */
     p.g.visible=!inFootprint(p.x,p.z,0.3); /* CAST: a route that cuts through a building (x=-14 at z≈50-53) reads as a pedestrian buried in a floor slab — gone while inside the footprint */
   });
 }
@@ -7293,7 +7310,10 @@ function applyEnv(){
   rain.visible=W.rain; rain.material.opacity=W.id==='drizzle'?0.22:0.55;
   /* ground wetness is integrator-owned (GROUND PASS applyWetness) */
   var streetOn=T.street||W.id==='storm';
-  streetLights.forEach(function(sl){var lightOn=streetOn&&sl.pooled;sl.lamp.material.color.setHex(streetOn?0xffd9a0:0x555a55);sl.light.visible=lightOn;sl.light.intensity=lightOn?26:0;});
+  if(streetOn&&__slOnAt<0)__slOnAt=performance.now()/1000; if(!streetOn)__slOnAt=-1;
+  streetLights.forEach(function(sl){ var el=__slOnAt<0?0:(performance.now()/1000-__slOnAt), lv=0;
+    if(streetOn&&el>sl.d){ lv=1; if(sl.flick&&el<sl.d+60){ var bz=Math.floor(el*23); lv=(((bz*2654435761)>>>8)%7===0)?0.2:1; } } /* MICRO-DETAIL #19 (sweep 2026-12-22): lamps strike one by one over 2-20 s instead of snapping on together; the bulb lamp buzzes/flickers through its first minute */
+    sl.lamp.material.color.setHex(lv>0.5?0xffd9a0:0x555a55); var lightOn=lv>0&&sl.pooled; sl.light.visible=lightOn; sl.light.intensity=lightOn?26*lv:0; if(sl.glow){ var gv=lv>0&&Math.hypot(sl.lamp.position.x-camera.position.x,sl.lamp.position.z-camera.position.z)<150; if(gv!==sl.glow.visible)sl.glow.visible=gv; } }); /* SWEEP 2026-12-22: lamp halo sprites draw only when their lamp is lit and within 150 m — before, all 9 halos drew all day at opacity 0 and at any distance */
   applyWindowLife(TIME_MIN[timeIdx], anf); // LIFE PASS: household window states (pack §4)
   nightApply(nightFactor(TIME_MIN[timeIdx]),T.street?1:0); // stable per-build lit set (seeded), no per-frame re-roll
   $('phoneClock').textContent=T.clock+' · '+T.label+' · '+W.label;
@@ -8162,7 +8182,12 @@ var PH=(function(){
   function vibrate(ms){ if(!PS.vib)return; el.classList.add('vib'); clearTimeout(vibT); vibT=setTimeout(function(){el.classList.remove('vib');},ms||450); try{if(navigator.vibrate)navigator.vibrate(Math.min(400,ms||200));}catch(e){} }
   function applyWall(){ scr.style.backgroundImage=WALLS[PS.wall].css; }
   var battExtra=0; function battUse(){ battExtra=Math.min(0.3,battExtra+(Math.random()<0.22?0.02:0.01)); } /* MICRO-DETAIL #32: phone load (alerts, app use) drains the battery in uneven 1% steps with occasional 2% skips, not one smooth glide */
-  function batt(){ var m=((clockMin-360)+1440)%1440; var raw=Math.max(0.12,1-m/1440*0.85)-battExtra; return Math.max(0.05,Math.floor(raw*100)/100); }
+  var battShown=-1, battNext=2, battSeed=7, battExtraPrev=0;
+  function battJit(){ battSeed=(battSeed*1103515245+12345)&0x7fffffff; return ((battSeed>>8)%1000)/1000; }
+  function batt(){ var m=((clockMin-360)+1440)%1440; var raw=Math.max(0.12,1-m/1440*0.85)-battExtra; raw=Math.max(0.05,raw);
+    if(battShown<0||raw>battShown+0.02){ battShown=Math.floor(raw*100)/100; battNext=battShown-0.01-(battJit()*0.01-0.004); battExtraPrev=battExtra; }
+    while(raw<=battNext&&battShown>0.05){ var step=(battExtra>battExtraPrev&&battJit()<0.5)?0.02:0.01; battShown=Math.max(0.05,Math.round((battShown-step)*100)/100); battNext=battShown-0.01-(battJit()*0.01-0.004); }
+    battExtraPrev=battExtra; return battShown; } /* MICRO-DETAIL #32 (completed, sweep 2026-12-22): battUse already made LOAD drain uneven; the CLOCK drain was still a perfectly even glide — the gauge now holds each 1% step for a jittered interval (thresholds wander +/-0.4-0.6%), and a step taken right after a load event can skip 2% */
   function bar(){ if(barT)barT.textContent=fmtClock(clockMin+1); var b=$('phBatF'); if(b){var lv=batt(); b.setAttribute('width',String(Math.round(16*lv))); b.setAttribute('fill',lv<0.2?'#e0312f':'#fff');} } /* MICRO-DETAIL #35: the phone clock runs 1 minute fast, the way people set them */
   /* two-tone GTA V style icons, inline SVG */
   function ic(bg,inner){ return '<svg viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="'+bg+'"/>'+inner+'</svg>'; }
@@ -8298,7 +8323,7 @@ var PH=(function(){
   var _tp=togglePhones; togglePhones=function(){ _tp.apply(this,arguments); el.classList.remove('on'); refresh(); };
   var _ns=nextStation; nextStation=function(){ _ns.apply(this,arguments); refresh(); };
   var _pv=prevStation; prevStation=function(){ _pv.apply(this,arguments); refresh(); };
-  var API={open:function(app){openPhone(app);}, close:close, isOpen:function(){return open;}, key:function(c){ return key(c,{code:c,pad:true}); }, goApp:function(n){ if(!open)openPhone(); return openApp(n); }, badge:badge, notify:notify,
+  var API={open:function(app){openPhone(app);}, close:close, isOpen:function(){return open;}, key:function(c){ return key(c,{code:c,pad:true}); }, goApp:function(n){ if(!open)openPhone(); return openApp(n); }, badge:badge, notify:notify, batt:batt,
     registerApp:function(name,def,modes){ name=String(name).toUpperCase(); var key=name;
       if(modes){ var mo=(modes.indexOf('online')>=0&&modes.indexOf('story')<0)?'online':((modes.indexOf('story')>=0&&modes.indexOf('online')<0)?'story':'both');
         if(mo==='online'&&apps[name]&&(name==='CONTACTS'||name==='MESSAGES')){ key=name+'#online'; appModes[name]='both'; }
@@ -10581,6 +10606,7 @@ function frame(){
         var surfNow=surfaceAt(c.x,c.z);
         var surfMu=surfNow==='asphalt'?1:(surfNow==='sidewalk'?0.93:(surfNow==='pool deck'?0.85:0.55));
         if(window.__W1)surfMu*=__W1.gripF(); else if(W.wet>0.8)surfMu*=0.74; else if(W.wet>0.4)surfMu*=0.88; /* W1 (S10.3): continuous wet grip 1.00 -> 0.72 by WET.v; the legacy steps remain only as the no-W1 fallback */
+        if(window.__XWALK_AT&&typeof WET!=='undefined'&&WET.v>0.2&&window.__XWALK_AT(c.x,c.z))surfMu*=1-0.38*WET.v; /* MICRO-DETAIL #29 (sweep 2026-12-22): wet crosswalk paint is slicker than asphalt — while a wheel is on a painted band the car loses up to ~38% of its grip, scaled by wetness; dry paint and plain wet asphalt are untouched */
         if(window.__W1){ var _w1h=__W1.hydroF(c,dt); if(_w1h<1){ effSteer*=_w1h; throttle*=(0.5+0.5*_w1h); } } /* W1 (S10.3): a deep puddle at speed floats the car — authority dips before the step prices it */
         var dInfo=driveStep(c,{throttle:throttle,brake:brake,steer:Math.max(-1,Math.min(1,effSteer)),hand:!!handbrake,engine:!!(c.engine&&c.fuel>0),surfMu:surfMu,dmgK:(c.damage>75?Math.max(0.15,1-c.damage/130):(1-c.damage/160))},dt); if(window.__W1)__W1.windPush(c,dt,windA); /* W1 (S10.2): gust pressure at freeway speed, applied post-step */ /* PHYS-IV damage band: past 75 the engine factor floor drops (1-dmg/130) — a wrecked engine fades harder */
         try{ if(window.__FW)window.__FW.floorStep(c); }catch(e){} /* F1 FREEWAY LAW (§2.1): the 12 mph rolling floor is applied to the physics state before position integration, so braking/handbrake can never take the car through it on freeway deck */
@@ -10984,6 +11010,7 @@ function nightApply(nf,lampLevel){
   PORCH_LIGHTS.forEach(function(pl){pl.visible=lampLevel>0.02; pl.intensity=PORCH_I*lampLevel*(window.__W1BLIP||1);});
   if(typeof INT_LIGHTS!=='undefined')for(var ii=0;ii<INT_LIGHTS.length;ii++){var L=INT_LIGHTS[ii]; if(L.plan==='46'){ if(L.baseI!==undefined){L.light.intensity=L.baseI; L.baseI=undefined;} continue; } /* PERF12-10:night46 46's rooms (int46.js) are lit for the real pipeline: the x22 night boost below (meant for the old dim shell lights) turned its fixtures (5.5-16), room lamps and its 0.52 hemisphere fill into x22 = a blown-out WHITE frame at night, whether you walked in at night or the clock turned while inside */ if(L.baseI===undefined)L.baseI=L.light.intensity; L.light.intensity=L.baseI*(1+21*nf)*(window.__W1BLIP||1);} // interiors: authored light, boosted only at night (day interiors untouched)
   DOOR_GLOW_MAT.opacity=0.36*lampLevel; LAMP_GLOW_MAT.opacity=0.30*lampLevel;
+  if(window.__DOOR_GLOWS)for(var _gi=0;_gi<window.__DOOR_GLOWS.length;_gi++)window.__DOOR_GLOWS[_gi].visible=lampLevel>0.02; /* SWEEP 2026-12-22: door glows off in daylight (they were drawn at opacity 0 all day) */
   try{ if(typeof misBeam!=='undefined'&&misBeam&&misBeam.material&&misBeam.material.uniforms)misBeam.material.uniforms.uOp.value=0.26*(1-0.55*nf); }catch(e){} /* CN-09: the beacon eases down at night instead of glaring */
   if(window.__SKYDOME)window.__SKYDOME.visible=(nf>0.02)||(WEATHERS[wxIdx].id==='clear');
 }
@@ -11097,7 +11124,7 @@ function wxTick(dt){
   windA+= (Math.sin(clockMin*0.05)*0.4-windA)*dt*0.05; windS=0.4+0.5*Math.abs(Math.sin(clockMin*0.023))+(WEATHERS[wxIdx].id==='storm'?0.9:0);
   if(window.__W1){ var _pi=__W1.presetIdx(); if(typeof _pi==='number'&&_pi>=0&&_pi!==wxIdx) wxIdx=_pi; } /* W1: the front model publishes the display preset — every legacy WEATHERS reader keeps working */
   if(curCar&&WEATHERS[wxIdx].wet>0.5&&Math.abs(curCar.speed)>8&&wrnd()<0.3){puff(curCar.x-Math.sin(curCar.ang)*2.2,0.3,curCar.z-Math.cos(curCar.ang)*2.2,false);} // road spray
-  if(window.__W1){ try{ var _sw=__W1.sprayF(); if(_sw>0.35&&wrnd()<0.6){ for(var _ti=0;_ti<THRU.cars.length;_ti++){ var _tc=THRU.cars[_ti]; if(_tc&&_tc.c&&Math.abs(_tc.v||0)>8&&wrnd()<_sw*Math.min(1,Math.abs(_tc.v)/30)*0.45) puff(_tc.c.x-Math.sin(_tc.c.ang||0)*2.2,0.3,_tc.c.z-Math.cos(_tc.c.ang||0)*2.2,false); } for(var _ai=0;_ai<TRAFFIC.ai.length;_ai++){ var _ta=TRAFFIC.ai[_ai], _tg=_ta&&(_ta.c||_ta); if(_tg&&Math.abs(_tg.speed||0)>8&&wrnd()<_sw*Math.min(1,Math.abs(_tg.speed)/30)*0.45) puff(_tg.x-Math.sin(_tg.ang||0)*2.2,0.3,_tg.z-Math.cos(_tg.ang||0)*2.2,false); } } }catch(e){} } /* W1 (S10.3): traffic rooster tails — spray proportional to speed x wetness */
+  if(window.__W1){ try{ var _sw=__W1.sprayF(); if(_sw>0.35&&wrnd()<0.6){ for(var _ti=0;_ti<THRU.cars.length;_ti++){ var _tc=THRU.cars[_ti]; if(_tc&&_tc.c&&Math.abs(_tc.v||0)>8&&wrnd()<_sw*Math.min(1,Math.abs(_tc.v)/30)*0.45) puff(_tc.c.x-Math.sin(_tc.c.ang||0)*2.2,0.3,_tc.c.z-Math.cos(_tc.c.ang||0)*2.2,false); } for(var _ai=0;_ai<TRAFFIC.ai.length;_ai++){ var _ta=TRAFFIC.ai[_ai], _tg=_ta&&(_ta.c||_ta); if(_tg&&Math.abs(_tg.speed||0)>8&&wrnd()<_sw*Math.min(1,Math.abs(_tg.speed)/30)*0.45) puff(_tg.x-Math.sin(_tg.ang||0)*2.2,0.3,_tg.z-Math.cos(_tg.ang||0)*2.2,false); } if(curCar&&Math.abs(curCar.speed||0)>8&&wrnd()<_sw*Math.min(1,Math.abs(curCar.speed)/30)*0.45) puff(curCar.x-Math.sin(curCar.ang||0)*2.2,0.3,curCar.z-Math.cos(curCar.ang||0)*2.2,false); } }catch(e){} } /* W1 (S10.3): traffic rooster tails (sweep 2026-12-22: the PLAYER's car throws one too — it was the only wet car in the game that didn't) — spray proportional to speed x wetness */
 }
 /* ===== CAR SELECT — registry-driven turntable showcase ===== */
 CAR_DEFS.sedan.top=118;
@@ -11144,7 +11171,7 @@ function buildNPC(cfg){
   return {g:g,headG:headG,armL:aL,armR:aR,legL:lL,legR:lR,torso:torso,cig:cig,emb:emb,marker:marker};
 }
 var NPC_DEFS=[
- {name:'Denise',trait:'auntie',x:23.5,z:17.5,face:2.6,beh:'sit',seatY:0.28,top:0x7a3a5e,pants:0x2e2a3a,skin:0x6e4526,hair:0x1a120a,hairStyle:'bun',shoes:0x222222,voice:3,giver:true,when:'day'},
+ {name:'Denise',trait:'auntie',x:23.5,z:17.5,face:2.6,beh:'sit',seatY:0.47, /* AUDIT item 8 (sweep 2026-12-22): def aligned to the measured 0.47 bench seat every governing path (routine bench:4 / CAST_LIFE bench:4) already resolves — the 0.28 was a dead-but-wrong trap value */top:0x7a3a5e,pants:0x2e2a3a,skin:0x6e4526,hair:0x1a120a,hairStyle:'bun',shoes:0x222222,voice:3,giver:true,when:'day'},
  {name:'Marquis',trait:'young',x:1.6,z:34.8,face:0.9,beh:'loiter',top:0x22242a,pants:0x3a3f2f,skin:0x8a5a3b,hair:0x14100a,hairStyle:'cap',shoes:0xf2f2f2,voice:7,smoker:true,giver:true,when:'most',partner:2},
  {name:'Tee',trait:'young',x:3.9,z:35.6,face:-2.3,beh:'loiter',top:0x9e1f24,pants:0x181818,skin:0x5a3a22,hair:0x0e0a06,hairStyle:'durag',shoes:0x111111,voice:8,smoker:true,when:'most',partner:1},
  {name:'Mr. Freeman',trait:'oldtimer',x:-19.27,z:-55.11,face:3.12,beh:'lean',top:0x4a4238,pants:0x2a2d33,skin:0x7a4e2e,hair:0x8a8a86,hairStyle:'bald',shoes:0x2a1f14,voice:2,when:'early'},
@@ -11152,12 +11179,12 @@ var NPC_DEFS=[
  {name:'Andre',trait:'nightshift',x:-46.34,z:-36.15,face:1.57,beh:'walk',wx:-24,wz:-31,top:0x2e4a6e,pants:0x22242a,skin:0x4a2e1a,hair:0x0e0a06,hairStyle:'cap',shoes:0x222222,voice:4,when:'early'},
  {name:'Keisha',trait:'auntie',x:-14.1,z:-20,face:-1.57,beh:'sit',seatY:0.47,top:0xb06a2e,pants:0x2e2a3a,skin:0x7a4e2e,hair:0x14100a,hairStyle:'bun',shoes:0x111111,voice:6,when:'day'},
  {name:'Rob',trait:'smoker',x:46.27,z:-11.16,face:2.64,beh:'lean',top:0x2a2d33,pants:0x2a2d33,skin:0xc9a184,hair:0x3a2a18,hairStyle:'cap',shoes:0x2a1f14,voice:3,smoker:true,giver:true,when:'most'},
- {name:'Dee',trait:'young',x:-6.2,z:-44,face:0,beh:'sit',seatY:0.32,top:0x2e6e8e,pants:0xf2f2f2,skin:0x8a5a3b,hair:0x14100a,hairStyle:'curls',shoes:0xf2f2f2,voice:8,when:'day',shorts:true},
+ {name:'Dee',trait:'young',x:-6.2,z:-44,face:0,beh:'sit',seatY:0.47, /* AUDIT item 8: aligned to the measured 0.47 pool-lounger seat top (routine + CAST_LIFE dee_lounger) */top:0x2e6e8e,pants:0xf2f2f2,skin:0x8a5a3b,hair:0x14100a,hairStyle:'curls',shoes:0xf2f2f2,voice:8,when:'day',shorts:true},
  {name:'Ms. Carter',trait:'oldtimer',x:19.0,z:33.14,face:2.03,beh:'loiter',top:0x6e2e3a,pants:0x2e2a3a,skin:0x6e4526,hair:0x9a9a94,hairStyle:'bun',shoes:0x222222,voice:2,when:'day',partner:10},
  {name:'Jasmine',trait:'nosy',x:21.3,z:32.0,face:-1.11,beh:'loiter',top:0xd8c84a,pants:0x22242a,skin:0x9a6a42,hair:0x1a120a,hairStyle:'curls',shoes:0xf2f2f2,voice:7,when:'day',partner:9},
  {name:'Chris',trait:'nightshift',x:-0.5,z:-95.1,face:3.14,beh:'walk',wx:11.0,wz:-72.5,top:0x3a4a3a,pants:0x2a2d33,skin:0x5a3a22,hair:0x0e0a06,hairStyle:'cap',shoes:0x333333,voice:4,when:'early'},
  {name:'Lil Tone',trait:'young',x:-1.69,z:-32.68,face:-1.6,beh:'lean',top:0x141414,pants:0x141414,skin:0x7a4e2e,hair:0x14100a,hairStyle:'durag',shoes:0x9e1f24,voice:8,when:'most'},
- {name:'Grace',trait:'auntie',x:-30.5,z:38.5,face:0.9,beh:'sit',seatY:0.28,top:0x3a5e6e,pants:0x2e2a3a,skin:0x4a2e1a,hair:0x6e6a62,hairStyle:'bun',shoes:0x222222,voice:3,when:'day'},
+ {name:'Grace',trait:'auntie',x:-30.5,z:38.5,face:0.9,beh:'sit',seatY:0.47, /* AUDIT item 8: aligned to the measured 0.47 bench:2 seat */top:0x3a5e6e,pants:0x2e2a3a,skin:0x4a2e1a,hair:0x6e6a62,hairStyle:'bun',shoes:0x222222,voice:3,when:'day'},
  {name:'Unc',trait:'unc',x:-18.01,z:34.98,face:2.06,beh:'sit',seatY:0.44,top:0xe8e2d2,pants:0x4a4238,skin:0x5a3a22,hair:0x2a2018,hairStyle:'durag',shoes:0xd8d2c2,voice:1,smoker:true,giver:true,when:'unc',unc:true,sleeves:true},
  {name:'Larry',trait:'carguy',x:0.27,z:10.37,face:-0.58,beh:'lean',top:0x3a4a5e,pants:0x3a3f2f,skin:0xb98a64,hair:0x4a3a28,hairStyle:'cap',shoes:0x2a1f14,voice:2,giver:true,when:'larry',larry:true},
  /* JOSIAH as NPC — the ChatGPT-art likeness build (black Nike tech, shades, cigarette).
@@ -11207,12 +11234,15 @@ function npcTick(dt,t){
         return; }
       if(n.marker)n.marker.visible=false; n.g.rotation.set(-1.5,n.g.rotation.y,0); n.g.position.y=((n.floorY!=null)?n.floorY:groundH(n.g.position.x,n.g.position.z))+0.12; return; } /* JOB 02: downed/dead bodies lie still — floorY-correct (audit 2026-12-21) */
     if(n.marker)n.marker.visible=vis&&giverHasOffer(n)&&!mission;
-    if(n.passenger&&curCar){var ca=Math.cos(curCar.ang),sa=Math.sin(curCar.ang), psx=0.44, psz=0.05; try{ if(typeof CABIN!=='undefined'&&CABIN){ var pst=CABIN.passengerSeat(curCar); psx=pst.x; psz=pst.z; } }catch(e){} /* CABIN: the ride-along takes the passenger side (it used to sit behind the wheel) */ n.g.position.set(curCar.x+psx*ca+psz*sa,curCar.g.position.y+0.29,curCar.z-psx*sa+psz*ca); n.g.rotation.y=curCar.ang; poseSit(n,t,0.3); return;}
+    if(n.passenger&&curCar){var ca=Math.cos(curCar.ang),sa=Math.sin(curCar.ang), psx=0.44, psz=0.05; try{ if(typeof CABIN!=='undefined'&&CABIN){ var pst=CABIN.passengerSeat(curCar); psx=pst.x; psz=pst.z; } }catch(e){} /* CABIN: the ride-along takes the passenger side (it used to sit behind the wheel) */ n.g.position.set(curCar.x+psx*ca+psz*sa,curCar.g.position.y+((curCar.__seatY!=null)?curCar.__seatY:0.29),curCar.z-psx*sa+psz*ca); n.g.rotation.y=curCar.ang; poseSit(n,t,0.3); return;} /* AUDIT item 12 (sweep 2026-12-22): the ride-along's height is the car's MEASURED seat height (c.__seatY, set by seatYFor at enterCar) — the flat +0.29 sat kit passengers low/high against the cushion in tall-seat vehicles; 0.29 remains only as the unmeasured fallback */
     if(breakdown&&n.larry&&(breakdown.stage==='coming'||breakdown.stage==='jump'||breakdown.stage==='key')){return;} // Larry's event poses are driven by breakTick
     // rain shelter: loiter/sit drift under the nearest entrance cover
     var tx=n.homeX, tz=n.homeZ;
     if(raining&&(n.beh==='loiter')){tx=n.homeX+Math.sin(n.face)*2.2; tz=n.homeZ+Math.cos(n.face)*2.2;}
     if(curCar&&Math.abs(curCar.speed)>3){var dxc=n.curX-curCar.x, dzc=n.curZ-curCar.z, dc=Math.hypot(dxc,dzc); if(dc<5&&dc>0.01){tx=n.curX+dxc/dc*1.6; tz=n.curZ+dzc/dc*1.6; if(n.startleT<=0)n.startleT=0.8;}}
+    /* SWEEP 2026-12-22: named NPCs startle at a close gunshot too (same arms-up channel) —
+       before this only a fast car inside 5 m could startle them; gunfire at 10 m did nothing. */
+    if(!(n.startleT>0)&&typeof COMBAT!=='undefined'&&COMBAT.lastShot&&Date.now()-COMBAT.lastShot.at<400&&talkNpc!==n){ var sgx=n.curX-COMBAT.lastShot.x, sgz=n.curZ-COMBAT.lastShot.z; if(sgx*sgx+sgz*sgz<100)n.startleT=0.8; }
     /* PLACEMENT P17/P29: a rain-shelter or startle target inside a building footprint (or the pool house / behind a collider) is
        dropped — the wall-huggers used to lerp into their own facades. */
     if((tx!==n.homeX||tz!==n.homeZ)&&(inFootprint(tx,tz,0.45)||collide(tx,tz,0.3))){tx=n.homeX; tz=n.homeZ;}
@@ -18895,6 +18925,11 @@ TRAFFIC=(function(){
           else { lightsSet(c,{head:A.head,ind:A.ind}); if(A.ind==='H'&&(A.hz=(A.hz||0)+dt)>0.85){A.hz=0; WL.sfx('blip',c.x,c.z,{voice:9,range:6});} }
         }
         else if(A.seq==='leave'){ var dn=drive(c,dt); if(dn||(A.s>A.rail.len-30&&!seen(c.x,c.z,3)&&hyp(c.x,c.z,P.x,P.z)>45)){ endAI(c); garage(c); if(A.onGone)try{A.onGone();}catch(e){WL.werr('onGone',e);} } }
+        /* TRAFFIC PANIC (story queue, sweep 2026-12-22): a fresh gunshot within ~22 m brakes a
+           resident driver for a beat and puts a horn on it — the same pause channel the ram
+           reaction below uses. Through-traffic already had its contact brake (Pass 1); the Oak's
+           own resident traffic drove through gunfire without reacting before this. */
+        if(A.phase!=='warm'&&!(A.pauseT>0)&&typeof COMBAT!=='undefined'&&COMBAT.lastShot&&Date.now()-COMBAT.lastShot.at<400&&hyp(COMBAT.lastShot.x,COMBAT.lastShot.z,c.x,c.z)<22){ A.pauseT=1.2+Math.random()*1.4; A.v=0; T.stats.panicked=(T.stats.panicked||0)+1; WL.sfx('horn',c.x,c.z); }
         /* the player rammed this AI car: stop, the driver complains */
         if(curCar&&A.phase!=='warm'&&hyp(curCar.x,curCar.z,c.x,c.z)<3.0&&Math.abs(curCar.speed)>3&&performance.now()-(A.rammed||0)>8000){ A.rammed=performance.now(); A.v=0; T.stats.bumped++; try{ if(typeof padRumble==='function')padRumble(0.55,0.7,220); }catch(_r){} /* GTA VI PAD: rammed a car */ WL.sfx('cardoor',c.x,c.z); var on=c.__L.owner&&CAST_LIFE.byName[c.__L.owner]; if(on){ var m=npcMem(on); m.affinity=Math.max(-1,m.affinity-0.2); CAST_LIFE.moodHit(on,-0.4,'bumped'); subLineBark(on.name,'You serious right now?!'); } else subLineBark('Driver','You serious right now?!'); A.pauseT=6; }
         if(A.pauseT>0){ A.pauseT-=dt; A.v=0; }
@@ -18917,7 +18952,7 @@ TRAFFIC=(function(){
     C.list.forEach(function(n){ var c=n.L&&n.L.inCar; if(!c)return;
       var vis=T.showDrivers&&c.g.visible&&hyp(c.x,c.z,camera.position.x,camera.position.z)<45&&!inside;
       n.away=!vis; n.g.visible=vis; if(!vis)return;
-      var s=T.L2W(c,-0.44,0.05); n.curX=s.x; n.curZ=s.z; n.g.position.set(s.x,c.g.position.y+0.29,s.z); n.g.rotation.set(0,c.ang,0);
+      var s=T.L2W(c,-0.44,0.05); n.curX=s.x; n.curZ=s.z; n.g.position.set(s.x,c.g.position.y+((c.__seatY!=null)?c.__seatY:0.29),s.z); n.g.rotation.set(0,c.ang,0); /* AUDIT item 12: measured seat height when the car carries one, flat 0.29 fallback */
       if(n.bodyWrap){ try{ if(n.L.seatFor!==c){ n.L.seatFor=c; n.L.seatWrapY=npcPassengerWrapY(n,'drive',c); } n.bodyWrap.position.y=n.L.seatWrapY; }catch(e){} } }); /* the roof probe is a GLB traversal: once per car */
   };
   function seenN(n){ return C.isSeen(n); }
@@ -28724,7 +28759,7 @@ var GW2PURE = {
         if (blocked || cnt !== 1) continue;
         hit = rd;
       }
-      var y = gY(x, z, key); if (y === null) continue;
+      var y = gY(x, z, key); if (y === null || y < -1.5) continue; /* AUDIT item 11 (sweep 2026-12-22): the tree sampler's shore-skirt reject (y<-1.5) was never carried to hedges — a skirt sample at -7..-24 m planted a hedge at the bottom of the bank */
       var alongX = (hit >= 2);
       var len = 1.6 + rnd() * 1.3, h = 0.55 + rnd() * 0.3, dep = 0.5 + rnd() * 0.15;
       dummy.position.set(x, y + h / 2 - 0.03, z);
@@ -28802,7 +28837,7 @@ var GW2PURE = {
       if (onDrawnAsphalt(x, z)) continue; /* OWNER-VERDICT FIX: never on drawn asphalt (lots/roads, all regions) */
       if (inFP(x, z, 0.25)) continue;
       if (!grid.near(x, z)) continue;
-      var y = gY(x, z, key); if (y === null) continue;
+      var y = gY(x, z, key); if (y === null || y < -1.5) continue; /* AUDIT item 11 (sweep 2026-12-22): same shore-skirt reject as the tree sampler — grass clumps had it missing too */
       var sc = 0.8 + rnd() * 0.6;
       dummy.position.set(x, y - 0.02, z);
       dummy.rotation.set(0, rnd() * 6.283, 0);
@@ -37910,7 +37945,7 @@ function p6RivalStep(rv, dt, ringPts){
   try{
     if(typeof driveStep==='function'){
       driveStep(c, {throttle:throttle, brake:brake, steer:steer, hand:false,
-        engine:!!(c.engine&&c.fuel>0), surfMu:1, dmgK:1-((c.damage||0)/160)}, dt);
+        engine:!!(c.engine&&c.fuel>0), surfMu:(window.__XWALK_AT&&typeof WET!=='undefined'&&WET.v>0.2&&window.__XWALK_AT(c.x,c.z))?(1-0.38*WET.v):1, dmgK:1-((c.damage||0)/160)}, dt); /* SWEEP 2026-12-22: resident AI drivers get the #29 wet-crosswalk slip too — it was player-only */
       c.x+=c.pvx*dt; c.z+=c.pvz*dt;
       try{ var J=window.__J3; if(J&&typeof J.clamp==='function'){ var cl=J.clamp(c.x,c.z); c.x=cl[0]; c.z=cl[1]; } }catch(e){}
       stepped=true;

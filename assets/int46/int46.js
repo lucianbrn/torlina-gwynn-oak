@@ -237,6 +237,12 @@ window.__INT46.build=function(ctx){
     var sg=new THREE.Group(); sg.name='int46:slider'; var SB=makeBatcher(); panel(SB,0,0,M.bronze); SB.box(0.025,0.24,0.03,M.metal,pw/2-0.05,1.0,0.035); SB.box(0.025,0.24,0.03,M.metal,pw/2-0.05,1.0,-0.035); SB.flush(sg,'slider');
     sg.position.set(0.05,0,zc+0.045); g.add(sg); pieces++;
     if(SLIDER){SLIDER.mesh=sg; SLIDER.baseX=0.05;}
+    /* MICRO-DETAIL #3 (sweep 2026-12-22): slider track grime — the threshold floor strip inside
+       the slider darkens toward the EAST end, where feet actually cross; three worn bands,
+       lightest west, darkest east, laid on the floor just inside the track (clear of the
+       sliding panel's travel) */
+    var gm1=new THREE.MeshStandardMaterial({color:0x4a4238,roughness:1}), gm2=new THREE.MeshStandardMaterial({color:0x37312a,roughness:1}), gm3=new THREE.MeshStandardMaterial({color:0x262019,roughness:1});
+    B.box(0.9,0.003,0.16,gm1,-1.5,0.003,zc+0.17); B.box(0.9,0.003,0.16,gm2,-0.55,0.003,zc+0.17); B.box(0.9,0.003,0.16,gm3,0.4,0.003,zc+0.17);
     B.box(2.9,0.06,0.16,M.trim,-0.6,2.17+0.03,zc+TE/2+0.008); /* head casing inside */
     /* the game's dawn-skyline backdrop plane (world 399.4,1.7,-13.5) becomes the backyard panorama; the deck + rails in front of it stay */
     (function(){var VT=ev('typeof VIEWTEX!=="undefined"?VIEWTEX:null',null); var n=0; world.traverse(function(o){if(o.isMesh&&o.material&&o.material.map===VT&&Math.abs(o.position.x-399.4)<0.6&&o.position.z<-10){o.material=M.yard; o.scale.set(1.3,1.1,1); o.position.y=2.2; o.name='int46:yard'; n++;}}); window.__INT46.yardPlanes=n;})(); })();
@@ -432,6 +438,11 @@ window.__INT46.buildLiving=function(ctx){
       B.box(0.055,0.022,0.088,MM.pack,x+0.27,h+0.011,z-0.05,0.4); B.box(0.056,0.023,0.02,MM.packRed,x+0.27,h+0.011,z-0.05-0.03,0.4); B.box(0.024,0.012,0.075,MM.lighter,x+0.2,h+0.006,z+0.24,-0.7);
       B.box(0.13,0.028,0.2,MM.book2,x-0.05,h+0.014,z+0.2,0.25); B.box(0.122,0.024,0.192,MM.paper,x-0.05,h+0.014,z+0.2+0.006,0.25); B.box(0.13,0.004,0.2,MM.book2,x-0.05,h+0.03,z+0.2,0.25);
       B.put(new THREE.TorusGeometry(0.02,0.0025,6,16),MM.dark,x+0.08,h+0.004,z-0.22,Math.PI/2,0,0); B.put(new THREE.TorusGeometry(0.02,0.0025,6,16),MM.dark,x+0.125,h+0.004,z-0.22,Math.PI/2,0,0);
+      /* MICRO-DETAIL #12 (sweep 2026-12-22): a small magazine stack leans against the table-lamp
+         base instead of sitting square — three mags with their tops resting on the lamp base
+         (base centre lx,lz, stem radius ~0.065) and their feet kicked out east, each a touch
+         higher and closer than the one under it */
+      [[0,0.10,MM.mag],[1,0.16,MM.mag2],[2,0.05,MM.mag]].forEach(function(o){ B.put(new THREE.BoxGeometry(0.21,0.007,0.29),o[2],lx+0.16-o[0]*0.006,h+0.022+o[0]*0.0085,lz+0.02,0,o[1],0.17); });
     col(x,z,0.82,DL+0.06,0);})();
   /* ---- 3b. FOLDING CHAIR (OWNER 12-15): a WHITE PLASTIC FOLDING CHAIR beside the table on its left (west side,
      between the desk and the west wall), facing the TV wall (east). Tube frame, plastic seat + back panel. ---- */
@@ -629,7 +640,8 @@ window.__INT46.buildLiving=function(ctx){
   place('fancy_picture_frame_01',-5.418,1.62,-1.68,R,1,{mats:frameFix(null)});
   /* dining: cloth-covered table (scaled to 1.76 x 1.08, 0.75 tall) + 4 chairs, bowl of apples, vase */
   var DT={x:-0.9,z:0.95}; place('dining_table',DT.x,0,DT.z,0,[0.78,0.86,0.78]); col(DT.x,DT.z,1.76,1.08,0);
-  [[-1.35,0.37,0,0],[-0.45,0.35,0,0.1],[-1.35,1.64,Math.PI,0],[-0.45,1.7,Math.PI,-0.35]].forEach(function(c){place('dining_chair_02',c[0],0,c[1],c[2]+c[3]); if(c[2]===0)col(c[0],c[1]+0.02,0.46,0.46,0); else col(c[0],c[1],0.46,0.5,0);}); /* FIX 12-09: north chairs tucked in 9 cm + slimmer colliders (z >= 0.14) so the 0.9 m walker gets between them and the thick wall (south face z -0.86) into the dining-west pocket / kitchen west opening */
+  [[-1.35,0.37,0,0],[-0.45,0.35,0,0.1],[-1.35,1.74,Math.PI,0.12],[-0.45,1.7,Math.PI,-0.35]].forEach(function(c){place('dining_chair_02',c[0],0,c[1],c[2]+c[3]); if(c[2]===0)col(c[0],c[1]+0.02,0.46,0.46,0); else col(c[0],c[1],0.46,0.5,0);}); /* FIX 12-09: north chairs tucked in 9 cm + slimmer colliders (z >= 0.14) so the 0.9 m walker gets between them and the thick wall (south face z -0.86) into the dining-west pocket / kitchen west opening */
+  /* MICRO-DETAIL #10 (sweep 2026-12-22): the north-west dining chair (3rd entry) is the one left in a hurry — pulled 10 cm out from the table (z 1.64 -> 1.74, away from the walker path, which is on the south side) and rotated ~7 degrees (0.12 rad) off square; its collider follows via c[1] above */
   place('wooden_bowl_01',DT.x+0.1,0.754,DT.z+0.05); [[0.03,0.02],[-0.05,0.0],[0.0,-0.05]].forEach(function(a,i){place('food_apple_01',DT.x+0.1+a[0],0.754+0.03+(i===2?0.05:0),DT.z+0.05+a[1],i*1.3);});
   place('q_Vase2',DT.x-0.55,0.754,DT.z-0.15,0,0.8,{mats:function(q){return MM.ceramic;}});
   pieces+=models;
