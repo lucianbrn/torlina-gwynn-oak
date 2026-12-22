@@ -19575,14 +19575,32 @@ var THRU=(function(B,T){
   function laneCls(L){ if(L._cls)return L._cls; var n=L.n||'', len=hyp(L.a[0],L.a[1],L.b[0],L.b[1]);
     L._cls=(/^(I95|I495|HWY|RING|SPUR|CONN|VA7|DC295|GWP|CT)/.test(n)||len>900)?'fw':'surface'; return L._cls; }
   function fwDensity(m){ var dt2=WL.dayType(), wk=dt2==='wk';
-    if(m>=420&&m<570) return wk?{cap:10,ivl:1.7}:{cap:7,ivl:2.6};
-    if(m>=960&&m<1140) return wk?{cap:10,ivl:1.8}:{cap:7,ivl:2.8};
-    if((m>=570&&m<660)||(m>=900&&m<960)||(m>=1140&&m<1230)) return {cap:6,ivl:3.2};
-    if(m>=660&&m<900) return {cap:8,ivl:2.4};
-    if(m>=1230&&m<1380) return {cap:5,ivl:4.2};
-    if(m>=300&&m<420) return {cap:3,ivl:6.5};
-    return {cap:2,ivl:11}; }
+    if(m>=420&&m<570) return wk?{cap:12,ivl:1.6}:{cap:8,ivl:2.4};
+    if(m>=960&&m<1140) return wk?{cap:12,ivl:1.6}:{cap:8,ivl:2.6};
+    if((m>=570&&m<660)||(m>=900&&m<960)||(m>=1140&&m<1230)) return {cap:7,ivl:3.0};
+    if(m>=660&&m<900) return {cap:10,ivl:2.0};
+    if(m>=1230&&m<1380) return {cap:6,ivl:3.8};
+    if(m>=300&&m<420) return {cap:4,ivl:6.0};
+    return {cap:3,ivl:9}; }
   H.fwDensityAt=fwDensity; H.laneCls=laneCls;
+  /* PASS 1 (2026-12-21, owner: GTA IV driving feel): CITY class — region street lanes
+     (Tysons / Vienna / SE DC / Georgetown + the VA-123 segments) used to share the Oak's
+     surface table, whose midday cap of 4 world-wide left city streets empty at day peak.
+     City lanes get their own budget + timer; the Oak home lanes keep the shipped table.
+     A lane is 'city' when it is surface-class and its midpoint sits outside the Oak home
+     box (the base MV / LAF / 110 lanes all live inside it). */
+  function isCityLane(L){ if(laneCls(L)!=='surface')return false; var mx=(L.a[0]+L.b[0])/2, mz=(L.a[1]+L.b[1])/2;
+    return !(mx>-350&&mx<350&&mz>-400&&mz<400); }
+  H.isCityLane=isCityLane;
+  function cityDensity(m){ var dt2=WL.dayType(), wk=dt2==='wk';
+    if(m>=420&&m<570) return wk?{cap:7,ivl:3.0}:(dt2==='sat'?{cap:5,ivl:5.0}:{cap:4,ivl:6.0});
+    if(m>=960&&m<1140) return wk?{cap:7,ivl:3.2}:(dt2==='sat'?{cap:5,ivl:5.4}:{cap:4,ivl:6.4});
+    if((m>=570&&m<660)||(m>=900&&m<960)||(m>=1140&&m<1230)) return {cap:5,ivl:5.5};
+    if(m>=660&&m<900) return {cap:5,ivl:5.0};
+    if(m>=1230&&m<1380) return {cap:3,ivl:12};
+    if(m>=300&&m<420) return {cap:2,ivl:18};
+    return {cap:1,ivl:40}; }
+  H.cityDensityAt=cityDensity;
   function segInfo(L,x,z){ var dx=L.b[0]-L.a[0], dz=L.b[1]-L.a[1], len=Math.hypot(dx,dz)||1;
     var t=((x-L.a[0])*dx+(z-L.a[1])*dz)/(len*len); t=t<0?0:(t>1?1:t);
     var px=L.a[0]+dx*t, pz=L.a[1]+dz*t; return {d:hyp(x,z,px,pz), s:t*len, len:len}; }
@@ -19598,7 +19616,17 @@ var THRU=(function(B,T){
       var V=B.vehicle(kind); if(!V)return false;
       var c=V.c; if(c.__glbPaint)c.__glbPaint.color.setHex(COLS[Math.floor(Math.random()*COLS.length)]);
       T.ungarage(c); c.x=px; c.z=pz; c.ang=Math.atan2(dx,dz); c.engine=true;
-      H.cars.push({V:V,c:c,L:L,v:11,len:len,s:ss,fw:fw}); H.stats++; T.stats.through++; return true; }
+      /* PASS 1: per-car cruise speed. The shipped code targeted ONE speed per class
+         (22.5 fw / 12.5 surface) so traffic read as identical cars in a line. IV traffic
+         is a stream of different drivers: class-based cruise factors (trucks slowest,
+         parcel vans mid, cars spread wide) around the same class bases, plus a paired-lane
+         bias on the twin trench lanes (…1 right / …2 left): left runs ~5% hotter, right
+         ~4% cooler, so lane discipline emerges from the car-following below. */
+      var vT; if(fw){ var kf=(kind==='move')?(0.80+Math.random()*0.08):(kind==='parcel')?(0.88+Math.random()*0.09):(0.92+Math.random()*0.20);
+          var nm=L.n||''; if(/1$/.test(nm))kf*=0.96; else if(/2$/.test(nm))kf*=1.05;
+          vT=22.5*kf; }
+        else vT=12.5*(0.85+Math.random()*0.25);
+      H.cars.push({V:V,c:c,L:L,v:Math.min(11,vT*0.85),vT:vT,len:len,s:ss,fw:fw}); H.stats++; T.stats.through++; return true; }
     return false; }
   var COLS=CAR_PALETTE;
   /* LIFE-FIX: lane ends are pulled in to the drawn road (verifier: a car at the north end of x=110, on the grass) */
@@ -19608,10 +19636,14 @@ var THRU=(function(B,T){
       if(hyp(a[0],a[1],b[0],b[1])>20){ L.a=a; L.b=b; } }); H.trimmed=true; }
   H.tick=function(dt){
     if(!H.trimmed)trimLanes();
-    var DEN=density(clockMin), FD=fwDensity(clockMin); H.capNow=DEN.cap; H.ivlNow=DEN.ivl; H.fwCapNow=FD.cap; H.fwIvlNow=FD.ivl;
-    var surfN=0, fwN=0; H.cars.forEach(function(k){ if(k.fw)fwN++; else surfN++; }); H.surfNow=surfN; H.fwNow=fwN;
+    var DEN=density(clockMin), FD=fwDensity(clockMin), CD=cityDensity(clockMin); H.capNow=DEN.cap; H.ivlNow=DEN.ivl; H.fwCapNow=FD.cap; H.fwIvlNow=FD.ivl; H.cityCapNow=CD.cap;
+    var surfN=0, fwN=0, cityN=0; H.cars.forEach(function(k){ if(k.fw)fwN++; else if(isCityLane(k.L))cityN++; else surfN++; }); H.surfNow=surfN; H.fwNow=fwN; H.cityNow=cityN;
+    H.ct=(H.ct==null?2:H.ct-dt);
+    if(H.ct<=0){ H.ct=CD.ivl*(0.8+Math.random()*0.4);
+      if(cityN<CD.cap&&H.cars.length<MAXTHRU&&!inside){ var cc2=H.lanes.filter(function(L){ if(!isCityLane(L))return false; var mx=(L.a[0]+L.b[0])/2, mz=(L.a[1]+L.b[1])/2; return hyp(P.x,P.z,mx,mz)<170||hyp(P.x,P.z,L.a[0],L.a[1])<120; });
+        if(cc2.length){ var cL=cc2[Math.floor(Math.random()*cc2.length)]; if(spawnCar(cL,0))cityN++; } } }
     H.t-=dt; if(H.t<=0){ H.t=rate(clockMin)*(0.8+Math.random()*0.4);
-      if(surfN<DEN.cap&&H.cars.length<MAXTHRU&&!inside){ var cand=H.lanes.filter(function(L){ if(laneCls(L)!=='surface')return false; var mx=(L.a[0]+L.b[0])/2, mz=(L.a[1]+L.b[1])/2; return hyp(P.x,P.z,mx,mz)<170||hyp(P.x,P.z,L.a[0],L.a[1])<120; });
+      if(surfN<DEN.cap&&H.cars.length<MAXTHRU&&!inside){ var cand=H.lanes.filter(function(L){ if(laneCls(L)!=='surface'||isCityLane(L))return false; var mx=(L.a[0]+L.b[0])/2, mz=(L.a[1]+L.b[1])/2; return hyp(P.x,P.z,mx,mz)<170||hyp(P.x,P.z,L.a[0],L.a[1])<120; });
         if(cand.length){ var mvL=cand.filter(function(L){ return L.n.indexOf('MV')===0; }); var L=(mvL.length&&Math.random()<0.5)?mvL[Math.floor(Math.random()*mvL.length)]:cand[Math.floor(Math.random()*cand.length)]; if(spawnCar(L,0))surfN++; } } }
     H.ft=(H.ft==null?0.5:H.ft-dt);
     if(H.ft<=0){ H.ft=FD.ivl*(0.75+Math.random()*0.5);
@@ -19620,13 +19652,21 @@ var THRU=(function(B,T){
         if(fc.length){ var pick=fc[Math.min(fc.length-1,Math.floor(Math.pow(Math.random(),1.6)*Math.min(4,fc.length)))];
           var s0=pick.inf.s+(Math.random()<0.62?1:-1)*(200+Math.random()*280); if(spawnCar(pick.L,s0))fwN++; } } }
     for(var i=H.cars.length-1;i>=0;i--){ var k=H.cars[i], c=k.c, L=k.L, dx=(L.b[0]-L.a[0])/k.len, dz=(L.b[1]-L.a[1])/k.len;
-      var vt=k.fw?22.5:12.5, ax=c.x, az=c.z;
+      var vt=k.vT||(k.fw?22.5:12.5), ax=c.x, az=c.z, decN=5;
       function ahead(ox,oz,r,md){ var rx=ox-ax, rz=oz-az, al=rx*dx+rz*dz; if(al<1||al>(md||30))return 99; var lat=Math.abs(rx*dz-rz*dx); return lat<r?al:99; }
       var blk=Math.min(curCar?ahead(curCar.x,curCar.z,2.4)-4.6:ahead(P.x,P.z,1.6)-2.4, H.cars.reduce(function(m,o){return o===k?m:Math.min(m,ahead(o.c.x,o.c.z,2)-4.6);},99));
       T.ai.forEach(function(o){ blk=Math.min(blk,ahead(o.x,o.z,2.2)-4.6); });
       if(BGLIFE.BUS&&BGLIFE.BUS.active)BGLIFE.BUS.active.forEach(function(r){ if(r.phase!=='hold')blk=Math.min(blk,ahead(r.x,r.z,2.4,42)-8.4); });
       if(blk<90)vt=Math.min(vt,Math.sqrt(Math.max(0,2*4*(blk-1.6))));
-      k.v+=clamp(vt-k.v,-5*dt,2.5*dt); if(k.v<0)k.v=0; k.s+=k.v*dt; c.x=L.a[0]+dx*k.s; c.z=L.a[1]+dz*k.s; c.speed=k.v; T.poseCar(c); T.lightsSet(c,{head:true,brake:vt<k.v-0.5});
+      /* PASS 1 (collision stream): CONTACT BRAKE. THRU cars are lane-locked, so a player
+         car that T-bones or cuts across one was invisible to the in-lane ahead() check —
+         the traffic car ghosted through the contact while CARCOL shoved only the player.
+         Now: player car within 4.6 m in ANY direction = hard brake to a stop (decel
+         allowance 9 m/s^2, emergency-class) until the contact clears. The car still
+         cannot be deflected off its lane (kinematic rail) — that limit is named, not
+         hidden; from the player's side CARCOL treats it as a wall with full impulse. */
+      if(curCar&&hyp(c.x,c.z,curCar.x,curCar.z)<4.6){ if(k.v>3)H.contactStops=(H.contactStops||0)+1; vt=0; decN=9; }
+      k.v+=clamp(vt-k.v,-decN*dt,2.5*dt); if(k.v<0)k.v=0; k.s+=k.v*dt; c.x=L.a[0]+dx*k.s; c.z=L.a[1]+dz*k.s; c.speed=k.v; T.poseCar(c); T.lightsSet(c,{head:true,brake:vt<k.v-0.5});
       if(k.s>=k.len||(k.s>k.len-40&&!seen(c.x,c.z,3)&&hyp(P.x,P.z,c.x,c.z)>60)||(k.fw&&hyp(P.x,P.z,c.x,c.z)>850)){ T.garageCar(c); B.freeVehicle(k.V); H.cars.splice(i,1); } }
   };
   H.clear=function(){ H.cars.forEach(function(k){ T.garageCar(k.c); B.freeVehicle(k.V); }); H.cars=[]; };
@@ -41364,7 +41404,7 @@ console.info('MODESEP: GTA V mode separation live - phone profiles, boot mode se
    window.__ALV. Gantries stay parked (owner / design-doc call). */
 (function(){
 'use strict';
-var A={version:'2026-12-21-aliveness-1',err:[],counts:{trees:0,brush:0,lamps:0,signs:0,billboards:0,litWindows:0,perches:0,birds:0,regionNPCs:0,habits:0,postSwaps:0,signalHeads:0,flags:0,boats:0,mooredBobbing:0,latePedQueued:0,latePedAttached:0,serviceLoops:0,scenelets:0,skirts:0},
+var A={version:'2026-12-21-aliveness-1-pass1',err:[],counts:{trees:0,brush:0,lamps:0,signs:0,billboards:0,litWindows:0,perches:0,birds:0,regionNPCs:0,habits:0,postSwaps:0,signalHeads:0,flags:0,boats:0,mooredBobbing:0,latePedQueued:0,latePedAttached:0,serviceLoops:0,scenelets:0,skirts:0,colliders:0},
   buildings:{vienna:[],dc:[],georgetown:[]},perches:{vienna:[],dc:[],georgetown:[],tysons:[]},flocks:{},signals:[],flags:[],boats:[],service:[],scenes:[],npcs:[],oakCensus:null,birdAudio:0};
 window.__ALV=A;
 function err(tag,e){ A.err.push(tag+': '+((e&&e.message)||e)); if(A.err.length>40)A.err.shift(); }
@@ -41469,6 +41509,17 @@ function addInstances(name,trees,brush){
   A.counts.trees+=trees.length; A.counts.brush+=brush.length; }
 function mkTree(x,y,z){ return {x:x,y:y,z:z,s:0.8+R()*0.7,h:0.85+R()*0.5,rot:R()*6.283,sp:R()<0.28?1:0,v:R(),seed:R()}; }
 function plantAll(){ try{
+  /* PASS 1 (collision stream): trees within reach of a carriageway get a trunk collider
+     (VP-057 kit-tree precedent). Planting already asphalt-rejects the trunk point itself;
+     this tests a 6.5 m ring with the region's own asphalt oracle and registers the verge
+     subset only. Budget-capped at 400 across all lists — CARCOL.hitWorld scans the
+     collider list linearly, so the forest belts (14-51 m off the centreline) stay
+     collider-free and provably out of a road car's reach behind the rail colliders. */
+  var tcBudget=400;
+  function treeCols(list,afn){ if(!afn||!(C&&C.addCollider))return;
+    for(var ti=0;ti<list.length&&tcBudget>0;ti++){ var tr=list[ti], near=false;
+      for(var a2=0;a2<8&&!near;a2++){ if(afn(tr.x+Math.cos(a2*0.785)*6.5,tr.z+Math.sin(a2*0.785)*6.5,1))near=true; }
+      if(near){ C.addCollider(tr.x,tr.z,0.55,0.55); A.counts.colliders++; tcBudget--; } } }
   /* C2 I-95 mainline belts, 3 chunks */
   var chunks=[[],[],[]], brush=[];
   for(var z=2380;z<5920;z+=5.2){ var ci=z<3550?0:(z<4750?1:2);
@@ -41478,12 +41529,14 @@ function plantAll(){ try{
         chunks[ci].push(mkTree(x,skirtYC2(x)+(R()-0.5)*0.5,z+(R()-0.5)*3)); }
       if(R()<0.34)brush.push(mkTree(-1200+sd*(20+R()*44),skirtYC2(-1200+sd*30),z+(R()-0.5)*3)); } }
   chunks.forEach(function(c,i){ addInstances('c2-'+i,c,[]); }); addInstances('c2-brush',[],brush);
+  if(typeof J3ASPHALT==='function'){ chunks.forEach(function(c){ treeCols(c,J3ASPHALT); }); treeCols(brush,J3ASPHALT); }
   /* I-495 west leg belts */
   var leg=[], legBrush=[];
   for(var x=-3560;x<-1640;x+=6.5){ for(var sd2=-1;sd2<=1;sd2+=2){ if(R()>0.58)continue; var zz=7450+sd2*(24+R()*26);
       if(typeof J3ASPHALT==='function'&&J3ASPHALT(x,zz,3))continue; leg.push(mkTree(x+(R()-0.5)*3,skirtY495(zz),zz)); }
     if(R()<0.3)legBrush.push(mkTree(x,skirtY495(7450+30),7450+(R()<0.5?-1:1)*(22+R()*40))); }
   addInstances('i495w',leg,legBrush);
+  if(typeof J3ASPHALT==='function'){ treeCols(leg,J3ASPHALT); treeCols(legBrush,J3ASPHALT); }
   /* C5 GW Parkway */
   var D5=lineData(G7ROADA), c5=[], c5b=[];
   for(var s5=16;s5<D5.len-14;s5+=11){ for(var sd5=-1;sd5<=1;sd5+=2){ if(R()>0.9)continue; var p5=linePoint(D5,s5), off=14+R()*16;
@@ -41491,6 +41544,7 @@ function plantAll(){ try{
       var y5=(typeof G7HEIGHT==='function')?G7HEIGHT(x5,z5):null; if(y5===null||y5<=-15)continue; c5.push(mkTree(x5,y5,z5)); }
     if(R()<0.4){ var pb=linePoint(D5,s5), xb=pb.x-pb.tz*20, zb=pb.z+pb.tx*20, yb=(typeof G7HEIGHT==='function')?G7HEIGHT(xb,zb):null; if(yb!==null&&yb>-15)c5b.push(mkTree(xb,yb,zb)); } }
   addInstances('c5',c5,c5b);
+  if(typeof G7ASPHALT==='function'){ treeCols(c5,G7ASPHALT); treeCols(c5b,G7ASPHALT); }
   /* C3 VA-123 */
   var D3=lineData(G4ROAD), c3=[], c3b=[];
   for(var s3=30;s3<D3.len-30;s3+=10){ var sd3=R()<0.5?-1:1, p3=linePoint(D3,s3), off3=15+R()*27;
@@ -41500,12 +41554,14 @@ function plantAll(){ try{
       if(y3b!==null&&y3b>-10&&!(typeof G4ASPHALT==='function'&&G4ASPHALT(x3b,z3b,2)))c3.push(mkTree(x3b,y3b,z3b)); }
     if(R()<0.25){ var p3c=linePoint(D3,s3), x3c=p3c.x-p3c.tz*19, z3c=p3c.z+p3c.tx*19, y3c=(typeof G4HEIGHT==='function')?G4HEIGHT(x3c,z3c):null; if(y3c!==null&&y3c>-10)c3b.push(mkTree(x3c,y3c,z3c)); } }
   addInstances('c3',c3,c3b);
+  if(typeof G4ASPHALT==='function'){ treeCols(c3,G4ASPHALT); treeCols(c3b,G4ASPHALT); }
   /* C4 DC-295 banks */
   var D4=lineData(G6ROAD), c4=[];
   for(var s4=26;s4<D4.len-26;s4+=14){ for(var sd4=-1;sd4<=1;sd4+=2){ if(R()>0.55)continue; var p4=linePoint(D4,s4), off4=14+R()*20;
       var x4=p4.x-p4.tz*off4*sd4, z4=p4.z+p4.tx*off4*sd4; if(typeof G6ASPHALT==='function'&&G6ASPHALT(x4,z4,2))continue;
       var y4=(typeof G6HEIGHT==='function')?G6HEIGHT(x4,z4):null; if(y4===null||y4<=-15)continue; if(c4.length<140)c4.push(mkTree(x4,y4,z4)); } }
   addInstances('c4',c4,[]);
+  if(typeof G6ASPHALT==='function')treeCols(c4,G6ASPHALT);
 }catch(e){ err('plant',e); } }
 
 /* ---------------- corridor lamps (instanced) ---------------- */
@@ -41530,20 +41586,28 @@ function buildLamps(){ try{
   heads.forEach(function(hh,i){ dummy.position.set(hh.x,hh.y+6.15,hh.z); dummy.rotation.set(0,hh.ry,0); dummy.scale.set(1,1,1); dummy.updateMatrix(); hm.setMatrixAt(i,dummy.matrix); });
   if(hm.computeBoundingSphere)hm.computeBoundingSphere(); hm.name='ALV corridor lamp heads'; root.add(hm);
   A.counts.lamps=poles.length;
+  /* PASS 1 (collision stream): the instanced lamp poles stand at the carriageway edge —
+     register a trunk collider per pole through the bridge so a car that leaves the road
+     meets the pole, not thin air. Colliders cost no draw calls. */
+  if(C&&C.addCollider)poles.forEach(function(pp){ C.addCollider(pp.x,pp.z,0.4,0.4); A.counts.colliders++; });
 }catch(e){ err('lamps',e); } }
 
 /* ---------------- corridor signage (shipped j3Sign) ---------------- */
 function buildSigns(){ try{
   if(typeof j3Sign!=='function')return;
-  function S(lines,x,z,ry){ j3Sign(lines,x,z,ry,(typeof J3G!=='undefined')?J3G.freeway:undefined); A.counts.signs++; }
+  function S(lines,x,z,ry){ j3Sign(lines,x,z,ry,(typeof J3G!=='undefined')?J3G.freeway:undefined); A.counts.signs++;
+    if(C&&C.addCollider){ C.addCollider(x,z,0.9,0.9); A.counts.colliders++; } /* PASS 1: sign posts are solid */ }
   S(['I-95 SOUTH','TYSONS  5 KM'],-1214,2600,Math.PI);
   S(['I-495 WEST','TYSONS CORNER  3 KM'],-1214,4100,Math.PI);
   S(['I-95 NORTH','GWYNN OAK  3 KM'],-1186,4700,0);
   S(['I-95 NORTH','BALTIMORE  34 KM'],-1186,5600,0);
+  S(['I-95 SOUTH','WOODLAWN  2 KM'],-1214,5050,Math.PI);       /* PASS 1: C2 dressing — mid-corridor mileage, SB */
+  S(['I-95 NORTH','SECURITY BLVD  2 KM'],-1186,3350,0);        /* PASS 1: C2 dressing — mid-corridor mileage, NB */
   function along(pts,s,off,lines,rev){ var D=lineData(pts), p=linePoint(D,s), x=p.x-p.tz*off, z=p.z+p.tx*off;
     var ry=rev?Math.atan2(p.tx,p.tz):Math.atan2(-p.tx,-p.tz); S(lines,x,z,ry); }
   along(G6ROAD,500,-12,['DC-295 SOUTH','SOUTHEAST DC  2 KM'],false);
   along(G6ROAD,1500,12,['DC-295 NORTH','I-95  2 KM'],true);
+  along(G6ROAD,1000,12,['DC-295 NORTH','I-95  1 KM'],true);   /* PASS 1: C4 dressing — mid-leg advance sign */
   along(G7ROADA,300,-11,['GW PARKWAY','GEORGETOWN  1 KM'],false);
   along(G7ROADA,700,11,['I-495','TYSONS CORNER'],true);
   along(G7ROADB,450,-11,['CROSS-TOWN','SOUTHEAST DC'],false);
@@ -41580,6 +41644,10 @@ function buildBillboards(){ try{
   if(sm){ var smm=new THREE.Mesh(sm,(typeof J3RAILMAT!=='undefined')?J3RAILMAT:new THREE.MeshStandardMaterial({color:0x8a9094,roughness:0.5,metalness:0.5}));
     smm.userData.noStaticBatch=true; smm.name='ALV billboard statics'; root.add(smm); }
   A.counts.billboards=spots.length;
+  /* PASS 1 (collision stream): billboard poles (two per board, +/-4.5 m along the panel
+     axis — same math as the pole geometry above) are solid. */
+  if(C&&C.addCollider)spots.forEach(function(sp){ var lx2=Math.cos(sp.ry), lz2=-Math.sin(sp.ry);
+    [-4.5,4.5].forEach(function(o){ C.addCollider(sp.x+lx2*o,sp.z+lz2*o,0.5,0.5); A.counts.colliders++; }); });
 }catch(e){ err('billboards',e); } }
 
 /* ---------------- G4/G6/G7 buildings: lit windows + bird perches ---------------- */
@@ -41622,11 +41690,22 @@ function collectBuildings(){ try{
 /* ---------------- region bird flocks ---------------- */
 var birdPts=null, birdPos=null, birdAgents=[];
 function buildFlocks(){ try{
-  var regions=['vienna','dc','georgetown','tysons'], total=0;
+  /* PASS 1: C3 MID-CORRIDOR ANCHOR — the grid's last EMPTY cell. The four region flocks
+     anchor at the corridor's ends (Tysons / Vienna) and their perch-to-perch flights never
+     reach the middle of the 4.2 km VA-123 run. A dedicated 'c3mid' flock now perches on
+     the corridor's own planted trees (sampled along the middle 38-62% of G4ROAD, offset
+     to the verges, roost height +7.5 m over the terrain). Birds ride the same single
+     Points cloud as every other flock: zero added draw calls. */
+  try{ var D3f=lineData(G4ROAD), cp=[];
+    for(var s3f=D3f.len*0.38;s3f<D3f.len*0.62;s3f+=55){ var pf=linePoint(D3f,s3f), sd3f=(cp.length%2)?1:-1, off3f=13+((cp.length*7)%14);
+      var xf=pf.x-pf.tz*off3f*sd3f, zf=pf.z+pf.tx*off3f*sd3f, yf=(typeof G4HEIGHT==='function')?G4HEIGHT(xf,zf):null;
+      if(yf===null||yf<=-10)continue; cp.push({x:xf,y:yf+7.5,z:zf}); }
+    if(cp.length>=6)A.perches.c3mid=cp; }catch(e){ err('c3perch',e); }
+  var regions=['vienna','dc','georgetown','tysons','c3mid'], total=0;
   regions.forEach(function(rg){ var list=A.perches[rg]; if(!list||!list.length)return;
     var cx=0,cz=0; list.forEach(function(p){ cx+=p.x; cz+=p.z; }); cx/=list.length; cz/=list.length;
     A.flocks[rg]={anchor:{x:cx,z:cz},perches:list.length};
-    for(var i=0;i<18;i++){ var p=list[(R()*list.length)|0];
+    for(var i=0,nB=(rg==='c3mid')?10:18;i<nB;i++){ var p=list[(R()*list.length)|0];
       birdAgents.push({region:rg,perch:p,from:p,to:p,t:1,dur:1,wait:R()*14,pos:{x:p.x,y:p.y,z:p.z},seed:R()*10}); total++; } });
   birdPos=new Float32Array(total*3);
   var geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.BufferAttribute(birdPos,3).setUsage(THREE.DynamicDrawUsage));
