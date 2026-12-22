@@ -1,0 +1,264 @@
+# ROCKSTAR DETAIL ALIVENESS CHECK — the standing gate
+
+**Owner standing order (Lucian, 2026-12-21 17:50 ET):** "every time you complete a map or finish detailing it, run it through a Rockstar Detail Aliveness check for every single component of the game." Driving roads, highways, and every map — in story and in Online — must feel ALIVE. Nothing empty. The player should SEE forests and nature belts along the freeways, matching the real surroundings.
+
+## THE GATE LAW
+
+1. **No map, region, corridor, or detailing pass is "done" until its Aliveness Check is run and filed** as a dated section in this file, scored against the build that shipped (SHA named).
+2. The check is run **per region AND per freeway corridor**, component by component (a)–(g) below. Averages are banned: a region with alive streets and a dead freeway fails on the freeway's row, not on a blend.
+3. Scores are **ALIVE / THIN / EMPTY**, each backed by evidence: census numbers from the shipped probes, code facts, or inspected frames. **UNVERIFIED** is a legal score annotation — it means the evidence bar wasn't met, and it blocks an ALIVE grade.
+4. **Owner hardware verdicts outrank this file.** If Lucian drives it and says it's empty, the row is EMPTY until he says otherwise, whatever the census says.
+5. Census-verified ≠ frame-verified ≠ alive. The check exists because green harnesses shipped an empty-feeling game. Every audit must include at least one *driven* frame per corridor (chase-cam on the road, not a staged aerial) or say plainly why none exists.
+
+## UNITS UNDER CHECK
+
+**Regions (5):** The Oak (Gwynn Oak) · Tysons Corner · Vienna · Southeast DC · Georgetown.
+**Freeway corridors (7):**
+- **C1** — Oak local freeway stub + ring (J3 deck, Exits 0–2)
+- **C2** — I-95 mainline (Oak z≈1450 → z≈7150, x≈−1200) + I-495 W leg into Tysons (z≈7444) — the ~8-minute Oak↔Tysons drive
+- **C3** — VA-123 land corridor, Tysons → Vienna (G4ROAD, ~4.2 km)
+- **C4** — DC-295 leg + Sousa Bridge causeway (I-95 S → Southeast DC, ~1,964 m + causeway)
+- **C5** — GW Parkway leg (Georgetown → I-495 apron, 889 m)
+- **C6** — Cross-town causeway (Georgetown → Southeast DC landing, 1,268 m + 240 m connector)
+- **C7** — Tysons in-region freeway (I-495 / VA-7 deck system)
+
+## THE RUBRIC — components (a)–(g), scored per unit
+
+### (a) Moving traffic — density + variety
+- **ALIVE:** ≥6 moving vehicles visible in a typical 60 s midday drive on the unit's main roads; ≥3 vehicle classes (sedan/SUV/truck/bus/service); density varies by time of day (rush curve or equivalent).
+- **THIN:** a moving-traffic system serves the unit but visible density is <6, or single-class, or starved by a shared global cap.
+- **EMPTY:** no moving-traffic system serves the unit, or a full drive can pass with zero other vehicles.
+- *Evidence:* lane registry (count + which roads), concurrency caps, spawn intervals, driven frames.
+
+### (b) Pedestrian life — counts + purposes
+- **ALIVE:** ≥20 active pedestrians in the unit's core at midday, with purposes — walking routes, loitering with habits, conversations, schedules — on the skinned body system.
+- **THIN:** 1–19 active, or walkers without purposes (no habits/schedules/conversations), or primitive box bodies, or population vanishes for long stretches without a believable reason.
+- **EMPTY:** zero pedestrians.
+- *Evidence:* walker counts, standing-cast counts, routine/habit systems present, body system used.
+
+### (c) Roadside dressing
+- **ALIVE:** all of — direction/mileage signs at real-world spacing, lamps, barriers/rails, parked cars with variance (models, colours, dirt, lock states), businesses with readable + lit fronts — present along the unit's roads.
+- **THIN:** some classes missing or sparse (e.g. rails + lamps but one sign per 5 km; zero billboards game-wide counts here).
+- **EMPTY:** ≤1 dressing class present.
+- *Evidence:* sign call sites + spacing math, lamp systems, parked counts, storefront/sign counts.
+
+### (d) Nature — the owner's named component
+- **ALIVE:** tree canopy visible in every driving direction; density and species mix match the real corridor (wooded I-95/I-495 in Maryland, the tree-lined GW Parkway, suburban VA-123; urban density is correct in DC/Georgetown cores); ground reads as terrain/brush, and **no stretch longer than ~500 m reads as bare flat colour or open water where the real corridor is land**.
+- **THIN:** trees exist but patchy, single-species, or one >500 m bare stretch.
+- **EMPTY:** no trees/land where the real corridor has them — a deck over void/water, a grass strip with nothing on it.
+- *Evidence:* tree counts per unit (module scatter + GW2 census), planting coverage vs corridor geometry (region boxes vs corridor paths), driven frames.
+
+### (e) Ambient events & motion
+- **ALIVE:** ≥3 independent ambient motion systems *local to the unit* (birds, flags in wind, moving water/vessels, cycling signals, construction activity, ambient event scenes, service vehicles on rounds).
+- **THIN:** 1–2 local systems.
+- **EMPTY:** 0 local systems. (The global W1 weather system — rain, spray, lightning, gust sway — is real but counts as *weather*, not local ambient life; it is noted, not scored.)
+- *Evidence:* system anchors (e.g. bird PERCHES generated from which buildings), event systems, signal controllers, vessel paths.
+
+### (f) Audio life
+- **ALIVE:** positional/placed local sources (nearby engines, voices, site sounds) layered over ambience beds.
+- **THIN:** beds only (day/night/traffic/wind/rain loops), nothing placed.
+- **EMPTY:** no audio life reaches the unit.
+- *Evidence:* BED_DEFS list, positional wiring (which vehicle/ped systems feed the mixer), per-unit sources.
+
+### (g) Night life
+- **ALIVE:** lit windows with per-building variance + lamp pools + lit/open businesses + moving headlights, all present.
+- **THIN:** lamps only, or one other class.
+- **EMPTY:** the unit goes dark.
+- *Evidence:* lamp-pool census, lit-window ratio + which buildings it covers, business night drivers, night traffic.
+
+## HOW TO RUN THE CHECK (evidence kit)
+
+- Census hooks on the shipped build: `__THRU` (lanes + density), `__TYNF`, `__GEO4G`, G6/G7 module counters, `__GW2` / `__GW3` / `__GW4` (vegetation, pools, skyline), `__F2` (posts/units), `__MAPS`, bird `PERCHES` count.
+- Static code census: lane registries, `j3Sign` call sites, STAND arrays, ped-route lists, BED_DEFS.
+- Frames: chase-cam *driven* frames per corridor at midday + one night frame per region, from the showcase capture method (zoomAt staging, car-based cams; never relabel a frame).
+- File the result as a new dated section below: unit × component grid, the evidence behind each score, and the gap list with concrete flips (counts, placements, systems) sized for a follow-up build.
+
+---
+
+## FIRST AUDIT — 2026-12-21, against main `768f572`
+
+**Base:** fresh fetch of remote main `768f5725e23b7a2b04355c757a9f7984e225b130` into `do-all/aliveness-work/` (BASE-SHA.txt matches; markers ENGSAMP present, `DOORS.length===5` present). **Method:** static code census of the shipped file + the shipped builds' own runtime probe censuses (CHAIN-LOG / QA docs, cited per figure) + inspected driven frames (Showcase Run 2). Read-only; no game code changed.
+
+**Headline:** the Oak is alive. Everything built after it is thinner, and the freeway corridors — the thing the owner actually named — are the emptiest places in the game. One global traffic cap (8 cars) serves the entire world, the only ambient-motion systems (birds, background life, event scenes) are anchored to the Oak alone, and the 8-minute I-95 drive crosses ~4.7 km of open sea with zero trees. The owner's verdict and the census agree.
+
+### REGIONS
+
+#### The Oak (Gwynn Oak) — the standard the rest is measured against
+| Comp | Score | Evidence |
+|---|---|---|
+| (a) Traffic | **ALIVE** | THRU base lanes (6) with a rush-hour density curve (peak cap 8, 2.8 s spawn interval; late-night 1 car / 45 s) + TRAFFIC: residents drive their own cars out/in on schedules + BGLIFE service pool. Caveat: the cap of 8 is world-shared (see Gap 2). |
+| (b) Peds | **ALIVE** | ~17 named cast (CAST_LIFE: schedules, habits, conversations, story arcs) + BGLIFE role walkers (commuters, bus riders, dog walkers, smokers) + 12 kit walkers on 6 routes. |
+| (c) Dressing | **ALIVE** | streetLights system, 56 marked stalls in the complex lots + street/resident parking, GW1 road paint + extruded curbs, KING TUSK + OAK FUEL with lit fronts, GW2 home-block props. |
+| (d) Nature | **THIN** | DEM terrain + original tree stock + GW2 grass 3,168 clumps — but GW2 planted **0 trees and 0 hedges** in the Oak, and the Oak's total tree stock has never been censused. Cannot grade ALIVE without a tree census (next run). |
+| (e) Ambient | **ALIVE** | Birds: 95 agents, 5 species (crow 24, starling 40, pigeon 16, sparrow 14, hawk 1), perches generated from the Oak's buildings · LIFE_EVT ambient scenes · BGLIFE rounds · W1 weather on top. |
+| (f) Audio | **ALIVE** | 8 ambience beds (day/night/traffic/gusts/rain A+B/gutter/drips) + positional engine wiring for nearby traffic + police radio + AC hum. |
+| (g) Night | **ALIVE** | Lamp pools (of 167 world total), lit windows 182/724 = 25.1% with per-building variance (14–42%), KING TUSK OPEN sign + flickering K, 900 stars + moon. |
+
+#### Tysons Corner
+| Comp | Score | Evidence |
+|---|---|---|
+| (a) Traffic | **THIN** | 36 THRU lanes registered (VA-7, VA-123, I-495, International Dr, mall ring) — all drawing on the same world cap of 8 concurrent cars. |
+| (b) Peds | **THIN** | 11 skinned walkers + 8 standing NPCs (`__TYNF` probe: 70 parked, 48 props, 12 signs). Walkers hidden 21:30–06:30 (mall hours — believable, but the streets go dead); standing cast has no schedules/habits. |
+| (c) Dressing | **THIN** | 48 Northern Front props (streetlights, traffic lights, hydrants, barrels), 12 storefront signs, 70 parked with variance. Traffic-light props never cycle (see Gap 7); business fronts' night state unproven. |
+| (d) Nature | **THIN** | 34 GW2 grown trees (willow/birch/poplar) + NF pine props + plateau/creek terrain. No belts; canopy patchy. |
+| (e) Ambient | **EMPTY** | No local ambient system: bird perches are generated from Oak buildings only; no LIFE_EVT, no BGLIFE. Weather only. |
+| (f) Audio | **THIN** | Global beds only; nothing placed locally. |
+| (g) Night | **THIN** | Arterial lamp glow + always-lit NF streetlight heads; no lit-window census for Tysons facades; peds gone at night. |
+
+#### Vienna
+| Comp | Score | Evidence |
+|---|---|---|
+| (a) Traffic | **THIN** | THRU lanes on Maple/Nutley/Center + VA-123 feed, same shared cap. |
+| (b) Peds | **THIN** | 9 walkers + 6 standing NPCs (`__GEO4` probe: 157 parked, 28 bldgs, 18 signs, 64 trees). The walkers are **primitive box bodies** (the module's own makePed), not the skinned cast — they read as mannequins next to the Oak's people. |
+| (c) Dressing | **THIN** | 28 buildings with canvas storefront signs (Vienna Diner, Maple Ave Cycles…), 157 parked, island streetlights (merged poles, always-lit heads). |
+| (d) Nature | **THIN** | ~98 trees (64 module scatter + 34 GW2). Island only — the corridor in is bare (C3). |
+| (e) Ambient | **EMPTY** | No local ambient system (same Oak-only anchors as Tysons). |
+| (f) Audio | **THIN** | Global beds only. |
+| (g) Night | **THIN** | Lamp heads + glow; no lit-window census; cast static at night. |
+
+#### Southeast DC
+| Comp | Score | Evidence |
+|---|---|---|
+| (a) Traffic | **THIN** | 30 THRU lanes (corridor + MLK Jr Ave / Pennsylvania Ave SE / South Capitol), shared cap. |
+| (b) Peds | **THIN** | 9 walkers (**box bodies**, `dc:true` bypass) + 6 standing NPCs (Carryout Owner, Bus Driver, Church Usher, Deacon, Barber…). No purposes beyond standing/walking the route. |
+| (c) Dressing | **THIN** | 250 building groups, 176 parked, 20 street-name signs, riverfront park band. |
+| (d) Nature | **THIN** | 150 trees (110 module scatter, riverfront band at double density + 40 GW2). The island's nature is fine; it is the ride in (C4) that is bare. |
+| (e) Ambient | **EMPTY** | No local ambient system. The Anacostia channel is static water; no vessel moves anywhere in the game. |
+| (f) Audio | **THIN** | Global beds only. |
+| (g) Night | **THIN** | Arterial lamp glow; no lit-window census for the 250 DC building groups. |
+
+#### Georgetown
+| Comp | Score | Evidence |
+|---|---|---|
+| (a) Traffic | **THIN** | 26 THRU lanes, shared cap. |
+| (b) Peds | **THIN** | 9 walkers (box bodies) + 6 standing NPCs (Valet, Professor, Barista, Gallery Owner, Jogger, Tour Guide). |
+| (c) Dressing | **ALIVE** | The richest dressing of the newer regions: 306 building groups, M Street boutique spine with storefronts, 228 parked (rich register, no beaters), 19 signs, marina (3 dock fingers + 8 boats), Key Bridge silhouette. |
+| (d) Nature | **ALIVE** | 308 trees (268 module scatter + 40 GW2) — the densest canopy in the game — plus the waterfront park band. The island is alive; its two legs in (C5/C6) are not. |
+| (e) Ambient | **EMPTY** | Boats are moored and static; no birds, no events, no moving water traffic. |
+| (f) Audio | **THIN** | Global beds only — no harbour sounds at the marina. |
+| (g) Night | **THIN** | Lamp glow + boutique fronts; no lit-window census. |
+
+### FREEWAY CORRIDORS
+
+#### C1 — Oak stub + ring (J3 deck, Exits 0–2)
+(a) **THIN** — HWY SB/NB + ring lanes in THRU, shared cap. (c) **THIN** — the best-dressed corridor: 4+ world signs, rails, chain lamps, median crossovers, F2 posts, checkpoint aprons; still no billboards. (d) **THIN** — on-island, Oak land and trees around the deck. (e) **THIN** — F2 trooper rotation + F3 night checkpoints are real corridor events. (f) **THIN** — beds + nearby-engine wiring. (g) **THIN** — chain lamps + arterial glow.
+
+#### C2 — I-95 mainline + I-495 W leg (Oak ↔ Tysons, ~8 min) — **the worst unit in the game**
+| Comp | Score | Evidence |
+|---|---|---|
+| (a) Traffic | **EMPTY** | One THRU lane per direction over 5.7 km, fed by a **world-wide cap of 8 concurrent cars**, proximity-gated. Both inspected driven frames (Showcase Run 2, `freeway-i95-chase.png`, `freeway-i95-driving.png`, ~2 km apart) show **zero other vehicles**. In practice the player drives it alone. |
+| (c) Dressing | **THIN** | Rails both sides, merged lamp poles, paved median, F2 posts at z 2050/4350/5900 + overpass post — but exactly **one** mainline sign in 5.7 km ("I-95 SOUTH · Tysons Corner 7 KM", z 3200), **zero billboards in the entire game**, and overhead gantries parked unassigned by the freeway design doc. |
+| (d) Nature | **EMPTY** | The mainline is a deck on piers over **open sea** for ~4.7 of its 5.7 km: both driven frames show grey water to both horizons, no land, no trees. The freeway build plants zero trees along any chain, and the GW2 vegetation boxes (Oak z≤2500, Tysons x −3950…−2750) never cover the corridor (x≈−1200, z 2500–5800). Real I-95 through Maryland is a wooded corridor — this is the owner's complaint, photographed. |
+| (e) Ambient | **THIN** | F2 posts exist along it (median x3, overpass) but units rotate — the live census caught **0 units out**. Weather only otherwise. |
+| (f) Audio | **THIN** | Distant-traffic bed only; THRU cars are not in the positional engine wiring (the mixer's vehicle check reads TRAFFIC.ai + BGLIFE) — THRU engine audio **UNVERIFIED**, likely silent. |
+| (g) Night | **THIN** | Lamp poles + arterial glow; nothing else lit exists beside the road; opposing headlights are as rare as the traffic. |
+
+#### C3 — VA-123 corridor (Tysons → Vienna, ~4.2 km)
+(a) **THIN** — corridor lanes share the cap. (c) **EMPTY** — no signs, no lamps, no furniture of any kind along 4.2 km (signs and streetlights exist only on the Vienna island). (d) **EMPTY** — a ±36 m grass strip falling to the sea at its edges; **zero trees** along the whole corridor (G4's 64 trees are island scatter; the GW2 Vienna box starts at the island edge, z 11200). Real VA-123 is a wooded suburban arterial. (e) **EMPTY**. (f) **THIN** — beds. (g) **EMPTY** — no corridor lighting at all: the night drive in is headlights-only darkness.
+
+#### C4 — DC-295 leg + Sousa causeway (~1,964 m + causeway)
+(a) **THIN** — corridor lanes inside GEO6's 30, shared cap. (c) **THIN** — rails + F2 posts (dc-merge z 8120, dc-med z 9050); corridor signs not in evidence (GEO6's 20 signs are island street signs). (d) **EMPTY** — the land portion carries no tree belt; the causeway portion crosses the Anacostia channel, where water is geographically right but the crossing has no dressing to sell it. (e) **THIN** — F2 posts. (f) **THIN** — beds. (g) **THIN** — causeway lighting UNVERIFIED; arterial glow may cover it.
+
+#### C5 — GW Parkway leg (Georgetown → I-495 apron, 889 m)
+(a) **THIN** — lanes inside GT's 26. (c) **THIN** — rails + F2 merge/median posts. (d) **EMPTY** — the real George Washington Memorial Parkway is a *tree-lined parkway*; the in-game leg is a bare causeway strip (rim + bed ±26 m) with **zero trees**. The most on-the-nose nature miss in the game. (e) **EMPTY**. (f) **THIN** — beds. (g) **EMPTY** — no leg lighting in evidence.
+
+#### C6 — Cross-town causeway (Georgetown → SE DC, 1,268 m + 240 m)
+(a) **THIN** — lanes inside GT's 26. (c) **THIN** — rails + F2 posts on leg B. (d) **THIN** — water on both sides is *correct* here (a Potomac crossing); the gap is dressing, not nature. (e) **THIN** — F2 posts. (f) **THIN** — beds. (g) **THIN** — lighting UNVERIFIED.
+
+#### C7 — Tysons in-region freeway (I-495 / VA-7 deck)
+(a) **THIN** — I-495 NB/SB, VA-7, International, mall-ring lanes registered, shared cap. (c) **THIN** — exit signs at the Tysons end + I-495 W sign, NF traffic-light props (static), lamps. (d) **THIN** — plateau edge and creek cuts give it some terrain; sparse trees. (e) **THIN** — F2 i495 posts. (f) **THIN** — beds. (g) **THIN** — lamps + glow.
+
+### GAP LIST — worst first, with the concrete flip for each
+
+1. **C2 nature is EMPTY (Gap of the game).** The 8-minute I-95 drive crosses ~4.7 km of open sea. *Flip:* land skirts along the mainline (GEO5 trench precedent) + instanced forest belts both sides, z 2600–5800 and around the I-495 W leg: belts 15–40 m deep at ~1 tree/100 m² visible density ≈ **1,200–1,800 instanced trees** (GW2 species mix + kit pines, GW2 instancing pattern so draws stay flat), brush/grass ground cover under the belts so no stretch reads as lawn. Target: canopy in view at all times, like the real Baltimore–Washington corridor.
+2. **One traffic cap starves the whole world.** `MAXTHRU = 8` concurrent cars for ~40 km of lanes across 5 regions and 7 corridors; freeway drives are solo in practice. *Flip:* raise the cap to **24** with lane-class budgets — freeway-class lanes guaranteed ≥6 concurrent on the player's active corridor, surface streets ≥4 near the player — and keep the rush-hour curve per class. Acceptance: a midday C2 drive passes ≥6 vehicles per direction.
+3. **C5 nature is EMPTY.** *Flip:* tree-line the GW Parkway leg — **150–250 trees** both sides of the 889 m (parkway spacing, mixed GW2 species) + the parkway's distinctive lamp run. Cheapest corridor flip in the list.
+4. **C3 is EMPTY on (c), (d), (g).** *Flip:* widen planting to the strip edges — **300–400 trees** over the 4.2 km, streetlights every ~60 m (**≈70 merged poles**), **4–6 signs** (VA-123 shields, Vienna/Tysons mileage). One build turns a grass causeway into a suburban arterial.
+5. **Ambient life is Oak-only.** Bird PERCHES are generated solely from Oak building data; LIFE_EVT and BGLIFE never leave the Oak. Four regions and every corridor score EMPTY on (e). *Flip:* generate perches from each region's building registry (G4/G6/G7/TYNF) + one flock anchor per region; port a BGLIFE-lite loop (1 bus + 1 service truck on a route) to Tysons and Southeast DC; stage 2–3 LIFE_EVT scenes at region standing-cast spots.
+6. **27 region walkers are box mannequins.** Vienna (9), DC (9), Georgetown (9) walkers are primitive box bodies; Oak/Tysons use the skinned GLB cast. *Flip:* route region walkers through the shipped ped body system (PED_SRC attach) — no new assets, one integration per module.
+7. **Traffic signals never cycle — anywhere.** The only signals in the game are 6 static Northern Front props in Tysons. *Flip:* one signal controller driving those 6 + signal props with a controller at 2–3 arterial intersections per region (Oak Security Blvd first).
+8. **Billboards: zero, game-wide. Gantries: parked by the design doc.** *Flip:* 6–10 billboards along C2/C7 carrying the game's own satire brands (KING TUSK, OAK FUEL, Smoke Cartel LLC) — Rockstar dressing is advertising. Gantries stay parked unless the owner overrides the design doc; the check flags them, it doesn't overrule.
+9. **Corridor signage is sparse to absent.** C2 has 1 sign in 5.7 km; C4/C5/C6 have none in evidence. *Flip:* mileage/direction signs every ~1.5 km on C2 (**+4 signs**), exit-advance signs on C4, C5, C6 (**+2 each**), using the shipped j3Sign builder.
+10. **Night is lamps-only outside the Oak.** Lit-window variance is censused only for Oak winPane stock (724 mats); no region facade census exists; C3/C5 have no corridor lighting at all. *Flip:* extend the GW3 per-building lit-window variance to G4/G6/G7 facade materials + the corridor lamp runs in Gaps 3–4 + a per-region night census added to this check's evidence kit.
+11. **Water is dead.** 8 moored boats, zero moving vessels in the whole game. *Flip:* 1–2 looped boat paths on the Potomac (Georgetown waterfront) and the Anacostia (DC), + bobbing on the moored fleet.
+12. **Region standing cast are statues.** 26 NPCs (TY 8, VI 6, DC 6, GT 6) with no habits, schedules, or conversations. *Flip:* CAST_LIFE-lite — 2–3 habits + a day/night post swap per NPC. Cheapest aliveness per character in the game.
+13. **Flags: none, anywhere.** *Flip:* flag poles + wind-waved flags (W1 wind already exists to drive them) at the precinct, Woodlawn HS, and one civic spot per region.
+14. **Audio gaps.** No bird bed despite a 95-bird flock; THRU cars likely silent (not in the positional mix). *Flip:* bird bed keyed to flock activity + wire THRU cars into the positional engine wiring.
+15. **Oak nature is THIN by evidence, not by eye.** *Flip:* one tree census of the Oak (count + canopy coverage) so the home region can be graded honestly next run.
+
+**Audit verdict:** 77 scored cells (5 regions × 7 components + 7 corridors × 6 — corridor (b) is n/a, pedestrians do not belong on freeway decks): **ALIVE 8 · THIN 55 · EMPTY 14**. Every ALIVE cell sits in the Oak or Georgetown; every EMPTY cell sits in a corridor or in a newer region's ambient row. The Oak passes. No corridor passes. Under the gate law, no map or detailing pass ships as "done" from this audit forward without a filed re-check.
+
+---
+
+## RE-CHECK — 2026-12-21, against main `693104d` (the Aliveness Build)
+
+**Build:** `693104d5c8f74187a9a3ec42f046d8d8da033fa7` on base `4a26629`. Live byte-identity verified by unauthenticated fetch (sha256 `46e3c248…`, exact match). **Method:** live runtime probes on the shipped file (SwiftShader rig, showcase staging) + the build's own census hook `window.__ALV.state()` + node baselines (all green at exact base counts) + inspected frames listed per cell. **Rig caveat, applies to every traffic/ambient cell:** the rig runs game time at ~1.4% of wall speed, so time-based systems (traffic spawns, timers) read near-zero in natural dwell regardless of code health; where a cell rests on mechanism evidence instead of natural observation, the cell says so.
+
+**Headline:** the freeway is fixed. C2 — the worst unit in the game — goes EMPTY→ALIVE on both traffic and nature, with driven-frame proof of continuous tree belts where the first audit photographed open sea. Every region's ambient row leaves EMPTY (flocks, service loops, scenelets, boats). One EMPTY cell remains in the whole grid: C3 ambient mid-corridor. The cost is logged honestly: door-46 draw calls rose ~+145 over base at identical staging (see Perf debt).
+
+### Census (settled, `__ALV.state()`, `err: []`)
+
+trees 2,451 · brush 660 · corridor lamps 89 · signs 10 · billboards 8 · lit windows 2,390 (G4/G6/G7) · perches 1,757 · birds 72 (18 × 4 outer regions) · region NPCs 26 with habits 26 and post swaps observed 26 · signal heads 16 · flags 7 · boats 2 looped + 24 moored bobbing · region walkers GLB-attached 27/27 · BGLIFE-lite service loops 4 · scenelets 3 · land skirts 4 · bird-audio events firing (4 at first census, 13 by late census) · Oak census: 65 trunk trees in `__VEG.trees`, 940 woods instances, 234 edge instances (canopy % unavailable — `__VEG.spots` empty at census time). Boot probe: **0 page errors** (three separate boots). CHARPED late census: 50/50 peds with GLB bodies (base build also reaches 50/50 given the same settle — the earlier 0 readings were GLB queue timing, not a defect).
+
+### REGIONS
+
+#### The Oak
+(a) **ALIVE** (=) — cap raise to 24 relieves the world-shared starvation the audit flagged. (b) **ALIVE** (=). (c) **ALIVE** (=) — plus two cycling signal intersections on Security Blvd and flags at the precinct / Woodlawn HS / pool house. (d) **THIN** (=) — the demanded census now exists (65 trunk trees + 940 woods + 234 edge instances); it does not support ALIVE against Georgetown's 308, and GW2 still planted 0 in the Oak. Evidence upgraded, score honest. (e) **ALIVE** (=). (f) **ALIVE** (=). (g) **ALIVE** (=).
+
+#### Tysons Corner
+(a) **THIN** (=) — BGLIFE-lite adds a box bus + service truck on local loops; THRU surface density still rig-unprovable. (b) **THIN** (=) — standing cast now has CAST_LIFE-lite habits + day/night post swaps (26/26 observed). (c) **THIN** (=) — its 6 traffic-light props now cycle under the signal controller (16 heads world-wide). (d) **THIN** (=). (e) **EMPTY → THIN** — local flock (18 birds; only 11 perches found on Tysons geometry — the thinnest perch base of the four), BGLIFE-lite loops, hotel scenelet. (f) **THIN** (=) — bird bed now exists game-wide; per-region attribution not separable. (g) **THIN** (=) — G4 lit-window variance live (share of the 2,390); no night frame this pass.
+
+#### Vienna
+(a) **THIN** (=). (b) **THIN** (=) — the box-body defect is fixed: all 27 region walkers carry GLB bodies (27/27 attach census). Density unchanged. (c) **THIN** (=) — ground frame `alv4-vienna.png` (Maple Ave, hardware store, parked cars) confirms the street reads as before. (d) **THIN** (=). (e) **EMPTY → THIN** — flock (18 birds / 84 perches) + town-green scenelet. (f) **THIN** (=). (g) **THIN** (=) — Vienna has no G-block lit-window set; lamps only, as before.
+
+#### Southeast DC
+(a) **THIN** (=) — BGLIFE-lite loops added. (b) **THIN** (=) — box bodies fixed (same 27/27 attach). (c) **THIN** (=). (d) **THIN** (=) — C4 plantings on the ride in; Anacostia boat loop below. (e) **EMPTY → THIN** — the strongest outer flock (18 birds / 747 perches), BGLIFE-lite, looped boat on the Anacostia. (f) **THIN** (=). (g) **THIN** (=) — G6 lit-window variance live; no night frame this pass. Frame note: the only DC ground frame this pass (`alv3-fix-dc.png`) staged in open ground south of the grid — terrain and scattered trees, not a street; DC street-level framing remains owed (car method on MLK Jr Ave).
+
+#### Georgetown
+(a) **THIN** (=). (b) **THIN** (=) — box bodies fixed. (c) **ALIVE** (=) — ground frame `alv3-fix-georgetown.png` (Wisconsin Ave: road, lit lamp, trees, brush, building front). (d) **ALIVE** (=). (e) **EMPTY → THIN** — flock (18 / 915 perches), marina fleet bobbing (24), looped Potomac boat, café scenelet. (f) **THIN** (=). (g) **THIN** (=) — G7 lit-window variance live; no night frame this pass.
+
+### FREEWAY CORRIDORS
+
+#### C1 — Oak stub + ring
+All cells **THIN** (=). No C1-specific work in this build; the cap raise and signal controller touch it only marginally.
+
+#### C2 — I-95 mainline + I-495 W leg
+(a) **EMPTY → ALIVE** — mechanism-proven through the game's own tick at simulated dt (the rig cannot run real-time): from zero, 36 ticks (57.6 game-seconds, midday, player mid-corridor) fill the freeway budget to its cap of 8 concurrent — NB peaking at 6 concurrent, SB at 4, 7 vehicles within 600 m of the player; four freeway classes in the mix (sedan/hatch/parcel/mover); density varies by time of day via the shipped tables. Natural dwell read 0 for 180 s wall ≈ 2.5 game-seconds at rig dilation — below the first spawn interval; stated plainly, not hidden. (c) **THIN** (=) — 8 billboards (KING TUSK / OAK FUEL / SMOKE CARTEL LLC) + 4 added mainline signs, census-proven; no billboard frame captured this pass. (d) **EMPTY → ALIVE** — driven chase-cam frame `alv2-c2-chase.png` plus five further frames from the same drive: continuous deciduous + pine belts on land skirts on **both** sides across ~2 km of mainline, where the first audit's frames showed open sea. Census: the belts are the bulk of the build's 2,451 trees. (e) **THIN** (=). (f) **THIN** (=) — THRU cars are now in the positional mix (`vehAt` includes THRU, 45 m range cap removed) — code- and census-verified, not ear-verified on the rig. (g) **THIN** (=).
+
+#### C3 — VA-123 corridor
+(a) **THIN** (=). (c) **EMPTY → THIN** — instanced lamp run (~58 m spacing) + corridor signs, census-proven (89 lamps across C3/C5). (d) **EMPTY → THIN** — frame `alv4-c3-va123.png`: player on the VA-123 asphalt with planted trees and brush at the verge. (e) **EMPTY** (=) — the grid's last EMPTY: flocks anchor in Tysons and Vienna at the corridor's ends, but their 250 m flight range does not reach mid-corridor; nothing ambient moves mid-C3. (f) **THIN** (=). (g) **EMPTY → THIN** — the lamp run exists (census); no night frame this pass.
+
+#### C4 — DC-295 leg + Sousa causeway
+(a) **THIN** (=). (c) **THIN** (=). (d) **EMPTY → THIN** — tree/brush plantings along the land portion; the causeway portion remains water, which is geographically right. (e) **THIN** (=) — Anacostia boat loop crosses the corridor's viewshed. (f) **THIN** (=). (g) **THIN** (=).
+
+#### C5 — GW Parkway leg
+(a) **THIN** (=). (c) **THIN** (=) — lamp run census-proven. (d) **EMPTY → THIN** — frame `alv4-c5-gw-b.png`: the parkway running through a planted tree row (round-canopy + pine) with the river at its side — a tree-lined parkway in miniature; density is one row deep, not a forest belt, so THIN not ALIVE. (e) **EMPTY → THIN** — Georgetown flock at the leg's end + the looped Potomac boat in the viewshed. (f) **THIN** (=). (g) **EMPTY → THIN** — lamp run exists (census); no night frame this pass.
+
+#### C6 — Cross-town causeway
+All cells **THIN** (=). The Potomac boat loop passes this crossing's water; no C6-specific dressing added.
+
+#### C7 — Tysons in-region freeway
+All cells **THIN** (=). Freeway budget raise and the billboard set touch it; its signal props cycle via the Tysons controller share.
+
+### Score movement
+
+| | ALIVE | THIN | EMPTY |
+|---|---|---|---|
+| First audit (`768f572`) | 8 | 55 | 14 |
+| This re-check (`693104d`) | **10** | **66** | **1** |
+
+Flips: C2 traffic EMPTY→ALIVE, C2 nature EMPTY→ALIVE; ambient EMPTY→THIN × 4 regions; C3 dressing/nature/night, C4 nature, C5 nature/ambient/night EMPTY→THIN. No cell was graded down; no cell was graded on evidence it does not have — night cells rest on census (no night frames were captured this pass), C2 traffic rests on mechanism proof (named as such), and billboard/signage cells rest on census (no frames).
+
+### Perf debt (filed, not hidden)
+
+Door-46 recipe at identical staging, A/B: base `4a26629` 831/831 draws; this build 999/1020/904 (mean ≈ 975), i.e. **≈ +145 draws attributable to the aliveness systems** (bird Points sets, signal lens overlays, flag cloths, lit-window and boat content entering frustums). That is over the 840 cap the fix build set. Per the ship decision, no aliveness content was stripped to hit the number; the dedicated perf pass starts from ≈ 975 at door-46 with the +145 itemized above as its first target list.
+
+### Residuals for the next pass
+
+1. C3 ambient mid-corridor — the last EMPTY: needs a mid-corridor anchor (a rest-stop perch cluster or a second flock anchor near the corridor midpoint).
+2. Night frames per region — owed; every (g) cell above is census-graded only.
+3. Billboard frames on C2/C7 — census-proven, frame-owed.
+4. Tysons street frame for this build — the one attempt staged behind a fence (`alv4-tysons.png`, not used as evidence); run-2's street frame predates the build.
+5. DC street frame — car method on MLK Jr Ave (on-foot staging lands in open ground).
+6. Oak canopy % — `__VEG.spots` was empty at census time; the coverage figure is still unmeasured.
+7. Owner hardware verdict outranks this file, as always: density and feel on a real GPU at real frame rates are the grade that counts.
