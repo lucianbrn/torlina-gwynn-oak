@@ -11043,6 +11043,7 @@ function frame(){
           var da2=camRef-camAngLag; while(da2>Math.PI)da2-=Math.PI*2; while(da2<-Math.PI)da2+=Math.PI*2; camAngLag+=da2*Math.min(1,dt*2.15);
           var cx=c.x-Math.sin(camAngLag)*dist+Math.cos(camAngLag)*-1.3, cz=c.z-Math.cos(camAngLag)*dist-Math.sin(camAngLag)*-1.3; // offset slightly LEFT, low
           camera.position.lerp(new THREE.Vector3(cx,c.g.position.y+2.57+(camMode===2?1.4:0),cz),Math.min(1,dt*5.4)); if(shake>0){camera.position.x+=perfShake(0)*shake;camera.position.y+=perfShake(1)*shake;shake-=dt;} /* PERF12-09:shake */
+          camSegApply(c.x,c.g.position.y+1.5,c.z); /* PERFCAM 2026-12-22: chase camera collides with buildings too */
           var la2=2+Math.min(6,Math.abs(c.speed)*0.12); /* look-ahead: 2 m + speed*0.12, added part capped at +6 m */
           camera.lookAt(c.x+Math.sin(c.ang)*la2,c.g.position.y+0.97,c.z+Math.cos(c.ang)*la2);
           camRollK+=(((c.roll||0)*0.22)-camRollK)*Math.min(1,dt*3); camera.rotation.z+=camRollK; /* body-roll coupling x0.22, eased */}
@@ -11177,6 +11178,7 @@ function frame(){
         var crx=Math.cos(camYaw), crz=-Math.sin(camYaw); /* camera-right in xz */
         var cx2=P.x+Math.sin(camYaw)*cdist+crx*osR, cz2=P.z+Math.cos(camYaw)*cdist+crz*osR;
         camera.position.lerp(new THREE.Vector3(cx2,((fallT>0||RAG.on)?0.7:P.y+1.62+camPitch*3.1),cz2),Math.min(1,dt*6.4)); /* RAGDOLL: camera sinks to the body on the ground */
+        camSegApply(P.x,P.y+1.5,P.z); /* PERFCAM 2026-12-22: orbit camera collides with buildings — never inside a house again */
         camera.lookAt(P.x+crx*osR,P.y+(RAG.on?0.5:1.38+camPitch*0.45),P.z+crz*osR);
         camera.rotation.z+=Math.sin(t*1.9)*(drinkMeter/100)*0.055+Math.sin(t*0.7)*(smokeMeter/100)*0.012; // drunk camera roll / high drift
         }
@@ -13603,6 +13605,87 @@ window.__CAMC={
   penM:function(x,z,m){return +camPenetration(x,z,m).toFixed(3);},
   segPen:function(ax,az,bx,bz){var best=0; for(var i=0;i<=40;i++){var x=ax+(bx-ax)*i/40, z=az+(bz-az)*i/40; best=Math.max(best,camPenetration(x,z,0));} return +best.toFixed(3);},
   collideTest:function(x,y,z,m){var v=new THREE.Vector3(x,y,z); camCollide(v,m); return {x:+v.x.toFixed(2),y:+v.y.toFixed(2),z:+v.z.toFixed(2),penAfter:+camPenetration(v.x,v.z,m||0.4).toFixed(3)};}
+};
+
+/* ---------- PERFCAM 2026-12-22: gameplay camera collision (owner verdict
+   2026-12-22 21:35 ET: orbiting the camera spun it THROUGH houses into the
+   hollow untextured interiors). GTA-style segment clamp: from the head/car
+   pivot to the desired camera position, tested against the SAME collider
+   store the player physics uses (colliders[], 3,379 entries incl. region
+   shells), bucketed into a 24 m XZ grid so a frame only tests the handful
+   of colliders near the segment — no full-list scan. Heights: explicit
+   y-bands win; upstairs-floor colliders get an upstairs band; footprints
+   >= 5 m on both axes are buildings (tall); small footprints are
+   furniture/fences (~1.3 m, camera passes over). Rotated colliders are
+   tested as true OBBs in their local frame (an AABB superset would clamp
+   metres early beside the rotated Oak bars). The fix is the clamp itself:
+   interiors are NOT textured and walls are NOT double-sided. */
+var CAMGRID=null, CAMGRID_N=-1, CAMSEG_CUR=1;
+function camGridBuild(){
+  var cell=24, map=new Map();
+  for(var i=0;i<colliders.length;i++){ var c=colliders[i];
+    var g=0; try{ g=groundH((c.x1+c.x2)/2,(c.z1+c.z2)/2); }catch(e){}
+    var y0,y1;
+    if(c.y1!==undefined){ y0=(c.y0!==undefined?c.y0:g-2); y1=c.y1; }
+    else if(c.floor===1){ y0=g+2.0; y1=g+7.5; }
+    else { var w=c.x2-c.x1, d=c.z2-c.z1; y0=g-2; y1=(Math.min(w,d)>=5)?g+40:g+1.3; }
+    var rec={x1:c.x1,x2:c.x2,z1:c.z1,z2:c.z2,y0:y0,y1:y1,rot:c.rot||null,_cs:0};
+    var gx0=Math.floor(c.x1/cell), gx1=Math.floor(c.x2/cell), gz0=Math.floor(c.z1/cell), gz1=Math.floor(c.z2/cell);
+    for(var gx=gx0;gx<=gx1;gx++)for(var gz=gz0;gz<=gz1;gz++){ var k=gx+','+gz, a=map.get(k); if(!a){a=[];map.set(k,a);} a.push(rec); }
+  }
+  CAMGRID={map:map,cell:cell}; CAMGRID_N=colliders.length;
+}
+function segSlab(a,b,mn,mx,t0,t1){
+  var d=b-a;
+  if(Math.abs(d)<1e-9) return (a>=mn&&a<=mx)?[t0,t1]:null;
+  var ta=(mn-a)/d, tb=(mx-a)/d; if(ta>tb){var tmp=ta;ta=tb;tb=tmp;}
+  if(ta>t0)t0=ta; if(tb<t1)t1=tb;
+  return t0<=t1?[t0,t1]:null;
+}
+function camSegBox(r,ax,ay,az,bx,by,bz){
+  var t;
+  if(r.rot){ var R=r.rot, adx=ax-R.cx, adz=az-R.cz, bdx=bx-R.cx, bdz=bz-R.cz;
+    var lax=adx*R.cos-adz*R.sin, laz=adx*R.sin+adz*R.cos, lbx=bdx*R.cos-bdz*R.sin, lbz=bdx*R.sin+bdz*R.cos;
+    t=segSlab(lax,lbx,-R.hx,R.hx,0,1); if(!t)return null;
+    t=segSlab(ay,by,r.y0,r.y1,t[0],t[1]); if(!t)return null;
+    t=segSlab(laz,lbz,-R.hz,R.hz,t[0],t[1]); if(!t)return null;
+  } else {
+    t=segSlab(ax,bx,r.x1,r.x2,0,1); if(!t)return null;
+    t=segSlab(ay,by,r.y0,r.y1,t[0],t[1]); if(!t)return null;
+    t=segSlab(az,bz,r.z1,r.z2,t[0],t[1]); if(!t)return null;
+  }
+  return t[0];
+}
+function camSegHit(ax,ay,az,bx,by,bz){
+  if(!CAMGRID||CAMGRID_N!==colliders.length)camGridBuild();
+  if(!CAMGRID)return null;
+  if(CAMSEG_CUR>1e9){ CAMGRID=null; CAMSEG_CUR=1; return null; }
+  var cell=CAMGRID.cell, map=CAMGRID.map;
+  var gx0=Math.floor(Math.min(ax,bx)/cell), gx1=Math.floor(Math.max(ax,bx)/cell);
+  var gz0=Math.floor(Math.min(az,bz)/cell), gz1=Math.floor(Math.max(az,bz)/cell);
+  var best=null;
+  for(var gx=gx0;gx<=gx1;gx++)for(var gz=gz0;gz<=gz1;gz++){
+    var a=map.get(gx+','+gz); if(!a)continue;
+    for(var i=0;i<a.length;i++){ var r=a[i]; if(r._cs===CAMSEG_CUR)continue; r._cs=CAMSEG_CUR;
+      var t=camSegBox(r,ax,ay,az,bx,by,bz); if(t!==null&&(best===null||t<best))best=t; }
+  }
+  CAMSEG_CUR++;
+  return best;
+}
+function camSegApply(px,py,pz){
+  try{
+    var dx=camera.position.x-px, dy=camera.position.y-py, dz=camera.position.z-pz;
+    var dist=Math.sqrt(dx*dx+dy*dy+dz*dz); if(dist<0.001)return;
+    var f=camSegHit(px,py,pz,camera.position.x,camera.position.y,camera.position.z);
+    if(f===null)return;
+    var nd=f*dist-0.3; if(nd<0.35)nd=Math.min(0.35,dist); if(nd>=dist)return;
+    var s=nd/dist; camera.position.set(px+dx*s,py+dy*s,pz+dz*s);
+  }catch(e){}
+}
+window.__CAMSEG={
+  boxes:function(){ return colliders.length; },
+  built:function(){ if(!CAMGRID||CAMGRID_N!==colliders.length)camGridBuild(); return CAMGRID_N; },
+  hit:function(ax,ay,az,bx,by,bz){ var f=camSegHit(ax,ay,az,bx,by,bz); return f===null?null:+f.toFixed(4); }
 };
 
 /* ---------- THE DUMPSTER CAT — "Cat option B" by Polyfork, CC BY 4.0
