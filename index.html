@@ -2206,18 +2206,53 @@ var PBR_DEFS={
   asphaltlot:{tile:[5.00,5.00],ns:0.9},
   asphaltworn:{tile:[4.00,4.00],ns:0.9},
   grass:{tile:[2.00,2.00],ns:0.7},
-  bark:{tile:[2.20,2.20],ns:1.1}
+  bark:{tile:[2.20,2.20],ns:1.1},
+  /* FIDELITY PASS 2026-12-22 (ambientCG CC0): brickwhite=Bricks060 whitewashed,
+     brickworn=Bricks097 weathered, concpanel=Concrete034 formed panels,
+     stucco=Plaster001. Tile = metres per texture tile at real-world scale. */
+  brickwhite:{tile:[1.30,1.07],ns:1.2},
+  brickworn:{tile:[1.30,1.07],ns:1.3},
+  concpanel:{tile:[3.20,3.20],ns:0.8},
+  stucco:{tile:[2.60,2.20],ns:0.7}
 };
 var PBR_KTX2=null,PBR_KTX2_TRIED=false;
 function pbrKtx2(){ if(!PBR_KTX2_TRIED){ PBR_KTX2_TRIED=true; try{ if(THREE.KTX2Loader&&typeof renderer!=='undefined'&&renderer){ PBR_KTX2=new THREE.KTX2Loader(); PBR_KTX2.setTranscoderPath('assets/render/basis/'); PBR_KTX2.setWorkerLimit(2); PBR_KTX2.detectSupport(renderer); } }catch(e){ PBR_KTX2=null; } } return PBR_KTX2; }
 var HERO_PBR={asphalt:1,asphaltlot:1,asphaltworn:1,grass:1,brick:1,siding:1,concrete:1,roof:1};
+/* FIDELITY PASS 2026-12-22: placeholder registry. Every pbrSet placeholder
+   texture is registered (placeholder -> {src set, slot}) and every source
+   material is registered by set name, so __pbrRelink() can repair materials
+   that were CLONED from a pbrSet material or built from its .map before the
+   real textures landed: brickMatB/C, sidingMatB/C, foundMat, phMat, woodMatV,
+   woodlightV, J3CONC, brickBaseMat, trimPaintMat and every region tint clone.
+   The old swapIn only replaced the map reference on the SOURCE material, so
+   all of those kept an empty placeholder texture forever and rendered pure
+   black — the core of the owner's "empty low-poly wasteland" verdict. */
+window.__PBR_PH=new Map(); window.__PBR_SRC={};
+window.__pbrRelink=function(){
+  var n=0;
+  try{ scene.traverse(function(o){ var ms=o.material; if(!ms)return; if(!Array.isArray(ms))ms=[ms];
+    for(var i=0;i<ms.length;i++){ var mt=ms[i]; if(!mt)continue;
+      ['map','normalMap','roughnessMap','aoMap'].forEach(function(k){ var t=mt[k];
+        if(t&&window.__PBR_PH.has(t)){ var e=window.__PBR_PH.get(t); var sm=window.__PBR_SRC[e.src];
+          if(sm&&sm[e.slot]&&sm[e.slot]!==t){ mt[k]=sm[e.slot]; mt.needsUpdate=true; n++; } } });
+    } }); }catch(err){}
+  window.__PBR_RELINKED=n; return n;
+};
 function pbrSet(name){
   var def=PBR_DEFS[name],base='assets/textures/'+name+'_',ld=new THREE.TextureLoader();
   /* SWEEP 2026-12-19: defs with mapsFrom share that set's normal/roughness/ao maps — fencewood/woodlight
      shipped byte-identical copies of wood's (md5-verified); only their diffuse differs. Saves ~326 KB of
      duplicate downloads per cold load. */
   var mapBase=def.mapsFrom?('assets/textures/'+def.mapsFrom+'_'):base;
-  function pbrCheck(){if(window.__PBR_TEX.total>0&&window.__PBR_TEX.loaded+window.__PBR_TEX.failed>=window.__PBR_TEX.total)window.__pbrReady=true;}
+  function pbrCheck(){if(window.__PBR_TEX.total>0&&window.__PBR_TEX.loaded+window.__PBR_TEX.failed>=window.__PBR_TEX.total)window.__pbrReady=true;
+    if(window.__pbrReady&&!window.__PBR_RELINK_T){ window.__PBR_RELINK_T=1;
+      /* sweep repeatedly: streamed cells and late-built materials can land after
+         the first sweep; stop after two consecutive clean sweeps (max ~200 s) */
+      var __rlN=0,__rlClean=0,__rlIv=setInterval(function(){ __rlN++;
+        var c=window.__pbrRelink?window.__pbrRelink():0;
+        if(c===0)__rlClean++; else __rlClean=0;
+        if(__rlClean>=2||__rlN>=40)clearInterval(__rlIv); },5000);
+      setTimeout(function(){ if(window.__pbrRelink)window.__pbrRelink(); },60); } }
   function one(kind,srgb){
     window.__PBR_TEX.total++;
     var src=(kind==='diffuse'?base:mapBase)+kind+'.webp';
@@ -2235,12 +2270,14 @@ function pbrSet(name){
     function fail(e){ if(settled)return; settled=true; window.__PBR_TEX.failed++; modelLoadError('Building texture',src,e); pbrCheck(); }
     function webpFallback(){ ld.load(src,function(t2){ swapIn(t2); ok(); },undefined,function(e){ fail(e); }); }
     var ph=fin(new THREE.Texture());
+    window.__PBR_PH.set(ph,{src:name,slot:slot});
     var kx=pbrKtx2();
     if(kx){ try{ kx.load(src.replace(/\.webp$/,'.ktx2'),function(kt){ swapIn(kt); ok(); },undefined,function(e){ webpFallback(); }); }catch(e){ webpFallback(); } }
     else webpFallback();
     return ph;
   }
   var m=new THREE.MeshStandardMaterial({map:one('diffuse',true),normalMap:one('normal',false),roughnessMap:one('roughness',false),aoMap:one('ao',false),roughness:1,metalness:0});
+  window.__PBR_SRC[name]=m;
   if(def.tint)m.color.setHex(def.tint);
   if(def.ns)m.normalScale.set(def.ns,def.ns);
   m.userData.uvTile={w:def.tile[0],h:def.tile[1],transpose:!!def.transpose}; if(HERO_PBR[name])m.userData.heroPBR=1;
@@ -2296,6 +2333,12 @@ var brickMatB=brickMat.clone(); brickMatB.color.setHex(0xefe9df);
 var brickMatC=brickMat.clone(); brickMatC.color.setHex(0xc9ae97);
 var sidingMatB=sidingMat.clone(); sidingMatB.color.setHex(0xe9e4d8);
 var sidingMatC=sidingMat.clone(); sidingMatC.color.setHex(0xd8c9a8);
+/* FIDELITY PASS 2026-12-22: ambientCG CC0 facade sets through the same pipeline */
+var brickwhiteMat=pbrSet('brickwhite');
+var brickwornMat=pbrSet('brickworn');
+var brickwornMatB=brickwornMat.clone(); brickwornMatB.color.setHex(0xd8cfc4);
+var concpanelMat=pbrSet('concpanel');
+var stuccoMat=pbrSet('stucco');
 /* === GROUND PASS — built ground materials (Lucian 2026-12-05: the satellite
    drape is deleted; the ground is geometry + PBR, satellite is reference only).
    asphalt_02 roads / aerial_asphalt_01 lots / worn_asphalt bulb+select pads /
@@ -3350,7 +3393,7 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
   function gbox(w,h,d,mat,lx,ly,lz){var geo=new THREE.BoxGeometry(w,h,d); if(mat.userData&&mat.userData.uvTile)uvScaleBoxGeo(geo,w,h,d,mat.userData.uvTile); var m=new THREE.Mesh(geo,mat);m.position.set(lx,ly,lz);m.castShadow=true;m.receiveShadow=true;g.add(m);return m;}
   // per-building texture repeats so brick/shingle scale survives real 29-49 m lengths
   var __bvi=((def&&def.i!==undefined)?def.i:0)%3; if(__bvi<0)__bvi+=3;
-  var brick=[brickMat,brickMatB,brickMatC][__bvi], shin=shingleMat; // GRAPHICS WAVE 1 (1C): per-building wear variant — true scale lives in the geometry UVs
+  var brick=[brickMat,brickMatB,brickMatC,brickwhiteMat][(((def&&def.i!==undefined)?def.i:0)%4+4)%4], shin=shingleMat; // FIDELITY PASS: 4th variant = whitewashed brick (ambientCG Bricks060); __bvi still drives the siding rotation
   var sidingMat=[SIDING_BASE,sidingMatB,sidingMatC][__bvi]; // shadows the global inside this builder: dormer cheeks + panels take the same variant
   /* BAR HEIGHT BUILD 2026-12-20: slab bars rise to THREE full brick storeys at 3.0 m pitch + mansard
      (brick top 3.95 -> 9.45, total ~12.8 m — the real Hamlet West bars). FH = lift of the fascia/mansard
@@ -16655,6 +16698,10 @@ function wdInject(m,F){
   var famOf=new Map();
   [roadMat,lotMat,wornMat].forEach(function(m){if(m.map)famOf.set(m.map,'asphalt');});
   if(brickMat.map)famOf.set(brickMat.map,'brick');
+  if(typeof brickwhiteMat!=='undefined'&&brickwhiteMat.map)famOf.set(brickwhiteMat.map,'brick');
+  if(typeof brickwornMat!=='undefined'&&brickwornMat.map)famOf.set(brickwornMat.map,'brick');
+  if(typeof concpanelMat!=='undefined'&&concpanelMat.map)famOf.set(concpanelMat.map,'concrete');
+  if(typeof stuccoMat!=='undefined'&&stuccoMat.map)famOf.set(stuccoMat.map,'concrete');
   if(sidingMat.map)famOf.set(sidingMat.map,'siding');
   if(shingleMat.map)famOf.set(shingleMat.map,'roof');
   [concMat,concPBR,foundMat].forEach(function(m){if(m&&m.map)famOf.set(m.map,'concrete');});
@@ -16663,6 +16710,7 @@ function wdInject(m,F){
   function consider(m){if(!m||seen[m.uuid]||!m.map||!m.isMeshStandardMaterial)return; seen[m.uuid]=1; var f=famOf.get(m.map); if(!f)return; if(f==='concrete'&&m===foundMat)return; if(wdInject(m,FAM[f]))WD.materials[f]++;}
   scene.traverse(function(o){if(!o.isMesh)return; var ms=Array.isArray(o.material)?o.material:[o.material]; ms.forEach(consider);});
   [roadMat,lotMat,wornMat,concMat,concPBR,grassMat,brickMat,sidingMat,shingleMat,brickBaseMat,trimPaintMat,phMat].forEach(consider);
+  if(typeof brickwhiteMat!=='undefined')[brickwhiteMat,brickwornMat,brickwornMatB,concpanelMat,stuccoMat].forEach(consider);
 })();
 /* sidewalk concrete is a touch too white next to the brick: pull the dry tint down (WET_ROWS drives the live colour) */
 (function(){for(var i=0;i<WET_ROWS.length;i++){var r=WET_ROWS[i]; if(r.m===concMat){r.dry.setRGB(0.86,0.855,0.84); r.wet.multiplyScalar(0.9);}} applyWetness();})();
@@ -25290,6 +25338,9 @@ function j3Bldg(x,z,w,d,h,mat,glassBand){
   var main=new THREE.BoxGeometry(w,h,d); main.translate(0,h/2,0); geos.push(main);
   var par=new THREE.BoxGeometry(w+0.6,0.55,d+0.6); par.translate(0,h+0.2,0); geos.push(par);
   var roof=new THREE.BoxGeometry(w*0.32,0.8,d*0.3); roof.translate(w*0.14,h+0.75,-d*0.1); geos.push(roof);
+  /* FIDELITY PASS: j3Bldg never applied uvScaleBoxGeo — PBR maps stretched one
+     tile over the whole shell. Metre-true UVs before the merge. */
+  if(mat.userData&&mat.userData.uvTile){ uvScaleBoxGeo(main,w,h,d,mat.userData.uvTile); uvScaleBoxGeo(par,w+0.6,0.55,d+0.6,mat.userData.uvTile); uvScaleBoxGeo(roof,w*0.32,0.8,d*0.3,mat.userData.uvTile); }
   var mg=j3Merge(geos); var m;
   if(mg)m=j3Mesh(mg,mat,J3G.tysons);
   else { var bg0=new THREE.BoxGeometry(w,h,d); bg0.translate(0,h/2,0); m=j3Mesh(bg0,mat,J3G.tysons); }
@@ -25319,9 +25370,9 @@ function j3BuildTysons(){
   median([[1745,875],[1745,1150],[1745,1425]]);
   /* the malls (STREETS.md: Tysons Corner Center S of VA-123 between the pike and the beltway; Galleria N) */
   j3Bldg(1560,1255,200,110,13,concMat,true);            /* Tysons Corner Center — main massing */
-  j3Bldg(1445,1255,58,110,16,brickMat,true);             /* west anchor */
+  j3Bldg(1445,1255,58,110,16,concpanelMat,true);          /* west anchor — FIDELITY PASS: formed concrete panels */
   j3Bldg(1675,1255,58,110,16,concMat,true);              /* east anchor */
-  j3Bldg(1530,1055,150,80,12,brickMat,true);             /* Tysons Galleria */
+  j3Bldg(1530,1055,150,80,12,concpanelMat,true);          /* Tysons Galleria — FIDELITY PASS: formed concrete panels */
   /* parking decks A–E style: three deck boxes by the Center */
   [[1380,1200],[1380,1310],[1740,1310]].forEach(function(dp){
     var gy=tysonsGround(dp[0],dp[1]), geos=[];
@@ -25336,11 +25387,11 @@ function j3BuildTysons(){
   j3Bldg(1700,1080,30,30,34,glassMat,false);             /* Tysons Tower quadrant */
   j3Bldg(1330,1100,26,26,24,concMat,true);
   j3Bldg(1705,1240,28,28,27,glassMat,false);
-  j3Bldg(1360,1240,24,24,20,brickMat,true);
+  j3Bldg(1360,1240,24,24,20,concpanelMat,true);           /* FIDELITY PASS: formed concrete panels */
   j3Bldg(1590,980,30,30,22,concMat,true);
   j3Bldg(1470,1360,26,26,26,glassMat,false);
   j3Bldg(1300,1000,70,30,10,concMat,true);               /* office slabs */
-  j3Bldg(1300,1330,70,30,10,brickMat,true);
+  j3Bldg(1300,1330,70,30,10,concpanelMat,true);           /* FIDELITY PASS: formed concrete panels */
   j3Bldg(1650,980,60,28,9,concMat,true);
   /* streetlights along VA-7 / VA-123 (merged; emissive heads, no pooled PointLights) */
   var poleGeos=[], headGeos=[];
@@ -27287,8 +27338,8 @@ window.__GEO4G=G4;
     var tx=new THREE.CanvasTexture(cv); tx.anisotropy=4; return tx; }
   function g4Bldg(x,z,w,d,h,mat,ry,sign,glassBand,roof){
     var gy=viennaGround(x,z), grp=new THREE.Group();
-    var body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); body.position.y=h/2; body.castShadow=true; body.receiveShadow=true; body.userData.noStaticBatch=true; grp.add(body);
-    var par=new THREE.Mesh(new THREE.BoxGeometry(w+0.6,0.5,d+0.6),mat); par.position.y=h+0.18; par.userData.noStaticBatch=true; grp.add(par);
+    var bodyGeo=new THREE.BoxGeometry(w,h,d); if(mat.userData&&mat.userData.uvTile)uvScaleBoxGeo(bodyGeo,w,h,d,mat.userData.uvTile); var body=new THREE.Mesh(bodyGeo,mat); body.position.y=h/2; body.castShadow=true; body.receiveShadow=true; body.userData.noStaticBatch=true; grp.add(body);
+    var parGeo=new THREE.BoxGeometry(w+0.6,0.5,d+0.6); if(mat.userData&&mat.userData.uvTile)uvScaleBoxGeo(parGeo,w+0.6,0.5,d+0.6,mat.userData.uvTile); var par=new THREE.Mesh(parGeo,mat); par.position.y=h+0.18; par.userData.noStaticBatch=true; grp.add(par);
     if(glassBand){ var gb=new THREE.Mesh(new THREE.BoxGeometry(w+0.08,h*0.3,d+0.08),glassMat); gb.position.y=h*0.52; gb.userData.noStaticBatch=true; grp.add(gb); }
     if(roof==='gable'){ var rf=new THREE.Mesh(new THREE.ConeGeometry(Math.hypot(w,d)/2*0.92,h*0.55,4),new THREE.MeshStandardMaterial({color:0x4a3430,roughness:0.9}));
       rf.position.y=h+h*0.27; rf.rotation.y=Math.PI/4; rf.scale.z=d/w; rf.castShadow=true; rf.userData.noStaticBatch=true; grp.add(rf); }
@@ -27317,7 +27368,7 @@ window.__GEO4G=G4;
   frontage(CHURCH,235,1,12,17,11,8,brickMat,'VIENNA TOWN HALL');
   frontage(CHURCH,315,-1,10.5,10,7,4.8,concMat,'GALLERY');
   /* houses on the side streets (gable roofs, set back) */
-  var houseMats=[brickMat,concMat,new THREE.MeshStandardMaterial({color:0x9a8a76,roughness:0.85}),new THREE.MeshStandardMaterial({color:0x7a8894,roughness:0.85}),new THREE.MeshStandardMaterial({color:0xa89880,roughness:0.85})];
+  var houseMats=[brickMat,concMat,stuccoMat,(function(){var c=stuccoMat.clone();c.color.setHex(0x9a8a76);return c;})(),(function(){var c=stuccoMat.clone();c.color.setHex(0x7a8894);return c;})(),(function(){var c=stuccoMat.clone();c.color.setHex(0xa89880);return c;})()]; /* FIDELITY PASS: flat color houses -> tinted stucco PBR clones (relink sweep repairs their maps at settle) */
   function houses(R,s0,s1,step,off){ var hi=0;
     for(var s=s0;s<=s1;s+=step,hi++){ var side=(hi%2)?1:-1, p=along(R.pts,R.cum,s), q=offPt(p,off*side);
       var grp=g4Bldg(q.x,q.z,8,7,3.6,houseMats[hi%houseMats.length],Math.atan2(side*p.tz,-side*p.tx),null,false,'gable'); } }
@@ -27884,8 +27935,8 @@ window.__GEO6G=G6;
     var tx=new THREE.CanvasTexture(cv); tx.anisotropy=4; return tx; }
   function g6Bldg(x,z,w,d,h,mat,ry,sign,glassBand,roof){
     var gy=dcGround(x,z), grp=new THREE.Group();
-    var body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); body.position.y=h/2; body.castShadow=true; body.receiveShadow=true; body.userData.noStaticBatch=true; grp.add(body);
-    var par=new THREE.Mesh(new THREE.BoxGeometry(w+0.6,0.5,d+0.6),mat); par.position.y=h+0.18; par.userData.noStaticBatch=true; grp.add(par);
+    var bodyGeo=new THREE.BoxGeometry(w,h,d); if(mat.userData&&mat.userData.uvTile)uvScaleBoxGeo(bodyGeo,w,h,d,mat.userData.uvTile); var body=new THREE.Mesh(bodyGeo,mat); body.position.y=h/2; body.castShadow=true; body.receiveShadow=true; body.userData.noStaticBatch=true; grp.add(body);
+    var parGeo=new THREE.BoxGeometry(w+0.6,0.5,d+0.6); if(mat.userData&&mat.userData.uvTile)uvScaleBoxGeo(parGeo,w+0.6,0.5,d+0.6,mat.userData.uvTile); var par=new THREE.Mesh(parGeo,mat); par.position.y=h+0.18; par.userData.noStaticBatch=true; grp.add(par);
     if(glassBand){ var gb=new THREE.Mesh(new THREE.BoxGeometry(w+0.08,h*0.3,d+0.08),glassMat); gb.position.y=h*0.52; gb.userData.noStaticBatch=true; grp.add(gb); }
     if(roof==='gable'){ var rf=new THREE.Mesh(new THREE.ConeGeometry(Math.hypot(w,d)/2*0.92,h*0.55,4),new THREE.MeshStandardMaterial({color:0x4a3430,roughness:0.9}));
       rf.position.y=h+h*0.27; rf.rotation.y=Math.PI/4; rf.scale.z=d/w; rf.castShadow=true; rf.userData.noStaticBatch=true; grp.add(rf); }
@@ -27903,7 +27954,7 @@ window.__GEO6G=G6;
   var brick2=new THREE.MeshStandardMaterial({color:0x8a5a40,roughness:0.9});
   var brick3=new THREE.MeshStandardMaterial({color:0x6e4630,roughness:0.9});
   var creamMat=new THREE.MeshStandardMaterial({color:0xbfae90,roughness:0.85});
-  var rowMats=[brickMat,brick2,brick3,creamMat];
+  var rowMats=[brickMat,brickwornMat,brickwornMatB,stuccoMat]; /* FIDELITY PASS: was [brickMat + 3 flat colors] — weathered brick + stucco PBR sets */
   /* attached rowhouses: the signature SE fabric — units shoulder to shoulder,
      a stoop on the front of every third */
   function rowHouses(R,s0,s1,side,off){
@@ -28460,8 +28511,8 @@ window.__GEO7G=G7;
     var tx=new THREE.CanvasTexture(cv); tx.anisotropy=4; return tx; }
   function g7Bldg(x,z,w,d,h,mat,ry,sign,glassBand,roof){
     var gy=gtGround(x,z), grp=new THREE.Group();
-    var body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); body.position.y=h/2; body.castShadow=true; body.receiveShadow=true; body.userData.noStaticBatch=true; grp.add(body);
-    var par=new THREE.Mesh(new THREE.BoxGeometry(w+0.6,0.5,d+0.6),mat); par.position.y=h+0.18; par.userData.noStaticBatch=true; grp.add(par);
+    var bodyGeo=new THREE.BoxGeometry(w,h,d); if(mat.userData&&mat.userData.uvTile)uvScaleBoxGeo(bodyGeo,w,h,d,mat.userData.uvTile); var body=new THREE.Mesh(bodyGeo,mat); body.position.y=h/2; body.castShadow=true; body.receiveShadow=true; body.userData.noStaticBatch=true; grp.add(body);
+    var parGeo=new THREE.BoxGeometry(w+0.6,0.5,d+0.6); if(mat.userData&&mat.userData.uvTile)uvScaleBoxGeo(parGeo,w+0.6,0.5,d+0.6,mat.userData.uvTile); var par=new THREE.Mesh(parGeo,mat); par.position.y=h+0.18; par.userData.noStaticBatch=true; grp.add(par);
     if(glassBand){ var gb=new THREE.Mesh(new THREE.BoxGeometry(w+0.08,h*0.3,d+0.08),glassMat); gb.position.y=h*0.52; gb.userData.noStaticBatch=true; grp.add(gb); }
     if(roof==='gable'){ var rf=new THREE.Mesh(new THREE.ConeGeometry(Math.hypot(w,d)/2*0.92,h*0.55,4),new THREE.MeshStandardMaterial({color:0x35383e,roughness:0.9}));
       rf.position.y=h+h*0.27; rf.rotation.y=Math.PI/4; rf.scale.z=d/w; rf.castShadow=true; rf.userData.noStaticBatch=true; grp.add(rf); }
