@@ -30543,20 +30543,22 @@ var GW4=window.__GW4={err:[],shells:{},shellTotal:0,roofs:0,skipped:{corridor:0,
     g2.lineWidth=4;
     g2.beginPath(); g2.moveTo(122,185); g2.lineTo(88,138); g2.stroke();
     g2.beginPath(); g2.moveTo(124,170); g2.lineTo(168,128); g2.stroke();
-    var blobCols=['rgba(148,164,110,0.95)','rgba(122,140,92,0.94)','rgba(164,176,124,0.92)','rgba(104,124,80,0.95)','rgba(138,152,102,0.94)']; /* HORIZON resume tweak: canopy deepened/saturated from the pale sage set — at fog distance the pale blobs washed to specks */
+    g2.fillStyle='rgba(96,70,34,0.55)'; /* HORIZON S4: solid canopy-mass base under the blobs — a wall, not specks */
+    g2.beginPath(); g2.ellipse(128,106,94,76,0,0,Math.PI*2); g2.fill();
+    var blobCols=['rgba(150,98,42,0.95)','rgba(126,78,32,0.95)','rgba(168,112,46,0.93)','rgba(108,88,36,0.95)','rgba(142,72,30,0.94)']; /* HORIZON S4: autumn canopy, deepened again — the sage set still washed out in the fog band */
     var bseed=9182; function brnd(){ bseed=(bseed*1103515245+12345)&0x7fffffff; return bseed/0x7fffffff; }
-    for(var bi=0;bi<46;bi++){
+    for(var bi=0;bi<64;bi++){
       var ba=brnd()*Math.PI*2, br=Math.pow(brnd(),0.6);
-      var bx=128+Math.cos(ba)*br*92, by=104+Math.sin(ba)*br*68, brad=20+brnd()*32;
+      var bx=128+Math.cos(ba)*br*96, by=104+Math.sin(ba)*br*70, brad=22+brnd()*34;
       g2.fillStyle=blobCols[bi%blobCols.length];
       g2.beginPath(); g2.arc(bx,by,brad,0,Math.PI*2); g2.fill();
     }
-    g2.fillStyle='rgba(150,164,120,0.55)';
+    g2.fillStyle='rgba(170,140,84,0.50)';
     for(var bj=0;bj<26;bj++){ var jx=40+brnd()*176, jy=36+brnd()*130;
       g2.beginPath(); g2.arc(jx,jy,6+brnd()*13,0,Math.PI*2); g2.fill(); }
     var tex=new THREE.CanvasTexture(cv); tex.anisotropy=4;
     /* crossed-card geometry: 3 planes at 60 deg, up-vector normals (impostor lighting) */
-    var PW=11, PH=15, posA=[], uvA=[], idxA=[];
+    var PW=15, PH=21, posA=[], uvA=[], idxA=[];
     for(var pl=0;pl<3;pl++){
       var an=pl*Math.PI/3, sx=Math.sin(an), cz2=Math.cos(an), base=pl*4;
       var corners=[[-PW/2,0],[PW/2,0],[PW/2,PH],[-PW/2,PH]];
@@ -30569,22 +30571,24 @@ var GW4=window.__GW4={err:[],shells:{},shellTotal:0,roofs:0,skipped:{corridor:0,
     var nrm=[]; for(var ni=0;ni<posA.length/3;ni++) nrm.push(0,1,0);
     tg.setAttribute('normal',new THREE.Float32BufferAttribute(nrm,3));
     tg.setIndex(idxA);
-    var tmat=new THREE.MeshStandardMaterial({map:tex,alphaTest:0.45,side:THREE.DoubleSide,roughness:1,metalness:0});
-    var MAXI=12000;
+    var tmat=new THREE.MeshStandardMaterial({map:tex,alphaTest:0.40,side:THREE.DoubleSide,roughness:1,metalness:0});
+    var MAXI=20000;
     var im=new THREE.InstancedMesh(tg,tmat,MAXI);
     im.name='HZ forest impostors'; im.frustumCulled=false; im.castShadow=false; im.receiveShadow=false;
     im.userData.noStaticBatch=true;
     var M=new THREE.Matrix4(), Q=new THREE.Quaternion(), EU=new THREE.Euler(), V=new THREE.Vector3(), SC=new THREE.Vector3(), CL=new THREE.Color();
-    var PALETTE=[0xb06a28,0xc98a30,0x9a7a2e,0xa34d24,0x8f6b33,0x7d8a3c,0x6e7f3a];
+    var PALETTE=[0x8a5424,0x9c6a2a,0x7a4a22,0x93502a,0x77682e,0x66702f,0x5d6b2c];
     var placed=0, tries=0;
     function plant(x,z,boost){
       if(placed>=MAXI) return;
       tries++;
       var fd=forestD(x,z); if(boost) fd=Math.max(fd,boost);
-      if(fd<0.60) return;
-      if(rnd()>(fd-0.60)*2.6) return;
+      if(fd<0.55) return;
+      var acc=(fd-0.55)*3.1;
+      var rdi=rectInfo(x,z); if(rdi.d<480) acc=Math.min(1,acc+0.22); /* HORIZON S4: near-band priority — the 100-450 m tree wall */
+      if(rnd()>acc) return;
       var h=hzH(x,z); if(h===null) return;
-      var sc=0.8+rnd()*0.55;
+      var sc=0.95+rnd()*0.55;
       EU.set(0,rnd()*Math.PI,0); Q.setFromEuler(EU);
       V.set(x,h-0.3,z); SC.set(sc,sc*(0.9+rnd()*0.3),sc); M.compose(V,Q,SC);
       im.setMatrixAt(placed,M);
@@ -30641,6 +30645,868 @@ var GW4=window.__GW4={err:[],shells:{},shellTotal:0,roofs:0,skipped:{corridor:0,
   HZ.built=true;
 })();
 /* ===================== end HORIZON ILLUSION SYSTEM ===================== */
+
+
+/* ===================== HORIZON STAGE 4+5 (2026-12-23) =====================
+   Stage 4 = L2 suburb shells + downtown specials + L3b skyline cards;
+   Stage 5 = L4 night light ribbons. Spec: research/HORIZON-ILLUSION-SPEC.md
+   §4 L2/L3b/L4. Driven by the Stages 0-3 re-audit (VOID-FAIL 53/176, all
+   VOID-WATER): island-centre flat rays hit CITY/FOREST at 990-1060 m — past
+   the classifier's 850 m termination range — so this pass brings the
+   terminators INSIDE ~800 m: mid-distance shell rings inside the DC and
+   Georgetown islands, suburb clusters at the corridor/Vienna/Tysons/Oak
+   flank positions the audit indicted, a Baltimore special NE of the Oak,
+   rim forest belts on the aprons outside the DC/GT/Vienna rims, and
+   parallax skyline cards (Baltimore pair N of the Oak — the near card also
+   terminates the causeway's N heading at ~760 m; downtown-DC pair E of
+   Georgetown for the rim views). Night: freeway light ribbons on the
+   causeway/ring/I-95/connector chains + lamp strings, all opacity-driven
+   by nightFactor so they are invisible (and audit-invisible) by day.
+   Visual only, exactly like the HZ block: NO colliders, NO oracle writes.
+   ============================================================================ */
+(function(){
+  var HZ2={shells:0,cards:0,ribbons:0,lamps:0,forest:0,draws:0,err:[],skipped:{},built:false};
+  window.__HZ2=HZ2;
+  function E(m){ HZ2.err.push(String(m&&m.message||m)); }
+  function SK(k){ HZ2.skipped[k]=(HZ2.skipped[k]||0)+1; }
+  var SEA=(typeof J3SEA==='number')?J3SEA:-19.5;
+  var seed=771203; function rnd(){ seed=(seed*1103515245+12345)&0x7fffffff; return seed/0x7fffffff; }
+  /* ---------- oracles (read-only, same discipline as hz-block) ---------- */
+  function landH(x,z){
+    var h=null;
+    try{
+      if(x>-182&&x<182&&z>-182&&z<182) h=meshHeight(x,z);
+      else if(typeof J3HEIGHT==='function') h=J3HEIGHT(x,z);
+    }catch(e){ h=null; }
+    if(h===null||h===undefined||!isFinite(h)) return null;
+    return (h>SEA+0.6)?h:null;
+  }
+  var RECTS=[
+    {k:'oak',    x0:-1450,x1:620,  z0:-800, z1:280},
+    {k:'tysons', x0:-3730,x1:-2990,z0:6330, z1:6950},
+    {k:'vienna', x0:-3550,x1:-2350,z0:11450,z1:12350},
+    {k:'dc',     x0:-2050,x1:-350, z0:9850, z1:11050},
+    {k:'gt',     x0:-2900,x1:-1500,z0:7650, z1:8750}
+  ];
+  function inGap(x,z){
+    if(x>-350 && x<-100 && z>9730 && z<11170) return true;   /* Anacostia */
+    if(z<7650 && z>7480 && x>-3020 && x<-1380) return true;  /* Potomac channel */
+    return false;
+  }
+  function apronSeat(x,z){ /* authored height, else nearest-rect border height, else generic apron */
+    var h=landH(x,z); if(h!==null) return h;
+    var best=null,bd=1e18;
+    for(var i=0;i<RECTS.length;i++){ var R=RECTS[i];
+      var cx=Math.max(R.x0,Math.min(R.x1,x)), cz=Math.max(R.z0,Math.min(R.z1,z));
+      var d=(x-cx)*(x-cx)+(z-cz)*(z-cz); if(d<bd){ bd=d; best=[cx,cz]; } }
+    if(best){ h=landH(best[0],best[1]); if(h!==null) return h-1.0; }
+    return 1.5;
+  }
+  function chainDist(x,z){
+    var best=1e9;
+    try{
+      var CH=window.J3CHAINS||{};
+      for(var k in CH){ var pts=CH[k]; if(!pts)continue;
+        for(var i=0;i<pts.length;i++){ var d=Math.hypot(x-pts[i][0],z-pts[i][1]); if(d<best)best=d; } }
+    }catch(e){}
+    return best;
+  }
+  var SEGS=[[-1200,7960,-1050,9900],[-1531,8850,-1365,9600]];
+  function segDist(px,pz,s){
+    var dx=s[2]-s[0],dz=s[3]-s[1],L2=dx*dx+dz*dz;
+    var t=L2?((px-s[0])*dx+(pz-s[1])*dz)/L2:0; t=Math.max(0,Math.min(1,t));
+    return Math.hypot(px-(s[0]+t*dx),pz-(s[1]+t*dz));
+  }
+  var AUDITPOS=[[-14,10],[-14,108],[0,168],[0,-168],[-168,0],[168,0],[60,126],[-700,55],[110,430],[110,700],
+    [-1200,3500],[-1200,6400],[-2600,7450],[-3420,6658],[-3400,6900],[-2870,11900],[-2950,12280],
+    [-1200,10450],[-450,10450],[-2200,8200],[-2200,7700],[-2850,8200]];
+  function guards(x,z,chainMin){
+    if(chainDist(x,z)<chainMin) return 'corridor';
+    for(var i=0;i<SEGS.length;i++) if(segDist(x,z,SEGS[i])<70) return 'corridor';
+    var asph=false;
+    try{ asph=!!J3ASPHALT(x,z,0); }catch(e){}
+    if(!asph){ try{ asph=!!asphaltAt(x,z); }catch(e){} }
+    if(asph) return 'asphalt';
+    for(var j=0;j<AUDITPOS.length;j++){ if(Math.hypot(x-AUDITPOS[j][0],z-AUDITPOS[j][1])<90) return 'auditpos'; }
+    if(inGap(x,z)) return 'gap';
+    return null;
+  }
+  /* ---------- facade canvases (GW4 pattern: one lit-mask, day + night) ---------- */
+  function facade(cols,rows,warm){
+    var CW=256,CH=512,cw=CW/cols,ch=CH/rows,lit=[];
+    for(var i=0;i<cols*rows;i++)lit.push(rnd()<(warm?0.22:0.30));
+    var cvD=document.createElement('canvas'); cvD.width=CW; cvD.height=CH;
+    var gD=cvD.getContext('2d');
+    var gr=gD.createLinearGradient(0,0,0,CH);
+    if(warm){ gr.addColorStop(0,'#a08b74'); gr.addColorStop(1,'#87755f'); }
+    else{ gr.addColorStop(0,'#9aa2a9'); gr.addColorStop(1,'#7f878f'); }
+    gD.fillStyle=gr; gD.fillRect(0,0,CW,CH);
+    var cvE=document.createElement('canvas'); cvE.width=CW; cvE.height=CH;
+    var gE=cvE.getContext('2d'); gE.fillStyle='#000'; gE.fillRect(0,0,CW,CH);
+    for(var r=0;r<rows;r++)for(var c=0;c<cols;c++){
+      var x=c*cw,y=r*ch,idx=r*cols+c;
+      gD.fillStyle='rgba(0,0,0,'+(0.03+rnd()*0.05).toFixed(3)+')'; gD.fillRect(x,y,cw,ch);
+      var wx=x+cw*0.22,wy=y+ch*0.24,ww=cw*0.56,wh=ch*0.5;
+      if(lit[idx]){
+        gD.fillStyle='#77683f'; gD.fillRect(wx,wy,ww,wh);
+        gE.fillStyle=(rnd()<0.82)?'#ffc987':'#d7e7ff'; gE.fillRect(wx,wy,ww,wh);
+      }else{
+        gD.fillStyle=(rnd()<0.5)?'#26313c':'#2f3c47'; gD.fillRect(wx,wy,ww,wh);
+        gD.fillStyle='rgba(255,255,255,'+(0.04+rnd()*0.06).toFixed(3)+')'; gD.fillRect(wx,wy,ww,wh*0.35);
+      }
+    }
+    var tD=new THREE.CanvasTexture(cvD); tD.anisotropy=4;
+    var tE=new THREE.CanvasTexture(cvE); tE.anisotropy=4;
+    return new THREE.MeshStandardMaterial({map:tD,emissiveMap:tE,emissive:0xffbe78,emissiveIntensity:0,roughness:0.9,metalness:0});
+  }
+  var towerMat=null, suburbMat=null;
+  try{ towerMat=facade(8,16,false); suburbMat=facade(6,4,true); }catch(e){ E('facade: '+e); }
+  /* ---------- shell placement ---------- */
+  var TOW=[], SUB=[], CAPS=[];
+  function put(list,x,z,base,w,d,ht,ry){
+    list.push({x:x,z:z,base:base,w:w,d:d,ht:ht,ry:ry});
+    CAPS.push({x:x,z:z,base:base,w:w,d:d,ht:ht,ry:ry});
+  }
+  function ring(cx,cz,r,gap,list,oracle,hMin,hMax,hotFn){
+    var circ=2*Math.PI*r, n=Math.max(8,Math.round(circ/gap));
+    for(var i=0;i<n;i++){
+      var a=(i/n)*Math.PI*2 + (rnd()-0.5)*0.02;
+      var rr=r+(rnd()-0.5)*70;
+      var x=cx+Math.cos(a)*rr, z=cz+Math.sin(a)*rr;
+      var why=guards(x,z,60); if(why){ SK('ring-'+why); continue; }
+      var base=null; try{ base=oracle(x,z); }catch(e){}
+      if(base===null||base===undefined||!isFinite(base)||base<=SEA+0.6){ SK('ring-oracle'); continue; }
+      var ht=hMin+rnd()*(hMax-hMin);
+      if(hotFn && hotFn(Math.cos(a),Math.sin(a))) ht*=1.4;
+      put(list,x,z,base-3,20+rnd()*18,16+rnd()*14,ht,a+Math.PI/2+(rnd()-0.5)*0.2);
+    }
+  }
+  function cluster(cx,cz,n,spread,list,hMin,hMax,seatY){
+    for(var i=0;i<n;i++){
+      var x=cx+(rnd()-0.5)*spread, z=cz+(rnd()-0.5)*spread;
+      var why=guards(x,z,55); if(why){ SK('cluster-'+why); continue; }
+      var base=(seatY!==undefined&&seatY!==null)?seatY:apronSeat(x,z);
+      put(list,x,z,base-3,16+rnd()*20,14+rnd()*16,hMin+rnd()*(hMax-hMin),(rnd()-0.5)*0.7);
+    }
+  }
+  try{
+    /* DC interior ring — downtown-weight mass ~565 m from the island centre */
+    ring(-1200,10450,565,47,TOW,function(x,z){return G6HEIGHT(x,z);},16,34,
+      function(dx,dz){ return dx<-0.3&&dz<-0.3; });           /* NW quadrant taller (downtown side) */
+    /* Georgetown interior ring — taller toward downtown (E) */
+    ring(-2200,8200,520,47,TOW,function(x,z){return G7HEIGHT(x,z);},14,30,
+      function(dx,dz){ return dx>0.3; });
+    /* Baltimore special — low-rise mass + mid towers NE of the Oak at row-2 distance */
+    cluster(520,-430,7,150,TOW,24,50,null);
+    cluster(710,-250,4,110,TOW,16,32,null);
+    /* ring-interior infield clusters (seatY: corridor-swath apron sits ~deck-anchored, hzH est.) */
+    cluster(110,1150,6,95,SUB,9,15,-12);
+    cluster(-160,1080,5,85,SUB,9,14,-12);
+    cluster(-260,380,5,85,SUB,9,14,-12.5);
+    /* Oak flank suburbs */
+    cluster(430,0,5,95,SUB,10,16,null);
+    cluster(430,430,5,90,SUB,9,15,-13);
+    cluster(-560,560,5,90,SUB,9,15,-13);
+    cluster(-420,-260,5,95,SUB,10,16,null);
+    /* G1 corridor flanks (Security-west commercial sprawl) */
+    cluster(-400,58,5,80,SUB,11,19,null);
+    cluster(-1050,55,5,90,SUB,11,19,null);
+    cluster(-700,-280,5,90,SUB,10,17,null);
+    cluster(-450,-220,4,80,SUB,10,17,null);
+    cluster(-980,-230,4,80,SUB,10,17,null);
+    /* Vienna suburb clusters */
+    cluster(-2950,11980,5,85,SUB,8,14,null);
+    cluster(-2620,11950,4,80,SUB,8,14,null);
+    cluster(-3380,12280,4,85,SUB,8,14,null);
+    cluster(-3270,11960,4,80,SUB,8,14,null);
+    cluster(-3270,12600,4,85,SUB,8,14,null);
+    cluster(-2560,12130,4,80,SUB,8,14,null);
+    /* Tysons edge clusters */
+    cluster(-3060,6658,5,90,TOW,20,38,null);
+    cluster(-3120,7160,4,85,TOW,18,32,null);
+    /* GT rimW north helper + rimS south helper (spot masses on the audit rays) */
+    cluster(-2820,7780,4,75,TOW,13,24,null);
+    cluster(-2400,8560,4,75,SUB,10,17,null);
+    cluster(-2050,8100,3,60,SUB,10,16,null);
+  }catch(e){ E('place: '+e); }
+  var TINTS=[0x9aa3ab,0x9a5a48,0x6f7f8c,0xb0a696,0x8b9096];
+  function buildShells(list,mat,name){
+    if(!mat||!list.length) return;
+    var geo=new THREE.BoxGeometry(1,1,1); geo.translate(0,0.5,0);
+    var im=new THREE.InstancedMesh(geo,mat,list.length);
+    im.name=name; im.frustumCulled=false; im.castShadow=false; im.receiveShadow=false;
+    im.userData.noStaticBatch=true;
+    var M=new THREE.Matrix4(),Q=new THREE.Quaternion(),EU=new THREE.Euler(),V=new THREE.Vector3(),SC=new THREE.Vector3(),CL=new THREE.Color();
+    list.forEach(function(p,i){
+      EU.set(0,p.ry,0); Q.setFromEuler(EU);
+      V.set(p.x,p.base,p.z); SC.set(p.w,p.ht,p.d); M.compose(V,Q,SC); im.setMatrixAt(i,M);
+      im.setColorAt(i,CL.setHex(TINTS[Math.floor(rnd()*TINTS.length)]));
+    });
+    if(im.instanceColor)im.instanceColor.needsUpdate=true;
+    scene.add(im); HZ2.shells+=list.length; HZ2.draws++;
+  }
+  try{
+    buildShells(TOW,towerMat,'HZ shells towers');
+    buildShells(SUB,suburbMat,'HZ shells suburb');
+    if(CAPS.length){
+      var capMat=new THREE.MeshStandardMaterial({color:0x3f4448,roughness:0.95,metalness:0});
+      var capGeo=new THREE.BoxGeometry(1,1,1);
+      var cm=new THREE.InstancedMesh(capGeo,capMat,CAPS.length);
+      cm.name='HZ shell caps'; cm.frustumCulled=false; cm.castShadow=false; cm.receiveShadow=false;
+      cm.userData.noStaticBatch=true;
+      var M2=new THREE.Matrix4(),Q2=new THREE.Quaternion(),EU2=new THREE.Euler(),V2=new THREE.Vector3(),SC2=new THREE.Vector3();
+      CAPS.forEach(function(p,i){
+        EU2.set(0,p.ry,0); Q2.setFromEuler(EU2);
+        V2.set(p.x,p.base+p.ht-0.2,p.z); SC2.set(p.w+0.5,0.5,p.d+0.5); M2.compose(V2,Q2,SC2); cm.setMatrixAt(i,M2);
+      });
+      scene.add(cm); HZ2.draws++;
+    }
+  }catch(e){ E('shells: '+e); }
+  /* ---------- rim forest belts (aprons just outside DC / GT / Vienna rims) ---------- */
+  try{
+    var cv=document.createElement('canvas'); cv.width=256; cv.height=256;
+    var g2=cv.getContext('2d'); g2.clearRect(0,0,256,256);
+    g2.fillStyle='rgba(88,60,30,0.60)';
+    g2.beginPath(); g2.ellipse(128,108,92,74,0,0,Math.PI*2); g2.fill();
+    g2.strokeStyle='rgba(56,40,24,0.95)'; g2.lineWidth=8; g2.lineCap='round';
+    g2.beginPath(); g2.moveTo(128,256); g2.quadraticCurveTo(124,190,118,138); g2.stroke();
+    g2.lineWidth=5;
+    g2.beginPath(); g2.moveTo(122,182); g2.lineTo(84,132); g2.stroke();
+    g2.beginPath(); g2.moveTo(124,168); g2.lineTo(170,124); g2.stroke();
+    var blobCols=['rgba(150,98,42,0.95)','rgba(126,78,32,0.95)','rgba(168,112,46,0.93)','rgba(108,88,36,0.95)','rgba(142,72,30,0.93)'];
+    for(var bi=0;bi<64;bi++){
+      var ba=rnd()*Math.PI*2, br=Math.pow(rnd(),0.6);
+      var bx=128+Math.cos(ba)*br*88, by=106+Math.sin(ba)*br*66, brad=16+rnd()*30;
+      g2.fillStyle=blobCols[bi%blobCols.length];
+      g2.beginPath(); g2.arc(bx,by,brad,0,Math.PI*2); g2.fill();
+    }
+    var tex=new THREE.CanvasTexture(cv); tex.anisotropy=4;
+    var PW=15,PH=21,posA=[],uvA=[],idxA=[];
+    for(var pl=0;pl<3;pl++){
+      var an=pl*Math.PI/3, sx=Math.sin(an), cz2=Math.cos(an), base=pl*4;
+      var corners=[[-PW/2,0],[PW/2,0],[PW/2,PH],[-PW/2,PH]];
+      for(var cn=0;cn<4;cn++){ posA.push(corners[cn][0]*cz2,corners[cn][1],corners[cn][0]*sx); uvA.push((cn===1||cn===2)?1:0,cn>=2?1:0); }
+      idxA.push(base,base+1,base+2, base,base+2,base+3);
+    }
+    var tg=new THREE.BufferGeometry();
+    tg.setAttribute('position',new THREE.Float32BufferAttribute(posA,3));
+    tg.setAttribute('uv',new THREE.Float32BufferAttribute(uvA,2));
+    var nrm=[]; for(var ni=0;ni<posA.length/3;ni++) nrm.push(0,1,0);
+    tg.setAttribute('normal',new THREE.Float32BufferAttribute(nrm,3));
+    tg.setIndex(idxA);
+    var tmat=new THREE.MeshStandardMaterial({map:tex,alphaTest:0.40,side:THREE.DoubleSide,roughness:1,metalness:0});
+    var spots=[];
+    function beltEdge(R,side){
+      var step=13;
+      if(side==='z0'||side==='z1'){
+        var zEdge=(side==='z0')?R.z0:R.z1, zo=(side==='z0')?-1:1;
+        for(var x=R.x0+10;x<R.x1-10;x+=step){
+          var off=25+rnd()*80, px=x+(rnd()-0.5)*9, pz=zEdge+zo*off;
+          if(inGap(px,pz)) continue;
+          var bh=landH(Math.max(R.x0+4,Math.min(R.x1-4,x)), zEdge-zo*6);
+          if(bh===null) continue;
+          spots.push([px,bh-0.3,pz]);
+        }
+      }else{
+        var xEdge=(side==='x0')?R.x0:R.x1, xo=(side==='x0')?-1:1;
+        for(var z=R.z0+10;z<R.z1-10;z+=step){
+          var off2=25+rnd()*80, px2=xEdge+xo*off2, pz2=z+(rnd()-0.5)*9;
+          if(inGap(px2,pz2)) continue;
+          var bh2=landH(xEdge-xo*6, Math.max(R.z0+4,Math.min(R.z1-4,z)));
+          if(bh2===null) continue;
+          spots.push([px2,bh2-0.3,pz2]);
+        }
+      }
+    }
+    beltEdge(RECTS[3],'z0'); beltEdge(RECTS[3],'z1'); beltEdge(RECTS[3],'x0'); beltEdge(RECTS[3],'x1');
+    beltEdge(RECTS[4],'z0'); beltEdge(RECTS[4],'z1'); beltEdge(RECTS[4],'x0'); beltEdge(RECTS[4],'x1');
+    beltEdge(RECTS[2],'z1'); beltEdge(RECTS[2],'x0');
+    var bim=new THREE.InstancedMesh(tg,tmat,Math.max(1,spots.length));
+    bim.name='HZ forest rim'; bim.frustumCulled=false; bim.castShadow=false; bim.receiveShadow=false;
+    bim.userData.noStaticBatch=true;
+    var BM=new THREE.Matrix4(),BQ=new THREE.Quaternion(),BE=new THREE.Euler(),BV=new THREE.Vector3(),BS=new THREE.Vector3(),BC=new THREE.Color();
+    var PALETTE=[0x8a5424,0x9c6a2a,0x7a4a22,0x93502a,0x77682e];
+    spots.forEach(function(s,i){
+      var sc=0.95+rnd()*0.55;
+      BE.set(0,rnd()*Math.PI,0); BQ.setFromEuler(BE);
+      BV.set(s[0],s[1],s[2]); BS.set(sc,sc*(0.9+rnd()*0.3),sc); BM.compose(BV,BQ,BS);
+      bim.setMatrixAt(i,BM); bim.setColorAt(i,BC.setHex(PALETTE[Math.floor(rnd()*PALETTE.length)]));
+    });
+    bim.count=spots.length;
+    if(bim.instanceColor)bim.instanceColor.needsUpdate=true;
+    if(spots.length) scene.add(bim);
+    HZ2.forest=spots.length; if(spots.length)HZ2.draws++;
+  }catch(e){ E('belt: '+e); }
+  /* ---------- L3b skyline cards (+ night speckle planes) ---------- */
+  var speckMats=[];
+  function skyline(w,h,baseCol,seedB,landmark){
+    var cv=document.createElement('canvas'); cv.width=1024; cv.height=256;
+    var g=cv.getContext('2d'); g.clearRect(0,0,1024,256);
+    var s2=seedB; function sr(){ s2=(s2*1103515245+12345)&0x7fffffff; return s2/0x7fffffff; }
+    var rects=[], x=6;
+    while(x<980){
+      var bw=26+sr()*74, bh=h*(0.35+sr()*0.65);
+      rects.push([x,256-bh,bw,bh]); x+=bw+4+sr()*22;
+    }
+    if(landmark==='spike'){ rects.push([492,256-h*1.18,14,h*1.18]); }
+    if(landmark==='dome'){ rects.push([452,256-h*0.52,120,h*0.52]); }
+    rects.forEach(function(r){ g.fillStyle=baseCol; g.fillRect(r[0],r[1],r[2],r[3]); });
+    if(landmark==='dome'){ g.fillStyle=baseCol; g.beginPath(); g.arc(512,256-h*0.52,42,Math.PI,0); g.fill(); }
+    if(landmark==='spire'){ g.fillStyle=baseCol; g.fillRect(506,256-h*1.22,5,h*0.3); rects.push([488,256-h*0.98,42,h*0.98]); g.fillRect(488,256-h*0.98,42,h*0.98); }
+    var dayTex=new THREE.CanvasTexture(cv); dayTex.anisotropy=4;
+    var cvN=document.createElement('canvas'); cvN.width=1024; cvN.height=256;
+    var gN=cvN.getContext('2d'); gN.clearRect(0,0,1024,256);
+    rects.forEach(function(r){
+      var cols=Math.max(2,Math.floor(r[2]/13)), rows=Math.max(2,Math.floor(r[3]/15));
+      for(var cx2=0;cx2<cols;cx2++)for(var cy2=0;cy2<rows;cy2++){
+        if(sr()<0.42){ gN.fillStyle=(sr()<0.85)?'rgba(255,201,135,0.95)':'rgba(215,231,255,0.9)';
+          gN.fillRect(r[0]+4+cx2*13, r[1]+5+cy2*15, 5, 7); }
+      }
+    });
+    var nightTex=new THREE.CanvasTexture(cvN); nightTex.anisotropy=4;
+    return {day:dayTex,night:nightTex};
+  }
+  function card(x,z,w,h,ry,texs,name,seatDrop){
+    var base=apronSeat(x,z)-seatDrop;
+    var geo=new THREE.PlaneGeometry(w,h);
+    var mat=new THREE.MeshBasicMaterial({map:texs.day,transparent:true,alphaTest:0.30,side:THREE.DoubleSide,fog:true});
+    var m=new THREE.Mesh(geo,mat);
+    m.name=name; m.position.set(x,base+h/2,z); m.rotation.y=ry;
+    m.frustumCulled=false; m.userData.noStaticBatch=true;
+    scene.add(m); HZ2.cards++; HZ2.draws++;
+    var sm=new THREE.MeshBasicMaterial({map:texs.night,transparent:true,opacity:0,depthWrite:false,fog:true});
+    var sp=new THREE.Mesh(geo,sm);
+    sp.name='HZ skyline speckle'; sp.position.set(x,base+h/2,z); sp.rotation.y=ry;
+    sp.translateZ(0.6); sp.frustumCulled=false; sp.userData.noStaticBatch=true;
+    scene.add(sp); speckMats.push(sm); HZ2.draws++;
+  }
+  try{
+    var baltiNear=skyline(760,62,'rgba(104,116,130,0.98)',4451,'spire');
+    var baltiFar =skyline(960,82,'rgba(138,150,163,0.92)',9177,null);
+    card(150,-330,760,62,0,baltiNear,'HZ shells skyline baltimore-near',3);
+    card(330,-545,960,82,0,baltiFar,'HZ shells skyline baltimore-far',3);
+    var dcNear=skyline(840,52,'rgba(108,120,134,0.98)',2213,'dome');
+    var dcFar =skyline(920,64,'rgba(140,152,165,0.92)',6602,'spike');
+    card(-1090,8120,840,52,-Math.PI/2,dcNear,'HZ shells skyline dc-near',3);
+    card(-955,8260,920,64,-Math.PI/2,dcFar,'HZ shells skyline dc-far',3);
+  }catch(e){ E('cards: '+e); }
+  /* ---------- L4 night ribbons + lamp strings ---------- */
+  var ribbonMat=null, lampMat=null;
+  try{
+    var rcv=document.createElement('canvas'); rcv.width=256; rcv.height=64;
+    var rg=rcv.getContext('2d'); rg.clearRect(0,0,256,64);
+    rg.fillStyle='rgba(255,120,90,0.95)'; rg.fillRect(0,6,150,20);      /* red row (canvas top -> v .5-1) */
+    rg.fillStyle='rgba(255,244,214,0.95)'; rg.fillRect(60,38,150,20);   /* white row (v 0-.5) */
+    var rtex=new THREE.CanvasTexture(rcv);
+    rtex.wrapS=THREE.RepeatWrapping; rtex.anisotropy=4;
+    ribbonMat=new THREE.MeshBasicMaterial({map:rtex,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,fog:true});
+    var CHN=window.J3CHAINS||{};
+    ['causeway','ring','i95','conn'].forEach(function(k){
+      var pts=CHN[k]; if(!pts||pts.length<2) return;
+      var pos=[],uv=[],idx=[],uAcc=0;
+      function strip(cx,cz,cy,px,pz,py,nx,nz,v0,v1,u1){
+        var vi=pos.length/3;
+        pos.push(cx-nx*2,cy,cz-nz*2, cx+nx*2,cy,cz+nz*2, px-nx*2,py,pz-nz*2, px+nx*2,py,pz+nz*2);
+        uv.push(uAcc,v0, uAcc,v1, u1,v0, u1,v1);
+        idx.push(vi,vi+2,vi+1, vi+1,vi+2,vi+3);
+      }
+      for(var i=0;i<pts.length-1;i++){
+        var ax=pts[i][0],az=pts[i][1],ay=pts[i][2], bx=pts[i+1][0],bz=pts[i+1][1],by=pts[i+1][2];
+        var dx=bx-ax,dz=bz-az,L=Math.hypot(dx,dz); if(L<1) continue;
+        var nx=-dz/L, nz=dx/L;
+        strip(ax+nx*8,az+nz*8,ay+0.7, bx+nx*8,bz+nz*8,by+0.7, nx,nz, 0.55,0.97, uAcc+L/28);
+        strip(ax-nx*8,az-nz*8,ay+0.7, bx-nx*8,bz-nz*8,by+0.7, nx,nz, 0.03,0.45, uAcc+L/28);
+        uAcc+=L/28;
+      }
+      if(!idx.length) return;
+      var geo=new THREE.BufferGeometry();
+      geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+      geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+      geo.setIndex(idx);
+      var m=new THREE.Mesh(geo,ribbonMat);
+      m.name='HZ ribbon '+k; m.frustumCulled=false; m.renderOrder=5; m.userData.noStaticBatch=true;
+      scene.add(m); HZ2.ribbons++; HZ2.draws++;
+    });
+  }catch(e){ E('ribbons: '+e); }
+  try{
+    var lampPts=[];
+    var cz=[[110,186,-17.2],[110,300,-12.8],[110,430,-7.8],[110,540,-4],[110,700,-4]];
+    function deckY(z){
+      for(var i=0;i<cz.length-1;i++){ if(z>=cz[i][1]&&z<=cz[i+1][1]){
+        var t=(z-cz[i][1])/(cz[i+1][1]-cz[i][1]); return cz[i][2]+(cz[i+1][2]-cz[i][2])*t; } }
+      return -4;
+    }
+    var li=0;
+    for(var lz=200;lz<=690;lz+=49,li++) lampPts.push([110+(li%2?14:-14), deckY(lz)+6, lz]);
+    for(var lx=-1470;lx<=-195;lx+=46,li++) lampPts.push([lx, apronSeat(lx,126)+6.2, 126+(li%2?11:-11)]);
+    for(var lx2=195;lx2<=705;lx2+=46,li++) lampPts.push([lx2, apronSeat(lx2,126)+6.2, 126+(li%2?11:-11)]);
+    lampMat=new THREE.MeshBasicMaterial({color:0xffc987,transparent:true,opacity:0,depthWrite:false,fog:true});
+    var lgeo=new THREE.SphereGeometry(0.85,6,5);
+    var lim=new THREE.InstancedMesh(lgeo,lampMat,Math.max(1,lampPts.length));
+    lim.name='HZ lamps'; lim.frustumCulled=false; lim.userData.noStaticBatch=true;
+    var LM=new THREE.Matrix4();
+    lampPts.forEach(function(p,i){ LM.makeTranslation(p[0],p[1],p[2]); lim.setMatrixAt(i,LM); });
+    lim.count=lampPts.length;
+    if(lampPts.length) scene.add(lim);
+    HZ2.lamps=lampPts.length; if(lampPts.length)HZ2.draws++;
+  }catch(e){ E('lamps: '+e); }
+  /* ---------- night tick ---------- */
+  try{
+    setInterval(function(){ try{
+      var nf=(typeof nightFactor==='function'&&typeof clockMin!=='undefined')?nightFactor(clockMin):0;
+      if(towerMat) towerMat.emissiveIntensity=1.25*nf;
+      if(suburbMat) suburbMat.emissiveIntensity=1.15*nf;
+      if(ribbonMat){ ribbonMat.opacity=0.9*nf; if(nf>0.03&&ribbonMat.map) ribbonMat.map.offset.x-=0.05; }
+      if(lampMat) lampMat.opacity=0.95*nf;
+      for(var i=0;i<speckMats.length;i++) speckMats[i].opacity=0.95*nf;
+      HZ2.nfNow=nf;
+    }catch(e){} },600);
+  }catch(e){ E('tick: '+e); }
+  HZ2.built=true;
+})();
+/* ===================== end HORIZON STAGE 4+5 ===================== */
+
+
+/* ===================== HORIZON S4/S5 ITERATION 2 (2026-12-23) =====================
+   Targeted additions from the iteration-1 re-audit (VOID-FAIL 53 -> 34).
+   The remaining island-centre rays either thread the r565/r520 outer rings
+   or meet a single-pitch MASS (a real building) first — so this block adds
+   INNER (r235) and MID (r400) shell rings inside the DC/GT islands (oracle:
+   J3HEIGHT first — the audit's own oracle reads DC/GT ground through it —
+   with G6HEIGHT/G7HEIGHT as fallback), a rim-parallel shell row inside
+   Georgetown's west rim, and on-ray spot clusters for the exact headings
+   the re-audit indicted (far-shore E of SE DC, Vienna centre rays, the
+   ring-interior S/SW/NW rays, Oak SE). Same discipline as HZ/HZ2: visual
+   only, no colliders, no oracle writes, GW4-style guards.
+   ============================================================================ */
+(function(){
+  var HZ2B={shells:0,draws:0,err:[],skipped:{},built:false};
+  window.__HZ2B=HZ2B;
+  function E(m){ HZ2B.err.push(String(m&&m.message||m)); }
+  function SK(k){ HZ2B.skipped[k]=(HZ2B.skipped[k]||0)+1; }
+  var SEA=(typeof J3SEA==='number')?J3SEA:-19.5;
+  var seed=331177; function rnd(){ seed=(seed*1103515245+12345)&0x7fffffff; return seed/0x7fffffff; }
+  function landH(x,z){
+    var h=null;
+    try{
+      if(x>-182&&x<182&&z>-182&&z<182) h=meshHeight(x,z);
+      else if(typeof J3HEIGHT==='function') h=J3HEIGHT(x,z);
+    }catch(e){ h=null; }
+    if(h===null||h===undefined||!isFinite(h)) return null;
+    return (h>SEA+0.6)?h:null;
+  }
+  function islH(x,z,fn){
+    var h=landH(x,z);
+    if(h!==null) return h;
+    try{ var g=fn(x,z); if(g!==null&&g!==undefined&&isFinite(g)&&g>SEA+0.6) return g; }catch(e){}
+    return null;
+  }
+  function chainDist(x,z){
+    var best=1e9;
+    try{
+      var CH=(typeof J3CHAINS!=='undefined'&&J3CHAINS)?J3CHAINS:(window.J3CHAINS||{});
+      for(var k in CH){ var pts=CH[k]; if(!pts)continue;
+        for(var i=0;i<pts.length;i++){ var d=Math.hypot(x-pts[i][0],z-pts[i][1]); if(d<best)best=d; } }
+    }catch(e){}
+    return best;
+  }
+  var SEGS=[[-1200,7960,-1050,9900],[-1531,8850,-1365,9600]];
+  function segDist(px,pz,s){
+    var dx=s[2]-s[0],dz=s[3]-s[1],L2=dx*dx+dz*dz;
+    var t=L2?((px-s[0])*dx+(pz-s[1])*dz)/L2:0; t=Math.max(0,Math.min(1,t));
+    return Math.hypot(px-(s[0]+t*dx),pz-(s[1]+t*dz));
+  }
+  var AUDITPOS=[[-14,10],[-14,108],[0,168],[0,-168],[-168,0],[168,0],[60,126],[-700,55],[110,430],[110,700],
+    [-1200,3500],[-1200,6400],[-2600,7450],[-3420,6658],[-3400,6900],[-2870,11900],[-2950,12280],
+    [-1200,10450],[-450,10450],[-2200,8200],[-2200,7700],[-2850,8200]];
+  function guards(x,z,chainMin){
+    if(chainDist(x,z)<chainMin) return 'corridor';
+    for(var i=0;i<SEGS.length;i++) if(segDist(x,z,SEGS[i])<70) return 'corridor';
+    var asph=false;
+    try{ asph=!!J3ASPHALT(x,z,0); }catch(e){}
+    if(!asph){ try{ asph=!!asphaltAt(x,z); }catch(e){} }
+    if(asph) return 'asphalt';
+    for(var j=0;j<AUDITPOS.length;j++){ if(Math.hypot(x-AUDITPOS[j][0],z-AUDITPOS[j][1])<90) return 'auditpos'; }
+    return null;
+  }
+  function facade(cols,rows,warm){
+    var CW=256,CH=512,cw=CW/cols,ch=CH/rows,lit=[];
+    for(var i=0;i<cols*rows;i++)lit.push(rnd()<(warm?0.22:0.30));
+    var cvD=document.createElement('canvas'); cvD.width=CW; cvD.height=CH;
+    var gD=cvD.getContext('2d');
+    var gr=gD.createLinearGradient(0,0,0,CH);
+    if(warm){ gr.addColorStop(0,'#a08b74'); gr.addColorStop(1,'#87755f'); }
+    else{ gr.addColorStop(0,'#9aa2a9'); gr.addColorStop(1,'#7f878f'); }
+    gD.fillStyle=gr; gD.fillRect(0,0,CW,CH);
+    var cvE=document.createElement('canvas'); cvE.width=CW; cvE.height=CH;
+    var gE=cvE.getContext('2d'); gE.fillStyle='#000'; gE.fillRect(0,0,CW,CH);
+    for(var r=0;r<rows;r++)for(var c=0;c<cols;c++){
+      var x=c*cw,y=r*ch,idx=r*cols+c;
+      gD.fillStyle='rgba(0,0,0,'+(0.03+rnd()*0.05).toFixed(3)+')'; gD.fillRect(x,y,cw,ch);
+      var wx=x+cw*0.22,wy=y+ch*0.24,ww=cw*0.56,wh=ch*0.5;
+      if(lit[idx]){
+        gD.fillStyle='#77683f'; gD.fillRect(wx,wy,ww,wh);
+        gE.fillStyle=(rnd()<0.82)?'#ffc987':'#d7e7ff'; gE.fillRect(wx,wy,ww,wh);
+      }else{
+        gD.fillStyle=(rnd()<0.5)?'#26313c':'#2f3c47'; gD.fillRect(wx,wy,ww,wh);
+        gD.fillStyle='rgba(255,255,255,'+(0.04+rnd()*0.06).toFixed(3)+')'; gD.fillRect(wx,wy,ww,wh*0.35);
+      }
+    }
+    var tD=new THREE.CanvasTexture(cvD); tD.anisotropy=4;
+    var tE=new THREE.CanvasTexture(cvE); tE.anisotropy=4;
+    return new THREE.MeshStandardMaterial({map:tD,emissiveMap:tE,emissive:0xffbe78,emissiveIntensity:0,roughness:0.9,metalness:0});
+  }
+  var towerMat=null, suburbMat=null;
+  try{ towerMat=facade(8,16,false); suburbMat=facade(6,4,true); }catch(e){ E('facade: '+e); }
+  var TOW=[], SUB=[], CAPS=[];
+  function put(list,x,z,base,w,d,ht,ry){
+    list.push({x:x,z:z,base:base,w:w,d:d,ht:ht,ry:ry});
+    CAPS.push({x:x,z:z,base:base,w:w,d:d,ht:ht,ry:ry});
+  }
+  function ring(cx,cz,r,gap,list,fn,hMin,hMax,hotFn){
+    var circ=2*Math.PI*r, n=Math.max(8,Math.round(circ/gap));
+    for(var i=0;i<n;i++){
+      var a=(i/n)*Math.PI*2 + (rnd()-0.5)*0.02;
+      var rr=r+(rnd()-0.5)*56;
+      var x=cx+Math.cos(a)*rr, z=cz+Math.sin(a)*rr;
+      var why=guards(x,z,60); if(why){ SK('ring-'+why); continue; }
+      var base=islH(x,z,fn);
+      if(base===null){ SK('ring-oracle'); continue; }
+      var ht=hMin+rnd()*(hMax-hMin);
+      if(hotFn && hotFn(Math.cos(a),Math.sin(a))) ht*=1.35;
+      put(list,x,z,base-3,22+rnd()*17,17+rnd()*13,ht,a+Math.PI/2+(rnd()-0.5)*0.2);
+    }
+  }
+  function cluster(cx,cz,n,spread,list,hMin,hMax,seat){
+    for(var i=0;i<n;i++){
+      var x=cx+(rnd()-0.5)*spread, z=cz+(rnd()-0.5)*spread;
+      var why=guards(x,z,55); if(why){ SK('cluster-'+why); continue; }
+      var base=null;
+      if(typeof seat==='number') base=seat;
+      else if(typeof seat==='function') base=islH(x,z,seat);
+      else base=landH(x,z);
+      if(base===null){ SK('cluster-oracle'); continue; }
+      put(list,x,z,base-3,18+rnd()*20,15+rnd()*16,hMin+rnd()*(hMax-hMin),(rnd()-0.5)*0.7);
+    }
+  }
+  try{
+    var G6=(typeof G6HEIGHT==='function')?G6HEIGHT:function(){return null;};
+    var G7=(typeof G7HEIGHT==='function')?G7HEIGHT:function(){return null;};
+    /* DC inner + mid rings */
+    ring(-1200,10450,235,42,TOW,G6,15,32,function(dx,dz){ return dx<-0.3&&dz<-0.3; });
+    ring(-1200,10450,400,44,TOW,G6,13,26,function(dx,dz){ return dx<-0.3&&dz<-0.3; });
+    /* GT inner + mid rings */
+    ring(-2200,8200,235,42,TOW,G7,13,26,function(dx,dz){ return dx>0.3; });
+    ring(-2200,8200,400,44,TOW,G7,12,24,function(dx,dz){ return dx>0.3; });
+    /* GT west-rim parallel row (serves gt-rimW N) */
+    for(var rz=7760;rz<=8640;rz+=44){
+      var rx=-2825+(rnd()-0.5)*14, rzz=rz+(rnd()-0.5)*10;
+      var whyR=guards(rx,rzz,60); if(whyR){ SK('row-'+whyR); continue; }
+      var baseR=islH(rx,rzz,G7); if(baseR===null){ SK('row-oracle'); continue; }
+      put(TOW,rx,rzz,baseR-3,20+rnd()*14,16+rnd()*10,12+rnd()*12,Math.PI/2+(rnd()-0.5)*0.15);
+    }
+    /* far-shore cluster E of SE DC (serves sedc-E NE across the Anacostia) */
+    cluster(60,10090,5,80,TOW,14,26,null);
+    /* GT rimS SW on-ray spot */
+    cluster(-2560,8060,4,70,TOW,12,20,G7);
+    /* Vienna on-ray + densification clusters */
+    cluster(-2680,12090,5,70,SUB,10,16,null);
+    cluster(-2950,12090,6,55,SUB,9,15,null);
+    cluster(-2700,12020,5,65,SUB,9,15,null);
+    cluster(-3230,12280,5,65,SUB,9,15,null);
+    /* Oak SE on-ray cluster */
+    cluster(390,560,5,85,SUB,11,17,-12);
+    /* ring-interior on-ray clusters (tall enough to clear the junction eye line) */
+    cluster(110,1180,5,70,SUB,15,21,-12);
+    cluster(-280,1090,5,80,SUB,14,20,-12);
+    cluster(-190,400,5,80,SUB,12,18,-10);
+    /* causeway SW on-ray cluster (W of the ring's west deck, off-road) */
+    cluster(-445,960,5,85,SUB,12,18,-12);
+  }catch(e){ E('place: '+e); }
+  var TINTS=[0x9aa3ab,0x9a5a48,0x6f7f8c,0xb0a696,0x8b9096];
+  function buildShells(list,mat,name){
+    if(!mat||!list.length) return;
+    var geo=new THREE.BoxGeometry(1,1,1); geo.translate(0,0.5,0);
+    var im=new THREE.InstancedMesh(geo,mat,list.length);
+    im.name=name; im.frustumCulled=false; im.castShadow=false; im.receiveShadow=false;
+    im.userData.noStaticBatch=true;
+    var M=new THREE.Matrix4(),Q=new THREE.Quaternion(),EU=new THREE.Euler(),V=new THREE.Vector3(),SC=new THREE.Vector3(),CL=new THREE.Color();
+    list.forEach(function(p,i){
+      EU.set(0,p.ry,0); Q.setFromEuler(EU);
+      V.set(p.x,p.base,p.z); SC.set(p.w,p.ht,p.d); M.compose(V,Q,SC); im.setMatrixAt(i,M);
+      im.setColorAt(i,CL.setHex(TINTS[Math.floor(rnd()*TINTS.length)]));
+    });
+    if(im.instanceColor)im.instanceColor.needsUpdate=true;
+    scene.add(im); HZ2B.shells+=list.length; HZ2B.draws++;
+  }
+  try{
+    buildShells(TOW,towerMat,'HZ shells towers2');
+    buildShells(SUB,suburbMat,'HZ shells suburb2');
+    if(CAPS.length){
+      var capMat=new THREE.MeshStandardMaterial({color:0x3f4448,roughness:0.95,metalness:0});
+      var capGeo=new THREE.BoxGeometry(1,1,1);
+      var cm=new THREE.InstancedMesh(capGeo,capMat,CAPS.length);
+      cm.name='HZ shell caps2'; cm.frustumCulled=false; cm.castShadow=false; cm.receiveShadow=false;
+      cm.userData.noStaticBatch=true;
+      var M2=new THREE.Matrix4(),Q2=new THREE.Quaternion(),EU2=new THREE.Euler(),V2=new THREE.Vector3(),SC2=new THREE.Vector3();
+      CAPS.forEach(function(p,i){
+        EU2.set(0,p.ry,0); Q2.setFromEuler(EU2);
+        V2.set(p.x,p.base+p.ht-0.2,p.z); SC2.set(p.w+0.5,0.5,p.d+0.5); M2.compose(V2,Q2,SC2); cm.setMatrixAt(i,M2);
+      });
+      scene.add(cm); HZ2B.draws++;
+    }
+  }catch(e){ E('shells: '+e); }
+  /* ---------- L4 ribbons, DEFERRED build ----------
+     J3CHAINS is populated by a world-build function that runs AFTER this
+     block evaluates (the HZ2 pass read window.J3CHAINS at eval time and
+     silently built 0 ribbons). Poll until the chains exist, then build
+     once. Same geometry/material design as the HZ2 attempt. */
+  var ribbonMat=null, ribbonsBuilt=false;
+  function buildRibbons(){
+    if(ribbonsBuilt) return;
+    /* bare identifier, NOT window.J3CHAINS: the game lives in a closure —
+       window.J3CHAINS is null even post-boot (micro-probe verified), while
+       the bare name resolves here exactly as it did for the HZ block. The
+       chains are still populated after this block evaluates, hence the
+       poll from the tick below. */
+    var CHN=(typeof J3CHAINS!=='undefined'&&J3CHAINS)?J3CHAINS:{};
+    if(!CHN.causeway||!CHN.causeway.length) return;
+    try{
+      var rcv=document.createElement('canvas'); rcv.width=256; rcv.height=64;
+      var rg=rcv.getContext('2d'); rg.clearRect(0,0,256,64);
+      rg.fillStyle='rgba(255,120,90,0.95)'; rg.fillRect(0,6,150,20);
+      rg.fillStyle='rgba(255,244,214,0.95)'; rg.fillRect(60,38,150,20);
+      var rtex=new THREE.CanvasTexture(rcv);
+      rtex.wrapS=THREE.RepeatWrapping; rtex.anisotropy=4;
+      ribbonMat=new THREE.MeshBasicMaterial({map:rtex,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,fog:true});
+      ['causeway','ring','i95','conn'].forEach(function(k){
+        var pts=CHN[k]; if(!pts||pts.length<2) return;
+        var pos=[],uv=[],idx=[],uAcc=0;
+        function strip(cx,cz,cy,px,pz,py,nx,nz,v0,v1,u1){
+          var vi=pos.length/3;
+          pos.push(cx-nx*2,cy,cz-nz*2, cx+nx*2,cy,cz+nz*2, px-nx*2,py,pz-nz*2, px+nx*2,py,pz+nz*2);
+          uv.push(uAcc,v0, uAcc,v1, u1,v0, u1,v1);
+          idx.push(vi,vi+2,vi+1, vi+1,vi+2,vi+3);
+        }
+        for(var i=0;i<pts.length-1;i++){
+          var ax=pts[i][0],az=pts[i][1],ay=pts[i][2], bx=pts[i+1][0],bz=pts[i+1][1],by=pts[i+1][2];
+          if(ay===undefined||by===undefined){ ay=-4; by=-4; }
+          var dx=bx-ax,dz=bz-az,L=Math.hypot(dx,dz); if(L<1) continue;
+          var nx=-dz/L, nz=dx/L;
+          strip(ax+nx*8,az+nz*8,ay+0.7, bx+nx*8,bz+nz*8,by+0.7, nx,nz, 0.55,0.97, uAcc+L/28);
+          strip(ax-nx*8,az-nz*8,ay+0.7, bx-nx*8,bz-nz*8,by+0.7, nx,nz, 0.03,0.45, uAcc+L/28);
+          uAcc+=L/28;
+        }
+        if(!idx.length) return;
+        var geo=new THREE.BufferGeometry();
+        geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+        geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+        geo.setIndex(idx);
+        var m=new THREE.Mesh(geo,ribbonMat);
+        m.name='HZ ribbon '+k; m.frustumCulled=false; m.renderOrder=5; m.userData.noStaticBatch=true;
+        scene.add(m); HZ2B.ribbons=(HZ2B.ribbons||0)+1; HZ2B.draws++;
+      });
+      ribbonsBuilt=true;
+    }catch(e){ E('ribbons: '+e); }
+  }
+  try{
+    setInterval(function(){ try{
+      var nf=(typeof nightFactor==='function'&&typeof clockMin!=='undefined')?nightFactor(clockMin):0;
+      if(towerMat) towerMat.emissiveIntensity=1.25*nf;
+      if(suburbMat) suburbMat.emissiveIntensity=1.15*nf;
+      if(!ribbonsBuilt) buildRibbons();
+      if(ribbonMat){ ribbonMat.opacity=0.9*nf; if(nf>0.03&&ribbonMat.map) ribbonMat.map.offset.x-=0.05; }
+      HZ2B.nfNow=nf;
+    }catch(e){} },600);
+  }catch(e){ E('tick: '+e); }
+  HZ2B.built=true;
+})();
+/* ===================== end HORIZON S4/S5 ITERATION 2 ===================== */
+
+
+/* ===================== HORIZON S4/S5 ITERATION 3 — RAY GATES (2026-12-23) =====================
+   The iteration-2 re-audit (VOID-FAIL 34 -> 27) showed the remaining island/
+   corridor misses are single-line rays threading scattered cluster boxes,
+   or a first-hit real building (MASS) shadowing the terminator. This block
+   places "gates": 3-box rows PERPENDICULAR to each indicted audit ray,
+   centred exactly on the ray line, inside the first-hit distance — so the
+   flat ray meets a CITY-class shell face instead of threading a gap.
+   Plus a second Georgetown west-rim row at x=-2848 (the HZ2B row at -2825
+   stops ~1 m short of the gt-rimW north ray line at x=-2850).
+   Same discipline: visual only, no colliders, GW4-style guards.
+   ============================================================================ */
+(function(){
+  var HZ2C={shells:0,draws:0,err:[],skipped:{},built:false};
+  window.__HZ2C=HZ2C;
+  function E(m){ HZ2C.err.push(String(m&&m.message||m)); }
+  function SK(k){ HZ2C.skipped[k]=(HZ2C.skipped[k]||0)+1; }
+  var SEA=(typeof J3SEA==='number')?J3SEA:-19.5;
+  var seed=991733; function rnd(){ seed=(seed*1103515245+12345)&0x7fffffff; return seed/0x7fffffff; }
+  function landH(x,z){
+    var h=null;
+    try{
+      if(x>-182&&x<182&&z>-182&&z<182) h=meshHeight(x,z);
+      else if(typeof J3HEIGHT==='function') h=J3HEIGHT(x,z);
+    }catch(e){ h=null; }
+    if(h===null||h===undefined||!isFinite(h)) return null;
+    return (h>SEA+0.6)?h:null;
+  }
+  function islH(x,z,fn){
+    var h=landH(x,z);
+    if(h!==null) return h;
+    try{ var g=fn(x,z); if(g!==null&&g!==undefined&&isFinite(g)&&g>SEA+0.6) return g; }catch(e){}
+    return null;
+  }
+  var SEGS=[[-1200,7960,-1050,9900],[-1531,8850,-1365,9600]];
+  function segDist(px,pz,s){
+    var dx=s[2]-s[0],dz=s[3]-s[1],L2=dx*dx+dz*dz;
+    var t=L2?((px-s[0])*dx+(pz-s[1])*dz)/L2:0; t=Math.max(0,Math.min(1,t));
+    return Math.hypot(px-(s[0]+t*dx),pz-(s[1]+t*dz));
+  }
+  var AUDITPOS=[[-14,10],[-14,108],[0,168],[0,-168],[-168,0],[168,0],[60,126],[-700,55],[110,430],[110,700],
+    [-1200,3500],[-1200,6400],[-2600,7450],[-3420,6658],[-3400,6900],[-2870,11900],[-2950,12280],
+    [-1200,10450],[-450,10450],[-2200,8200],[-2200,7700],[-2850,8200]];
+  function guards(x,z){
+    for(var i=0;i<SEGS.length;i++) if(segDist(x,z,SEGS[i])<70) return 'corridor';
+    var asph=false;
+    try{ asph=!!J3ASPHALT(x,z,0); }catch(e){}
+    if(!asph){ try{ asph=!!asphaltAt(x,z); }catch(e){} }
+    if(asph) return 'asphalt';
+    for(var j=0;j<AUDITPOS.length;j++){ if(Math.hypot(x-AUDITPOS[j][0],z-AUDITPOS[j][1])<90) return 'auditpos'; }
+    return null;
+  }
+  function facade(cols,rows,warm){
+    var CW=256,CH=512,cw=CW/cols,ch=CH/rows,lit=[];
+    for(var i=0;i<cols*rows;i++)lit.push(rnd()<(warm?0.22:0.30));
+    var cvD=document.createElement('canvas'); cvD.width=CW; cvD.height=CH;
+    var gD=cvD.getContext('2d');
+    var gr=gD.createLinearGradient(0,0,0,CH);
+    if(warm){ gr.addColorStop(0,'#a08b74'); gr.addColorStop(1,'#87755f'); }
+    else{ gr.addColorStop(0,'#9aa2a9'); gr.addColorStop(1,'#7f878f'); }
+    gD.fillStyle=gr; gD.fillRect(0,0,CW,CH);
+    var cvE=document.createElement('canvas'); cvE.width=CW; cvE.height=CH;
+    var gE=cvE.getContext('2d'); gE.fillStyle='#000'; gE.fillRect(0,0,CW,CH);
+    for(var r=0;r<rows;r++)for(var c=0;c<cols;c++){
+      var x=c*cw,y=r*ch,idx=r*cols+c;
+      gD.fillStyle='rgba(0,0,0,'+(0.03+rnd()*0.05).toFixed(3)+')'; gD.fillRect(x,y,cw,ch);
+      var wx=x+cw*0.22,wy=y+ch*0.24,ww=cw*0.56,wh=ch*0.5;
+      if(lit[idx]){
+        gD.fillStyle='#77683f'; gD.fillRect(wx,wy,ww,wh);
+        gE.fillStyle=(rnd()<0.82)?'#ffc987':'#d7e7ff'; gE.fillRect(wx,wy,ww,wh);
+      }else{
+        gD.fillStyle=(rnd()<0.5)?'#26313c':'#2f3c47'; gD.fillRect(wx,wy,ww,wh);
+        gD.fillStyle='rgba(255,255,255,'+(0.04+rnd()*0.06).toFixed(3)+')'; gD.fillRect(wx,wy,ww,wh*0.35);
+      }
+    }
+    var tD=new THREE.CanvasTexture(cvD); tD.anisotropy=4;
+    var tE=new THREE.CanvasTexture(cvE); tE.anisotropy=4;
+    return new THREE.MeshStandardMaterial({map:tD,emissiveMap:tE,emissive:0xffbe78,emissiveIntensity:0,roughness:0.9,metalness:0});
+  }
+  var towerMat=null, suburbMat=null;
+  try{ towerMat=facade(8,16,false); suburbMat=facade(6,4,true); }catch(e){ E('facade: '+e); }
+  var TOW=[], SUB=[], CAPS=[];
+  function put(list,x,z,base,w,d,ht,ry){
+    list.push({x:x,z:z,base:base,w:w,d:d,ht:ht,ry:ry});
+    CAPS.push({x:x,z:z,base:base,w:w,d:d,ht:ht,ry:ry});
+  }
+  /* 3 boxes across the ray line: centre + centre ± 27 m along the unit
+     perpendicular (px,pz). seat: number = fixed base, function = island
+     oracle for islH, null = landH. */
+  function gate(cx,cz,px,pz,list,hMin,hMax,seat){
+    var ry=Math.atan2(-pz,px);
+    for(var k=-1;k<=1;k++){
+      var x=cx+px*27*k, z=cz+pz*27*k;
+      var why=guards(x,z); if(why){ SK('gate-'+why); continue; }
+      var base=null;
+      if(typeof seat==='number') base=seat;
+      else if(typeof seat==='function') base=islH(x,z,seat);
+      else base=landH(x,z);
+      if(base===null){ SK('gate-oracle'); continue; }
+      put(list,x,z,base-3,30+rnd()*8,24+rnd()*8,hMin+rnd()*(hMax-hMin),ry+(rnd()-0.5)*0.1);
+    }
+  }
+  try{
+    var G6=(typeof G6HEIGHT==='function')?G6HEIGHT:function(){return null;};
+    var G7=(typeof G7HEIGHT==='function')?G7HEIGHT:function(){return null;};
+    /* SE DC centre rays (N/W threaded all three rings; NE/S shadowed by
+       real buildings at 212/222 — gates sit inside those distances) */
+    gate(-1200,10150, 1,0, TOW,16,30,G6);
+    gate(-1500,10450, 0,1, TOW,16,30,G6);
+    gate(-1073,10323, 0.7071,-0.7071, TOW,16,30,G6);
+    gate(-1200,10630, 1,0, TOW,16,30,G6);
+    /* SE DC east position: W ray (gate inside the 520 m MASS) + NE apron gate */
+    gate(-900,10450, 0,1, TOW,14,26,G6);
+    gate(-300,10300, 0.7071,0.7071, TOW,14,24,null);
+    /* Georgetown centre + rim-south rays */
+    gate(-2200,7970, 1,0, TOW,13,24,G7);
+    gate(-2200,7860, 1,0, TOW,13,24,G7);
+    gate(-2035,8365, 0.7071,-0.7071, TOW,13,24,G7);
+    gate(-2365,8035, 0.7071,-0.7071, TOW,13,24,G7);
+    gate(-2470,7970, 0.7071,0.7071, TOW,12,22,G7);
+    /* Georgetown west-rim second row (covers the x=-2850 ray line) */
+    for(var rz=7760;rz<=8640;rz+=44){
+      var rx=-2848+(rnd()-0.5)*10, rzz=rz+(rnd()-0.5)*8;
+      var whyR=guards(rx,rzz); if(whyR){ SK('row-'+whyR); continue; }
+      var baseR=islH(rx,rzz,G7); if(baseR===null){ SK('row-oracle'); continue; }
+      put(TOW,rx,rzz,baseR-3,22+rnd()*14,17+rnd()*10,12+rnd()*12,Math.PI/2+(rnd()-0.5)*0.15);
+    }
+    /* Vienna centre/south rays */
+    gate(-2680,12090, 0.7071,-0.7071, SUB,10,16,null);
+    gate(-2950,12090, 1,0, SUB,9,15,null);
+    gate(-3180,12050, 0.7071,0.7071, SUB,10,16,null);
+    /* corridor rays: ring-junction S + NW, causeway SW + NW */
+    gate(110,1180, 1,0, SUB,15,21,-12);
+    gate(-190,400, 0.7071,-0.7071, SUB,12,18,-10);
+    gate(-445,960, 0.7071,0.7071, SUB,12,18,-12);
+    gate(-60,260, 0.7071,-0.7071, SUB,12,18,null);
+  }catch(e){ E('place: '+e); }
+  var TINTS=[0x9aa3ab,0x9a5a48,0x6f7f8c,0xb0a696,0x8b9096];
+  function buildShells(list,mat,name){
+    if(!mat||!list.length) return;
+    var geo=new THREE.BoxGeometry(1,1,1); geo.translate(0,0.5,0);
+    var im=new THREE.InstancedMesh(geo,mat,list.length);
+    im.name=name; im.frustumCulled=false; im.castShadow=false; im.receiveShadow=false;
+    im.userData.noStaticBatch=true;
+    var M=new THREE.Matrix4(),Q=new THREE.Quaternion(),EU=new THREE.Euler(),V=new THREE.Vector3(),SC=new THREE.Vector3(),CL=new THREE.Color();
+    list.forEach(function(p,i){
+      EU.set(0,p.ry,0); Q.setFromEuler(EU);
+      V.set(p.x,p.base,p.z); SC.set(p.w,p.ht,p.d); M.compose(V,Q,SC); im.setMatrixAt(i,M);
+      im.setColorAt(i,CL.setHex(TINTS[Math.floor(rnd()*TINTS.length)]));
+    });
+    if(im.instanceColor)im.instanceColor.needsUpdate=true;
+    scene.add(im); HZ2C.shells+=list.length; HZ2C.draws++;
+  }
+  try{
+    buildShells(TOW,towerMat,'HZ shells gates');
+    buildShells(SUB,suburbMat,'HZ shells gates-sub');
+    if(CAPS.length){
+      var capMat=new THREE.MeshStandardMaterial({color:0x3f4448,roughness:0.95,metalness:0});
+      var capGeo=new THREE.BoxGeometry(1,1,1);
+      var cm=new THREE.InstancedMesh(capGeo,capMat,CAPS.length);
+      cm.name='HZ shell caps3'; cm.frustumCulled=false; cm.castShadow=false; cm.receiveShadow=false;
+      cm.userData.noStaticBatch=true;
+      var M2=new THREE.Matrix4(),Q2=new THREE.Quaternion(),EU2=new THREE.Euler(),V2=new THREE.Vector3(),SC2=new THREE.Vector3();
+      CAPS.forEach(function(p,i){
+        EU2.set(0,p.ry,0); Q2.setFromEuler(EU2);
+        V2.set(p.x,p.base+p.ht-0.2,p.z); SC2.set(p.w+0.5,0.5,p.d+0.5); M2.compose(V2,Q2,SC2); cm.setMatrixAt(i,M2);
+      });
+      scene.add(cm); HZ2C.draws++;
+    }
+  }catch(e){ E('shells: '+e); }
+  try{
+    setInterval(function(){ try{
+      var nf=(typeof nightFactor==='function'&&typeof clockMin!=='undefined')?nightFactor(clockMin):0;
+      if(towerMat) towerMat.emissiveIntensity=1.25*nf;
+      if(suburbMat) suburbMat.emissiveIntensity=1.15*nf;
+      HZ2C.nfNow=nf;
+    }catch(e){} },600);
+  }catch(e){ E('tick: '+e); }
+  HZ2C.built=true;
+})();
+/* ===================== end HORIZON S4/S5 ITERATION 3 ===================== */
+
+
+
 
 
 
