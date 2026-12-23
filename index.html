@@ -3701,6 +3701,92 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
   var nshb=Math.max(4,Math.round(L/3.4));
   for(var shb=0;shb<nshb;shb++)shrubAt(-L/2+1.9+shb*((L-3.8)/Math.max(1,nshb-1))+(srnd()-0.5)*0.6,-W/2-0.5,true);
   /* removed 2026-12-05 per Lucian: invented signage — no such sign exists at the real complex */
+  /* FIDELITY PASS 2 (2026-12-22) SILHOUETTE: the bars read as flat slabs from
+     the street — no shadow lines, no roofline incident. Added, all merged by
+     the static batcher into existing material buckets (+0 draws): stone
+     string courses at each floor line, a stepped dentil cornice under the
+     eave fascia, metal coping on the mansard cap edge, brick chimney stacks
+     + roof plant on the cap (skyline against sky), corner quoins, deeper
+     entrance-bay fins (stair-tower read), and seeded balcony variation
+     (dishes / planters / storage boxes). Own RNG seeded by building index —
+     the srnd() sequence above is untouched, so windows/shrubs/ACs are
+     identical to the shipped build. No colliders: everything is above
+     reach or inside the existing collider face. */
+  (function(){
+    var fseed=(2654435761^(((def&&def.i!==undefined)?def.i:0)*40503))>>>0;
+    function frnd(){fseed=(Math.imul(fseed,1664525)+1013904223)>>>0;return fseed/4294967296;}
+    window.__FID2=window.__FID2||{oak:0,ground:0,region:0};
+    /* string courses at the brick floor seams (3.45 / 6.45) */
+    var scYs=EXTRA>0?[3.45,6.45]:[3.45];
+    scYs.forEach(function(sy){ gbox(L+0.16,0.22,W+0.16,concPBR,0,sy,0).castShadow=false; });
+    /* stepped cornice under the fascia + dentil course front/back */
+    gbox(L+0.42,0.16,W+0.42,soffitMat,0,3.76+FH,0);
+    gbox(L+0.24,0.13,W+0.24,trimCreamMat,0,3.62+FH,0);
+    var ndent=Math.max(4,Math.floor(L/0.72));
+    for(var di=0;di<=ndent;di++){ var dx=-L/2+0.3+di*(L-0.6)/ndent;
+      gbox(0.20,0.15,0.14,trimCreamMat,dx,3.50+FH,W/2+0.10).castShadow=false;
+      gbox(0.20,0.15,0.14,trimCreamMat,dx,3.50+FH,-W/2-0.10).castShadow=false; }
+    /* mansard cap coping (metal edge strip around the flat cap) */
+    var capY=7.22+FH, ctx2=L/2+0.38-1.9, ctz=W/2+0.38-1.9;
+    gbox(ctx2*2+0.56,0.15,0.24,gutterMat,0,capY+0.13,ctz+0.17);
+    gbox(ctx2*2+0.56,0.15,0.24,gutterMat,0,capY+0.13,-ctz-0.17);
+    gbox(0.24,0.15,ctz*2+0.56,gutterMat,ctx2+0.17,capY+0.13,0);
+    gbox(0.24,0.15,ctz*2+0.56,gutterMat,-ctx2-0.17,capY+0.13,0);
+    /* chimney stacks + roof plant on the cap, seeded per building */
+    var nch=2+((frnd()*3)|0);
+    for(var ci=0;ci<nch;ci++){
+      var chx=-ctx2+2+ (ctx2*2-4)*(nch===1?0.5:ci/(nch-1)) + (frnd()-0.5)*2.2;
+      var chz=(frnd()-0.5)*Math.max(0.5,(ctz*2-1.6));
+      var chh=1.25+frnd()*0.7;
+      gbox(0.95,chh,0.95,brick,chx,capY+0.14+chh/2,chz);
+      gbox(1.18,0.13,1.18,concPBR,chx,capY+0.20+chh,chz);
+      [-0.22,0.22].forEach(function(fo){
+        var fl=new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.11,0.52,8),gutterMat);
+        fl.position.set(chx+fo,capY+0.48+chh,chz); fl.castShadow=true; g.add(fl); });
+    }
+    var nrp=1+((frnd()*2)|0);
+    for(var ri=0;ri<nrp;ri++){
+      var rpx=(frnd()-0.5)*Math.max(2,(ctx2*2-7)), rpz=(frnd()-0.5)*Math.max(0.5,(ctz*2-2.2));
+      gbox(2.3,0.95,1.45,acKitMat,rpx,capY+0.62,rpz);
+      gbox(2.42,0.09,1.57,gutterMat,rpx,capY+1.14,rpz);
+      var vp=new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.14,1.15,8),gutterMat);
+      vp.position.set(rpx+1.55,capY+0.72,rpz+0.3); vp.castShadow=true; g.add(vp);
+      var vcap=new THREE.Mesh(new THREE.CylinderGeometry(0.24,0.10,0.22,8),gutterMat);
+      vcap.position.set(rpx+1.55,capY+1.38,rpz+0.3); g.add(vcap);
+    }
+    /* corner quoins: alternating stone blocks up all four corners */
+    var qTop=3.42+FH;
+    [-1,1].forEach(function(qx){ [-1,1].forEach(function(qz){
+      for(var qy=0.72;qy<qTop;qy+=0.78)
+        gbox(0.58,0.40,0.58,concPBR,qx*(L/2-0.12),qy,qz*(W/2-0.12)).castShadow=false;
+    }); });
+    /* entrance-bay fins: deeper brick piers flanking the main entrance,
+       full height to the cornice — the stair-tower read from the court */
+    var mlx=ENTS[mainIx];
+    [-1,1].forEach(function(fs){
+      gbox(0.52,3.55+FH,0.42,brick,mlx+fs*1.95,2.22+FH/2,W/2+0.10);
+      gbox(0.66,0.16,0.54,concPBR,mlx+fs*1.95,4.06+FH,W/2+0.10);
+    });
+    /* balcony variation (back decks): seeded dish / planter / storage box */
+    ENTS.forEach(function(lx){
+      var roll=frnd();
+      var deckY=4.5+FH, railZ=-W/2-1.78;
+      if(roll<0.42){ /* satellite dish on the top rail, tilted at the sky */
+        var dish=new THREE.Mesh(new THREE.CylinderGeometry(0.44,0.07,0.20,14),gutterMat);
+        dish.position.set(lx+(frnd()-0.5)*1.6,deckY+1.28,railZ+0.06);
+        dish.rotation.x=-0.85; dish.rotation.z=(frnd()-0.5)*0.4; dish.castShadow=true; g.add(dish);
+        gbox(0.06,0.42,0.06,gutterMat,dish.position.x,deckY+1.02,railZ+0.02);
+      } else if(roll<0.72){ /* planter box with a shrub ball on the mid deck */
+        var py=EXTRA>0?5.62:2.62;
+        gbox(1.15,0.30,0.34,trimPaintMat,lx+(frnd()-0.5)*1.2,py+0.24,railZ+0.24);
+        var pb=new THREE.Mesh(new THREE.SphereGeometry(0.34,9,7),frnd()<0.5?shrubMat:shrubMat2);
+        pb.position.set(lx,py+0.52,railZ+0.24); pb.scale.set(1.7,0.75,0.8); pb.castShadow=true; g.add(pb);
+      } else if(roll<0.9){ /* storage box tucked on the top deck */
+        gbox(0.95,0.62,0.55,trimPaintMat,lx+(frnd()<0.5?-1.05:1.05),deckY+0.45,-W/2-0.55);
+      }
+    });
+    window.__FID2.oak++;
+  })();
   mergeStaticBuildingMeshes(g);
   // RAMFIX (D-1/D-2, final form): ONE oriented collider per building, its faces
   // coincident with the widest VISIBLE structural element at car height — the
@@ -16825,6 +16911,66 @@ var crackTex=(function(){
   var m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:crackTex,transparent:true,depthWrite:false,roughness:0.95,metalness:0,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}));
   m.renderOrder=2; m.userData.noStaticBatch=true; m.name='asphalt crack + oil decals'; world.add(m); WD.decals.cracks=nC; WD.decals.oil=nO;
 })();
+/* FIDELITY PASS 2 EYE-LEVEL GROUND (2026-12-22): the shipped crack/oil set is
+   46 cracks site-wide — at eye level the lots still read as one uniform sheet.
+   Second atlas (tar snakes, saw-cut patch rectangles with seam + aggregate,
+   alligator cracking, sealcoat/oil sheen) placed DENSE in the first ~30 m
+   the player actually sees: door 46 / court, KING TUSK forecourt + Security
+   Blvd frontage, Mount Vernon at the Oak mouth, plus the west lot/bulb.
+   Procedural canvas (no new texture payload); one merged mesh, +1 draw.
+   Own RNG — the WORLD block's rnd() sequence downstream is untouched. */
+(function(){
+  var fseed=987654321; function frnd(){fseed=(Math.imul(fseed,1664525)+1013904223)>>>0;return fseed/4294967296;}
+  var c=cv(1024,1024),g=c.getContext('2d'); g.clearRect(0,0,1024,1024); g.lineCap='round'; g.lineJoin='round';
+  /* Q0 tar snakes: thick glossy-black wandering seams */
+  for(var k=0;k<5;k++){ var x=60+frnd()*380,y=60+frnd()*380,a=frnd()*6.283,pts=[[x,y]];
+    for(var st=0;st<34;st++){ a+=(frnd()-0.5)*0.85; x+=Math.cos(a)*13; y+=Math.sin(a)*13;
+      if(x<16||x>496||y<16||y>496)break; pts.push([x,y]); }
+    [15,9].forEach(function(wd,wi){ g.strokeStyle=wi?'rgba(10,10,12,0.88)':'rgba(16,16,18,0.35)'; g.lineWidth=wd;
+      g.beginPath(); g.moveTo(pts[0][0],pts[0][1]); pts.forEach(function(p){g.lineTo(p[0],p[1]);}); g.stroke(); }); }
+  /* Q1 patch rectangle: darker fresh asphalt, tarred seam, aggregate speckle, feathered edge */
+  (function(){ var px=512+56,py=52,pw=400,ph=408;
+    var gr=g.createLinearGradient(px,py,px,py+ph); gr.addColorStop(0,'rgba(18,19,21,0.62)'); gr.addColorStop(1,'rgba(24,25,27,0.55)');
+    g.fillStyle=gr; g.fillRect(px,py,pw,ph);
+    for(var i=0;i<5200;i++){ var v=frnd(); g.fillStyle=v<0.5?'rgba(8,8,10,'+(0.10+frnd()*0.22)+')':'rgba(190,188,178,'+(0.05+frnd()*0.13)+')';
+      g.fillRect(px+frnd()*pw,py+frnd()*ph,1+frnd()*2.4,1+frnd()*2.4); }
+    g.strokeStyle='rgba(6,6,8,0.9)'; g.lineWidth=13; g.strokeRect(px+6,py+6,pw-12,ph-12);
+    g.strokeStyle='rgba(30,30,33,0.5)'; g.lineWidth=26; g.strokeRect(px+2,py+2,pw-4,ph-4);
+    g.strokeStyle='rgba(10,10,12,0.55)'; g.lineWidth=4;
+    g.beginPath(); g.moveTo(px+pw*0.48,py+8); g.lineTo(px+pw*0.52,py+ph-8); g.stroke(); })();
+  /* Q2 alligator cracking: cell network, dark cores */
+  (function(){ var ox=24,oy=512+24,cell=44;
+    for(var cy=0;cy<10;cy++)for(var cx=0;cx<10;cx++){ var jx=ox+cx*cell+(frnd()-0.5)*15,jy=oy+cy*cell+(frnd()-0.5)*15;
+      g.fillStyle='rgba(12,12,14,'+(0.10+frnd()*0.20)+')';
+      g.beginPath(); g.moveTo(jx,jy);
+      for(var e=0;e<5;e++){ var an=e/5*6.283+frnd()*0.5,rr=cell*(0.42+frnd()*0.2); g.lineTo(jx+Math.cos(an)*rr,jy+Math.sin(an)*rr); }
+      g.closePath(); g.fill(); g.strokeStyle='rgba(8,8,10,0.75)'; g.lineWidth=3.2; g.stroke(); } })();
+  /* Q3 sealcoat sheen + oil: broad darker wash with a faint blue-black core */
+  for(var o=0;o<6;o++){ var cx2=768+(frnd()-0.5)*220,cy2=768+(frnd()-0.5)*220,r=90+frnd()*150;
+    var gr2=g.createRadialGradient(cx2,cy2,4,cx2,cy2,r);
+    gr2.addColorStop(0,'rgba(9,10,14,0.66)'); gr2.addColorStop(0.55,'rgba(12,13,16,0.34)'); gr2.addColorStop(1,'rgba(14,14,16,0)');
+    g.fillStyle=gr2; g.beginPath(); g.arc(cx2,cy2,r,0,6.283); g.fill(); }
+  var tex=new THREE.CanvasTexture(c); tex.anisotropy=ANISO; if(THREE.SRGBColorSpace!==undefined)tex.colorSpace=THREE.SRGBColorSpace;
+  function uvq(q){var u0=(q%2)*0.5,v0=(q>>1)?0:0.5; return [u0,v0,u0+0.5,v0+0.5];}
+  var geos=[],placed={tar:0,patch:0,allig:0,oil:0};
+  var zones=[ /* cx, cz, radius, tries — first-30m eye-level zones first */
+    [8.6,7.5,30,150],[30,8,24,110],[-20,114,18,130],[-8,-98,22,90],[-52,28,30,80],[0,-34,34,80]];
+  zones.forEach(function(zn){
+    for(var i=0;i<zn[3];i++){ var an=frnd()*6.283,rr=Math.pow(frnd(),0.62)*zn[2];
+      var x=zn[0]+Math.cos(an)*rr,z=zn[1]+Math.sin(an)*rr;
+      if(!asphaltAt(x,z)||inFootprint(x,z,0.5))continue;
+      var roll=frnd(),q,s;
+      if(roll<0.30){q=0;s=2.6+frnd()*2.2;placed.tar++;}
+      else if(roll<0.52){q=1;s=3.2+frnd()*3.0;placed.patch++;}
+      else if(roll<0.78){q=2;s=2.0+frnd()*1.8;placed.allig++;}
+      else{q=3;s=1.3+frnd()*1.7;placed.oil++;}
+      geos.push(flatQuad(x,z,s,s*(0.78+frnd()*0.4),frnd()*6.283,0.022+frnd()*0.004,uvq(q))); }
+  });
+  var gg=merged(geos); if(!gg)return;
+  var m=new THREE.Mesh(gg,new THREE.MeshStandardMaterial({map:tex,transparent:true,depthWrite:false,roughness:0.92,metalness:0,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}));
+  m.renderOrder=3; m.receiveShadow=true; m.userData.noStaticBatch=true; m.name='FID2 lot patch/tar/alligator decals'; world.add(m);
+  WD.decals.fid2=placed; window.__FID2=window.__FID2||{oak:0,ground:0,region:0}; window.__FID2.ground=geos.length;
+})();
 
 /* ---------- 4. LITTER ---------- */
 var deadLeafTex=(function(){
@@ -25338,9 +25484,24 @@ function j3Bldg(x,z,w,d,h,mat,glassBand){
   var main=new THREE.BoxGeometry(w,h,d); main.translate(0,h/2,0); geos.push(main);
   var par=new THREE.BoxGeometry(w+0.6,0.55,d+0.6); par.translate(0,h+0.2,0); geos.push(par);
   var roof=new THREE.BoxGeometry(w*0.32,0.8,d*0.3); roof.translate(w*0.14,h+0.75,-d*0.1); geos.push(roof);
+  /* FIDELITY PASS 2 SILHOUETTE: coping cap, cornice band, base plinth,
+     pilaster fins on long facades, extra roof plant — same merged geometry,
+     same material, +0 draws. Seeded by position hash (deterministic). */
+  (function(){ var cop=new THREE.BoxGeometry(w+0.95,0.20,d+0.95); cop.translate(0,h+0.55,0); geos.push(cop);
+    var cor=new THREE.BoxGeometry(w+0.38,0.34,d+0.38); cor.translate(0,h-0.42,0); geos.push(cor);
+    var pl=new THREE.BoxGeometry(w+0.42,0.95,d+0.42); pl.translate(0,0.47,0); geos.push(pl);
+    if(w>=24){ var nf=Math.max(2,Math.floor(w/9));
+      for(var fi=0;fi<=nf;fi++){ var fx=-w/2+ (w*fi/nf);
+        [1,-1].forEach(function(sd){ var fin=new THREE.BoxGeometry(0.62,h-0.6,0.30); fin.translate(fx,(h-0.6)/2+0.3,sd*(d/2+0.10)); geos.push(fin); }); } }
+    var hs=Math.abs(Math.sin(x*12.9898+z*78.233)*43758.5453)%1;
+    var rp1=new THREE.BoxGeometry(3.2,1.15,2.1); rp1.translate(-w*0.26,h+1.05,d*0.16*(hs<0.5?1:-1)); geos.push(rp1);
+    if(hs>0.35){ var rp2=new THREE.BoxGeometry(2.2,0.9,1.7); rp2.translate(w*0.30,h+0.92,-d*0.24); geos.push(rp2); }
+    if(hs>0.6){ var st2=new THREE.BoxGeometry(0.85,1.9,0.85); st2.translate(w*0.05,h+1.4,d*0.28); geos.push(st2); }
+    window.__FID2=window.__FID2||{oak:0,ground:0,region:0}; window.__FID2.region++;
+  })();
   /* FIDELITY PASS: j3Bldg never applied uvScaleBoxGeo — PBR maps stretched one
      tile over the whole shell. Metre-true UVs before the merge. */
-  if(mat.userData&&mat.userData.uvTile){ uvScaleBoxGeo(main,w,h,d,mat.userData.uvTile); uvScaleBoxGeo(par,w+0.6,0.55,d+0.6,mat.userData.uvTile); uvScaleBoxGeo(roof,w*0.32,0.8,d*0.3,mat.userData.uvTile); }
+  if(mat.userData&&mat.userData.uvTile){ geos.forEach(function(gg){ gg.computeBoundingBox(); var bb=gg.boundingBox; uvScaleBoxGeo(gg,Math.max(0.1,bb.max.x-bb.min.x),Math.max(0.1,bb.max.y-bb.min.y),Math.max(0.1,bb.max.z-bb.min.z),mat.userData.uvTile); }); } /* FIDELITY PASS 2: metre-true UVs for every merged shell geo incl. trim */
   var mg=j3Merge(geos); var m;
   if(mg)m=j3Mesh(mg,mat,J3G.tysons);
   else { var bg0=new THREE.BoxGeometry(w,h,d); bg0.translate(0,h/2,0); m=j3Mesh(bg0,mat,J3G.tysons); }
@@ -27338,8 +27499,25 @@ window.__GEO4G=G4;
     var tx=new THREE.CanvasTexture(cv); tx.anisotropy=4; return tx; }
   function g4Bldg(x,z,w,d,h,mat,ry,sign,glassBand,roof){
     var gy=viennaGround(x,z), grp=new THREE.Group();
-    var bodyGeo=new THREE.BoxGeometry(w,h,d); if(mat.userData&&mat.userData.uvTile)uvScaleBoxGeo(bodyGeo,w,h,d,mat.userData.uvTile); var body=new THREE.Mesh(bodyGeo,mat); body.position.y=h/2; body.castShadow=true; body.receiveShadow=true; body.userData.noStaticBatch=true; grp.add(body);
-    var parGeo=new THREE.BoxGeometry(w+0.6,0.5,d+0.6); if(mat.userData&&mat.userData.uvTile)uvScaleBoxGeo(parGeo,w+0.6,0.5,d+0.6,mat.userData.uvTile); var par=new THREE.Mesh(parGeo,mat); par.position.y=h+0.18; par.userData.noStaticBatch=true; grp.add(par);
+    /* FIDELITY PASS 2 SILHOUETTE: body+parapet+coping+cornice+plinth+pilasters+roof
+       plant merged into ONE geometry in the shell material — deeper roofline and
+       facade shadow lines at the same draw count as the old body+parapet pair
+       (one FEWER draw per shell). Gable houses skip coping/roof plant. */
+    var __geos=[]; function __bx(bw,bh,bd,bx2,by2,bz2){ var gg=new THREE.BoxGeometry(bw,bh,bd); gg.translate(bx2,by2,bz2); __geos.push(gg); }
+    __bx(w,h,d,0,h/2,0); __bx(w+0.6,0.5,d+0.6,0,h+0.18,0);
+    if(roof!=='gable'){ __bx(w+0.95,0.20,d+0.95,0,h+0.52,0);
+      var __hs=Math.abs(Math.sin(x*12.9898+z*78.233)*43758.5453)%1;
+      __bx(Math.min(3.0,w*0.3),1.05,Math.min(2.0,d*0.32),-w*0.22,h+1.05,d*0.14*(__hs<0.5?1:-1));
+      if(__hs>0.45)__bx(0.8,1.8,0.8,w*0.24,h+1.35,-d*0.18); }
+    __bx(w+0.38,0.32,d+0.38,0,h-0.40,0); __bx(w+0.42,0.9,d+0.42,0,0.45,0);
+    if(w>=12){ var __nf=Math.max(2,Math.floor(w/7.5));
+      for(var __fi=0;__fi<=__nf;__fi++){ var __fx=-w/2+(w*__fi/__nf);
+        __bx(0.55,h-0.55,0.28,__fx,(h-0.55)/2+0.28,d/2+0.09);
+        __bx(0.55,h-0.55,0.28,__fx,(h-0.55)/2+0.28,-d/2-0.09); } }
+    if(mat.userData&&mat.userData.uvTile)__geos.forEach(function(gg){ gg.computeBoundingBox(); var bb=gg.boundingBox; uvScaleBoxGeo(gg,Math.max(0.1,bb.max.x-bb.min.x),Math.max(0.1,bb.max.y-bb.min.y),Math.max(0.1,bb.max.z-bb.min.z),mat.userData.uvTile); });
+    var __merged=(THREE.BufferGeometryUtils&&THREE.BufferGeometryUtils.mergeGeometries)?THREE.BufferGeometryUtils.mergeGeometries(__geos,false):null;
+    var body=new THREE.Mesh(__merged||__geos[0],mat); body.castShadow=true; body.receiveShadow=true; body.userData.noStaticBatch=true; grp.add(body);
+    window.__FID2=window.__FID2||{oak:0,ground:0,region:0}; window.__FID2.region++;
     if(glassBand){ var gb=new THREE.Mesh(new THREE.BoxGeometry(w+0.08,h*0.3,d+0.08),glassMat); gb.position.y=h*0.52; gb.userData.noStaticBatch=true; grp.add(gb); }
     if(roof==='gable'){ var rf=new THREE.Mesh(new THREE.ConeGeometry(Math.hypot(w,d)/2*0.92,h*0.55,4),new THREE.MeshStandardMaterial({color:0x4a3430,roughness:0.9}));
       rf.position.y=h+h*0.27; rf.rotation.y=Math.PI/4; rf.scale.z=d/w; rf.castShadow=true; rf.userData.noStaticBatch=true; grp.add(rf); }
@@ -27935,8 +28113,25 @@ window.__GEO6G=G6;
     var tx=new THREE.CanvasTexture(cv); tx.anisotropy=4; return tx; }
   function g6Bldg(x,z,w,d,h,mat,ry,sign,glassBand,roof){
     var gy=dcGround(x,z), grp=new THREE.Group();
-    var bodyGeo=new THREE.BoxGeometry(w,h,d); if(mat.userData&&mat.userData.uvTile)uvScaleBoxGeo(bodyGeo,w,h,d,mat.userData.uvTile); var body=new THREE.Mesh(bodyGeo,mat); body.position.y=h/2; body.castShadow=true; body.receiveShadow=true; body.userData.noStaticBatch=true; grp.add(body);
-    var parGeo=new THREE.BoxGeometry(w+0.6,0.5,d+0.6); if(mat.userData&&mat.userData.uvTile)uvScaleBoxGeo(parGeo,w+0.6,0.5,d+0.6,mat.userData.uvTile); var par=new THREE.Mesh(parGeo,mat); par.position.y=h+0.18; par.userData.noStaticBatch=true; grp.add(par);
+    /* FIDELITY PASS 2 SILHOUETTE: body+parapet+coping+cornice+plinth+pilasters+roof
+       plant merged into ONE geometry in the shell material — deeper roofline and
+       facade shadow lines at the same draw count as the old body+parapet pair
+       (one FEWER draw per shell). Gable houses skip coping/roof plant. */
+    var __geos=[]; function __bx(bw,bh,bd,bx2,by2,bz2){ var gg=new THREE.BoxGeometry(bw,bh,bd); gg.translate(bx2,by2,bz2); __geos.push(gg); }
+    __bx(w,h,d,0,h/2,0); __bx(w+0.6,0.5,d+0.6,0,h+0.18,0);
+    if(roof!=='gable'){ __bx(w+0.95,0.20,d+0.95,0,h+0.52,0);
+      var __hs=Math.abs(Math.sin(x*12.9898+z*78.233)*43758.5453)%1;
+      __bx(Math.min(3.0,w*0.3),1.05,Math.min(2.0,d*0.32),-w*0.22,h+1.05,d*0.14*(__hs<0.5?1:-1));
+      if(__hs>0.45)__bx(0.8,1.8,0.8,w*0.24,h+1.35,-d*0.18); }
+    __bx(w+0.38,0.32,d+0.38,0,h-0.40,0); __bx(w+0.42,0.9,d+0.42,0,0.45,0);
+    if(w>=12){ var __nf=Math.max(2,Math.floor(w/7.5));
+      for(var __fi=0;__fi<=__nf;__fi++){ var __fx=-w/2+(w*__fi/__nf);
+        __bx(0.55,h-0.55,0.28,__fx,(h-0.55)/2+0.28,d/2+0.09);
+        __bx(0.55,h-0.55,0.28,__fx,(h-0.55)/2+0.28,-d/2-0.09); } }
+    if(mat.userData&&mat.userData.uvTile)__geos.forEach(function(gg){ gg.computeBoundingBox(); var bb=gg.boundingBox; uvScaleBoxGeo(gg,Math.max(0.1,bb.max.x-bb.min.x),Math.max(0.1,bb.max.y-bb.min.y),Math.max(0.1,bb.max.z-bb.min.z),mat.userData.uvTile); });
+    var __merged=(THREE.BufferGeometryUtils&&THREE.BufferGeometryUtils.mergeGeometries)?THREE.BufferGeometryUtils.mergeGeometries(__geos,false):null;
+    var body=new THREE.Mesh(__merged||__geos[0],mat); body.castShadow=true; body.receiveShadow=true; body.userData.noStaticBatch=true; grp.add(body);
+    window.__FID2=window.__FID2||{oak:0,ground:0,region:0}; window.__FID2.region++;
     if(glassBand){ var gb=new THREE.Mesh(new THREE.BoxGeometry(w+0.08,h*0.3,d+0.08),glassMat); gb.position.y=h*0.52; gb.userData.noStaticBatch=true; grp.add(gb); }
     if(roof==='gable'){ var rf=new THREE.Mesh(new THREE.ConeGeometry(Math.hypot(w,d)/2*0.92,h*0.55,4),new THREE.MeshStandardMaterial({color:0x4a3430,roughness:0.9}));
       rf.position.y=h+h*0.27; rf.rotation.y=Math.PI/4; rf.scale.z=d/w; rf.castShadow=true; rf.userData.noStaticBatch=true; grp.add(rf); }
@@ -28511,8 +28706,25 @@ window.__GEO7G=G7;
     var tx=new THREE.CanvasTexture(cv); tx.anisotropy=4; return tx; }
   function g7Bldg(x,z,w,d,h,mat,ry,sign,glassBand,roof){
     var gy=gtGround(x,z), grp=new THREE.Group();
-    var bodyGeo=new THREE.BoxGeometry(w,h,d); if(mat.userData&&mat.userData.uvTile)uvScaleBoxGeo(bodyGeo,w,h,d,mat.userData.uvTile); var body=new THREE.Mesh(bodyGeo,mat); body.position.y=h/2; body.castShadow=true; body.receiveShadow=true; body.userData.noStaticBatch=true; grp.add(body);
-    var parGeo=new THREE.BoxGeometry(w+0.6,0.5,d+0.6); if(mat.userData&&mat.userData.uvTile)uvScaleBoxGeo(parGeo,w+0.6,0.5,d+0.6,mat.userData.uvTile); var par=new THREE.Mesh(parGeo,mat); par.position.y=h+0.18; par.userData.noStaticBatch=true; grp.add(par);
+    /* FIDELITY PASS 2 SILHOUETTE: body+parapet+coping+cornice+plinth+pilasters+roof
+       plant merged into ONE geometry in the shell material — deeper roofline and
+       facade shadow lines at the same draw count as the old body+parapet pair
+       (one FEWER draw per shell). Gable houses skip coping/roof plant. */
+    var __geos=[]; function __bx(bw,bh,bd,bx2,by2,bz2){ var gg=new THREE.BoxGeometry(bw,bh,bd); gg.translate(bx2,by2,bz2); __geos.push(gg); }
+    __bx(w,h,d,0,h/2,0); __bx(w+0.6,0.5,d+0.6,0,h+0.18,0);
+    if(roof!=='gable'){ __bx(w+0.95,0.20,d+0.95,0,h+0.52,0);
+      var __hs=Math.abs(Math.sin(x*12.9898+z*78.233)*43758.5453)%1;
+      __bx(Math.min(3.0,w*0.3),1.05,Math.min(2.0,d*0.32),-w*0.22,h+1.05,d*0.14*(__hs<0.5?1:-1));
+      if(__hs>0.45)__bx(0.8,1.8,0.8,w*0.24,h+1.35,-d*0.18); }
+    __bx(w+0.38,0.32,d+0.38,0,h-0.40,0); __bx(w+0.42,0.9,d+0.42,0,0.45,0);
+    if(w>=12){ var __nf=Math.max(2,Math.floor(w/7.5));
+      for(var __fi=0;__fi<=__nf;__fi++){ var __fx=-w/2+(w*__fi/__nf);
+        __bx(0.55,h-0.55,0.28,__fx,(h-0.55)/2+0.28,d/2+0.09);
+        __bx(0.55,h-0.55,0.28,__fx,(h-0.55)/2+0.28,-d/2-0.09); } }
+    if(mat.userData&&mat.userData.uvTile)__geos.forEach(function(gg){ gg.computeBoundingBox(); var bb=gg.boundingBox; uvScaleBoxGeo(gg,Math.max(0.1,bb.max.x-bb.min.x),Math.max(0.1,bb.max.y-bb.min.y),Math.max(0.1,bb.max.z-bb.min.z),mat.userData.uvTile); });
+    var __merged=(THREE.BufferGeometryUtils&&THREE.BufferGeometryUtils.mergeGeometries)?THREE.BufferGeometryUtils.mergeGeometries(__geos,false):null;
+    var body=new THREE.Mesh(__merged||__geos[0],mat); body.castShadow=true; body.receiveShadow=true; body.userData.noStaticBatch=true; grp.add(body);
+    window.__FID2=window.__FID2||{oak:0,ground:0,region:0}; window.__FID2.region++;
     if(glassBand){ var gb=new THREE.Mesh(new THREE.BoxGeometry(w+0.08,h*0.3,d+0.08),glassMat); gb.position.y=h*0.52; gb.userData.noStaticBatch=true; grp.add(gb); }
     if(roof==='gable'){ var rf=new THREE.Mesh(new THREE.ConeGeometry(Math.hypot(w,d)/2*0.92,h*0.55,4),new THREE.MeshStandardMaterial({color:0x35383e,roughness:0.9}));
       rf.position.y=h+h*0.27; rf.rotation.y=Math.PI/4; rf.scale.z=d/w; rf.castShadow=true; rf.userData.noStaticBatch=true; grp.add(rf); }
