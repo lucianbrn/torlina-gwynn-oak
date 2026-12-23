@@ -1818,7 +1818,7 @@ var PERF_TIER=RENDER_Q==='auto'?PERF_DETECTED:RENDER_Q;
    waits for shader warm-up; texNC = normal / roughness / metalness / AO maps are uploaded at most this size (0 = as authored, 1K):
    they were ~65 % of the ~1.1 GB of uncompressed textures at the spawn (2.4 GB after 46, where the graphics memory ran out). */
 var PERF_CFGS={
-  ultra: {chain:1,gtao:1,bloomDiv:1,csm:3,csmSize:2048,csmFar:220,shNear:0,shFar:0,shIdleNear:0.1,shIdleFar:1.0,ptMax:12,spMax:6,prMin:1,drs:0,aniso:8,texMB:420,sunMap:2048,sunSpan:60,smallDist:110,mediumDist:200,shSmall:80,shMed:100,shLarge:150,carDetailM:0,carShadowM:0,vignettes:1,introAuto:0,texNC:0,warmCapMs:180000},
+  ultra: {chain:1,gtao:1,bloomDiv:1,csm:3,csmSize:2048,csmFar:220,shNear:0,shFar:0.1,shIdleNear:0.1,shIdleFar:1.0,ptMax:12,spMax:6,prMin:0.6,drs:1, /* PERF-ROAM 2026-12-23: drs was 0 + prMin 1 — ultra ran the full 6-pass chain at fixed native res with NO resolution relief, and all 3 CSM cascades redrew every frame (shFar 0). DRS on with a 0.6 floor (grade pass is resolution-relative; untouched) + far cascades at high's 10 Hz moving cadence. */aniso:8,texMB:420,sunMap:2048,sunSpan:60,smallDist:110,mediumDist:200,shSmall:80,shMed:100,shLarge:150,carDetailM:0,carShadowM:0,vignettes:1,introAuto:0,texNC:0,warmCapMs:180000},
   high:  {chain:1,gtao:0,bloomDiv:1,csm:2,csmSize:2048,csmFar:110,shNear:0,shFar:0.1,shIdleNear:0.1,shIdleFar:0.5,ptMax:8,spMax:4,prMin:0.75,drs:1,aniso:8,texMB:420,sunMap:2048,sunSpan:60,smallDist:110,mediumDist:200,shSmall:60,shMed:80,shLarge:130,carDetailM:60,carShadowM:50,vignettes:1,introAuto:0,texNC:1024,warmCapMs:60000}, /* PERF12-10:hightex normal/roughness/AO capped at 1K on high too (full-size maps lost the context in 46) */
   medium:{chain:1,gtao:0,bloomDiv:2,csm:2,csmSize:1024,csmFar:75,shNear:0,shFar:0.15,shIdleNear:0.12,shIdleFar:0.75,ptMax:6,spMax:3,prMin:0.67,drs:1,aniso:4,texMB:192,sunMap:1024,sunSpan:45,smallDist:90,mediumDist:160,shSmall:40,shMed:60,shLarge:95,carDetailM:40,carShadowM:35,vignettes:1,introAuto:0,texNC:512,warmCapMs:60000},
   low:   {chain:0,gtao:0,bloomDiv:2,csm:0,csmSize:1024,csmFar:60,shNear:0.05,shFar:0.05,shIdleNear:0.25,shIdleFar:0.25,ptMax:4,spMax:2,prMin:0.5,drs:1,aniso:2,texMB:96,sunMap:1024,sunSpan:35,smallDist:70,mediumDist:130,shSmall:30,shMed:45,shLarge:70,carDetailM:20,carShadowM:25,vignettes:0,introAuto:1,texNC:512,warmCapMs:45000},
@@ -1878,7 +1878,7 @@ function drsGpuSample(ms){if(ms>0&&isFinite(ms))DRS.gpuEma=DRS.gpuEma?DRS.gpuEma
    with a 60-frame cool-down and a 45-frame window; (4) a down-step that does not shorten the frame (CPU-bound) is undone and DRS
    rests for ~900 frames, so a CPU-limited machine is not made blurry for nothing. */
 function drsTick(renderCpuMs,renderIntervalMs){
-  if(!PERF_T.drs||RENDER_Q==='ultra')return;
+  if(!PERF_T.drs)return; /* PERF-ROAM 2026-12-23: the RENDER_Q==='ultra' exemption is gone — ultra opts in via cfg drs:1 like every other tier. */
   if(!started||loadActive||document.hidden||!(renderIntervalMs>0))return;
   if(renderIntervalMs>250){DRS.frames=0;return;}
   DRS.cpuEma=DRS.cpuEma?DRS.cpuEma*0.9+(renderCpuMs||0)*0.1:(renderCpuMs||0);
@@ -1887,8 +1887,8 @@ function drsTick(renderCpuMs,renderIntervalMs){
   if(DRS.frames<45)return; DRS.frames=0;
   var ms=DRS.rafEma,maxPR=RENDER_MAX_PR,minPR=Math.min(maxPR,PERF_T.prMin),np=DRS.pr;
   if(DRS.check){var ck=DRS.check; DRS.check=null; if(ms>ck.ms*0.94){DRS.pending=ck.pr; DRS.cool=900; DRS.cpuBound=(DRS.cpuBound||0)+1; return;}}
-  if(ms>34.5&&DRS.pr>minPR+0.001){np=Math.max(minPR,DRS.pr-0.08); DRS.check={ms:ms,pr:DRS.pr};}
-  else if(ms<21&&DRS.pr<maxPR-0.001){np=Math.min(maxPR,DRS.pr+0.05);}
+  if(ms>19&&DRS.pr>minPR+0.001){np=Math.max(minPR,DRS.pr-0.08); DRS.check={ms:ms,pr:DRS.pr};} /* PERF-ROAM 2026-12-23: steering retargeted 30 -> 60 FPS (was down >34.5 ms / up <21 ms) per the owner's 60 FPS order; the CPU-bound undo-and-rest guard below is unchanged. */
+  else if(ms<14.5&&DRS.pr<maxPR-0.001){np=Math.min(maxPR,DRS.pr+0.05);}
   if(Math.abs(np-DRS.pr)>0.005){DRS.pending=np; DRS.cool=60;}
 }
 function drsApply(){if(DRS.pending>0){var np=DRS.pending; DRS.pending=0; if(Math.abs(np-DRS.pr)>0.001||Math.abs(renderer.getPixelRatio()-np)>0.001){DRS.pr=np; renderer.setPixelRatio(np);}}}
