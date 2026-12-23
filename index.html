@@ -2744,8 +2744,8 @@ function demBase(x,z){
    meshHeight terrace up to the slab instead of running through it. 46-48 (hero slab: the
    SLOPE46 regrade + stepped corridor own its ground) and 16-18 / 34-36 (inside the level
    west-lot zone) are excluded. Data = window.__WORLD_DATA.buildings (static). */
-var BLDG_PADS=[[-51.37,-124.44,-0.0175,66,15,8],[21.63,-117.44,-0.3491,39,13,6],[-76.37,-93.44,0.0349,55,14,6],[17.63,-80.44,-0.227,66,16,8],[-108.37,-32.44,-0.0349,38,12,6],[11.63,-49.44,-0.4363,50,16,8],[61.63,11.56,0.4712,50,15,8],[-63.37,20.56,2.1991,46,16,6],[1.63,-20.44,-0.6632,47,14,6],[-51.37,-42.44,0.2094,52,12,8],[-24,104,3.1,12.31,6.03,5],[-6,107,2.95,14.77,7.24,5],[-91.37,-63.44,0.0698,47,14,6],[10,105,3.2,11.33,6.82,5],[21,110,3.05,8.38,6.81,5]]; /* SATELLITE REBUILD 2026-12-20: pads rewritten to the true 14 bars + Ingleside houses (same osm set as before; home 793 + studio 501 excluded, 475 joins as a plain bar) */
-var FLATS=BLDG_PADS.map(function(p){return {cx:p[0],cz:p[1],rot:p[2],hl:p[3]/2+2.0,hw:p[4]/2+2.0,m:p[5],mode:'level',pad:true};}).concat([
+var BLDG_PADS=[[-51.37,-124.44,-0.0175,66,15,8],[21.63,-117.44,-0.3491,39,13,6],[-76.37,-93.44,0.0349,55,14,6],[17.63,-80.44,-0.227,66,16,8],[-108.37,-32.44,-0.0349,38,12,6],[11.63,-49.44,-0.4363,50,16,8],[61.63,11.56,0.4712,50,15,8],[-63.37,20.56,2.1991,46,16,6,6.82],[1.63,-20.44,-0.6632,47,14,6],[-51.37,-42.44,0.2094,52,12,8],[-24,104,3.1,12.31,6.03,5],[-6,107,2.95,14.77,7.24,5],[-91.37,-63.44,0.0698,47,14,6],[10,105,3.2,11.33,6.82,5,-8.6],[21,110,3.05,8.38,6.81,5,-7.3]]; /* SATELLITE REBUILD 2026-12-20: pads rewritten to the true 14 bars + Ingleside houses (same osm set as before; home 793 + studio 501 excluded, 475 joins as a plain bar) */
+var FLATS=BLDG_PADS.map(function(p){return {cx:p[0],cz:p[1],rot:p[2],hl:p[3]/2+2.0,hw:p[4]/2+2.0,m:p[5],mode:'level',pad:true,t:p[6]};}).concat([ /* PLAYTEST FIX 2026-12-23: optional 7th element = explicit pad grade. 49-51 + 52-54 carried the frozen south-grid DEM value (-10.49 / -12.85) as their pad grade while the graded terrain around them (Ingleside bed + south grid) sits at ~-6.2 / ~-7.0 — the pads carved 1.1 m / 5.6 m pits and the houses sat buried (52-54's front lawn stood 2.05 m above its floor). 25-27 (the bar west of 46, left of Josiah's in the owner's reference photo) seated at 7.77 — the complex's highest, +1.90 over 46's 5.87; owner: "way too high... a little less elevation I would say halfway" -> grade 6.82, half the excess. Targets are demBase-stage values chosen so the post-ROADBED seat lands on the surrounding grade (verified by measure.js). */
  {x0:76.7,x1:99.8,z0:-31.5,z1:-0.5,cx:88,cz:-16,m:9,mode:'level'} /* OWNER 12-13 geography: pool deck bank 3.5 -> 9 m (it was a cliff ring) */,
  {x0:-35.5,x1:-24.5,z0:-96.5,z1:-86.5,cx:-30,cz:-91.5,m:3.0,mode:'level'}, /* S28: corral 2 moved off the Mount Vernon sidewalk (cz -94 -> -91.5) */
  {x0:-154,x1:-126,z0:-35,z1:31,cx:-140,cz:-2,m:4.0,mode:'level'}, /* SAT REBUILD: widened so lot stall rows validate */
@@ -2761,11 +2761,12 @@ var FLATS=BLDG_PADS.map(function(p){return {cx:p[0],cz:p[1],rot:p[2],hl:p[3]/2+2
 /* SATELLITE REBUILD 2026-12-20: the [1,3,6] east-lot level push and the pushed east-lot flat are REMOVED — the east side is lawn in the true layout; building pads read their own surveyed grade. __LOT_LEVEL stays defined (window) for any other consumer. */
 /* OWNER 12-13 geography pass: every building pad's grass bank is widened until it is no steeper than about 1:3 (was cliff-edged 40-150% banks),
    capped at 16 m and kept 12 m clear of 46's door / slab so the house and its walk are untouched */
-(function(){ FLATS.forEach(function(F){ if(!F.pad)return; var t=flatTarget(F), rc=Math.cos(F.rot), rs=Math.sin(F.rot), dh=0;
+(function(){ FLATS.forEach(function(F){ if(!F.pad)return; var explicitT=(F.t!==undefined); var t=flatTarget(F), rc=Math.cos(F.rot), rs=Math.sin(F.rot), dh=0;
   for(var a=0;a<24;a++){ var an=a/24*Math.PI*2, ux=Math.cos(an), uz=Math.sin(an), sc=1/Math.max(Math.abs(ux)/(F.hl+6),Math.abs(uz)/(F.hw+6)), lx=ux*sc, lz=uz*sc;
     var x=F.cx+lx*rc+lz*rs, z=F.cz-lx*rs+lz*rc; dh=Math.max(dh,Math.abs(demBase(x,z)-t)); }
   var dx=8.63-F.cx, dz=7.46-F.cz, d46=Math.max(Math.abs(dx*rc-dz*rs)-F.hl,Math.abs(dx*rs+dz*rc)-F.hw);
-  F.m0=F.m; F.m=Math.max(F.m,Math.min(16,dh*4.5,d46-12)); }); })();
+  F.m0=F.m; F.m=Math.max(F.m,Math.min(16,dh*4.5,d46-12));
+  if(explicitT)F.m=F.m0; /* PLAYTEST FIX 2026-12-23: an explicit pad grade (49-51 / 52-54) keeps its authored feather — the auto-widened 16 m bank reached the Ingleside centreline samples and dragged the street profile (and the neighbouring houses' fronts) up with the pad */ }); })();
 /* GEOGRAPHY FIX 2026-12-15 (owner DOOR-GROUND LAW: ground at door level in front of every house, no
    exposed foundations): level aprons at each building's seat height across its full front for the doors
    the terrain left floating or buried — 13-15 (treads floated 1.29 m), 25-27 (1.20 m), 46 (home tread
@@ -2817,6 +2818,7 @@ function flatTarget(F){
    shipped build; the G1+G2 slice is geo5-golden source-frozen, so the seam
    is closed from this side). === */
 var RB_DONE=false, RB_ON=false, RB_ROADS=[], RB_GRID={};
+var ISL_LVL=null, ISL_BUSY=false; /* PLAYTEST FIX 2026-12-23: dumpster-island level (see demHeight) */
 var RB_BAKED=false, RB_DELTA=null, RB_GX=-232, RB_GZ=-212, RB_GS=2, RB_GW=232, RB_GH=212;
 function rbDeltaAt(x,z){
   var fx=(x-RB_GX)/RB_GS, fz=(z-RB_GZ)/RB_GS;
@@ -2868,7 +2870,7 @@ function rbBuild(){
     {pts:[[62,-100],[-180,-100]],hw:3.75,id:'northroad'},
     {pts:[[-160,50],[-160,-150]],hw:3.5,id:'eberhart'},
     {pts:ROAD_DATA.torlina,hw:3.4,id:'torlina'},
-    {pts:ROAD_DATA.lafontaine,hw:3.4,id:'lafontaine'},
+    {pts:[[89,-132],[89,-72]],hw:3.4,id:'lafontaine'}, /* PLAYTEST FIX 2026-12-23: ROADBED only where a road is DRAWN — the old entry bedded the full ROAD_DATA curve (bulb -> [0,-18] -> [45,-38]) through the complex interior, carving a phantom street trench through 28-30's pad (seat -0.24 vs its +1.55 pad grade) and the court lawn. The drawn LaFontaine is the straight only (roadPlane z -132..-72); the curve stays in ROAD_DATA for GPS/oracle routing but no longer shapes terrain. */
     {pts:[[86,70],[86,150]],hw:5.5,id:'connector86'},
     {pts:[[-52,100],[48,100]],hw:3.2,id:'ingleside'},
     {pts:[[56,-160],[56,-32]],hw:3.2,id:'champlain'},
@@ -3012,6 +3014,22 @@ function demHeight(x,z){
     if(rb.d<=rb.hw)yBed=rb.y; else { var wdt=6+Math.min(30,Math.max(0,Math.abs(rb.y-y)-1.5)*4); if(rb.d<rb.hw+wdt){ var bw3=1-(rb.d-rb.hw)/wdt; bw3=bw3*bw3*(3-2*bw3); yBed=y+(rb.y-y)*bw3; } }
     if(yBed!==null){ if(inPad>=0&&rb.d>rb.hw){ var pw=(rb.d-rb.hw)/6; pw=pw*pw*(3-2*pw); y=yBed+(y-yBed)*pw; } else y=yBed; }
   } } }
+  /* PLAYTEST FIX 2026-12-23 (owner: "around the dumpster circle the terrain is
+     still off"): the bulb's fitted FLATS plane + corridor + ROADBED left the
+     ground under the dumpster island rolling 2.73..5.07 (2.34 m of relief)
+     while the island disc top is FLAT (islandTopY = centre + 0.12) — terrain
+     poked up to +0.80 m through the disc and the rim floated/sank around the
+     ring. Level the ground under the island footprint (constants mirror
+     ISLAND below) to the island centre's own height, feathered past the
+     rim, so disc, pad and terrain agree everywhere on the circle. */
+  if(!ISL_BUSY){ var idx=x+37.2, idz=z+5.7;
+    if(idx>-13&&idx<13&&idz>-15&&idz<15){
+      if(ISL_LVL===null){ ISL_BUSY=true; ISL_LVL=demHeight(-37.2,-5.7); ISL_BUSY=false; }
+      var ics=Math.cos(-0.35), isn=Math.sin(-0.35);
+      var ilx=idx*ics-idz*isn, ilz=idx*isn+idz*ics;
+      var idn=Math.sqrt((ilx/5.5)*(ilx/5.5)+(ilz/8.0)*(ilz/8.0));
+      if(idn<1.45){ var iw=idn<=1?1:1-(idn-1)/0.45; iw=iw*iw*(3-2*iw); y+=(ISL_LVL-y)*iw; }
+    } }
   return y;
 }
 window.__DEM={grid:'USGS 3DEP 1m via elevation-grid.json (47x50 @5u, rel pool datum)',spot:{door46:+demGrid(9.5,6.1).toFixed(2),bulb:+demGrid(-3,17).toFixed(2),pool:+demGrid(0,-40).toFixed(2),swale:+demGrid(0,-83).toFixed(2),swBench:+demGrid(-80,84).toFixed(2)}};
@@ -3068,7 +3086,7 @@ function surfY(x,z,ry){
   if((f[0]/ISLAND.a)*(f[0]/ISLAND.a)+(f[1]/ISLAND.b)*(f[1]/ISLAND.b)<1)return islandTopY();
   if(Math.abs(x+30)<2.4&&Math.abs(z+91.5)<1.9)return demHeight(-30,-91.5)+0.14; /* S28: corral 2 pad at (19,-91.5) */
   for(var i=0;i<SURF_PLANES.length;i++){var P=SURF_PLANES[i]; if(Math.abs(x-P[0])<=P[2]/2&&Math.abs(z-P[1])<=P[3]/2){ if(P[6]&&window.__WORLD_DATA&&inFootprint(x,z,P[6]))continue; /* clipped lot cell -> lawn */ var h=surfPlaneH(P,x,z); if(h!==null)return h;}}
-  if(Math.hypot(x-ROAD_DATA.bulb.x,z-ROAD_DATA.bulb.z)<16.5)return meshHeight(x,z)+0.03;
+  if(Math.hypot(x-ROAD_DATA.bulb.x,z-ROAD_DATA.bulb.z)<18.0)return meshHeight(x,z)+0.03; /* PLAYTEST FIX 2026-12-23: disc R 16.5 -> 18.0 (OSM way 5309264 loop measures 30x34 m centreline; pavement ~36 m across — the 33 m disc was ~10-18% small) */
   return meshHeight(x,z);
 }
 window.surfY=surfY;
@@ -3143,7 +3161,7 @@ roadPlane(6.4,60,ROAD_DATA.lafontaine[0][0],-102); // SATELLITE REBUILD: Lafonta
 /* The six marked spaces by 46 are one real row beside the Torlina turnaround,
    shared by the world, circular radar, and pause map. */
 /* LAYOUT PASS: the parking46 strip is DELETED — satellite shows lawn + sidewalk there; 46's front parking is the bulb arc (stall system below). */
-var bulb=(function(){var R=16.5,SECT=64,RINGS=16,bpos=[],buv=[],bidx=[]; // LAYOUT PASS: disc R 16.5 at the re-centred bulb (measured O 33u) — GEOGRAPHY FIX 2026-12-15: 16 rings (was 8) for tighter terrain conform
+var bulb=(function(){var R=18.0,SECT=64,RINGS=16,bpos=[],buv=[],bidx=[]; // LAYOUT PASS: disc R 16.5 at the re-centred bulb (measured O 33u) — GEOGRAPHY FIX 2026-12-15: 16 rings (was 8) for tighter terrain conform — PLAYTEST FIX 2026-12-23: R 18.0 per the OSM loop measurement (see surfY)
   bpos.push(BULB.x,meshHeight(BULB.x,BULB.z)+0.03,BULB.z); buv.push(0.5,0.5); /* STRUCTURE FIX S38: disc 1 cm above the ribbon's end cap (was 1 mm: flicker) */
   for(var ri=1;ri<=RINGS;ri++){var rr=R*ri/RINGS; for(var si=0;si<SECT;si++){var an=si/SECT*Math.PI*2, vx=BULB.x+Math.cos(an)*rr, vz=BULB.z+Math.sin(an)*rr; bpos.push(vx,meshHeight(vx,vz)+0.03,vz); buv.push(0.5+Math.cos(an)*rr/4,0.5+Math.sin(an)*rr/4);}}
   for(var sj=0;sj<SECT;sj++)bidx.push(0,1+(sj+1)%SECT,1+sj);
@@ -4049,7 +4067,7 @@ function rendAsphaltAt(x,z,m){ m=m||0;
   for(var i=0;i<SURF_PLANES.length;i++){var P=SURF_PLANES[i]; if(P[0]===88&&P[1]===-16)continue; /* the pool deck is concrete */ if(Math.abs(x-P[0])<P[2]/2+m&&Math.abs(z-P[1])<P[3]/2+m){ if(P[6]&&window.__WORLD_DATA&&inFootprint(x,z,P[6]))continue; return true;}}
   if(Math.abs(x+157)<6+m&&Math.abs(z-46)<6+m)return true; /* junction patch — Torlina x Eberhart (SATELLITE REBUILD) */
   if(Math.abs(x-5)<53+m&&Math.abs(z+84)<3+m)return true; /* internal E-W road strip */
-  if(Math.hypot(x-BULB.x,z-BULB.z)<16.5+m)return true; /* bulb disc */
+  if(Math.hypot(x-BULB.x,z-BULB.z)<18.0+m)return true; /* bulb disc (R 18.0, PLAYTEST FIX 2026-12-23) */
   if(RIBBON_PTS&&pathDistance(x,z,RIBBON_PTS)<3.0+m)return true; /* Torlina ribbon as drawn */
   return bayAsphaltAt(x,z,m);
 }
@@ -4693,7 +4711,7 @@ window.__NORTH_ROAD=[[-38,-100],[62,-100]];
     curbRun(offsetLine(cl,-3.13));
     (function(){
       var ring=[];
-      for(var a=0;a<=Math.PI*2+0.001;a+=0.07){ring.push([BULB.x+Math.cos(a)*16.55, BULB.z+Math.sin(a)*16.55]);}
+      for(var a=0;a<=Math.PI*2+0.001;a+=0.07){ring.push([BULB.x+Math.cos(a)*18.05, BULB.z+Math.sin(a)*18.05]);} /* R 18.05 tracks the enlarged bulb disc (PLAYTEST FIX 2026-12-23) */
       curbRun(ring,{skip:function(x,z){return Math.hypot(x-0.24,z-0.86)<1.5||pathDistance(x,z,ROAD_DATA.torlina)<3.9;}}); /* S12: open at the corridor landing and across the Torlina mouth */
     })();
     curbRun([[-95,15],[-45,15]]); curbRun([[-45,15],[-45,68]]); curbRun([[-95,15],[-95,68]]); curbRun([[-95,68],[-45,68]]);
