@@ -1779,7 +1779,13 @@ var money=247, health=92;
 var canvas=$('c');
 /* RENDER DEPT: ?quality=ultra|high|low (default auto). ultra forces the full post chain + cascaded shadows even on a software rasteriser
    (used for every department's showcase shots), low disables post; auto = high on a hardware GPU, plain path on SwiftShader. */
-var RENDER_Q=(function(){try{var q=new URLSearchParams(location.search).get('quality');if(!q){try{q=localStorage.getItem('gtj-quality');}catch(_){}}q=q?String(q).toLowerCase():'auto';return /^(ultra|high|medium|low|auto)$/.test(q)?q:'auto';}catch(e){return 'auto';}})();
+/* MOBILE FIX 2026-12-23: handset detection, defined before every consumer (tier pick, PBR loader, LOWMEM). Same expression the tier detector and the LOWMEM block already use, hoisted into one flag. */
+var GTJ_MOBILE=(function(){try{var ua=navigator.userAgent||'';return /Mobi|Android|iPhone|iPad|iPod/i.test(ua)||(navigator.maxTouchPoints>1&&/Macintosh/.test(ua));}catch(e){return false;}})();
+window.__GTJ_MOBILE=GTJ_MOBILE;
+var RENDER_Q_SRC='auto';
+var RENDER_Q=(function(){try{var q=new URLSearchParams(location.search).get('quality');if(q)RENDER_Q_SRC='url';if(!q){try{q=localStorage.getItem('gtj-quality');if(q)RENDER_Q_SRC='store';}catch(_){}}q=q?String(q).toLowerCase():'auto';return /^(ultra|high|medium|low|auto)$/.test(q)?q:'auto';}catch(e){return 'auto';}})();
+/* MOBILE FIX 2026-12-23: a quality tier PERSISTED on the phone itself (Pause > Display writes localStorage 'gtj-quality') must not outrank the handset. A stored high/ultra boots the full composer chain + GTAO + 2048 CSM cascades at pixel ratio up to 2.0 with DRS disabled — phone tabs die at load, every time (owner 2026-12-23: "every time I try to boot it up on mobile the game just crashes"). On a mobile UA a stored tier is ignored and auto-detect decides (phones detect to 'low'); an explicit ?quality= in the URL is a deliberate per-visit choice and is still honored. Desktop: untouched. */
+if(GTJ_MOBILE&&RENDER_Q_SRC==='store'&&RENDER_Q!=='auto'){console.info('GTJ PERF: stored quality "'+RENDER_Q+'" ignored on mobile — a persisted desktop-class tier kills phone tabs at boot; auto-detect decides (use ?quality= to force one visit)');RENDER_Q='auto';}
 /* PERF12-09:tiers (owner 12-09: "almost unplayable", "glitching and static", target 30+ FPS on a mid laptop).
    AUTOMATIC QUALITY TIER from the graphics chip (WEBGL_debug_renderer_info), deviceMemory, hardwareConcurrency and the low-memory rules:
      high   = discrete GPU (GeForce GTX/RTX, Radeon RX, Arc, Apple M Pro/Max) with >= 6 threads and >= 8 GB, except the <= 4 GB VRAM class
@@ -2215,6 +2221,8 @@ var PBR_DEFS={
   concpanel:{tile:[3.20,3.20],ns:0.8},
   stucco:{tile:[2.60,2.20],ns:0.7}
 };
+/* MOBILE FIX 2026-12-23: 1024 twins of every 2048 PBR master (generated with the sets' own pipeline: WebP q90 + toktx --t2 --bcmp --genmipmap, srgb diffuse / linear data). On a handset the loader below fetches the _1k twin instead of the 2048 master: a 2048 ASTC map costs ~5.6 MB of graphics memory (an RGBA fallback decode ~22 MB); x4 maps x16 sets that is the texture wall phone tabs die on at boot. Masters already <=1024 (bark, wood, woodlight, fencewood) have no twin and load as before. Keys = file stems that HAVE a twin. */
+var PBR_1K={'asphalt_ao':1,'asphalt_diffuse':1,'asphalt_normal':1,'asphalt_roughness':1,'asphaltlot_ao':1,'asphaltlot_diffuse':1,'asphaltlot_normal':1,'asphaltlot_roughness':1,'asphaltworn_ao':1,'asphaltworn_diffuse':1,'asphaltworn_normal':1,'asphaltworn_roughness':1,'brick_ao':1,'brick_diffuse':1,'brick_normal':1,'brick_roughness':1,'brickwhite_ao':1,'brickwhite_diffuse':1,'brickwhite_normal':1,'brickwhite_roughness':1,'brickworn_ao':1,'brickworn_diffuse':1,'brickworn_normal':1,'brickworn_roughness':1,'concpanel_ao':1,'concpanel_diffuse':1,'concpanel_normal':1,'concpanel_roughness':1,'concrete_ao':1,'concrete_diffuse':1,'concrete_normal':1,'concrete_roughness':1,'grass_ao':1,'grass_diffuse':1,'grass_normal':1,'grass_roughness':1,'roof_ao':1,'roof_diffuse':1,'roof_normal':1,'roof_roughness':1,'siding_ao':1,'siding_diffuse':1,'siding_normal':1,'siding_roughness':1,'stucco_ao':1,'stucco_diffuse':1,'stucco_normal':1,'stucco_roughness':1};
 var PBR_KTX2=null,PBR_KTX2_TRIED=false;
 function pbrKtx2(){ if(!PBR_KTX2_TRIED){ PBR_KTX2_TRIED=true; try{ if(THREE.KTX2Loader&&typeof renderer!=='undefined'&&renderer){ PBR_KTX2=new THREE.KTX2Loader(); PBR_KTX2.setTranscoderPath('assets/render/basis/'); PBR_KTX2.setWorkerLimit(2); PBR_KTX2.detectSupport(renderer); } }catch(e){ PBR_KTX2=null; } } return PBR_KTX2; }
 var HERO_PBR={asphalt:1,asphaltlot:1,asphaltworn:1,grass:1,brick:1,siding:1,concrete:1,roof:1};
@@ -2268,12 +2276,24 @@ function pbrSet(name){
     function swapIn(nt){ fin(nt); nt.wrapS=ph.wrapS; nt.wrapT=ph.wrapT; if(m){ m[slot]=nt; m.needsUpdate=true; } }
     function ok(){ if(settled)return; settled=true; window.__PBR_TEX.loaded++; pbrCheck(); }
     function fail(e){ if(settled)return; settled=true; window.__PBR_TEX.failed++; modelLoadError('Building texture',src,e); pbrCheck(); }
-    function webpFallback(){ ld.load(src,function(t2){ swapIn(t2); ok(); },undefined,function(e){ fail(e); }); }
     var ph=fin(new THREE.Texture());
     window.__PBR_PH.set(ph,{src:name,slot:slot});
-    var kx=pbrKtx2();
-    if(kx){ try{ kx.load(src.replace(/\.webp$/,'.ktx2'),function(kt){ swapIn(kt); ok(); },undefined,function(e){ webpFallback(); }); }catch(e){ webpFallback(); } }
-    else webpFallback();
+    /* MOBILE FIX 2026-12-23: attempt chain. Desktop order is unchanged (ktx2 -> webp).
+       On a handset, sets with a 1024 twin try the twin first (ktx2 1k -> webp 1k ->
+       ktx2 full -> webp full) so a missing/failed twin degrades to the master, never
+       to a failed slot; the gate still settles exactly once via ok()/fail(). */
+    var stem=src.split('/').pop().replace(/\.webp$/,'');
+    var use1k=(typeof GTJ_MOBILE!=='undefined'&&GTJ_MOBILE&&typeof PBR_1K!=='undefined'&&!!PBR_1K[stem]);
+    var attempts=[];
+    if(use1k){ var src1k=src.replace(/\.webp$/,'_1k.webp'); attempts.push(['ktx2',src1k.replace(/\.webp$/,'.ktx2')],['webp',src1k]); }
+    attempts.push(['ktx2',src.replace(/\.webp$/,'.ktx2')],['webp',src]);
+    var ai=0;
+    function attempt(){ if(ai>=attempts.length){ fail(new Error('texture failed: '+src)); return; }
+      var a=attempts[ai++];
+      if(a[0]==='ktx2'){ var kx=pbrKtx2(); if(!kx){ attempt(); return; }
+        try{ kx.load(a[1],function(kt){ swapIn(kt); ok(); },undefined,function(e){ attempt(); }); }catch(e){ attempt(); } }
+      else { ld.load(a[1],function(t2){ swapIn(t2); ok(); },undefined,function(e){ attempt(); }); } }
+    attempt();
     return ph;
   }
   var m=new THREE.MeshStandardMaterial({map:one('diffuse',true),normalMap:one('normal',false),roughnessMap:one('roughness',false),aoMap:one('ao',false),roughness:1,metalness:0});
@@ -11341,6 +11361,7 @@ function nightApply(nf,lampLevel){
 var _tbT=new THREE.Color(), _tbS=new THREE.Color();
 function _normLum(c,target){ var l=0.2126*c.r+0.7152*c.g+0.0722*c.b; if(!(l>1e-4))return c; var s=target/l; if(s>12)s=12; if(s<0.05)s=0.05; return c.multiplyScalar(s); }
 function tintBounce(){
+  if(typeof _tbT==='undefined'||!_tbT||!_tbS||typeof hemi==='undefined'||!hemi||typeof amb==='undefined'||!amb)return; /* BOOT FIX 2026-12-23 (mobile-crash pass): applyEnv() is first called at script eval (line ~10480) BEFORE the _tbT/_tbS var assignments below this function execute (~11341) — the unguarded _tbT.copy threw and aborted the rest of the boot script (live main 9c54a3b stalled at bootAccount, 0 draws, every platform). Guard skips only until the helpers exist; envTick re-applies the tint every tick thereafter. */
   _tbT.copy(scene.fog.color).lerp(scene.background,0.30);
   hemi.color.copy(_normLum(_tbS.copy(_tbT),0.663));
   hemi.groundColor.copy(_normLum(_tbS.copy(_tbT),0.043)).lerp(_normLum(_tbS.setHex(0x59452e),0.043),0.35);
