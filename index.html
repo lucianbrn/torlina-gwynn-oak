@@ -3433,10 +3433,13 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
   var __bvi=((def&&def.i!==undefined)?def.i:0)%3; if(__bvi<0)__bvi+=3;
   var brick=[brickMat,brickMatB,brickMatC,brickwhiteMat][(((def&&def.i!==undefined)?def.i:0)%4+4)%4], shin=shingleMat; // FIDELITY PASS: 4th variant = whitewashed brick (ambientCG Bricks060); __bvi still drives the siding rotation
   var sidingMat=[SIDING_BASE,sidingMatB,sidingMatC][__bvi]; // shadows the global inside this builder: dormer cheeks + panels take the same variant
-  /* BAR HEIGHT BUILD 2026-12-20: slab bars rise to THREE full brick storeys at 3.0 m pitch + mansard
-     (brick top 3.95 -> 9.45, total ~12.8 m — the real Hamlet West bars). FH = lift of the fascia/mansard
-     line over the old 1-floor recipe; house-south cottages keep the shipped recipe (FH 0, EXTRA 0). */
-  var FH=(def&&def.kind==='house-south')?0:5.5, EXTRA=FH>0?2:0;
+  /* MANSARD-PHOTO PASS 2026-12-23: Lucian's photo of the real court (building on the right = 46)
+     outranks the 2026-12-20 height build: the real bars read as TWO brick storeys + a STEEP dark
+     mansard whose sloped face is ~40-50% of total height. Slab bars now: 2 brick storeys at 3.0 m
+     pitch (top 6.45) + mansard rise 4.6 (eave 6.57 -> cap 11.17, total ~11.3 m; mansard = 41%).
+     FH = lift of the fascia/mansard line over the old 1-floor recipe (fascia at 4.01+FH);
+     house-south cottages keep the shipped recipe (FH 0, EXTRA 0, mansard rise 3.15). */
+  var FH=(def&&def.kind==='house-south')?0:2.5, EXTRA=FH>0?1:0;
   var creamMat=new THREE.MeshStandardMaterial({color:0xe6dcc0,roughness:0.85});
   var soffitMat=new THREE.MeshStandardMaterial({color:0xddd6d0,roughness:0.8}); // GRAPHICS PACK SS3: photo soffit is pale warm-neutral (was saturated yellow 0xf2dfae)
   var trimMat=trimPaintMat; // OWNER-SPOTTED 14c: stained/painted wood grain instead of a flat brown
@@ -3477,7 +3480,7 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
   var hfApBot=(isHome?-1.43:-0.40), hfHalfL=(L+3.2)/2, hfHalfW=(W+3.2)/2;
   var hfNS=Math.max(1,Math.ceil((L+3.2)/4.0));
   for(var hsi=0;hsi<hfNS;hsi++){hfBlock(-hfHalfL+(L+3.2)*hsi/hfNS, -hfHalfL+(L+3.2)*(hsi+1)/hfNS, -hfHalfW, hfHalfW, hfApBot);} /* D2: abut the apron body (was +0.06: coplanar overlap = z-fight seam) */
-  // brick floors: THREE full storeys at 3.0 m pitch (was ONE 3.5 m floor) — metre-true UVs, no stretch
+  // brick floors: slab bars TWO full storeys at 3.0 m pitch (EXTRA=1); house-south one — metre-true UVs, no stretch
   gbox(L,3.0,W,brick,0,1.95,0);
   for(var fk2=1;fk2<=EXTRA;fk2++)gbox(L,3.0,W,brick,0,1.95+fk2*3.0,0);
   // cream eave fascia (thin band in the reference photo)
@@ -3500,13 +3503,13 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
         cyl(0.045,0.32,dx,3.99+FH,sd*(W/2+0.30),sd*0.95);                     // top elbow into the gutter
         cyl(0.045,0.40,dx,0.26,sd*(W/2+0.37),-sd*1.05);                    // kick-out at the bottom (lower end outward)
         gbox(0.34,0.06,0.55,concPBR,dx,0.13,sd*(W/2+0.62));                // splash block on the apron
-        (FH>0?[1.1,3.6,6.1,8.6]:[3.1,1.1]).forEach(function(sy9){ gbox(0.12,0.05,0.09,gutterMat,dx,sy9,sd*(W/2+0.17)); }); // straps
+        (FH>0?[1.1,3.1,5.1]:[3.1,1.1]).forEach(function(sy9){ gbox(0.12,0.05,0.09,gutterMat,dx,sy9,sd*(W/2+0.17)); }); // straps
       });
     });
   })();
   // MANSARD: true sloped prism, hipped ends, flat cap
   (function(){
-    var y0=4.07+FH, y1=7.22+FH, IN=1.9, hx=L/2+0.38, hz=W/2+0.38, tx=hx-IN, tz=hz-IN;
+    var y0=4.07+FH, y1=y0+(FH>0?4.6:3.15), IN=1.9, hx=L/2+0.38, hz=W/2+0.38, tx=hx-IN, tz=hz-IN; /* MANSARD-PHOTO: bar mansard rise 4.6 = 41% of total height; cottages keep 3.15 */
     var B=[[-hx,y0,-hz],[hx,y0,-hz],[hx,y0,hz],[-hx,y0,hz]];   // base rect (x,y,z)
     var T=[[-tx,y1,-tz],[tx,y1,-tz],[tx,y1,tz],[-tx,y1,tz]];   // top rect
     var quads=[[B[3],B[2],T[2],T[3]],[B[1],B[0],T[0],T[1]],[B[2],B[1],T[1],T[2]],[B[0],B[3],T[3],T[0]],[T[3],T[2],T[1],T[0]]];
@@ -3532,7 +3535,7 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
     var roof=new THREE.Mesh(geo,shin); roof.castShadow=true; roof.receiveShadow=true; g.add(roof);
     gbox((tx)*2+0.34,0.16,(tz)*2+0.34,shin,0,y1+0.06,0); // cap slab
   })();
-  function slopeZ(y){return (W/2+0.38)-(y-(4.07+FH))*(1.9/3.15);}
+  function slopeZ(y){return (W/2+0.38)-(y-(4.07+FH))*(FH>0?(1.9/4.6):(1.9/3.15));}
   function winPane(lx,ly,lz,w,h,ry,kind){
     var lit=srnd()<(0.14+(((seed>>>13)%5)*0.07)); /*GW3: per-building lit ratio 14/21/28/35/42% (seed peek, no extra draws)*/
     var wm=new THREE.MeshStandardMaterial({color:lit?0xffd98a:0x2c3842,emissive:lit?0xffb84e:0x000000,emissiveIntensity:lit?0.9:0,roughness:0.25});
@@ -3628,18 +3631,32 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
     gbox(isMain?3.4:2.7,0.3,2.7,concPBR,lx,0.32,W/2+1.3);
     var stw=isMain?3.4:2.7; gbox(stw,0.17,0.6,concPBR,lx,0.185,W/2+2.95); hfBlock(lx-stw/2, lx+stw/2, W/2+2.65, W/2+3.25, 0.10); /* D2: top = tread underside (was 0.12: 2 cm coplanar overlap) */ // OWNER-SPOTTED 14e: lower tread -> two real PBR-concrete steps, piered like the stoop
     hfBlock(lx-(isMain?1.7:1.35), lx+(isMain?1.7:1.35), W/2-0.05, W/2+2.65, 0.17); /* D2: top = stoop underside (was 0.20) */ // HILLFIX: pier under the stoop — it cantilevers past the apron edge over falling ground
+    /* PHOTO DETAIL 2026-12-23 (Lucian's court photo): black metal handrails flank every front
+       stoop — a tall post on the stoop, a short post on the tread, one sloped top rail per side.
+       poleMat boxes -> merged into the building's static batch (no new draws). */
+    [-1,1].forEach(function(rs){
+      var rx=lx+rs*(stw/2-0.07);
+      gbox(0.05,0.95,0.05,poleMat,rx,0.95,W/2+1.05);
+      gbox(0.05,0.62,0.05,poleMat,rx,0.58,W/2+3.05);
+      var hr=gbox(0.055,0.05,2.24,poleMat,rx,1.14,W/2+2.05); hr.rotation.x=0.259;
+    });
     if(isMain){
       /* the ONLY address marking at the real complex: a thin black house
          number up next to the top of the door (Lucian 2026-12-05 22:20) */
       var tcv=document.createElement('canvas');tcv.width=256;tcv.height=64;var tx=tcv.getContext('2d');tx.clearRect(0,0,256,64);tx.fillStyle='#161616';tx.font='26px Arial';tx.textAlign='center';tx.fillText(addr,128,42);
       var transom=new THREE.Mesh(new THREE.PlaneGeometry(0.95,0.24),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(tcv),transparent:true})); transom.position.set(lx,2.84,fz+0.04); transom.userData.noStaticBatch=true; g.add(transom);
       var porchLight=new THREE.PointLight(0xffc37a,0,10); porchLight.position.set(lx,2.9,W/2+0.8); porchLight.visible=false; g.add(porchLight); PORCH_LIGHTS.push(porchLight);
-      if(!isHome)gbox(0.15,0.15,0.09,new THREE.MeshBasicMaterial({color:0xffc37a}),lx+1.35,3.05,W/2+0.1).userData.noStaticBatch=true;
+      gbox(0.15,0.15,0.09,new THREE.MeshBasicMaterial({color:0xffc37a}),lx+1.35,3.05,W/2+0.1).userData.noStaticBatch=true; /* PHOTO DETAIL 2026-12-23: the home entrance carries the lit fixture too (was !isHome only) */
       doorGlowSprite(g,lx,2.55,W/2+1.15,5.4,3.4);
     } else {
       gbox(0.15,0.15,0.09,new THREE.MeshBasicMaterial({color:0xffc37a}),lx,3.05,W/2+0.1).userData.noStaticBatch=true;
       doorGlowSprite(g,lx,2.5,W/2+1.0,4.4,2.9);
     }
+    /* PHOTO DETAIL 2026-12-23: a low, wide second glow at every entry — the warm pool the
+       porch light throws across the stoop in the photo. Rides the door-glow registry, so
+       nightApply fades/gates it with the lamps. Real PointLights stay main-entry-only
+       (PORCH_LIGHTS): one per entry would add ~55 lights to every lit shader. */
+    doorGlowSprite(g,lx,1.0,W/2+1.35,5.2,2.2);
     dormer(lx,1,false);
     // BACK (photo-match): ground patio + full slat enclosure, TWO stacked
     // balconies — floor-2 slider in a flat siding bay at the mansard base,
@@ -3653,7 +3670,7 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
     gbox(2.3,1.9,0.42,sidingMat,lx,3.52,-W/2-0.14);
     var sd2=new THREE.Mesh(new THREE.PlaneGeometry(1.7,1.8),vestGlassMat); sd2.rotation.y=Math.PI; sd2.position.set(lx,3.5,-W/2-0.37); sd2.userData.noStaticBatch=true; g.add(sd2);
     balconyAt(lx,bw,2.62);
-    if(EXTRA>0){ /* floor-3 back cluster: the floor-2 bay + slider + deck repeated one pitch up */
+    if(EXTRA>1){ /* floor-3 back cluster: the floor-2 bay + slider + deck repeated one pitch up (dormant on the 2-storey bars, EXTRA=1) */
       gbox(2.3,1.9,0.42,sidingMat,lx,6.52,-W/2-0.14);
       var sd3=new THREE.Mesh(new THREE.PlaneGeometry(1.7,1.8),vestGlassMat); sd3.rotation.y=Math.PI; sd3.position.set(lx,6.5,-W/2-0.37); sd3.userData.noStaticBatch=true; g.add(sd3);
       balconyAt(lx,bw,5.62);
@@ -3666,7 +3683,7 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
   // ground windows between bays, front + back
   var mids=[]; for(var mi=0;mi<ENTS.length-1;mi++)mids.push((ENTS[mi]+ENTS[mi+1])/2);
   mids.concat([-L/2+1.7,L/2-1.7]).forEach(function(lx){
-    (EXTRA>0?[1.90,4.90,7.90]:[1.90]).forEach(function(wy){
+    (EXTRA>1?[1.90,4.90,7.90]:(EXTRA>0?[1.90,4.90]:[1.90])).forEach(function(wy){
       winPane(lx,wy,W/2+0.06,1.25,1.45,0,'front');
       winTrim(lx,wy,W/2+0.06,1.25,1.45,0);
       winPane(lx,wy,-W/2-0.06,1.25,1.45,Math.PI,'back');
@@ -3696,7 +3713,7 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
     if(ENTS.indexOf(sx3)>=0)return; // entrance bays carry no panel (photos)
     var nd=1e9; if(si3>0)nd=Math.min(nd,sx3-stacks[si3-1]); if(si3<stacks.length-1)nd=Math.min(nd,stacks[si3+1]-sx3);
     var pw2=Math.max(0.7,Math.min(1.9,nd*0.8));
-    (EXTRA>0?[3.28,6.28]:[3.28]).forEach(function(py3){
+    (EXTRA>1?[3.28,6.28]:[3.28]).forEach(function(py3){
       gbox(pw2,1.15,0.07,sidingMat,sx3,py3,W/2+0.03);
       gbox(pw2,1.15,0.07,sidingMat,sx3,py3,-W/2-0.03);
       var ws=new THREE.Mesh(new THREE.PlaneGeometry(0.85,2.3),streakMatEave); ws.position.set(sx3,py3-0.53,W/2+0.075); ws.userData.noStaticBatch=true; g.add(ws);
@@ -3712,8 +3729,8 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
   [-1,1].forEach(function(es){
     var ew=winPane(es*(L/2+0.06),1.90,0,1.25,1.45,es*Math.PI/2,'end');
     winTrim(es*(L/2+0.06),1.90,0,1.25,1.45,es*Math.PI/2);
-    if(EXTRA>0){ [4.90,7.90].forEach(function(wy2){ winPane(es*(L/2+0.06),wy2,0,1.25,1.45,es*Math.PI/2,'end'); winTrim(es*(L/2+0.06),wy2,0,1.25,1.45,es*Math.PI/2); }); }
-    var dg2=new THREE.Group(); dg2.position.set(es*( (L/2+0.38)-(5.5-4.07)*(1.9/3.15) +0.22 ),FH,0); dg2.rotation.y=es*Math.PI/2; g.add(dg2);
+    if(EXTRA>0){ (EXTRA>1?[4.90,7.90]:[4.90]).forEach(function(wy2){ winPane(es*(L/2+0.06),wy2,0,1.25,1.45,es*Math.PI/2,'end'); winTrim(es*(L/2+0.06),wy2,0,1.25,1.45,es*Math.PI/2); }); }
+    var dg2=new THREE.Group(); dg2.position.set(es*( (L/2+0.38)-(5.5-4.07)*(FH>0?(1.9/4.6):(1.9/3.15)) +0.22 ),FH,0); dg2.rotation.y=es*Math.PI/2; g.add(dg2);
     dormerShell(dg2,false); // OWNER-SPOTTED 14b: same trimmed, shingled, siding-textured dormer as the long facades
   });
   // foundation shrubs (photo-match): dense, varied, planted AGAINST both
@@ -3738,6 +3755,27 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
   for(var sh=0;sh<nsh;sh++)shrubAt(-L/2+1.3+sh*((L-2.6)/Math.max(1,nsh-1))+(srnd()-0.5)*0.5,W/2+0.55,false);
   var nshb=Math.max(4,Math.round(L/3.4));
   for(var shb=0;shb<nshb;shb++)shrubAt(-L/2+1.9+shb*((L-3.8)/Math.max(1,nshb-1))+(srnd()-0.5)*0.6,-W/2-0.5,true);
+  /* PHOTO DETAIL 2026-12-23: the photo's foundation planting clusters at the ENTRIES —
+     a shrub flanking each side of every front vestibule, on the same bed line as the
+     foundation row. Own RNG (the srnd() sequence above is untouched, so the shipped
+     window/shrub/AC layout is unchanged); same asphalt guard + surfY seating as shrubAt. */
+  (function(){
+    window.__KIT_HEDGES=window.__KIT_HEDGES||[];
+    var esd=(104729^(((def&&def.i!==undefined)?def.i:0)*31))>>>0;
+    function ernd(){esd=(Math.imul(esd,1664525)+1013904223)>>>0;return esd/4294967296;}
+    var hcE=Math.cos(rotY), hsE=Math.sin(rotY);
+    ENTS.forEach(function(lx2,ix2){
+      var off=(ix2===mainIx)?2.05:1.75;
+      [-1,1].forEach(function(sd3){
+        var sx3=lx2+sd3*off, sz3=W/2+0.55;
+        var wx3=x+sx3*hcE+sz3*hsE, wz3=z-sx3*hsE+sz3*hcE;
+        var onA3=false; try{onA3=asphaltAt(wx3,wz3);}catch(e){onA3=false;}
+        if(onA3)return;
+        var r3=0.42+ernd()*0.3;
+        window.__KIT_HEDGES.push({x:wx3,z:wz3,y:surfY(wx3,wz3),sx:r3*(0.95+ernd()*0.4),sy:r3*(0.65+ernd()*0.25),sz:r3*(0.95+ernd()*0.35),back:false});
+      });
+    });
+  })();
   /* removed 2026-12-05 per Lucian: invented signage — no such sign exists at the real complex */
   /* FIDELITY PASS 2 (2026-12-22) SILHOUETTE: the bars read as flat slabs from
      the street — no shadow lines, no roofline incident. Added, all merged by
@@ -3755,7 +3793,7 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
     function frnd(){fseed=(Math.imul(fseed,1664525)+1013904223)>>>0;return fseed/4294967296;}
     window.__FID2=window.__FID2||{oak:0,ground:0,region:0};
     /* string courses at the brick floor seams (3.45 / 6.45) */
-    var scYs=EXTRA>0?[3.45,6.45]:[3.45];
+    var scYs=EXTRA>1?[3.45,6.45]:[3.45]; /* MANSARD-PHOTO: 2-storey bars have ONE brick seam (3.45); the old 6.45 line is the eave now, dressed by the cornice */
     scYs.forEach(function(sy){ gbox(L+0.16,0.22,W+0.16,concPBR,0,sy,0).castShadow=false; });
     /* stepped cornice under the fascia + dentil course front/back */
     gbox(L+0.42,0.16,W+0.42,soffitMat,0,3.76+FH,0);
@@ -3765,7 +3803,7 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
       gbox(0.20,0.15,0.14,trimCreamMat,dx,3.50+FH,W/2+0.10).castShadow=false;
       gbox(0.20,0.15,0.14,trimCreamMat,dx,3.50+FH,-W/2-0.10).castShadow=false; }
     /* mansard cap coping (metal edge strip around the flat cap) */
-    var capY=7.22+FH, ctx2=L/2+0.38-1.9, ctz=W/2+0.38-1.9;
+    var capY=(FH>0?8.67:7.22)+FH, ctx2=L/2+0.38-1.9, ctz=W/2+0.38-1.9; /* MANSARD-PHOTO: cap line = the new mansard top (bars 11.17, cottages 7.22) */
     gbox(ctx2*2+0.56,0.15,0.24,gutterMat,0,capY+0.13,ctz+0.17);
     gbox(ctx2*2+0.56,0.15,0.24,gutterMat,0,capY+0.13,-ctz-0.17);
     gbox(0.24,0.15,ctz*2+0.56,gutterMat,ctx2+0.17,capY+0.13,0);
@@ -3815,7 +3853,7 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
         dish.rotation.x=-0.85; dish.rotation.z=(frnd()-0.5)*0.4; dish.castShadow=true; g.add(dish);
         gbox(0.06,0.42,0.06,gutterMat,dish.position.x,deckY+1.02,railZ+0.02);
       } else if(roll<0.72){ /* planter box with a shrub ball on the mid deck */
-        var py=EXTRA>0?5.62:2.62;
+        var py=EXTRA>1?5.62:2.62;
         gbox(1.15,0.30,0.34,trimPaintMat,lx+(frnd()-0.5)*1.2,py+0.24,railZ+0.24);
         var pb=new THREE.Mesh(new THREE.SphereGeometry(0.34,9,7),frnd()<0.5?shrubMat:shrubMat2);
         pb.position.set(lx,py+0.52,railZ+0.24); pb.scale.set(1.7,0.75,0.8); pb.castShadow=true; g.add(pb);
@@ -4592,6 +4630,21 @@ window.__NORTH_ROAD=[[-38,-100],[62,-100]];
       buildStrip([a[0]+dx*t0,a[1]+dz*t0],[a[0]+dx*t1,a[1]+dz*t1],w,concMat,0.045);
     }
   });
+
+  /* PHOTO DETAIL 2026-12-23: the court's CURVED SIDEWALK (Lucian's photo — a
+     full-width concrete walk sweeping across the court lawn from the west lot
+     to the entries). Chained buildStrip segments on a quadratic arc, same
+     guards as the path network above. */
+  (function(){
+    var P0=[-26,1], P1=[-11,4.5], P2=[1.5,0.3], N=9;
+    function qp(t){ var u=1-t; return [u*u*P0[0]+2*u*t*P1[0]+t*t*P2[0], u*u*P0[1]+2*u*t*P1[1]+t*t*P2[1]]; }
+    var prev=qp(0);
+    for(var i=1;i<=N;i++){
+      var p=qp(i/N), cx=(prev[0]+p[0])/2, cz=(prev[1]+p[1])/2;
+      if(!inFootprint(cx,cz,0.2)){ var sa=surfaceAt(cx,cz); if(sa!=='asphalt'&&sa!=='pool deck'&&!rendAsphaltAt(cx,cz,0)) buildStrip(prev,p,1.5,concMat,0.045); }
+      prev=p;
+    }
+  })();
 
   /* ---- STEPPED SIDEWALK at 46: treads + landings + black railings ---- */
   (function(){
@@ -6164,6 +6217,7 @@ var VEG_SPOTS=[
  [-16,44,'orn',5.2],[16,44,'oak',12.5],[4,48,'orn',5.6],[-60,-70,'pine',13],[60,64,'oak',13],
  [-64,44,'oak',12],[24,64,'maple',11.5],[-24,-70,'oak',13.5],
  [24,23,'heroak',15.5],
+ [2,-3,'bareoak',14.5], /* PHOTO DETAIL 2026-12-23: the court's big bare oak — on the lawn in front of 46, limbs overhanging the curved court walk (Lucian's photo) */
  [-52,-96,'oak',12],[-20,-98,'pine',12.5],[14,-96,'oak',11.5],[52,-92,'maple',11],[-84,-40,'oak',13],
  [-86,10,'pine',13.5],[84,60,'oak',12.5],[60,100,'oak',12],[20,112,'pine',12],[-16,110,'oak',12.5]
 ];
@@ -6192,7 +6246,7 @@ var VEG_SPOTS_NEW=[[-8,34,'maple',11],[36,-47,'oak',13],[-30,-44,'pine',12],[44,
       branchMesh=new THREE.Mesh(arch.trunk,barkMatV);
       folMesh=new THREE.Mesh(arch.fol,pineMatV);
     } else {
-      var set=(kind==='heroak'||kind==='oak')?ARCH.oak:(kind==='maple'?ARCH.maple:ARCH.orn);
+      var set=(kind==='heroak'||kind==='oak'||kind==='bareoak')?ARCH.oak:(kind==='maple'?ARCH.maple:ARCH.orn);
       arch=set[Math.floor(hash(x,z)*set.length)%set.length];
       branchMesh=new THREE.Mesh(arch.geo,barkMatV);
       if(arch.canopy){
@@ -6200,10 +6254,11 @@ var VEG_SPOTS_NEW=[[-8,34,'maple',11],[36,-47,'oak',13],[-30,-44,'pine',12],[44,
            deciduous carry a FULL DENSE canopy in winter too; the rest stand
            barren. The hero oak stays bare (his night photo). Dense geometry
            serves both; visibility is the only difference in winter. */
-        var leafy=(kind!=='heroak')&&(hash(x*1.7+13.1,z*2.3+7.7)<0.38);
+        var leafy=(kind!=='heroak'&&kind!=='bareoak')&&(hash(x*1.7+13.1,z*2.3+7.7)<0.38);
         canMesh=new THREE.Mesh(arch.canopyDense||arch.canopy,leafCardMatV);
         canMesh.userData.winterVis=leafy;
         canMesh.visible=leafy||(window.__SEASON!=='winter'); /* SEASON FIX: autumn/summer = every canopy on */
+        if(kind==='bareoak'){ canMesh.visible=false; canMesh.userData.forceBare=true; } /* PHOTO DETAIL 2026-12-23: the court oak stands BARE in every season — Lucian's photo tree is bare-limbed and the branch skeleton carries the silhouette */
         canMesh.userData.noStaticBatch=true; VEG.canopies.push(canMesh); g.add(canMesh);
         if(leafy)VEG.leafy=(VEG.leafy||0)+1; else VEG.bare=(VEG.bare||0)+1;
       }
@@ -6625,7 +6680,7 @@ window.__vegLateInit=function(){
 window.__setSeason=function(s){
   window.__SEASON=s;
   var vis=(s!=='winter');
-  for(var i=0;i<VEG.canopies.length;i++)VEG.canopies[i].visible=vis||!!VEG.canopies[i].userData.winterVis;
+  for(var i=0;i<VEG.canopies.length;i++)VEG.canopies[i].visible=!VEG.canopies[i].userData.forceBare&&(vis||!!VEG.canopies[i].userData.winterVis);
   return window.__SEASON;
 };
 /* Bus stop on the entry road, up by the church street */
@@ -10579,12 +10634,16 @@ var PERCHES=[], DRIP_SOURCES=[];
   for(var bi=0;bi<bs.length;bi++){var b=bs[bi]; if(!b.faceCentre)continue;
     var sx=-b.front[1], sz=b.front[0];
     /* FINAL BUILDINGS FIX D3: heights in the SLAB frame (the mansard eave/gutter is at slab+4.0, the flat roof cap at slab+7.36).
-       demHeight(front)+7.4 / +7.6 / +11.0 put the drip sources and perched birds 3-4 m up in open air in front of the roof. */
+       demHeight(front)+7.4 / +7.6 / +11.0 put the drip sources and perched birds 3-4 m up in open air in front of the roof.
+       MANSARD-PHOTO PASS 2026-12-23: those slab-frame numbers were the OLD 1-storey recipe and were stale for the bars in
+       both the 3-storey and the new massing — heights are now per-kind (bSlab below): bars eave seat+6.51 / cap seat+11.31;
+       house-south keeps the D3 values. */
     var bSeat=(window.__BLDG_SEAT&&window.__BLDG_SEAT[b.i]!==undefined)?window.__BLDG_SEAT[b.i]:demHeight(b.x,b.z);
-    [-0.36,0,0.36].forEach(function(f){var x=b.faceCentre[0]+f*b.L*sx-b.front[0]*1.45, z=b.faceCentre[1]+f*b.L*sz-b.front[1]*1.45; PERCHES.push({x:x,z:z,y:bSeat+7.38,kind:'roofline'});});
+    var bSlab=(b.kind!=='house-south');
+    [-0.36,0,0.36].forEach(function(f){var x=b.faceCentre[0]+f*b.L*sx-b.front[0]*1.45, z=b.faceCentre[1]+f*b.L*sz-b.front[1]*1.45; PERCHES.push({x:x,z:z,y:bSeat+(bSlab?11.35:7.38),kind:'roofline'});});
     var ex=b.faceCentre[0]+b.front[0]*0.4, ez=b.faceCentre[1]+b.front[1]*0.4;
-    PERCHES.push({x:ex,z:ez,y:bSeat+4.16,kind:'eaves'});
-    [-3,3].forEach(function(o){DRIP_SOURCES.push({x:ex+sx*o,z:ez+sz*o,y:bSeat+3.98});});
+    PERCHES.push({x:ex,z:ez,y:bSeat+(bSlab?6.60:4.16),kind:'eaves'});
+    [-3,3].forEach(function(o){DRIP_SOURCES.push({x:ex+sx*o,z:ez+sz*o,y:bSeat+(bSlab?6.50:3.98)});});
     if(b.isHome&&typeof b.homeDoorOffset==='number'){var hc=Math.cos(b.rotY),hs=Math.sin(b.rotY),hlz=b.W/2+1.88; [-1.2,-0.4,0.4,1.2].forEach(function(o){var hlx=b.homeDoorOffset+o; DRIP_SOURCES.push({x:b.x+hlx*hc+hlz*hs,z:b.z-hlx*hs+hlz*hc,y:bSeat+3.4});});} // 46's entrance canopy: drips off its front edge (canopy underside slab+3.415)
   }
   PERCHES.push({x:17,z:14,y:demHeight(17,14)+3.1,kind:'fence'});
