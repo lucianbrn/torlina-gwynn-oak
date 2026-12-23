@@ -38,7 +38,7 @@ ok('night emissive map', mod.includes('emissiveMap:texE') && mod.includes('emiss
 ok('night tick nightFactor', mod.includes('nightFactor(clockMin)') && mod.includes('emissiveIntensity=1.35*nf'));
 ok('roof caps', mod.includes('GW4 shell roof caps') && mod.includes('0x3f4448'));
 ok('tysons second row', mod.includes('row2:[190,280,45,100]'));
-ok('oak south side open', mod.includes('sides:{z0:true,z1:false,x0:true,x1:true}'));
+ok('oak south side ringed (HORIZON F3)', mod.includes('sides:{z0:true,z1:true,x0:true,x1:true}'));
 
 /* ---- placement guards ---- */
 ok('chain guard 100m', mod.includes('chainDist(x,z)<100') && mod.includes('window.J3CHAINS'));

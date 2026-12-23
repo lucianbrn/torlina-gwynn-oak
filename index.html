@@ -7695,9 +7695,9 @@ setInterval(musicStep,265);
 var lightning=0;
 function gradeSkyDome(sky,fog,W){
   var s=window.__SKY_DOME_STYLE; if(!s)return;
-  if(window.__SKYDOME)window.__SKYDOME.visible=(W.id==='clear')||(window.__NIGHT&&window.__NIGHT.f>0.02); // night: dome carries the light-pollution gradient
+  if(window.__SKYDOME)window.__SKYDOME.visible=(W.id!=='fog'&&W.id!=='storm')||(window.__NIGHT&&window.__NIGHT.f>0.02); // night: dome carries the light-pollution gradient /* HORIZON L3a 2026-12-23 (F6): dome also in overcast/drizzle/rain — it already computes cloudy gradient stops; the flat background in those weathers was the literal grey wall. Storm/fog presets keep the flat field (weather identity) */
   function css(c,m){var v=c.clone().multiplyScalar(m),ch=function(n){n=Math.max(0,Math.min(1,n));n=n<=0.0031308?n*12.92:1.055*Math.pow(n,1/2.4)-0.055;return Math.round(n*255).toString(16).padStart(2,'0');};return '#'+ch(v.r)+ch(v.g)+ch(v.b);}
-  var cloudy=W.id==='overcast'||W.id==='storm'||W.id==='fog'||W.id==='rain';
+  var cloudy=W.id==='overcast'||W.id==='storm'||W.id==='fog'||W.id==='rain'||W.id==='drizzle'; /* HORIZON L3a: drizzle grades cloudy too (was missing — a clear-style gradient would have shown through the new dome visibility) */
   var top=sky.clone().multiplyScalar(cloudy?0.54:0.48), upper=sky.clone().multiplyScalar(cloudy?0.82:0.86);
   var horizon=sky.clone().lerp(fog,cloudy?0.62:0.34).multiplyScalar(cloudy?1.03:1.08);
   if(!cloudy&&(timeIdx===0||timeIdx===3))horizon.lerp(new THREE.Color(0xb77c61),0.2);
@@ -11389,7 +11389,7 @@ var _c1=new THREE.Color(),_c2=new THREE.Color(),_bgT=new THREE.Color(),_fogT=new
    lights at the doors, lit windows, headlights, interiors.
    nightFactor: 0 by day, ramps 19:00->21:00, plateau 21:00->05:15,
    ramps out 05:15->06:35 (boot dawn) — smoothstepped, no pops. */
-var NIGHT_SKY_C=new THREE.Color(0x45423c), NIGHT_FOG_C=new THREE.Color(0x514e46);
+var NIGHT_SKY_C=new THREE.Color(0x394048), NIGHT_FOG_C=new THREE.Color(0x686e75); /* HORIZON 2026-12-23 (light rig only — the GW4-locked grade is untouched): cooled + lifted toward the court photo's light-pollution grey (this block's own photo read: horizon #757269). Was warm brown-grey 0x45423c/0x514e46, which rendered black-brown at night (mansard-pass observation) */
 var PORCH_I=16, BEAM_I=60;
 window.__NIGHT={f:0,lamp:0,moths:0,beams:null,lights:null};
 function nightFactor(cm){
@@ -11447,7 +11447,7 @@ function nightApply(nf,lampLevel){
   DOOR_GLOW_MAT.opacity=0.36*lampLevel; LAMP_GLOW_MAT.opacity=0.30*lampLevel;
   if(window.__DOOR_GLOWS)for(var _gi=0;_gi<window.__DOOR_GLOWS.length;_gi++)window.__DOOR_GLOWS[_gi].visible=lampLevel>0.02; /* SWEEP 2026-12-22: door glows off in daylight (they were drawn at opacity 0 all day) */
   try{ if(typeof misBeam!=='undefined'&&misBeam&&misBeam.material&&misBeam.material.uniforms)misBeam.material.uniforms.uOp.value=0.26*(1-0.55*nf); }catch(e){} /* CN-09: the beacon eases down at night instead of glaring */
-  if(window.__SKYDOME)window.__SKYDOME.visible=(nf>0.02)||(WEATHERS[wxIdx].id==='clear');
+  if(window.__SKYDOME)window.__SKYDOME.visible=(nf>0.02)||(WEATHERS[wxIdx].id!=='fog'&&WEATHERS[wxIdx].id!=='storm'); /* HORIZON L3a: same rule as gradeSkyDome */
 }
 /* NATURAL LIGHT (2026-12-23): the bounce rig takes its HUE from the sky it sits
    under. hemi/amb colours were written once at build (0xd2d5d3 / 0x393b37 /
@@ -30245,7 +30245,7 @@ var GW4=window.__GW4={err:[],shells:{},shellTotal:0,roofs:0,skipped:{corridor:0,
   try{
     var ALL4={z0:true,z1:true,x0:true,x1:true};
     var REG=[
-      {k:'oak',    x0:-178.5,x1:178.5, z0:-178.5,z1:178.5,  h:function(x,z){return meshHeight(x,z);}, min:7, max:16, gap:55, off:[70,120],  sides:{z0:true,z1:false,x0:true,x1:true}},
+      {k:'oak',    x0:-178.5,x1:178.5, z0:-178.5,z1:178.5,  h:function(x,z){return meshHeight(x,z);}, min:7, max:16, gap:55, off:[70,120],  sides:{z0:true,z1:true,x0:true,x1:true} /* HORIZON Stage 1 (F3): the Oak +z ring side was missing — shells now flank the freeway stub on the south heading too (guarded() still strips the corridor itself) */},
       {k:'tysons', x0:-3730, x1:-2990, z0:6300,  z1:7010,  h:function(x,z){return J3HEIGHT(x,z);},   min:35,max:85, gap:48, off:[80,150],  sides:ALL4, row2:[190,280,45,100]},
       {k:'vienna', x0:-3700, x1:-2100, z0:11200, z1:12810, h:function(x,z){return J3HEIGHT(x,z);},   min:8, max:20, gap:85, off:[70,130],  sides:ALL4},
       {k:'dc',     x0:-2050, x1:-350,  z0:9850,  z1:11050, h:function(x,z){return G6HEIGHT(x,z);},   min:14,max:38, gap:52, off:[80,150],  sides:ALL4},
@@ -30326,6 +30326,322 @@ var GW4=window.__GW4={err:[],shells:{},shellTotal:0,roofs:0,skipped:{corridor:0,
   GW4.inited=true;
 })();
 /* ===================== end GRAPHICS WAVE 4 ===================== */
+
+
+/* ===================== HORIZON ILLUSION SYSTEM (2026-12-23) =====================
+   Owner order 2026-12-22 22:13 ET: from any point, any heading, never see
+   empty — forests or cities, built with illusion techniques instead of
+   building everything. Spec: research/HORIZON-ILLUSION-SPEC.md.
+   This block is the FAR layer (100-900 m, visual only, NO colliders, NO
+   oracle changes — J3HEIGHT & friends are untouched, so gameplay, nav and
+   the geo suites see the world exactly as before):
+     L0 far-land aprons — one vertex-coloured mesh per landmass ring + one
+       for the whole freeway-corridor system. Heights come from hzH(): under
+       authored land the apron tucks 0.45 m below the authored surface (the
+       seam can never open); off authored land it eases from the nearest
+       land border / corridor edge height into gentle seeded rolls, clamped
+       above the sea plane, so no playable sightline terminates on flat
+       water where the real geography is land (F1, F2, F4, F9). Named water
+       stays water: the Anacostia band E of SE DC and the Potomac band S of
+       Georgetown are skipped (far shores are apron + shells, F-legit).
+     L1 far forest — ONE InstancedMesh of crossed-card tree impostors
+       (canvas-baked, autumn palette matched to the Pass 4 belts) scattered
+       by a shared density field over the aprons and along the corridors.
+     Macro colour (T5): apron vertex colours carry the near field's average
+       — olive/dry lot mottling at 30-125 m, dark tree-mass blotches under
+       the L1 forest (ground under the far forest is already the forest's
+       average colour), asphalt ribbons continuing Security Blvd E/W and
+       Rolling Rd N/S out of the Oak.
+   Stage 1 quick wins shipped in their own edits alongside this block:
+   L3a dome visible in overcast/drizzle/rain (gradeSkyDome + nightApply),
+   GW4 Oak z1 ring side on (F3), night sky/fog colours cooled toward the
+   court photo's light-pollution grey (light rig, NOT the locked grade).
+   ============================================================================ */
+(function(){
+  var HZ={aprons:0,apronTris:0,forest:0,forestTries:0,err:[],draws:0,built:false};
+  window.__HZ=HZ;
+  function E(m){ HZ.err.push(String(m&&m.message||m)); }
+  var SEA=(typeof J3SEA==='number')?J3SEA:-19.5;
+  /* ---------- deterministic value noise + rng ---------- */
+  function h2(ix,iz){ var s=Math.sin(ix*127.1+iz*311.7)*43758.5453; return s-Math.floor(s); }
+  function vnoise(x,z){ var ix=Math.floor(x), iz=Math.floor(z), fx=x-ix, fz=z-iz;
+    var ux=fx*fx*(3-2*fx), uz=fz*fz*(3-2*fz);
+    var a=h2(ix,iz), b=h2(ix+1,iz), c=h2(ix,iz+1), d=h2(ix+1,iz+1);
+    return a+(b-a)*ux+(c-a)*uz+(a-b-c+d)*ux*uz; }
+  function roll(x,z){ return (vnoise(x*0.006+13.7,z*0.006+7.3)-0.5)*7.0+(vnoise(x*0.023+3.1,z*0.023+9.4)-0.5)*2.6; }
+  var seed=515007; function rnd(){ seed=(seed*1103515245+12345)&0x7fffffff; return seed/0x7fffffff; }
+  function smooth(t){ t=Math.max(0,Math.min(1,t)); return t*t*(3-2*t); }
+  /* ---------- landmass registry (world coords; core = authored solid) ---------- */
+  var RECTS=[
+    {k:'oak',    x0:-1450,x1:620,  z0:-800, z1:280,  core:{x0:-180, x1:180,  z0:-180, z1:180}},
+    {k:'tysons', x0:-3730,x1:-2990,z0:6330, z1:6950, core:{x0:-3730,x1:-2990,z0:6330, z1:6950}},
+    {k:'vienna', x0:-3550,x1:-2350,z0:11450,z1:12350,core:{x0:-3550,x1:-2350,z0:11450,z1:12350}},
+    {k:'dc',     x0:-2050,x1:-350, z0:9850, z1:11050,core:{x0:-2050,x1:-350, z0:9850, z1:11050}},
+    {k:'gt',     x0:-2900,x1:-1500,z0:7650, z1:8750, core:{x0:-2900,x1:-1500,z0:7650, z1:8750}}
+  ];
+  var DC=RECTS[3], GT=RECTS[4];
+  function inGap(x,z){ /* named river water — aprons and forest stay out */
+    if(x>DC.x1 && x<DC.x1+250 && z>DC.z0-120 && z<DC.z1+120) return true;   /* Anacostia */
+    if(z<GT.z0 && z>GT.z0-170 && x>GT.x0-120 && x<GT.x1+120) return true;   /* Potomac channel */
+    return false;
+  }
+  function insidePad(x,z,R,pad){ return x>=R.x0+pad && x<=R.x1-pad && z>=R.z0+pad && z<=R.z1-pad; }
+  function rectInfo(x,z){
+    var best=null;
+    for(var i=0;i<RECTS.length;i++){ var R=RECTS[i];
+      var bx=Math.max(R.x0,Math.min(R.x1,x)), bz=Math.max(R.z0,Math.min(R.z1,z));
+      var d=Math.hypot(x-bx,z-bz);
+      if(!best||d<best.d) best={d:d,bx:bx,bz:bz,R:R};
+    }
+    return best;
+  }
+  /* ---------- authored-land oracle (read-only) ---------- */
+  function landH(x,z){
+    var h=null;
+    try{
+      if(x>-182&&x<182&&z>-182&&z<182) h=meshHeight(x,z);
+      else if(typeof J3HEIGHT==='function') h=J3HEIGHT(x,z);
+    }catch(e){ h=null; }
+    if(h===null||h===undefined||!isFinite(h)) return null;
+    return (h>SEA+0.6)?h:null;
+  }
+  /* ---------- corridor anchors (chains + G4/G6/G7 centrelines) ---------- */
+  var ANCH=[], ABUCKET={};
+  function abKey(x,z){ return Math.floor(x/220)+':'+Math.floor(z/220); }
+  function addAnchor(x,z){
+    var ah=landH(x,z); if(ah===null) return;
+    var a={x:x,z:z,ah:ah}; ANCH.push(a);
+    var k=abKey(x,z); (ABUCKET[k]=ABUCKET[k]||[]).push(a);
+  }
+  try{
+    var CH=(typeof J3CHAINS!=='undefined'&&J3CHAINS)?J3CHAINS:(window.J3CHAINS||{});
+    for(var ck in CH){ var pts=CH[ck]; if(!pts)continue;
+      for(var ci=0;ci<pts.length;ci++) addAnchor(pts[ci][0],pts[ci][1]); }
+    if(typeof G4POINT==='function'&&typeof G4LEN==='number') for(var s4=0;s4<=G4LEN;s4+=40){ var p4=G4POINT(s4); addAnchor(p4.x,p4.z); }
+    if(typeof G6POINT==='function'&&typeof G6LEN==='number') for(var s6=0;s6<=G6LEN;s6+=40){ var p6=G6POINT(s6); addAnchor(p6.x,p6.z); }
+    if(typeof G7POINTA==='function'&&typeof G7ALEN==='number') for(var s7=0;s7<=G7ALEN;s7+=40){ var p7=G7POINTA(s7); addAnchor(p7.x,p7.z); }
+    if(typeof G7POINTB==='function'&&typeof G7BLEN==='number') for(var s8=0;s8<=G7BLEN;s8+=40){ var p8=G7POINTB(s8); addAnchor(p8.x,p8.z); }
+  }catch(e){ E('anchors: '+e); }
+  function chainInfo(x,z){
+    var best=null, bd=1e9;
+    var bx=Math.floor(x/220), bz=Math.floor(z/220);
+    for(var i=-2;i<=2;i++)for(var j=-2;j<=2;j++){
+      var arr=ABUCKET[(bx+i)+':'+(bz+j)]; if(!arr)continue;
+      for(var n=0;n<arr.length;n++){ var a=arr[n], d=Math.hypot(x-a.x,z-a.z); if(d<bd){ bd=d; best=a; } }
+    }
+    return best?{d:bd,ah:best.ah}:null;
+  }
+  function chainDist(x,z){ var c=chainInfo(x,z); return c?c.d:1e9; }
+  /* ---------- the apron height field ---------- */
+  var HZMEMO={};
+  function hzH(x,z){
+    var mk=Math.round(x/10)+':'+Math.round(z/10);
+    var memo=HZMEMO[mk]; if(memo!==undefined) return memo;
+    var out=hzHraw(x,z); HZMEMO[mk]=out; return out;
+  }
+  function hzHraw(x,z){
+    var lh=landH(x,z); if(lh!==null) return lh-0.45;        /* tuck under authored land */
+    if(inGap(x,z)) return null;                            /* named water stays water */
+    var ri=rectInfo(x,z), ci=chainInfo(x,z), d, ah;
+    if(ci && ci.d<ri.d){ d=ci.d; ah=ci.ah-2.5; }           /* corridor edge height */
+    else { d=ri.d; var bh=landH(ri.bx,ri.bz); ah=(bh!==null)?bh:2.0; }
+    var t=smooth(d/300), tr=smooth(d/140);
+    var h=ah-0.45-3.2*t+roll(x,z)*tr;
+    if(h<SEA+2.6) h=SEA+2.6;                               /* rolling land, never a second sea */
+    return h;
+  }
+  /* ---------- shared forest density field (colour blotches + L1) ---------- */
+  function isRoadPaint(x,z){
+    if(Math.abs(z-126)<8.5 && (x<-182||x>182) && x>-1500 && x<720) return true;  /* Security Blvd continues E/W */
+    if(Math.abs(x+1414)<8 && ((z>140&&z<520)||(z<-770&&z>-1150))) return true;   /* Rolling Rd continues S/N */
+    return false;
+  }
+  function forestD(x,z){
+    if(inGap(x,z)||isRoadPaint(x,z)) return 0;
+    var n=vnoise(x*0.0016+31.7,z*0.0016+17.9);
+    var d=n*0.78+vnoise(x*0.008+3.3,z*0.008+8.8)*0.34;
+    var ri=rectInfo(x,z);
+    if(ri.d<120) d*=0.35+0.65*(ri.d/120);                  /* groves near land, walls farther out */
+    return d;
+  }
+  /* ---------- macro vertex colour (T5) ---------- */
+  function hzCol(x,z){
+    var m1=vnoise(x*0.008+51.2,z*0.008+3.9);
+    var m2=vnoise(x*0.03+9.7,z*0.03+27.1);
+    var r=0.225+0.13*m1+0.05*(m2-0.5), g=0.275+0.085*m1+0.04*(m2-0.5), b=0.115+0.04*m1; /* HORIZON resume tweak: deepened from 0.30/0.35/0.155 — the first after-frame read as pale desert flat through the fog band; deeper olive keeps the 50-250 m band reading as land cover */
+    var fd=forestD(x,z);
+    if(fd>0.55){ var k=Math.min(1,(fd-0.55)*1.15)*0.82; r+=(0.145-r)*k; g+=(0.185-g)*k; b+=(0.085-b)*k; }
+    if(isRoadPaint(x,z)){ r=0.225; g=0.23; b=0.245; }
+    return [r,g,b];
+  }
+  /* ---------- mesh builder over a grid with a face filter ---------- */
+  function buildGrid(name,x0,x1,z0,z1,step,keepFace){
+    var nx=Math.round((x1-x0)/step)+1, nz=Math.round((z1-z0)/step)+1;
+    var vmap={}, pos=[], col=[], idx=[];
+    function vert(i,j){
+      var k=i*100000+j, vi=vmap[k]; if(vi!==undefined) return vi;
+      var x=x0+i*step, z=z0+j*step, h=hzH(x,z);
+      if(h===null) h=SEA-3;                                /* river-band verts park under water */
+      vi=pos.length/3; vmap[k]=vi; pos.push(x,h,z);
+      var c=hzCol(x,z); col.push(c[0],c[1],c[2]); return vi;
+    }
+    for(var j=0;j<nz-1;j++)for(var i=0;i<nx-1;i++){
+      var cx=x0+(i+0.5)*step, cz=z0+(j+0.5)*step;
+      if(!keepFace(cx,cz)) continue;
+      var a=vert(i,j), b=vert(i+1,j), c=vert(i,j+1), d=vert(i+1,j+1);
+      idx.push(a,c,b, b,c,d);
+    }
+    if(!idx.length) return null;
+    var g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+    g.setIndex(idx); g.computeVertexNormals();
+    var m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0}));
+    m.name=name; m.frustumCulled=false; m.castShadow=false; m.receiveShadow=false;
+    m.userData.noStaticBatch=true;
+    scene.add(m);
+    HZ.aprons++; HZ.apronTris+=idx.length/3; HZ.draws++;
+    return m;
+  }
+  function anyCore(x,z,pad){
+    for(var i=0;i<RECTS.length;i++) if(insidePad(x,z,RECTS[i].core,pad)) return true;
+    return false;
+  }
+  /* ---------- L0: landmass rings ---------- */
+  try{
+    RECTS.forEach(function(R){
+      var E=680;
+      buildGrid('HZ apron '+R.k, R.x0-E, R.x1+E, R.z0-E, R.z1+E, 30, function(cx,cz){
+        if(insidePad(cx,cz,R.core,25)) return false;       /* authored core owns its ground */
+        if(anyCore(cx,cz,0)) return false;                 /* another island's core */
+        if(inGap(cx,cz)) return false;
+        if(chainDist(cx,cz)<=400) return false;            /* corridor mesh owns the swath */
+        return true;
+      });
+    });
+  }catch(e){ E('rings: '+e); }
+  /* ---------- L0: corridor mesh (one draw for every chain) ---------- */
+  try{
+    if(ANCH.length){
+      var mnx=1e9,mxx=-1e9,mnz=1e9,mxz=-1e9;
+      ANCH.forEach(function(a){ if(a.x<mnx)mnx=a.x; if(a.x>mxx)mxx=a.x; if(a.z<mnz)mnz=a.z; if(a.z>mxz)mxz=a.z; });
+      buildGrid('HZ apron corridors', mnx-460, mxx+460, mnz-460, mxz+460, 30, function(cx,cz){
+        if(chainDist(cx,cz)>430) return false;
+        if(anyCore(cx,cz,-40)) return false;               /* starts 40 m outside authored cores */
+        if(inGap(cx,cz)) return false;
+        return true;
+      });
+    }
+  }catch(e){ E('corridors: '+e); }
+  /* ---------- L1: far forest impostors (one draw) ---------- */
+  try{
+    var cv=document.createElement('canvas'); cv.width=256; cv.height=256;
+    var g2=cv.getContext('2d');
+    g2.clearRect(0,0,256,256);
+    g2.strokeStyle='rgba(74,54,36,0.95)'; g2.lineWidth=7; g2.lineCap='round';
+    g2.beginPath(); g2.moveTo(128,256); g2.quadraticCurveTo(124,190,118,140); g2.stroke();
+    g2.lineWidth=4;
+    g2.beginPath(); g2.moveTo(122,185); g2.lineTo(88,138); g2.stroke();
+    g2.beginPath(); g2.moveTo(124,170); g2.lineTo(168,128); g2.stroke();
+    var blobCols=['rgba(148,164,110,0.95)','rgba(122,140,92,0.94)','rgba(164,176,124,0.92)','rgba(104,124,80,0.95)','rgba(138,152,102,0.94)']; /* HORIZON resume tweak: canopy deepened/saturated from the pale sage set — at fog distance the pale blobs washed to specks */
+    var bseed=9182; function brnd(){ bseed=(bseed*1103515245+12345)&0x7fffffff; return bseed/0x7fffffff; }
+    for(var bi=0;bi<46;bi++){
+      var ba=brnd()*Math.PI*2, br=Math.pow(brnd(),0.6);
+      var bx=128+Math.cos(ba)*br*92, by=104+Math.sin(ba)*br*68, brad=20+brnd()*32;
+      g2.fillStyle=blobCols[bi%blobCols.length];
+      g2.beginPath(); g2.arc(bx,by,brad,0,Math.PI*2); g2.fill();
+    }
+    g2.fillStyle='rgba(150,164,120,0.55)';
+    for(var bj=0;bj<26;bj++){ var jx=40+brnd()*176, jy=36+brnd()*130;
+      g2.beginPath(); g2.arc(jx,jy,6+brnd()*13,0,Math.PI*2); g2.fill(); }
+    var tex=new THREE.CanvasTexture(cv); tex.anisotropy=4;
+    /* crossed-card geometry: 3 planes at 60 deg, up-vector normals (impostor lighting) */
+    var PW=11, PH=15, posA=[], uvA=[], idxA=[];
+    for(var pl=0;pl<3;pl++){
+      var an=pl*Math.PI/3, sx=Math.sin(an), cz2=Math.cos(an), base=pl*4;
+      var corners=[[-PW/2,0],[PW/2,0],[PW/2,PH],[-PW/2,PH]];
+      for(var cn=0;cn<4;cn++){ posA.push(corners[cn][0]*cz2, corners[cn][1], corners[cn][0]*sx); uvA.push((cn===1||cn===2)?1:0, cn>=2?1:0); }
+      idxA.push(base,base+1,base+2, base,base+2,base+3);
+    }
+    var tg=new THREE.BufferGeometry();
+    tg.setAttribute('position',new THREE.Float32BufferAttribute(posA,3));
+    tg.setAttribute('uv',new THREE.Float32BufferAttribute(uvA,2));
+    var nrm=[]; for(var ni=0;ni<posA.length/3;ni++) nrm.push(0,1,0);
+    tg.setAttribute('normal',new THREE.Float32BufferAttribute(nrm,3));
+    tg.setIndex(idxA);
+    var tmat=new THREE.MeshStandardMaterial({map:tex,alphaTest:0.45,side:THREE.DoubleSide,roughness:1,metalness:0});
+    var MAXI=12000;
+    var im=new THREE.InstancedMesh(tg,tmat,MAXI);
+    im.name='HZ forest impostors'; im.frustumCulled=false; im.castShadow=false; im.receiveShadow=false;
+    im.userData.noStaticBatch=true;
+    var M=new THREE.Matrix4(), Q=new THREE.Quaternion(), EU=new THREE.Euler(), V=new THREE.Vector3(), SC=new THREE.Vector3(), CL=new THREE.Color();
+    var PALETTE=[0xb06a28,0xc98a30,0x9a7a2e,0xa34d24,0x8f6b33,0x7d8a3c,0x6e7f3a];
+    var placed=0, tries=0;
+    function plant(x,z,boost){
+      if(placed>=MAXI) return;
+      tries++;
+      var fd=forestD(x,z); if(boost) fd=Math.max(fd,boost);
+      if(fd<0.60) return;
+      if(rnd()>(fd-0.60)*2.6) return;
+      var h=hzH(x,z); if(h===null) return;
+      var sc=0.8+rnd()*0.55;
+      EU.set(0,rnd()*Math.PI,0); Q.setFromEuler(EU);
+      V.set(x,h-0.3,z); SC.set(sc,sc*(0.9+rnd()*0.3),sc); M.compose(V,Q,SC);
+      im.setMatrixAt(placed,M);
+      im.setColorAt(placed,CL.setHex(PALETTE[Math.floor(rnd()*PALETTE.length)]));
+      placed++;
+    }
+    /* ring zones: jittered 13 m grid over each landmass apron */
+    RECTS.forEach(function(R){
+      var E=680;
+      for(var gx=R.x0-E;gx<R.x1+E&&placed<MAXI;gx+=13)
+        for(var gz=R.z0-E;gz<R.z1+E&&placed<MAXI;gz+=13){
+          var x=gx+(rnd()-0.5)*9, z=gz+(rnd()-0.5)*9;
+          if(insidePad(x,z,R.core,20)) continue;
+          if(anyCore(x,z,0)) continue;
+          var ri=rectInfo(x,z); if(ri.R!==R) continue;
+          var cd=chainDist(x,z); if(cd<42) continue;
+          plant(x,z,0);
+        }
+    });
+    /* corridor flanks: stations along every anchor chain */
+    try{
+      var CH2=(typeof J3CHAINS!=='undefined'&&J3CHAINS)?J3CHAINS:(window.J3CHAINS||{});
+      var lines=[];
+      for(var ck2 in CH2){ var pp=CH2[ck2]; if(pp&&pp.length>1) lines.push(pp.map(function(p){return [p[0],p[1]];})); }
+      function sampleLine(fn,len){ var pts=[]; for(var s=0;s<=len;s+=40){ var p=fn(s); pts.push([p.x,p.z]); } if(pts.length>1)lines.push(pts); }
+      if(typeof G4POINT==='function'&&typeof G4LEN==='number') sampleLine(G4POINT,G4LEN);
+      if(typeof G6POINT==='function'&&typeof G6LEN==='number') sampleLine(G6POINT,G6LEN);
+      if(typeof G7POINTA==='function'&&typeof G7ALEN==='number') sampleLine(G7POINTA,G7ALEN);
+      if(typeof G7POINTB==='function'&&typeof G7BLEN==='number') sampleLine(G7POINTB,G7BLEN);
+      lines.forEach(function(pts){
+        for(var si=0;si<pts.length-1&&placed<MAXI;si++){
+          var ax=pts[si][0], az=pts[si][1], bx2=pts[si+1][0], bz2=pts[si+1][1];
+          var segL=Math.hypot(bx2-ax,bz2-az); if(segL<1) continue;
+          var tx=(bx2-ax)/segL, tz=(bz2-az)/segL, nx=-tz, nz=tx;
+          for(var ss=6;ss<segL;ss+=13){
+            var cxp=ax+tx*ss, czp=az+tz*ss;
+            for(var sd=-1;sd<=1;sd+=2){
+              var offs=[48,80,120,175,240,320];
+              for(var oi=0;oi<offs.length;oi++){
+                var x=cxp+nx*offs[oi]*sd+(rnd()-0.5)*9, z=czp+nz*offs[oi]*sd+(rnd()-0.5)*9;
+                if(anyCore(x,z,10)) continue;
+                plant(x,z,offs[oi]<=240?0.74:0);
+              }
+            }
+          }
+        }
+      });
+    }catch(e){ E('flanks: '+e); }
+    im.count=placed;
+    if(im.instanceColor) im.instanceColor.needsUpdate=true;
+    if(placed>0) scene.add(im);
+    HZ.forest=placed; HZ.forestTries=tries; if(placed>0)HZ.draws++;
+  }catch(e){ E('forest: '+e); }
+  HZ.built=true;
+})();
+/* ===================== end HORIZON ILLUSION SYSTEM ===================== */
+
 
 
 
