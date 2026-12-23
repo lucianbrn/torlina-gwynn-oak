@@ -17912,19 +17912,19 @@ console.log('TORLINA WORLD DETAIL: '+JSON.stringify({materials:WD.materials,deca
       if(seat!=null){ var under=floorHits.filter(function(y){return y<seat-0.1&&y>seat-0.6;}); floor=under.length?Math.max.apply(null,under):null; }
       if(seat!=null&&floor!=null&&seat-floor>0.1&&seat-floor<0.6)geo={seat:+seat.toFixed(3),floor:+floor.toFixed(3)};
     }catch(e){ geo=null; }
-    c.__seatGeom=geo; c.__seatGeomFor=c.glbVisual; return geo;
+    if(geo){ c.__seatGeom=geo; c.__seatGeomFor=c.glbVisual; } return geo; /* SEATPIPE 2026-12-23: a null measurement is NEVER cached — an entry that races the GLB stream retries until the real cushion is measured, instead of seating the driver on the fallback for the car's whole life */
   }
   function computeSitFit(c){
-    if(!c){ HERO.sitPos={x:0,y:0,z:0,squash:0,roof:0,seatY:0,tuck:0}; return HERO.sitPos; }
+    if(!c){ HERO.sitPos={x:0,y:0,z:0,squash:0,roof:0,seatY:0,tuck:0,fb:1}; return HERO.sitPos; }
     var S=CFG.sit, seatY=(c.__seatY!=null?c.__seatY:0.27), roof=1.5; try{roof=carRoofLocal(c);}catch(e){}
     var geo=carSeatGeom(c);
     /* wrap y (relative to the seated player origin, which sits seatY above the car origin) */
     var headLimit=(roof-S.roofGap-seatY)-S.headAbove-(S.headMargin||0), floorPan, y, tuck=0;
     if(geo){ floorPan=geo.floor-seatY; y=(geo.seat+0.09)-seatY-S.hipsAbove; }
-    else { floorPan=(roof-S.floorDrop-seatY); y=floorPan-S.toeAbove; }
+    else { floorPan=0.55-seatY; y=(0.55+0.09)-seatY-S.hipsAbove; } /* SEATPIPE 2026-12-23: the interim fit is anchored to the SEAT SYSTEM (a generic 0.55 cushion through the same hipsAbove math as the measured path). The old roof-derived fallback (roof-floorDrop) always clamped out at the head limit and seated the driver as high as the roof allows — hips +0.50 in the Express van, feet off the floor: the standing driver. */
     var squash=Math.max(0,Math.min(0.3,y-headLimit)); y=Math.min(headLimit,y);
     if(geo){ var need=(seatY+y+S.hipsAbove)-geo.floor, have=S.hipsAbove-S.toeAbove; tuck=(S.tuckSave>0.02)?clamp((have-need)/S.tuckSave,0,1):0; }
-    HERO.sitPos={x:-S.hipsX,y:y,z:-S.hipsZ-(S.backZ||0),squash:squash,roof:roof,seatY:seatY,floorPan:floorPan,tuck:tuck,seatTop:geo?geo.seat:null,floorY:geo?geo.floor:null}; /* backZ: hips back against the seat back, torso reclined upright by CFG.sit.recline */
+    HERO.sitPos={x:-S.hipsX,y:y,z:-S.hipsZ-(S.backZ||0),squash:squash,roof:roof,seatY:seatY,floorPan:floorPan,tuck:tuck,seatTop:geo?geo.seat:null,floorY:geo?geo.floor:null,fb:geo?0:1}; /* backZ: hips back against the seat back, torso reclined upright by CFG.sit.recline */
     return HERO.sitPos;
   }
   function heroTick(){
@@ -18050,7 +18050,7 @@ console.log('TORLINA WORLD DETAIL: '+JSON.stringify({materials:WD.materials,deca
     } else { HERO.mvBob=0; HERO.mvCrouch=(HERO.mvCrouch||0)*(1-Math.min(1,dt*5.5)); }
     /* seated: legs tucked to the car's floor pan, hands up toward the wheel, recline when the roof is low */
     if(s>0.01){ var sp=HERO.sitPos||computeSitFit(curCar||HERO.lastCar);
-      if(sp.tuck>0.002)legTuck(b,R,sp.tuck*s,null);
+      var tuckEff=(inCar&&HERO.sitTuckCur!=null)?HERO.sitTuckCur:sp.tuck; if(tuckEff>0.002)legTuck(b,R,tuckEff*s,null); /* SEATPIPE: eased tuck, so an upgraded fit never pops the legs */
       var recl=(CFG.sit.recline||0)+(sp.squash>0?Math.min(0.35,sp.squash*1.5):0); if(recl>0)addWorldRot(b['DEF-spine.001'],R,recl*s);
       addWorldRot(b['DEF-upper_arm.L'],R,-CFG.wheel.ua*s); addWorldRot(b['DEF-upper_arm.R'],R,-CFG.wheel.ua*s); addWorldRot(b['DEF-forearm.L'],R,-CFG.wheel.fa*s); addWorldRot(b['DEF-forearm.R'],R,-CFG.wheel.fa*s); }
     /* head: hidden in first person (scale 0 = face/eyes/hair collapse), otherwise a soft look toward the camera direction */
@@ -18073,21 +18073,25 @@ console.log('TORLINA WORLD DETAIL: '+JSON.stringify({materials:WD.materials,deca
       addWorldRot(b['DEF-shin.L'],Rr,0.35*L); addWorldRot(b['DEF-shin.R'],Rr,0.3*L); }
     /* placement of the body inside the player group: seat fit, door slide, kit bob removed (the clip carries its own) */
     var baseYaw=CFG.faceFlip?Math.PI:0;
-    if(tr&&tr.type==='enter'){ var spE=HERO.sitPos||computeSitFit(curCar||HERO.lastCar); w.position.set(tr.lx*(1-e)+spE.x*e, spE.y*e, tr.lz*(1-e)+spE.z*e); w.rotation.y=baseYaw+tr.yaw*(1-e); }
-    else if(tr&&tr.type==='exit'){ w.position.set(tr.lx*(1-e), tr.y*(1-e), tr.lz*(1-e)); w.rotation.y=baseYaw+tr.yaw*(1-e); }
-    else if(inCar){ var spC=HERO.sitPos||computeSitFit(curCar); w.position.set(spC.x,spC.y,spC.z); w.rotation.y=baseYaw; }
+    if(tr&&tr.type==='enter'){ var spE=HERO.sitPos||computeSitFit(curCar||HERO.lastCar); w.position.set(tr.lx*(1-e)+spE.x*e, spE.y*e, tr.lz*(1-e)+spE.z*e); w.rotation.y=baseYaw+tr.yaw*(1-e); HERO.sitYCur=spE.y*e; HERO.sitTuckCur=spE.tuck*e; }
+    else if(tr&&tr.type==='exit'){ w.position.set(tr.lx*(1-e), tr.y*(1-e), tr.lz*(1-e)); w.rotation.y=baseYaw+tr.yaw*(1-e); HERO.sitYCur=tr.y*(1-e); }
+    else if(inCar){ var spC=HERO.sitPos||computeSitFit(curCar);
+      if(spC.fb){ HERO.sitRetry=(HERO.sitRetry||0)+rawDt; if(HERO.sitRetry>0.5){ HERO.sitRetry=0; var spN=null; try{ spN=computeSitFit(curCar); }catch(e2){} if(spN&&!spN.fb)HERO.sitPos=spN; spC=HERO.sitPos; } } /* SEATPIPE 2026-12-23: while the active fit is an interim fallback, keep retrying the seat measurement and adopt the measured fit the moment it lands — ONE owner for seated Y: the measured seat fit, reached through the seat anchor */
+      if(HERO.sitYCur==null)HERO.sitYCur=spC.y; HERO.sitYCur+=(spC.y-HERO.sitYCur)*Math.min(1,rawDt*7); if(Math.abs(spC.y-HERO.sitYCur)<0.002)HERO.sitYCur=spC.y;
+      if(HERO.sitTuckCur==null)HERO.sitTuckCur=spC.tuck; HERO.sitTuckCur+=(spC.tuck-HERO.sitTuckCur)*Math.min(1,rawDt*7); if(Math.abs(spC.tuck-HERO.sitTuckCur)<0.002)HERO.sitTuckCur=spC.tuck;
+      w.position.set(spC.x,HERO.sitYCur,spC.z); w.rotation.y=baseYaw; }
     else { w.position.set(0,-(HERO.mvCrouch||0)*0.13+(HERO.mvBob||0),0); w.rotation.y=baseYaw; } /* MOVEMENT VI PASS: settle-crouch dip + speed head-bob ride the wrap */
     if(!inCar&&!(fallT>0))player.position.y=P.y;
     if(!HERO.shown){HERO.shown=true; w.visible=true;}
   }
   var _setSeatedPose=setSeatedPose; setSeatedPose=function(){
     _setSeatedPose.apply(this,arguments); var c=curCar; if(!HERO.ready||!c)return;
-    try{ computeSitFit(c); var sw=seatWorld(c), dx=P.x-sw.x, dz=P.z-sw.z, ca=Math.cos(c.ang), sa=Math.sin(c.ang);
+    try{ computeSitFit(c); HERO.sitRetry=0; var sw=seatWorld(c), dx=P.x-sw.x, dz=P.z-sw.z, ca=Math.cos(c.ang), sa=Math.sin(c.ang);
       HERO.trans={type:'enter',t:0,dur:0.5,lx:dx*ca-dz*sa,lz:dx*sa+dz*ca,yaw:wrapPi(P.angle-c.ang)}; }catch(e){HERO.trans=null;}
   };
   var _setStandingPose=setStandingPose; setStandingPose=function(){
     _setStandingPose.apply(this,arguments); var c=HERO.lastCar; if(!HERO.ready||!c||HERO.sitBlend<0.5)return;
-    try{ var sw=seatWorld(c), dx=sw.x-P.x, dz=sw.z-P.z, a=P.angle, ca=Math.cos(a), sa=Math.sin(a);
+    try{ HERO.sitYCur=null; HERO.sitTuckCur=null; HERO.sitRetry=0; var sw=seatWorld(c), dx=sw.x-P.x, dz=sw.z-P.z, a=P.angle, ca=Math.cos(a), sa=Math.sin(a);
       HERO.trans={type:'exit',t:0,dur:0.5,lx:dx*ca-dz*sa,lz:dx*sa+dz*ca,yaw:wrapPi(c.ang-a),y:HERO.sitPos?HERO.sitPos.y:0}; }catch(e){HERO.trans=null;}
   };
 
