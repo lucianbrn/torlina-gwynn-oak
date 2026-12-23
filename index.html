@@ -7667,7 +7667,14 @@ function updatePeds(dt,t){
 var AC=null, master=null, musicTimer=null, step=0;
 function ensureAudio(){if(AC)return; try{AC=new (window.AudioContext||window.webkitAudioContext)(); master=AC.createGain(); master.gain.value=0.7; master.connect(AC.destination);}catch(e){}}
 function beep(freq,dur,type,vol,when){if(!AC)return; var o=AC.createOscillator(),gn=AC.createGain(); o.type=type||'sine'; o.frequency.value=freq; gn.gain.setValueAtTime(vol||0.15,AC.currentTime+(when||0)); gn.gain.exponentialRampToValueAtTime(0.001,AC.currentTime+(when||0)+(dur||0.2)); o.connect(gn); gn.connect((window.AudioDept&&AudioDept.out&&AudioDept.out('ui'))||master); o.start(AC.currentTime+(when||0)); o.stop(AC.currentTime+(when||0)+(dur||0.2)+0.05);} /* SND v2: beeps ride the ui bus (volume slider + limiter, SOUND-PLAN 1.4 #3) */
-function horn(){if(window.AudioDept&&AudioDept.event('horn'))return; beep(370,0.35,'square',0.12); beep(440,0.35,'square',0.1);}
+function horn(){if(window.AudioDept&&AudioDept.event('horn'))return; beep(370,0.35,'square',0.12); beep(440,0.35,'square',0.1);
+  /* SWEEP 2026-12-23 #8+#9: the horn was sound-only — nobody in the world reacted
+     to it. Now the nearest named NPC inside 14 m answers with their authored
+     'honk' bark (8 s per-NPC cooldown), and ambient walkers inside 8 m step
+     aside away from the car for a beat. */
+  try{ if(curCar&&typeof CAST_LIFE!=='undefined'&&CAST_LIFE&&CAST_LIFE.bark){ var hb=null,hd=14; npcs.forEach(function(n){ if(!n||n.away||!n.g||!n.g.visible||n.passenger)return; var d=Math.hypot(n.curX-curCar.x,n.curZ-curCar.z); if(d<hd&&performance.now()-((n.L&&n.L.honkCd)||0)>8000)hd=d,hb=n; }); if(hb){ hb.L.honkCd=performance.now(); CAST_LIFE.bark(hb,'honk'); } } }catch(e){}
+  try{ if(curCar&&typeof peds!=='undefined')peds.forEach(function(p){ var dx=p.x-curCar.x,dz=p.z-curCar.z,d=Math.hypot(dx,dz); if(d>0.5&&d<8&&!p.fleeT&&!p.filmT){ p.fleeT=0.7; p.fleeDx=dx/d; p.fleeDz=dz/d; p.wait=0; } }); }catch(e){}
+}
 function lighterSnd(){if(window.AudioDept&&AudioDept.event('lighter'))return; beep(1800,0.05,'square',0.06); setTimeout(function(){beep(900,0.08,'sawtooth',0.05);},70);}
 var SCALES=[[220,261.6,329.6,392],[110,130.8,164.8,196],[174.6,220,261.6,329.6]];
 function musicStep(){
@@ -11020,10 +11027,11 @@ function frame(){
         if(window.__W1)surfMu*=__W1.gripF(); else if(W.wet>0.8)surfMu*=0.74; else if(W.wet>0.4)surfMu*=0.88; /* W1 (S10.3): continuous wet grip 1.00 -> 0.72 by WET.v; the legacy steps remain only as the no-W1 fallback */
         if(window.__XWALK_AT&&typeof WET!=='undefined'&&WET.v>0.2&&window.__XWALK_AT(c.x,c.z))surfMu*=1-0.38*WET.v; /* MICRO-DETAIL #29 (sweep 2026-12-22): wet crosswalk paint is slicker than asphalt — while a wheel is on a painted band the car loses up to ~38% of its grip, scaled by wetness; dry paint and plain wet asphalt are untouched */
         if(window.__W1){ var _w1h=__W1.hydroF(c,dt); if(_w1h<1){ effSteer*=_w1h; throttle*=(0.5+0.5*_w1h); } } /* W1 (S10.3): a deep puddle at speed floats the car — authority dips before the step prices it */
-        var dInfo=driveStep(c,{throttle:throttle,brake:brake,steer:Math.max(-1,Math.min(1,effSteer)),hand:!!handbrake,engine:!!(c.engine&&c.fuel>0),surfMu:surfMu,dmgK:(c.damage>75?Math.max(0.15,1-c.damage/130):(1-c.damage/160))},dt); if(window.__W1)__W1.windPush(c,dt,windA); /* W1 (S10.2): gust pressure at freeway speed, applied post-step */ /* PHYS-IV damage band: past 75 the engine factor floor drops (1-dmg/130) — a wrecked engine fades harder */
+        var dInfo=driveStep(c,{throttle:throttle,brake:brake,steer:Math.max(-1,Math.min(1,effSteer)),hand:!!handbrake,engine:!!(c.engine&&c.fuel>0),surfMu:surfMu,dmgK:(c.damage>75?Math.max(0.15,1-c.damage/130):(1-c.damage/160))*(c.fuel<4?(0.45+0.55*Math.max(0,c.fuel)/4):1)},dt); /* SWEEP 2026-12-23 #7: running on fumes — under 4% the engine fades smoothly toward 45% power instead of running perfectly to a dead stop at 0 */ if(window.__W1)__W1.windPush(c,dt,windA); /* W1 (S10.2): gust pressure at freeway speed, applied post-step */ /* PHYS-IV damage band: past 75 the engine factor floor drops (1-dmg/130) — a wrecked engine fades harder */
         try{ if(window.__FW)window.__FW.floorStep(c); }catch(e){} /* F1 FREEWAY LAW (§2.1): the 12 mph rolling floor is applied to the physics state before position integration, so braking/handbrake can never take the car through it on freeway deck */
+        if(surfMu<0.7&&av>1){ var bogK=Math.max(0,1-0.38*dt); c.pvx*=bogK; c.pvz*=bogK; } /* SWEEP 2026-12-23 #11: soft-surface bog — grass/gravel already cut grip to 0.55 but the car coasted across a lawn at tarmac drag; the velocity now bleeds ~0.38/s off-road so cutting the grass costs momentum like it should */
         var av=Math.abs(c.speed), wheelSpin=(c.spin||0)*9;
-        if(c.engine&&c.fuel>0)c.fuel=Math.max(0,c.fuel-av*dt*0.012);
+        if(c.engine&&c.fuel>0)c.fuel=Math.max(0,c.fuel-dt*(0.0016+av*0.012+(throttle>0.05?0.0035:0))); /* SWEEP 2026-12-23 #6: fuel burn was speed-only — an idling engine drank nothing and a floored one drank no more than a coasting one. Idle term + throttle-load term added; the cruise rate is unchanged */
         var latAcc=dInfo.latAcc; /* what the body feels — feeds the roll spring below */
         /* GPSFIX D-10: nose-in stall hint — engine on, throttle held, car going nowhere for >1.5s reads as
            "caged" to a first-time player; reverse is the designed exit. Detection is by POSITION (see history). */
@@ -11047,7 +11055,8 @@ function frame(){
         var evC=(function(){ var cfgK=c.cfg||CAR_DEFS[c.type]||CAR_DEFS.sedan, hwK=cfgK.w/2-0.04, hlK=cfgK.l/2-0.85, caK=Math.cos(c.ang), saK=Math.sin(c.ang), ryK=(c.g&&c.g.position)?c.g.position.y:undefined;
           function hK(lx,lz){return surfY(c.x+lx*caK+lz*saK, c.z-lx*saK+lz*caK, ryK);}
           return physCurb(c,[hK(-hwK,hlK),hK(hwK,hlK),hK(-hwK,-hlK),hK(hwK,-hlK)],dt); })();
-        if(evC){ c.bumpT=0.26; shake=Math.min(0.35,shake+0.10*evC.s); padRumble(0.12*evC.s,0.4*evC.s,90); c.pitchVel=(c.pitchVel||0)+evC.pitch*1.4; c.rollVel=(c.rollVel||0)+evC.roll*1.4*(0.7+(c.__spec?c.__spec.roll:0.5)); if(!(window.AudioDept&&AudioDept.event('bump',{gain:0.3+0.4*evC.s})))beep(52,0.09,'sine',0.11); }
+        if(evC){ c.bumpT=0.26; shake=Math.min(0.35,shake+0.10*evC.s); padRumble(0.12*evC.s,0.4*evC.s,90); c.pitchVel=(c.pitchVel||0)+evC.pitch*1.4; c.rollVel=(c.rollVel||0)+evC.roll*1.4*(0.7+(c.__spec?c.__spec.roll:0.5)); if(!(window.AudioDept&&AudioDept.event('bump',{gain:0.3+0.4*evC.s})))beep(52,0.09,'sine',0.11);
+          if(evC.s>0.82&&av>9&&(c.flatTire===undefined||c.flatTire===null)&&wrnd()<0.4){ var cw=[2,3,0,1][evC.corner]; c.flatTire=cw; if(c.wheels[cw])c.wheels[cw].scale.y=0.6; toast('💨 Kerb strike blew a tyre — she pulls to one side now. Larry can swap it.'); updateCarSys(); } /* SWEEP 2026-12-23 #5: a brutal kerb strike at speed can puncture the struck corner (was: flats only ever came from the damage>55 roll) */ }
         if(c.bumpT>0)c.bumpT-=dt;
         /* the car travels along its true velocity vector (heading + drift angle, from driveStep);
            moveAng stays as the velocity heading for CARCOL's response math below */
@@ -11070,6 +11079,7 @@ function frame(){
           var vn=c.pvx*hit.nx+c.pvz*hit.nz; /* into-surface speed, signed (negative = closing) */
           if(impact>3){shake=Math.min(0.65,0.12+impact*0.035); c.pitchVel=(c.pitchVel||0)+Math.min(3.2,impact*0.28)*Math.sign(c.speed||1); c.rollVel=(c.rollVel||0)+(wrnd()-0.5)*Math.min(2.4,impact*0.2); carCrunch(Math.min(1,impact/16));}
           if(impact>5.5)damageCar(c,impact*0.7); /* PHYS-IV: damage onset 7 -> 5.5 m/s, slope 0.55 -> 0.7 */
+          if(impact>8.5&&!c.haz){ c.haz=true; updateCarSys(); toast('⚠ Hazards on after the hit — G to clear them.'); } /* SWEEP 2026-12-23 #4: post-crash hazards, the way a real car sits blinking after a hard shunt */
           if(vn<0){ c.pvx-=hit.nx*vn*1.11; c.pvz-=hit.nz*vn*1.11; c.yawR=0; c.aF=0; c.aR=0; c.spin=0; /* PHYS-IV: reflect with 11% restitution (was 28%) — a thud, not a bounce; the tangential scrape survives */
             var spdH2=Math.hypot(c.pvx,c.pvz); c.speed=c.pvx*Math.sin(c.ang)+c.pvz*Math.cos(c.ang);
             if(spdH2>0.4){ var dsH2=c.ang-Math.atan2(c.pvx,c.pvz); while(dsH2>Math.PI)dsH2-=Math.PI*2; while(dsH2<-Math.PI)dsH2+=Math.PI*2; if(c.speed<0&&Math.abs(dsH2)>Math.PI/2)dsH2+=(dsH2>0?-Math.PI:Math.PI); c.slip=dsH2; } else c.slip=0; /* FIX02: same travel-relative slip fold as driveStep */
@@ -11112,7 +11122,18 @@ function frame(){
         // brake / reverse / indicator lights
         blinkT+=dt; var blink=(blinkT%0.85)<0.45;
         c.tlL.material.color.setHex(brake?0xff2222:(c.lights?0xaa2222:0x551111)); c.tlR.material.color.setHex(brake?0xff2222:(c.lights?0xaa2222:0x551111));
+        if(!brake&&c.engine&&c.speed<-0.5){ c.tlL.material.color.setHex(0xf2f0e4); c.tlR.material.color.setHex(0xf2f0e4); } /* SWEEP 2026-12-23 #1: reverse lamps — the player car finally gets the white reverse tint CAST_LIFE traffic has always had (lightsSet rev state); brake red above wins, indicator amber below still overrides */
         if((c.indL||c.haz)&&blink)c.tlL.material.color.setHex(0xffaa00); if((c.indR||c.haz)&&blink)c.tlR.material.color.setHex(0xffaa00);
+        /* SWEEP 2026-12-23 #2+#3: indicator self-cancel + relay click. A real stalk
+           cancels when the wheel comes back through centre after a real turn-in:
+           arm at |steer| > 0.22 in the indicated direction, cancel when the rack
+           returns inside 0.06. The relay clicks on each blink edge while an
+           indicator (not hazards) is on — the sound every real car makes. */
+        if(c.indL||c.indR){ var indDir=c.indL?-1:1;
+          if(Math.sign(c.steer||0)===-indDir&&Math.abs(c.steer||0)>0.22)c.__indArm=true;
+          if(c.__indArm&&Math.abs(c.steer||0)<0.06){ c.indL=false; c.indR=false; c.__indArm=false; updateCarSys(); }
+          if(blink!==c.__indBlink){ c.__indBlink=blink; if(!(window.AudioDept&&AudioDept.event('indicator')))beep(1350,0.015,'square',0.025); }
+        } else c.__indArm=false;
         if((Math.abs(c.slip||0)>0.17&&Math.abs(c.speed)>5)||(handbrake&&Math.abs(c.speed)>6)){skidT-=dt; if(skidT<=0){skidT=0.05; puff(c.x-Math.sin(c.ang)*1.6,c.g.position.y+0.22,c.z-Math.cos(c.ang)*1.6,false);}} /* tyre smoke scales with the drift state, not just the handbrake (the skid audio layer reads c.slip the same way) */
         $('mph').textContent=Math.round(Math.abs(c.speed)*2.237); updateCarSys();
         P.x=c.x;P.z=c.z;
@@ -22673,6 +22694,7 @@ var _lpTalk=talkTo; talkTo=function(n){ try{ if(n&&n.larry&&!(breakdown&&breakdo
 LOOP.serviceCar=function(){ var L=LARRY_N, c=LOOP.lastCar; if(c&&Math.hypot(c.x-L.curX,c.z-L.curZ)<26)return c; c=personalCar; if(c&&Math.hypot(c.x-L.curX,c.z-L.curZ)<26)return c; return null; };
 LOOP.larry=function(n){ var car=LOOP.serviceCar(), btns=[], lines=[];
   if(car&&car.fuel!=null&&car.fuel<70)btns.push({label:'Top up the tank — $15',fn:function(){ dlgClose(); if(LOOP.spend(15,'gas')){ car.fuel=Math.min(100,car.fuel+50); try{ updateCarSys(); }catch(e){} toast('Larry topped up the '+shortName(car.name)+' — fuel '+Math.round(car.fuel)+'%. '+LOOP.fundTxt()+'.'); } }});
+  if(car&&car.flatTire!=null&&car.flatTire!==undefined)btns.push({label:'Swap the flat — $25',fn:function(){ dlgClose(); if(LOOP.spend(25,'flat swap')){ try{ if(car.wheels&&car.wheels[car.flatTire])car.wheels[car.flatTire].scale.y=1; }catch(e){} car.flatTire=null; try{ updateCarSys(); }catch(e){} toast('Larry swapped the flat on the '+shortName(car.name)+'. She tracks straight again. '+LOOP.fundTxt()+'.'); } }});
   if(car&&(car.damage||0)>=8){ var cost=clampN(Math.round(car.damage*1.2),10,120); btns.push({label:'Fix the dents — '+cash$(cost),fn:function(){ dlgClose(); if(LOOP.spend(cost,'repairs')){ car.damage=0; try{ updateCarSys(); }catch(e){} toast('Larry went over the '+shortName(car.name)+'. Dents out. '+LOOP.fundTxt()+'.'); } }}); }
   var price=LOOP.price();
   if(LOOP.truck&&!SAVE.ownCar&&SAVE.lineupDone&&SAVE.cash>=price){ lines.push((price<LOOP.PRICE?'For you? Thirteen-fifty. Don\'t tell nobody.':'Fourteen-fifty if you don\'t haggle. Fifteen if you do.')+' Andre\'s blue '+LOOP.CAR+' on the west leg. He\'s on the bus now, she\'s yours if you want her.');
