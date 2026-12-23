@@ -7609,7 +7609,7 @@ function gradeSkyDome(sky,fog,W){
 function applyEnv(){
   var T=TIMES[timeIdx], W=WEATHERS[wxIdx];
   var sky=new THREE.Color(T.sky), fogC=new THREE.Color(T.fog);
-  if(W.id==='overcast'||W.id==='storm'){sky.lerp(new THREE.Color(0x6a7076),W.id==='storm'?0.75:0.6); fogC.lerp(new THREE.Color(0x707880),0.6);}
+  if(W.id==='overcast'||W.id==='storm'){sky.lerp(new THREE.Color(0x6a7076),W.id==='storm'?0.6:0.45); fogC.lerp(new THREE.Color(0x707880),0.45);} /* NATURAL LIGHT 2026-12-23: weights aligned to envTick (were storm 0.75 / overcast 0.6 / fog 0.6 — a chip press showed a different blend for a frame before the live loop snapped to its own) */
   if(W.id==='fog'){fogC.lerp(new THREE.Color(0xb8bcb8),0.5);}
   if(W.id==='rain'){sky.lerp(new THREE.Color(0x5a646e),0.45);}
   scene.background.copy(sky); scene.fog.color.copy(fogC); scene.fog.density=W.fogD;
@@ -7630,6 +7630,7 @@ function applyEnv(){
     sl.lamp.material.color.setHex(lv>0.5?0xffd9a0:0x555a55); var lightOn=lv>0&&sl.pooled; sl.light.visible=lightOn; sl.light.intensity=lightOn?26*lv:0; if(sl.glow){ var gv=lv>0&&Math.hypot(sl.lamp.position.x-camera.position.x,sl.lamp.position.z-camera.position.z)<150; if(gv!==sl.glow.visible)sl.glow.visible=gv; } }); /* SWEEP 2026-12-22: lamp halo sprites draw only when their lamp is lit and within 150 m — before, all 9 halos drew all day at opacity 0 and at any distance */
   applyWindowLife(TIME_MIN[timeIdx], anf); // LIFE PASS: household window states (pack §4)
   nightApply(nightFactor(TIME_MIN[timeIdx]),T.street?1:0); // stable per-build lit set (seeded), no per-frame re-roll
+  tintBounce(); /* NATURAL LIGHT 2026-12-23: bounce hue follows the sky (see tintBounce) */
   $('phoneClock').textContent=T.clock+' · '+T.label+' · '+W.label;
   $('wxNow').textContent=T.label+' · '+W.label; $('roadNow').textContent=(window.__W1?__W1.roadText():null)||(W.wet>0.8?'Soaked — reflections up, grip down':W.wet>0.4?'Wet / damp':'Dry');
   document.querySelectorAll('#timeChips button, #timeChips2 button').forEach(function(b,i){b.classList.toggle('active',i%TIMES.length===timeIdx);});
@@ -11260,7 +11261,7 @@ function lerpKeyParams(cm){
   for(var i=0;i<n-1;i++){if(cm>=ks[i]&&cm<ks[i+1])return{mix:(cm-ks[i])/(ks[i+1]-ks[i]),A:TIMES[i],B:TIMES[i+1]};}
   return{mix:0,A:TIMES[0],B:TIMES[0]};
 }
-var _c1=new THREE.Color(),_c2=new THREE.Color();
+var _c1=new THREE.Color(),_c2=new THREE.Color(),_bgT=new THREE.Color(),_fogT=new THREE.Color();
 /* ===== NIGHT PASS — pitch-black world under a light-pollution sky =====
    Lucian 2026-12-05 + his photo of the real complex at night: below the
    rooflines everything unlit is BLACK (sun/hemi/ambient/IBL all -> 0); the
@@ -11330,15 +11331,31 @@ function nightApply(nf,lampLevel){
   try{ if(typeof misBeam!=='undefined'&&misBeam&&misBeam.material&&misBeam.material.uniforms)misBeam.material.uniforms.uOp.value=0.26*(1-0.55*nf); }catch(e){} /* CN-09: the beacon eases down at night instead of glaring */
   if(window.__SKYDOME)window.__SKYDOME.visible=(nf>0.02)||(WEATHERS[wxIdx].id==='clear');
 }
+/* NATURAL LIGHT (2026-12-23): the bounce rig takes its HUE from the sky it sits
+   under. hemi/amb colours were written once at build (0xd2d5d3 / 0x393b37 /
+   0xd7d8d4) and never again, so every shadow side was lit by the same neutral
+   grey at dawn, golden hour and night alike. Levels are NOT retuned: each
+   colour is renormalised to its legacy luminance, so only the hue travels —
+   with the fog/background it samples (post-nightApply, so the night crush and
+   the owner's warm light-pollution sky are already in it). */
+var _tbT=new THREE.Color(), _tbS=new THREE.Color();
+function _normLum(c,target){ var l=0.2126*c.r+0.7152*c.g+0.0722*c.b; if(!(l>1e-4))return c; var s=target/l; if(s>12)s=12; if(s<0.05)s=0.05; return c.multiplyScalar(s); }
+function tintBounce(){
+  _tbT.copy(scene.fog.color).lerp(scene.background,0.30);
+  hemi.color.copy(_normLum(_tbS.copy(_tbT),0.663));
+  hemi.groundColor.copy(_normLum(_tbS.copy(_tbT),0.043)).lerp(_normLum(_tbS.setHex(0x59452e),0.043),0.35);
+  amb.color.copy(_normLum(_tbS.copy(_tbT),0.685));
+}
 function envTick(dt){
   envCache.t-=dt; SAVE.clockMin=clockMin;
   var cm=clockMin, kp=lerpKeyParams(cm), f=kp.mix, A=kp.A, B=kp.B;
-  _c1.setHex(A.sky); _c2.setHex(B.sky); scene.background.copy(_c1).lerp(_c2,f);
-  _c1.setHex(A.fog); _c2.setHex(B.fog); scene.fog.color.copy(_c1).lerp(_c2,f);
+  _c1.setHex(A.sky); _c2.setHex(B.sky); _bgT.copy(_c1).lerp(_c2,f);
+  _c1.setHex(A.fog); _c2.setHex(B.fog); _fogT.copy(_c1).lerp(_c2,f);
   var W=WEATHERS[wxIdx];
-  if(W.id==='overcast'||W.id==='storm'){scene.background.lerp(_c1.setHex(0x6a7076),W.id==='storm'?0.6:0.45); scene.fog.color.lerp(_c1.setHex(0x707880),0.45);}
-  if(W.id==='fog')scene.fog.color.lerp(_c1.setHex(0xb8bcb8),0.5);
-  if(W.id==='rain')scene.background.lerp(_c1.setHex(0x5a646e),0.45);
+  if(W.id==='overcast'||W.id==='storm'){_bgT.lerp(_c1.setHex(0x6a7076),W.id==='storm'?0.6:0.45); _fogT.lerp(_c1.setHex(0x707880),0.45);}
+  if(W.id==='fog')_fogT.lerp(_c1.setHex(0xb8bcb8),0.5);
+  if(W.id==='rain')_bgT.lerp(_c1.setHex(0x5a646e),0.45);
+  var _ek=Math.min(1,Math.max(0.03,dt*2.0)); scene.background.lerp(_bgT,_ek); scene.fog.color.lerp(_fogT,_ek); /* NATURAL LIGHT 2026-12-23: colours ease to their targets — a front arriving crossfades instead of popping in one frame (density was already integrated; colours were a pure function of wxIdx) */
   scene.fog.density+= (((window.__W1?__W1.fogD():W.fogD)*(0.85+0.3*Math.sin(clockMin*0.11)))-scene.fog.density)*Math.min(1,dt*0.25);
   if(window.__W1){ try{ var _rc=__W1.rainCfg(); if(typeof rain!=='undefined'&&rain){ rain.visible=_rc.vis; if(rain.material)rain.material.opacity=_rc.op; if(typeof rainGeo!=='undefined'&&rainGeo&&rainGeo.setDrawRange)rainGeo.setDrawRange(0,_rc.n); } }catch(e){}
     try{ var _cf=__W1.clothF(); if(_cf>0.001){ var _oo=OUTFITS[outfitIdx]; if(_oo){ var _ff=1-0.30*_cf; mats.top.color.setHex(_oo.top).multiplyScalar(_ff); mats.pants.color.setHex(_oo.pants).multiplyScalar(_ff); } } }catch(e){}
@@ -11357,6 +11374,7 @@ function envTick(dt){
   var dark=(cm<390||cm>1130)?1:(cm<470||cm>1080)?0.5:0; // lamps on at dusk/dawn shoulders + night
   streetLights.forEach(function(sl,si){ if(sl.stag===undefined){sl.stag=2+((si*37)%19); sl.age=-1;} if(dark>0){ if(sl.age<0)sl.age=0; else sl.age+=dt; var ready=sl.age>=sl.stag; sl.lamp.material.color.setHex(ready?0xffd9a0:0x555a55); var lv=ready&&sl.pooled; var fl=1; if(lv&&si===5&&sl.age<60&&Math.random()<0.14)fl=0.3+Math.random()*0.3; sl.light.visible=lv; sl.light.intensity=lv?26*dark*fl:0; } else { sl.age=-1; sl.lamp.material.color.setHex(0x555a55); sl.light.visible=false; sl.light.intensity=0; } }); /* MICRO-DETAIL #19: streetlights stagger on 2-20 s apart at dusk (seeded per lamp) instead of switching as one; lamp #5 buzzes/flickers through its first minute */
   var nf=nightFactor(cm); nightApply(nf,dark);
+  tintBounce(); /* NATURAL LIGHT 2026-12-23: bounce hue follows the sky (see tintBounce) */
   if(envCache.t<=0){envCache.t=0.5;
     gradeSkyDome(scene.background,scene.fog.color,W);
     var bucket=Math.floor(cm/60);
