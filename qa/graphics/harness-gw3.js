@@ -24,7 +24,7 @@ ok('arterial glow traversal', src.includes('ob.material!==LAMP_GLOW_MAT') && src
 ok('pool material additive shared', src.includes('poolMat') && src.includes('AdditiveBlending'));
 
 /* ---- (ii) lit-window variance (winPane edit) ---- */
-ok('winPane per-building ratio', src.includes('0.14+(((seed>>>13)%5)*0.07)'));
+ok('winPane per-building ratio', src.includes('0.10+(((seed>>>13)%5)*0.04)'));
 ok('flat 0.27 gone from winPane', !src.includes('var lit=srnd()<0.27;'));
 
 /* ---- (iii) sky parity ---- */

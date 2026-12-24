@@ -35,7 +35,7 @@ ok('two instanced meshes', count(mod, 'new THREE.InstancedMesh') === 2);
 ok('shells frustumCulled off', count(mod, 'frustumCulled=false') === 2);
 ok('facade canvas grid', mod.includes('COLS=8,ROWS=16') && mod.includes('CanvasTexture'));
 ok('night emissive map', mod.includes('emissiveMap:texE') && mod.includes('emissive:0xffbe78'));
-ok('night tick nightFactor', mod.includes('nightFactor(clockMin)') && mod.includes('emissiveIntensity=1.35*nf'));
+ok('night tick nightFactor', mod.includes('nightFactor(clockMin)') && mod.includes('emissiveIntensity=0.90*nf'));
 ok('roof caps', mod.includes('GW4 shell roof caps') && mod.includes('0x3f4448'));
 ok('tysons second row', mod.includes('row2:[190,280,45,100]'));
 ok('oak south side ringed (HORIZON F3)', mod.includes('sides:{z0:true,z1:true,x0:true,x1:true}'));

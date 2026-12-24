@@ -3312,7 +3312,7 @@ var __slOnAt=-1; /* #19: wall-clock moment the streetlights last struck (stagger
 /* NIGHT PASS registries: porch lights at every main entrance + warm glow
    sprites (halation) at doors and lamp heads; opacity driven by nightApply. */
 var PORCH_LIGHTS=[];
-var glowTex=(function(){var cv=document.createElement('canvas'); cv.width=cv.height=128; var gg=cv.getContext('2d'); var gr=gg.createRadialGradient(64,64,4,64,64,62); gr.addColorStop(0,'rgba(255,205,140,0.85)'); gr.addColorStop(0.4,'rgba(255,170,90,0.32)'); gr.addColorStop(1,'rgba(255,150,70,0)'); gg.fillStyle=gr; gg.fillRect(0,0,128,128); return new THREE.CanvasTexture(cv);})();
+var glowTex=(function(){var cv=document.createElement('canvas'); cv.width=cv.height=128; var gg=cv.getContext('2d'); var gr=gg.createRadialGradient(64,64,4,64,64,62); gr.addColorStop(0,'rgba(255,205,140,0.80)'); gr.addColorStop(0.35,'rgba(255,170,90,0.30)'); gr.addColorStop(0.7,'rgba(255,160,80,0.08)'); gr.addColorStop(1,'rgba(255,150,70,0)'); /* NIGHT PASS 1 2026-12-24: softer, broader falloff toward the court photo's soft pools */ gg.fillStyle=gr; gg.fillRect(0,0,128,128); return new THREE.CanvasTexture(cv);})();
 var DOOR_GLOW_MAT=new THREE.SpriteMaterial({map:glowTex,color:0xffbe78,transparent:true,opacity:0,depthWrite:false});
 var LAMP_GLOW_MAT=new THREE.SpriteMaterial({map:glowTex,color:0xffc98a,transparent:true,opacity:0,depthWrite:false});
 function doorGlowSprite(parent,lx,y,z,sx,sy){var s=new THREE.Sprite(DOOR_GLOW_MAT); s.position.set(lx,y,z); s.scale.set(sx,sy,1); parent.add(s); (window.__DOOR_GLOWS=window.__DOOR_GLOWS||[]).push(s); return s;} /* SWEEP 2026-12-22: registered so nightApply can switch them off in daylight — opacity 0 still costs a draw per sprite */
@@ -3333,7 +3333,7 @@ streetLights.forEach(function(sl){var gs=new THREE.Sprite(LAMP_GLOW_MAT); gs.pos
 var winMats=[],buildingBatchRoots=[],WINDOW_BATCHES=Object.create(null),WINDOW_GEOMETRY=new THREE.PlaneGeometry(1,1);
 function refreshWindowBatches(){
   Object.keys(WINDOW_BATCHES).forEach(function(key){WINDOW_BATCHES[key].count=0;});
-  winMats.forEach(function(w){var key=w.kind+':'+w.mat.color.getHexString()+':'+w.mat.emissive.getHexString()+':'+w.intensity.toFixed(2),b=WINDOW_BATCHES[key];if(!b){var mat=w.mat.clone();mat.emissiveIntensity=w.intensity;if(w.intensity<0.05){/* OWNER-SPOTTED 14a: unlit = blue-grey tinted reflective glass over the curtain/blind card, not a black hole */mat.color.setHex(0x9fb2c0);mat.roughness=0.07;mat.metalness=0.06;mat.envMapIntensity=2.2;mat.map=(typeof BD_GLASS_TEX!=='undefined')?BD_GLASS_TEX:WD_GLASS_TEX;}else{mat.roughness=0.16;mat.envMapIntensity=1.2;if(typeof BD_GLASS_TEX!=='undefined'){mat.map=BD_GLASS_TEX;mat.emissiveMap=BD_GLASS_TEX;mat.emissiveIntensity=w.intensity*1.45;}}var mesh=new THREE.InstancedMesh(WINDOW_GEOMETRY,mat,winMats.length);mesh.name='Lit window batch '+key;mesh.castShadow=false;mesh.receiveShadow=false;mesh.frustumCulled=false;world.add(mesh);b=WINDOW_BATCHES[key]={mesh:mesh,count:0};}b.mesh.setMatrixAt(b.count,w.matrix);b.count++;});
+  winMats.forEach(function(w){var key=w.kind+':'+w.mat.color.getHexString()+':'+w.mat.emissive.getHexString()+':'+w.intensity.toFixed(2),b=WINDOW_BATCHES[key];if(!b){var mat=w.mat.clone();mat.emissiveIntensity=w.intensity;if(w.intensity<0.05){/* OWNER-SPOTTED 14a: unlit = blue-grey tinted reflective glass over the curtain/blind card, not a black hole */mat.color.setHex(0x9fb2c0);mat.roughness=0.07;mat.metalness=0.06;mat.envMapIntensity=2.2;mat.map=(typeof BD_GLASS_TEX!=='undefined')?BD_GLASS_TEX:WD_GLASS_TEX;}else{mat.roughness=0.16;mat.envMapIntensity=1.2;if(typeof BD_GLASS_TEX!=='undefined'){mat.map=BD_GLASS_TEX;mat.emissiveMap=BD_GLASS_TEX;mat.emissiveIntensity=w.intensity*1.25; /* NIGHT PASS 1: was 1.45 */}}var mesh=new THREE.InstancedMesh(WINDOW_GEOMETRY,mat,winMats.length);mesh.name='Lit window batch '+key;mesh.castShadow=false;mesh.receiveShadow=false;mesh.frustumCulled=false;world.add(mesh);b=WINDOW_BATCHES[key]={mesh:mesh,count:0};}b.mesh.setMatrixAt(b.count,w.matrix);b.count++;});
   Object.keys(WINDOW_BATCHES).forEach(function(key){var b=WINDOW_BATCHES[key];b.mesh.count=b.count;b.mesh.instanceMatrix.needsUpdate=true;});
 }
 function buildWindowBatches(){
@@ -3537,7 +3537,7 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
   })();
   function slopeZ(y){return (W/2+0.38)-(y-(4.07+FH))*(FH>0?(1.9/4.6):(1.9/3.15));}
   function winPane(lx,ly,lz,w,h,ry,kind){
-    var lit=srnd()<(0.14+(((seed>>>13)%5)*0.07)); /*GW3: per-building lit ratio 14/21/28/35/42% (seed peek, no extra draws)*/
+    var lit=srnd()<(0.10+(((seed>>>13)%5)*0.04)); /*GW3: per-building lit ratio (seed peek, no extra draws) — NIGHT PASS 1 2026-12-24: 14/21/28/35/42% -> 10/14/18/22/26% toward Lucian's court photo (most windows dark); same single srnd draw, downstream seed sequence unchanged*/
     var wm=new THREE.MeshStandardMaterial({color:lit?0xffd98a:0x2c3842,emissive:lit?0xffb84e:0x000000,emissiveIntensity:lit?0.9:0,roughness:0.25});
     var p=new THREE.Mesh(new THREE.PlaneGeometry(w,h),wm); p.position.set(lx,ly,lz); if(ry)p.rotation.y=ry;
     p.userData.noStaticBatch=true; p.userData.windowPane=true; g.add(p);
@@ -3575,7 +3575,7 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
       tb(1.05,2.02,0.04,trimPaintMat,0,5.55,0.615);                                                          // painted panel door
       tb(0.78,0.05,0.02,trimCreamMat,0,5.08,0.64); tb(0.78,0.05,0.02,trimCreamMat,0,4.70,0.64); tb(0.05,0.43,0.02,trimCreamMat,-0.39,4.89,0.64); tb(0.05,0.43,0.02,trimCreamMat,0.39,4.89,0.64); // lower panel moulding
       var kn=new THREE.Mesh(new THREE.SphereGeometry(0.035,8,6),gutterMat); kn.position.set(0.40,5.45,0.66); dg.add(kn); // knob
-      var litD=((seed>>>8)%10)<3; // peek, do not advance the building's seed (keeps shrub/window sequence identical)
+      var litD=((seed>>>8)%10)<2; // peek, do not advance the building's seed (keeps shrub/window sequence identical) — NIGHT PASS 1 2026-12-24: 30% -> 20%
       var wmD=new THREE.MeshStandardMaterial({color:litD?0xffd98a:0x33404a,emissive:litD?0xffb84e:0x000000,emissiveIntensity:litD?0.7:0,roughness:0.25});
       var dwD=new THREE.Mesh(new THREE.PlaneGeometry(0.72,0.92),wmD); dwD.position.set(0,5.98,0.645); dwD.userData.noStaticBatch=true; dwD.userData.windowPane=true; dg.add(dwD);
       winMats.push({mat:wmD,lit:litD,kind:'dormer',width:0.72,height:0.92,pane:dwD,intensity:wmD.emissiveIntensity,home:!!isHome});
@@ -3583,7 +3583,7 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
       tb(1.26,0.07,0.05,trimPaintMat,0,6.66,0.635); tb(1.26,0.07,0.05,trimPaintMat,0,4.64,0.635); tb(0.08,2.1,0.05,trimPaintMat,-0.59,5.65,0.635); tb(0.08,2.1,0.05,trimPaintMat,0.59,5.65,0.635); // window surround
       tb(1.36,0.06,0.14,trimCreamMat,0,4.60,0.66);                                                           // sill
       tb(1.02,0.04,0.025,trimPaintMat,0,5.65,0.64); tb(0.04,1.95,0.025,trimPaintMat,0,5.65,0.64);           // sash rails
-      var lit=srnd()<0.3;
+      var lit=srnd()<0.22; /* NIGHT PASS 1: dormer lit 30% -> 22% */
       var wm=new THREE.MeshStandardMaterial({color:lit?0xffd98a:0x33404a,emissive:lit?0xffb84e:0x000000,emissiveIntensity:lit?0.7:0,roughness:0.25});
       var dw=new THREE.Mesh(new THREE.PlaneGeometry(1.02,1.95),wm); dw.position.set(0,5.65,0.62); dw.userData.noStaticBatch=true; dw.userData.windowPane=true; dg.add(dw);
       winMats.push({mat:wm,lit:lit,kind:'dormer',width:1.02,height:1.95,pane:dw,intensity:wm.emissiveIntensity,home:!!isHome});
@@ -3645,18 +3645,18 @@ function makeBuilding(x,z,rotY,label,addr,isHome,def){
          number up next to the top of the door (Lucian 2026-12-05 22:20) */
       var tcv=document.createElement('canvas');tcv.width=256;tcv.height=64;var tx=tcv.getContext('2d');tx.clearRect(0,0,256,64);tx.fillStyle='#161616';tx.font='26px Arial';tx.textAlign='center';tx.fillText(addr,128,42);
       var transom=new THREE.Mesh(new THREE.PlaneGeometry(0.95,0.24),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(tcv),transparent:true})); transom.position.set(lx,2.84,fz+0.04); transom.userData.noStaticBatch=true; g.add(transom);
-      var porchLight=new THREE.PointLight(0xffc37a,0,10); porchLight.position.set(lx,2.9,W/2+0.8); porchLight.visible=false; g.add(porchLight); PORCH_LIGHTS.push(porchLight);
+      var porchLight=new THREE.PointLight(0xffc37a,0,13); porchLight.position.set(lx,2.9,W/2+0.8); porchLight.visible=false; g.add(porchLight); PORCH_LIGHTS.push(porchLight);
       gbox(0.15,0.15,0.09,new THREE.MeshBasicMaterial({color:0xffc37a}),lx+1.35,3.05,W/2+0.1).userData.noStaticBatch=true; /* PHOTO DETAIL 2026-12-23: the home entrance carries the lit fixture too (was !isHome only) */
-      doorGlowSprite(g,lx,2.55,W/2+1.15,5.4,3.4);
+      doorGlowSprite(g,lx,2.5,W/2+1.2,6.4,3.8); /* NIGHT PASS 1: broader halo */
     } else {
       gbox(0.15,0.15,0.09,new THREE.MeshBasicMaterial({color:0xffc37a}),lx,3.05,W/2+0.1).userData.noStaticBatch=true;
-      doorGlowSprite(g,lx,2.5,W/2+1.0,4.4,2.9);
+      doorGlowSprite(g,lx,2.45,W/2+1.05,5.2,3.3); /* NIGHT PASS 1: broader halo */
     }
     /* PHOTO DETAIL 2026-12-23: a low, wide second glow at every entry — the warm pool the
        porch light throws across the stoop in the photo. Rides the door-glow registry, so
        nightApply fades/gates it with the lamps. Real PointLights stay main-entry-only
        (PORCH_LIGHTS): one per entry would add ~55 lights to every lit shader. */
-    doorGlowSprite(g,lx,1.0,W/2+1.35,5.2,2.2);
+    doorGlowSprite(g,lx,0.85,W/2+1.55,7.6,2.6); /* NIGHT PASS 1 2026-12-24: the photo's pools are BROAD soft spills across walk + lawn edge — widened from 5.2x2.2 at the stoop face to 7.6x2.6 centred over the walk */
     dormer(lx,1,false);
     // BACK (photo-match): ground patio + full slat enclosure, TWO stacked
     // balconies — floor-2 slider in a flat siding bay at the mansard base,
@@ -10605,7 +10605,7 @@ function wlInitWindow(w,i){
   w.wlSeed=wlHash(i*12.9898+0.7); w.wlSeed2=wlHash(i*78.233+5.2); w.wlSeed3=wlHash(i*39.425+9.7);
   if(w.cool)w.wlTemp='cool';
   else if(w.wlSeed<0.55)w.wlTemp='warm'; else if(w.wlSeed<0.80)w.wlTemp='neutral'; else if(w.wlSeed<0.92)w.wlTemp='cool'; else w.wlTemp='tv';
-  w.wlDark=(w.wlSeed2<0.35)&&!w.home;
+  w.wlDark=(w.wlSeed2<0.50)&&!w.home; /* NIGHT PASS 1 2026-12-24: 35% -> 50% of units dark all evening — the photo's read (a few lit windows per bar, not a grid) */
   w.wlOnMin=1005+w.wlSeed*105;
   w.wlAllNight=w.wlSeed3<0.05;
   w.wlOffMin=w.wlAllNight?1560:(1380+w.wlSeed2*120);
@@ -10630,7 +10630,7 @@ function applyWindowLife(cm,nf){
       else {w.mat.color.setHex(w.kind==='dormer'?0x33404a:0x2c3842); w.wlState='OFF';}
       continue; }
     var st=wlOnState(w,cm);
-    if(st==='on'){var T=WL_TEMPS[w.wlTemp]; w.mat.color.setHex(T.c); w.mat.emissive.setHex(T.e); w.intensity=(w.wlTemp==='tv')?0.85:0.95; w.wlState=w.wlTemp.toUpperCase();}
+    if(st==='on'){var T=WL_TEMPS[w.wlTemp]; w.mat.color.setHex(T.c); w.mat.emissive.setHex(T.e); w.intensity=(w.wlTemp==='tv')?0.72:0.80; /* NIGHT PASS 1: dimmer lit panes toward the photo */ w.wlState=w.wlTemp.toUpperCase();}
     else if(steamWin&&w.wlSteam){w.mat.color.setHex(0xaebba6); w.mat.emissive.setHex(0x8a9a86); w.intensity=0.3; w.wlState='STEAMED';}
     else if(w.lit){w.mat.color.setHex(0xffd98a); w.mat.emissive.setHex(0xffb84e); w.intensity=0.15; w.wlState='OFF';}
     else {w.intensity=0; w.mat.color.setHex(w.kind==='dormer'?0x33404a:0x2c3842); w.wlState='OFF';}
@@ -11452,7 +11452,7 @@ function nightApply(nf,lampLevel){
   nightDimBasics(nf);
   PORCH_LIGHTS.forEach(function(pl){pl.visible=lampLevel>0.02; pl.intensity=PORCH_I*lampLevel*(window.__W1BLIP||1);});
   if(typeof INT_LIGHTS!=='undefined')for(var ii=0;ii<INT_LIGHTS.length;ii++){var L=INT_LIGHTS[ii]; if(L.plan==='46'){ if(L.baseI!==undefined){L.light.intensity=L.baseI; L.baseI=undefined;} continue; } /* PERF12-10:night46 46's rooms (int46.js) are lit for the real pipeline: the x22 night boost below (meant for the old dim shell lights) turned its fixtures (5.5-16), room lamps and its 0.52 hemisphere fill into x22 = a blown-out WHITE frame at night, whether you walked in at night or the clock turned while inside */ if(L.baseI===undefined)L.baseI=L.light.intensity; L.light.intensity=L.baseI*(1+21*nf)*(window.__W1BLIP||1);} // interiors: authored light, boosted only at night (day interiors untouched)
-  DOOR_GLOW_MAT.opacity=0.36*lampLevel; LAMP_GLOW_MAT.opacity=0.30*lampLevel;
+  DOOR_GLOW_MAT.opacity=0.33*lampLevel; /* NIGHT PASS 1: larger sprites, slightly lower peak so halo+pool overlap does not blow out */ LAMP_GLOW_MAT.opacity=0.30*lampLevel;
   if(window.__DOOR_GLOWS)for(var _gi=0;_gi<window.__DOOR_GLOWS.length;_gi++)window.__DOOR_GLOWS[_gi].visible=lampLevel>0.02; /* SWEEP 2026-12-22: door glows off in daylight (they were drawn at opacity 0 all day) */
   try{ if(typeof misBeam!=='undefined'&&misBeam&&misBeam.material&&misBeam.material.uniforms)misBeam.material.uniforms.uOp.value=0.26*(1-0.55*nf); }catch(e){} /* CN-09: the beacon eases down at night instead of glaring */
   if(window.__SKYDOME)window.__SKYDOME.visible=(nf>0.02)||(WEATHERS[wxIdx].id!=='fog'&&WEATHERS[wxIdx].id!=='storm'); /* HORIZON L3a: same rule as gradeSkyDome */
@@ -30578,7 +30578,7 @@ var GW4=window.__GW4={err:[],shells:{},shellTotal:0,roofs:0,skipped:{corridor:0,
   try{
     setInterval(function(){ try{
       var nf=nightFactor(clockMin); GW4.nfNow=nf;
-      if(shellMat){ shellMat.emissiveIntensity=1.35*nf; GW4.emisNow=shellMat.emissiveIntensity; }
+      if(shellMat){ shellMat.emissiveIntensity=0.90*nf; shellMat.color.setScalar(1-0.50*nf); GW4.emisNow=shellMat.emissiveIntensity; } /* NIGHT PASS 1 2026-12-24: shells read pale/flat at night vs the court photo's near-silhouette — emissive 1.35 -> 0.90 and the pale facade diffuse halves at full night; windows stay readable, the slab stops glowing */
     }catch(e){} },700);
   }catch(e){E('tick: '+e);}
   /* ---------- (C) grade lock census: verify, never re-grade ---------- */
@@ -31329,8 +31329,8 @@ var GW4=window.__GW4={err:[],shells:{},shellTotal:0,roofs:0,skipped:{corridor:0,
   try{
     setInterval(function(){ try{
       var nf=(typeof nightFactor==='function'&&typeof clockMin!=='undefined')?nightFactor(clockMin):0;
-      if(towerMat) towerMat.emissiveIntensity=1.25*nf;
-      if(suburbMat) suburbMat.emissiveIntensity=1.15*nf;
+      if(towerMat){ towerMat.emissiveIntensity=0.85*nf; towerMat.color.setScalar(1-0.50*nf); } /* NIGHT PASS 1: silhouette-ward, as GW4 */
+      if(suburbMat){ suburbMat.emissiveIntensity=0.80*nf; suburbMat.color.setScalar(1-0.50*nf); }
       if(ribbonMat){ ribbonMat.opacity=0.9*nf; if(nf>0.03&&ribbonMat.map) ribbonMat.map.offset.x-=0.05; }
       if(lampMat) lampMat.opacity=0.95*nf;
       for(var i=0;i<speckMats.length;i++) speckMats[i].opacity=0.95*nf;
@@ -31587,8 +31587,8 @@ var GW4=window.__GW4={err:[],shells:{},shellTotal:0,roofs:0,skipped:{corridor:0,
   try{
     setInterval(function(){ try{
       var nf=(typeof nightFactor==='function'&&typeof clockMin!=='undefined')?nightFactor(clockMin):0;
-      if(towerMat) towerMat.emissiveIntensity=1.25*nf;
-      if(suburbMat) suburbMat.emissiveIntensity=1.15*nf;
+      if(towerMat){ towerMat.emissiveIntensity=0.85*nf; towerMat.color.setScalar(1-0.50*nf); } /* NIGHT PASS 1: silhouette-ward, as GW4 */
+      if(suburbMat){ suburbMat.emissiveIntensity=0.80*nf; suburbMat.color.setScalar(1-0.50*nf); }
       if(!ribbonsBuilt) buildRibbons();
       if(ribbonMat){ ribbonMat.opacity=0.9*nf; if(nf>0.03&&ribbonMat.map) ribbonMat.map.offset.x-=0.05; }
       HZ2B.nfNow=nf;
@@ -31771,8 +31771,8 @@ var GW4=window.__GW4={err:[],shells:{},shellTotal:0,roofs:0,skipped:{corridor:0,
   try{
     setInterval(function(){ try{
       var nf=(typeof nightFactor==='function'&&typeof clockMin!=='undefined')?nightFactor(clockMin):0;
-      if(towerMat) towerMat.emissiveIntensity=1.25*nf;
-      if(suburbMat) suburbMat.emissiveIntensity=1.15*nf;
+      if(towerMat){ towerMat.emissiveIntensity=0.85*nf; towerMat.color.setScalar(1-0.50*nf); } /* NIGHT PASS 1: silhouette-ward, as GW4 */
+      if(suburbMat){ suburbMat.emissiveIntensity=0.80*nf; suburbMat.color.setScalar(1-0.50*nf); }
       HZ2C.nfNow=nf;
     }catch(e){} },600);
   }catch(e){ E('tick: '+e); }
