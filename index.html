@@ -1678,6 +1678,21 @@ kbd.gj-tch,.gj-tch{display:inline-flex;align-items:center;justify-content:center
 <!-- CAR SELECT SHOWCASE -->
 <div id="fadeBlack"></div>
 <div id="err"></div>
+<!-- LOOPKILL 2026-12-24: production-visible boot fallback. The dev diag (#err via
+     __showDiag) is ?dev=1-only, so a phone stuck in a boot loop saw nothing at
+     all. This overlay is shown by the boot guard (see __gtjShowFallback) when
+     repeated loads have failed on a handset: the game stops auto-reloading and
+     waits for a human tap. -->
+<div id="gtjFallback" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(8,8,10,0.96);color:#f2ead8;padding:24px;box-sizing:border-box;text-align:center;overflow:auto;">
+  <div style="max-width:520px;margin:10vh auto 0;">
+    <div style="font-size:26px;font-weight:700;letter-spacing:1px;margin-bottom:14px;">GRAND THEFT DMV</div>
+    <div style="font-size:19px;font-weight:600;margin-bottom:10px;">The game kept stopping while it was loading</div>
+    <div style="font-size:15px;line-height:1.55;opacity:0.92;">Your phone ran out of graphics memory during loading, so the game restarted itself. It will not keep restarting on its own. Tap below to load the game in Lite Mode &mdash; smaller textures and a lighter screen, made for phones that struggle with the full load. Your saved game stays.</div>
+    <button id="gtjFbLite" style="display:block;width:100%;margin:22px 0 12px;padding:16px;font-size:17px;font-weight:700;background:#F0C850;color:#141414;border:0;border-radius:6px;cursor:pointer;">Tap to play in Lite Mode</button>
+    <button id="gtjFbClear" style="display:block;width:100%;padding:13px;font-size:14px;background:transparent;color:#f2ead8;border:1px solid rgba(242,234,216,0.5);border-radius:6px;cursor:pointer;">Clear saved data &amp; restart</button>
+    <div style="font-size:12px;opacity:0.65;margin-top:14px;">Clearing saved data removes your saved game on this phone. Lite Mode keeps it.</div>
+  </div>
+</div>
 
 <script>
 setTimeout(function(){
@@ -1691,6 +1706,61 @@ window.__showDiag=function(title,detail){ if(!window.__DEV)return; try{ var gpu=
 window.addEventListener('error',function(e){ if(e&&e.message)window.__showDiag('Error',e.message+' @ '+(e.filename||'').split('/').pop()+':'+(e.lineno||'')); });
 window.addEventListener('unhandledrejection',function(e){ var r=e&&e.reason; window.__showDiag('Error (async)',(r&&r.message)||String(r)); });
 window.onerror=function(m,s,l){console.error('TORLINA PAGE ERROR: '+m+' (line '+l+')');};
+/* LOOPKILL 2026-12-24 (owner live report: a phone stuck in a loading-screen loop
+   on e0b3551): the boot-crash hunt proved the loop is the game's own recovery —
+   the context-lost handler reloads into a "lighter mode" that, on a handset, is
+   not lighter (phones already boot at tier low / PR <= 1 / _1k PBR chain, and
+   the packed ORM textures load byte-identical), and its 2-per-10-min cap lives
+   in sessionStorage, which an iOS standalone relaunch after a silent jetsam
+   kill does not preserve — so across home-screen relaunches the loop was
+   unbounded, and jetsam kills fire no handler at all. This guard is the fix:
+   a PERSISTENT (localStorage) consecutive-failure counter for handsets only.
+   startLoad marks an attempt pending (__gtjBootMark); finishLoad clears it
+   (__gtjBootOk). A load that begins with an uncleared pending attempt counts
+   one consecutive failure (15-min window, then forgiven). Posture steps down
+   with the count: 2 failures -> Lite 1 (ORM textures route to genuine 1024
+   twins in ktxFor, pixel ratio <= 0.75, tier forced low); >= 3 -> Lite 2
+   (pixel ratio <= 0.5, warm-up texture budget 24 MB so the rest streams in
+   after control, non-colour maps <= 256 px) AND the start gate arms:
+   startLoad shows the #gtjFallback screen instead of loading — a human tap
+   ("Lite Mode", or "Clear saved data") is the only way forward, so no
+   automatic path can loop forever. A successful boot clears the counter and
+   the lite-force flag. Desktop: the whole block is inert (byte-identical). */
+window.__GTJ_LITE=0; window.__GTJ_GATE=false; window.__GTJ_BGN=0;
+window.__gtjShowFallback=function(){};
+window.__gtjBootMark=function(){};
+window.__gtjBootOk=function(){};
+(function(){ try{
+  var ua=navigator.userAgent||'';
+  var MOBILE=/Mobi|Android|iPhone|iPad|iPod/i.test(ua)||(navigator.maxTouchPoints>1&&/Macintosh/.test(ua));
+  if(!MOBILE)return;
+  var KEY='gtj-bg', rec={n:0,t:0,pend:0,lf:0};
+  try{ var r=JSON.parse(localStorage.getItem(KEY)||'null'); if(r&&typeof r==='object')rec={n:r.n|0,t:+r.t||0,pend:r.pend?1:0,lf:r.lf?1:0}; }catch(e){}
+  if(Date.now()-rec.t>900000){ rec.n=0; rec.pend=0; rec.lf=0; }
+  var spent=false;
+  if(rec.pend){ rec.n=rec.n+1; rec.pend=0; if(rec.lf)spent=true; rec.lf=0; try{ localStorage.setItem(KEY,JSON.stringify(rec)); }catch(e){} }
+  /* a lite-force tap buys exactly ONE boot: if that boot also died (its mark
+     carried lf), the force is spent - the gate re-arms and the next step needs
+     another human tap, so even the manual path can never become a loop */
+  var force=false; try{ force=!spent&&localStorage.getItem('gtj-lite-force')==='1'; }catch(e){}
+  if(spent){ try{ localStorage.removeItem('gtj-lite-force'); }catch(e){} }
+  window.__GTJ_BGN=rec.n;
+  window.__GTJ_LITE=force?2:(rec.n>=3?2:(rec.n===2?1:0));
+  window.__GTJ_GATE=!force&&rec.n>=3;
+  window.__gtjBootMark=function(){ try{ var r2={n:rec.n,t:Date.now(),pend:1,lf:localStorage.getItem('gtj-lite-force')==='1'?1:0}; localStorage.setItem(KEY,JSON.stringify(r2)); }catch(e){} };
+  window.__gtjBootOk=function(){ try{ localStorage.setItem(KEY,JSON.stringify({n:0,t:Date.now(),pend:0,lf:0})); localStorage.removeItem('gtj-lite-force'); }catch(e){} window.__GTJ_BGN=0; window.__GTJ_GATE=false; };
+  window.__gtjShowFallback=function(ctxDead){
+    var ov=document.getElementById('gtjFallback'); if(!ov)return;
+    ov.style.display='block';
+    var lite=document.getElementById('gtjFbLite'), clr=document.getElementById('gtjFbClear');
+    if(lite)lite.onclick=function(){ try{ localStorage.setItem('gtj-lite-force','1'); }catch(e){} ov.style.display='none'; window.__GTJ_GATE=false; window.__GTJ_LITE=2;
+      if(ctxDead){ /* this boot's death is being settled by the human now: count it, clear the pending mark, then reload into the forced Lite boot */
+        try{ localStorage.setItem(KEY,JSON.stringify({n:rec.n+1,t:Date.now(),pend:0,lf:0})); }catch(e){} location.reload(); }
+      else if(typeof startLoad==='function'){ startLoad(); } };
+    if(clr)clr.onclick=function(){ try{ ['gwynn-oak-save-v1','gwynn-oak-boot-v1','gtj-quality','gtj-mode-pref','gtj-account','torlina-phone-v1','torlina-snaps-v1','gtj-bg','gtj-lite-force'].forEach(function(k){ localStorage.removeItem(k); }); }catch(e){} location.reload(); };
+  };
+  if(window.__GTJ_LITE>0)console.info('GTJ BOOT GUARD: '+rec.n+' consecutive failed boot(s) on this phone - Lite '+window.__GTJ_LITE+' posture'+(window.__GTJ_GATE?', start gated behind the fallback screen':''));
+}catch(e){} })();
 function $(id){return document.getElementById(id)}
 /* ============ STATE ============ */
 var started=false, paused=false;
@@ -1814,6 +1884,7 @@ var PERF_DETECTED=(function(){try{
   return 'medium';
 }catch(e){return 'medium';}})();
 var PERF_TIER=RENDER_Q==='auto'?PERF_DETECTED:RENDER_Q;
+if(window.__GTJ_LITE>=1&&GTJ_MOBILE&&RENDER_Q==='auto'&&PERF_TIER!=='low'){ console.info('GTJ BOOT GUARD: Lite posture - quality tier forced to low (detected '+PERF_TIER+')'); PERF_TIER='low'; } /* LOOPKILL 2026-12-24: a retry boot runs the lightest pipeline; a deliberate ?quality= choice is still honored */
 /* per tier: chain = post chain on; gtao = ambient-occlusion pass; bloomDiv = bloom resolution divisor on top of its own half-res;
    csm = cascades (0 = single camera-centred sun map of sunMap px over +-sunSpan m); csmSize/csmFar = cascade map size / range;
    shNear/shFar = seconds between redraws of the near/far cascade while the camera moves (0 = every frame), shIdle* = when still;
@@ -1831,6 +1902,7 @@ var PERF_CFGS={
   sw:    {chain:0,gtao:0,bloomDiv:2,csm:0,csmSize:1024,csmFar:60,shNear:0.6,shFar:0.6,shIdleNear:1.5,shIdleFar:1.5,ptMax:4,spMax:2,prMin:0.42,drs:1,aniso:1,texMB:96,sunMap:2048,sunSpan:60,smallDist:110,mediumDist:200,shSmall:80,shMed:100,shLarge:150,carDetailM:25,carShadowM:35,vignettes:0,introAuto:0,texNC:512,warmCapMs:180000}
 };
 var PERF_T=PERF_CFGS[PERF_TIER]||PERF_CFGS.medium, PERF_RAF={n:0,ema:0,div:1}, PERF_GLASS={n:0}, PERF_LIGHTS=[];
+if(window.__GTJ_LITE>=2&&GTJ_MOBILE){ PERF_T=Object.assign({},PERF_T,{texMB:24,texNC:256,aniso:1}); console.info('GTJ BOOT GUARD: Lite 2 - warm-up texture budget 24 MB (the rest streams in after control), non-colour maps <= 256 px, aniso 1'); } /* LOOPKILL 2026-12-24 */
 window.__PERF_TIER={tier:PERF_TIER,detected:PERF_DETECTED,gpu:PERF_GPU,forced:RENDER_Q!=='auto',cfg:PERF_T,glass:PERF_GLASS};
 console.info('GTJ PERF: quality tier '+PERF_TIER+(RENDER_Q==='auto'?' (auto: '+(PERF_GPU||'renderer hidden')+' · '+(navigator.deviceMemory||'?')+' GB · '+(navigator.hardwareConcurrency||'?')+' threads)':' (forced: ?quality / Display setting)'));
 /* every Point/Spot/Hemisphere light registers itself on creation (Object3D's constructor assigns .layers): the light pool in the
@@ -1862,6 +1934,7 @@ function perfShrinkScene(root){ if(!(PERF_T.texNC|0))return 0; var n=0; try{ (ro
 window.__PERF_SHRUNK=PERF_SHRUNK;
 var RENDER_DPR=(function(){try{var d=parseFloat(new URLSearchParams(location.search).get('dpr'));return (d>0&&d<=3)?d:0;}catch(e){return 0;}})();
 var RENDER_MAX_PR=RENDER_DPR?Math.min(window.devicePixelRatio,RENDER_DPR):(RENDER_Q==='ultra'?Math.min(window.devicePixelRatio,2.0):Math.min(window.devicePixelRatio,1.0));
+if(window.__GTJ_LITE>=1&&GTJ_MOBILE){ var __litePrCap=window.__GTJ_LITE>=2?0.5:0.75; if(RENDER_MAX_PR>__litePrCap){ RENDER_MAX_PR=__litePrCap; console.info('GTJ BOOT GUARD: Lite posture - pixel ratio capped at '+__litePrCap); } } /* LOOPKILL 2026-12-24: framebuffer size is GPU memory too - a retry boots at a genuinely smaller render target */
 window.__RENDER_QUALITY=RENDER_Q;
 var renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:PERF_TIER==='sw'||!PERF_T.chain,powerPreference:'high-performance'}); /* PERF12-09:renderer the chain tiers anti-alias with SMAA; a 4x MSAA canvas that only receives the final grade quad was pure cost */
 renderer.setPixelRatio(RENDER_MAX_PR);
@@ -1870,7 +1943,7 @@ renderer.setPixelRatio(RENDER_MAX_PR);
    allow restore, and if it does not come back within 8 s, reload cleanly to
    the menu (max 2 auto-reloads per 10 min, then stay and log). */
 window.__CTX={lost:0,restored:0};
-canvas.addEventListener('webglcontextlost',function(e){e.preventDefault();window.__CTX.lost++;console.warn('TORLINA CTX: WebGL context lost - awaiting restore');try{window.__showDiag('Graphics memory ran out (WebGL context lost). Reloading in a lighter mode...','context lost #'+window.__CTX.lost);}catch(_){} try{sessionStorage.setItem('gtj-lowmem','1');}catch(_){}setTimeout(function(){if(window.__CTX.restored<window.__CTX.lost){try{var now=Date.now();var rec=JSON.parse(sessionStorage.getItem('torlina-ctx')||'[]');rec=rec.filter(function(ts){return now-ts<600000;});if(rec.length<2){rec.push(now);sessionStorage.setItem('torlina-ctx',JSON.stringify(rec));location.reload();}else{console.error('TORLINA CTX: context lost repeatedly - auto-reload limit reached');try{window.__showDiag('Graphics keep crashing on this device','The graphics chip ran out of memory twice. Try a computer with Chrome, or close other tabs and reload.');}catch(_){}}}catch(_){}}},(SOFTWARE_GL?120000:8000));},false);
+canvas.addEventListener('webglcontextlost',function(e){e.preventDefault();window.__CTX.lost++;console.warn('TORLINA CTX: WebGL context lost - awaiting restore');try{window.__showDiag('Graphics memory ran out (WebGL context lost). Reloading in a lighter mode...','context lost #'+window.__CTX.lost);}catch(_){} try{sessionStorage.setItem('gtj-lowmem','1');}catch(_){}setTimeout(function(){if(window.__CTX.restored<window.__CTX.lost){try{ if(window.__GTJ_BGN>=2&&typeof loadActive!=='undefined'&&loadActive){ console.error('TORLINA CTX: context lost during a Lite retry load - NOT auto-reloading; the boot guard shows the fallback instead (LOOPKILL 2026-12-24)'); try{window.__gtjShowFallback(true);}catch(_){} return; } }catch(_){} try{var now=Date.now();var rec=JSON.parse(sessionStorage.getItem('torlina-ctx')||'[]');rec=rec.filter(function(ts){return now-ts<600000;});if(rec.length<2){rec.push(now);sessionStorage.setItem('torlina-ctx',JSON.stringify(rec));location.reload();}else{console.error('TORLINA CTX: context lost repeatedly - auto-reload limit reached');try{window.__showDiag('Graphics keep crashing on this device','The graphics chip ran out of memory twice. Try a computer with Chrome, or close other tabs and reload.');}catch(_){}}}catch(_){}}},(SOFTWARE_GL?120000:8000));},false);
 canvas.addEventListener('webglcontextrestored',function(){window.__CTX.restored++;console.info('TORLINA CTX: WebGL context restored');try{if(renderer.initGLContext)renderer.initGLContext();}catch(_){} try{if(SOFTWARE_GL){DRS.pr=Math.min(DRS.pr,0.42);renderer.setPixelRatio(DRS.pr);}}catch(_){}},false);
 /* Render at 60 Hz while simulation/input continue on requestAnimationFrame. Keep
    device-native pixels on normal GPUs; software WebGL starts lower. Resolution
@@ -2111,7 +2184,18 @@ var LOD=(function(){
   /* ---------- standalone PBR textures -> KTX2 ---------- */
   var TEX={}, TL=THREE.TextureLoader&&THREE.TextureLoader.prototype, tlLoad=TL&&TL.load;
   function ktxFor(url){ var m=/^(assets\/(?:textures|int46\/tex)\/.+?)(?:_|\/)?(ao|roughness|rough|diffuse|normal)\.webp$/.exec(String(url||'')); if(!m)return null;
-    if(m[2]==='ao'||m[2]==='rough'||m[2]==='roughness'){ var u=String(url); return /^assets\/textures\//.test(u)?u.replace(/_(ao|roughness)\.webp$/,'_orm.ktx2'):u.replace(/\/(ao|rough)\.webp$/,'/orm.ktx2'); }
+    if(m[2]==='ao'||m[2]==='rough'||m[2]==='roughness'){ var u=String(url);
+      /* LOOPKILL 2026-12-24: the packed ORM below is a full-size 2048 texture
+         with NO 1024 twin — it was the largest single texture class still
+         loading byte-identical on every "lighter mode" retry. In a Lite
+         posture, a building-set stem with a PBR_1K twin loads its own
+         individual _1k.ktx2 for this slot instead (the same files pbrSet
+         itself uses at 1k, and the same per-slot semantics as the WebP
+         fallback path); stems without a twin (and the int46 interior set,
+         which loads lazily near the house, not in the boot spike) keep the
+         packed ORM. */
+      try{ if(window.__GTJ_LITE>=1&&/^assets\/textures\//.test(u)&&typeof PBR_1K!=='undefined'&&PBR_1K[m[1].split('/').pop()+'_'+m[2]])return u.replace(/\.webp$/,'_1k.ktx2'); }catch(e){}
+      return /^assets\/textures\//.test(u)?u.replace(/_(ao|roughness)\.webp$/,'_orm.ktx2'):u.replace(/\/(ao|rough)\.webp$/,'/orm.ktx2'); }
     /* BOOTCRASH FIX 2026-12-24: this TextureLoader path was the residual the
        0952c06 mobile fix named and parked — on handsets it still served the
        FULL 2048 KTX2 for diffuse/normal maps. Route stems that have a 1024
@@ -7809,7 +7893,7 @@ function startSceneWarmup(){
   return window.__warmPromise;
 }
 function warmupReady(){return window.__warmed||window.__warmStatus==='skipped-unsupported'||window.__warmStatus==='failed';}
-function finishLoad(){ try{if(window.__PERF_BUILD46)window.__PERF_BUILD46();}catch(_b46){} if(loadTimer){clearInterval(loadTimer);loadTimer=null;} STARTUP_METRICS.gameplayReadyMs=STARTUP_METRICS.gameLoadStartedAt===null?null:+(performance.now()-STARTUP_METRICS.gameLoadStartedAt).toFixed(1); loadActive=false; flashMoney(); /* 12-09: #boot stays up (loading cards) while the first gameplay frames draw; gvEnterGameplay hides it */
+function finishLoad(){ try{if(window.__PERF_BUILD46)window.__PERF_BUILD46();}catch(_b46){} if(loadTimer){clearInterval(loadTimer);loadTimer=null;} STARTUP_METRICS.gameplayReadyMs=STARTUP_METRICS.gameLoadStartedAt===null?null:+(performance.now()-STARTUP_METRICS.gameLoadStartedAt).toFixed(1); loadActive=false; try{window.__gtjBootOk();}catch(e){} /* LOOPKILL 2026-12-24: gameplay reached - the boot guard's failure counter clears */ flashMoney(); /* 12-09: #boot stays up (loading cards) while the first gameplay frames draw; gvEnterGameplay hides it */
   /* LIVEFIX: on software renderers the forward pipeline prices every light
      into every surface; the interior's many point lights make each frame
      enormous. Keep only the 5 point/spot lights nearest the player. */
@@ -7831,6 +7915,8 @@ function finishLoad(){ try{if(window.__PERF_BUILD46)window.__PERF_BUILD46();}cat
    around 46's door and the walk-in path, the home/lineup cars, the Camaro — plus whatever other departments push) and the shader warm-up are
    ready. Everything else keeps streaming after control (see streamInDone). HARD_LIMIT 20 s: a stalled request can never hold the player. */
 function startLoad(){
+  if(window.__GTJ_GATE){ try{window.__gtjShowFallback(false);}catch(e){} return; } /* LOOPKILL 2026-12-24: >= 3 consecutive failed boots on this phone - no more automatic loads; the fallback screen waits for a human tap */
+  try{window.__gtjBootMark();}catch(e){} /* LOOPKILL: this attempt is now pending; finishLoad clears it, a death before then counts a failure on the next load */
   if(started){openPanel(null);return;} started=true; STARTUP_METRICS.gameLoadStartedAt=performance.now(); ensureAudio(); if(AC&&AC.resume)AC.resume(); /* 12-09: introVideoOn (boot owns input) now clears at the hand-off fade-in */
   gvLoadingScreen(); /* 12-09: the GTA V 'Entering Story Mode' loading screens run for the whole load */
     var t0=Date.now(), HARD_LIMIT=20000; loadActive=true;
