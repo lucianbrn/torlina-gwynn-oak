@@ -11530,6 +11530,64 @@ function nightDimBasics(nf){
   var k=1-0.93*nf;
   for(var i=0;i<NIGHT_DIM.length;i++){var e=NIGHT_DIM[i]; e.mat.color.copy(e.base).multiplyScalar(k);}
 }
+var NIGHT_FACADE=null, NIGHT_FACADE_LAST=-1;
+function nightDimFacades(nf){
+  if(Math.abs(nf-NIGHT_FACADE_LAST)<0.004)return; NIGHT_FACADE_LAST=nf;
+  if(!NIGHT_FACADE&&nf<=0.02)return; // build the registry on the first real nightfall, like NIGHT_DIM
+  if(!NIGHT_FACADE){
+    /* NIGHT PASS 2 2026-12-24: the pale facade family of the Oak bars. Their
+       PBR albedos are near-white (siding diffuse averages ~0.69 luminance;
+       sidingMatB 0xe9e4d8 / sidingMatC 0xd8c9a8 / phMat 0xfff4de multipliers;
+       brickwhiteMat = the whitewashed-brick bar variant), so under the
+       binding night floors (CN-03: sun 0.16 / hemi 0.34 / amb 0.24 + env
+       0.30) they return ~2x the light the brick bars do and read pale
+       against Lucian's court photo, where every facade sits at silhouette
+       with warm washes only at the porches. The floors are NOT touched
+       (ground readability is the owner's binding floor) and the locked
+       grade is NOT touched — this dims the materials' own diffuse response
+       at night, the Night 1 shell treatment (diffuse x(1-0.50*nf)) applied
+       to the near architecture it named as its residual. Porch PointLights
+       still throw their warm pools across the dimmed siding, as in the
+       photo. Registry latches only when all five materials exist. */
+    var cand=[];
+    try{ if(typeof sidingMat!=='undefined'&&sidingMat)cand.push(sidingMat); }catch(e){}
+    try{ if(typeof sidingMatB!=='undefined'&&sidingMatB)cand.push(sidingMatB); }catch(e){}
+    try{ if(typeof sidingMatC!=='undefined'&&sidingMatC)cand.push(sidingMatC); }catch(e){}
+    try{ if(typeof brickwhiteMat!=='undefined'&&brickwhiteMat)cand.push(brickwhiteMat); }catch(e){}
+    try{ if(typeof phMat!=='undefined'&&phMat)cand.push(phMat); }catch(e){}
+    if(cand.length<5)return; // retry next call — never latch a partial registry
+    NIGHT_FACADE=cand.map(function(m){return {mat:m,base:m.color.clone()};});
+    /* NIGHT PASS 2 (registry extension, frame-driven): the bars' wall
+       surfaces render through STATIC FACADE BATCH clones —
+       mergeStaticBuildingMeshes bakes each source tint into vertex colours
+       and resets the batch material colour to white, so the named materials
+       alone verifiably did not move the rendered facade (comparable court
+       frame: white face 44.8 -> 44.9). Batch clones share the source MAP
+       objects — collect every static-batch material whose diffuse map
+       belongs to a pale facade set (siding / brickwhite / panel-house /
+       stucco), plus the cream dormer-cheek material. The brick set is
+       excluded: its bars already read at silhouette luminance in the same
+       frame (9.0 vs the white face's 44.8). */
+    try{ if(typeof creamSmoothMat!=='undefined'&&creamSmoothMat&&creamSmoothMat.color)
+      NIGHT_FACADE.push({mat:creamSmoothMat,base:creamSmoothMat.color.clone()}); }catch(e){}
+    var N2MAPS={};
+    [sidingMat,brickwhiteMat,phMat].forEach(function(m){ if(m&&m.map)N2MAPS[m.map.uuid]=1; });
+    try{ if(typeof stuccoMat!=='undefined'&&stuccoMat&&stuccoMat.map)N2MAPS[stuccoMat.map.uuid]=1; }catch(e){}
+    var N2SEEN={}; NIGHT_FACADE.forEach(function(e){N2SEEN[e.mat.uuid]=1;});
+    var N2BATCH=0;
+    scene.traverse(function(o){
+      if(!o||!o.userData||!o.userData.staticBatch)return;
+      var bm=o.material; if(!bm||Array.isArray(bm)||!bm.color||!bm.map)return;
+      if(!N2MAPS[bm.map.uuid]||N2SEEN[bm.uuid])return;
+      N2SEEN[bm.uuid]=1; N2BATCH++;
+      NIGHT_FACADE.push({mat:bm,base:bm.color.clone()});
+    });
+    window.__NIGHT2REG={mats:NIGHT_FACADE.length,batch:N2BATCH};
+  }
+  var k=1-0.58*nf;
+  for(var i=0;i<NIGHT_FACADE.length;i++){var e=NIGHT_FACADE[i]; e.mat.color.copy(e.base).multiplyScalar(k);}
+  window.__NIGHT2={k:+k.toFixed(3),nf:+nf.toFixed(3),mats:NIGHT_FACADE.map(function(e){return '#'+e.mat.color.getHexString();})};
+}
 function nightApply(nf,lampLevel){
   if(!window.__NIGHT)window.__NIGHT={f:0,lamp:0,moths:0,beams:null,lights:null}; // applyEnv fires once mid-build (perf block) before this block executes
   window.__NIGHT.f=nf; window.__NIGHT.lamp=lampLevel;
@@ -11552,7 +11610,7 @@ function nightApply(nf,lampLevel){
   }
   if('environmentIntensity' in scene)scene.environmentIntensity=Math.max(1-nf,0.30*nf);
   window.__NIGHT.sun=sun.intensity; window.__NIGHT.hemi=hemi.intensity; window.__NIGHT.amb=amb.intensity; window.__NIGHT.envI=('environmentIntensity' in scene)?scene.environmentIntensity:null;
-  nightDimBasics(nf);
+  nightDimBasics(nf); nightDimFacades(nf); /* NIGHT PASS 2: pale-facade night response (see nightDimFacades) */
   PORCH_LIGHTS.forEach(function(pl){pl.visible=lampLevel>0.02; pl.intensity=PORCH_I*lampLevel*(window.__W1BLIP||1);});
   if(typeof INT_LIGHTS!=='undefined')for(var ii=0;ii<INT_LIGHTS.length;ii++){var L=INT_LIGHTS[ii]; if(L.plan==='46'){ if(L.baseI!==undefined){L.light.intensity=L.baseI; L.baseI=undefined;} continue; } /* PERF12-10:night46 46's rooms (int46.js) are lit for the real pipeline: the x22 night boost below (meant for the old dim shell lights) turned its fixtures (5.5-16), room lamps and its 0.52 hemisphere fill into x22 = a blown-out WHITE frame at night, whether you walked in at night or the clock turned while inside */ if(L.baseI===undefined)L.baseI=L.light.intensity; L.light.intensity=L.baseI*(1+21*nf)*(window.__W1BLIP||1);} // interiors: authored light, boosted only at night (day interiors untouched)
   DOOR_GLOW_MAT.opacity=0.33*lampLevel; /* NIGHT PASS 1: larger sprites, slightly lower peak so halo+pool overlap does not blow out */ LAMP_GLOW_MAT.opacity=0.30*lampLevel;
