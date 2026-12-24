@@ -20572,7 +20572,7 @@ var THRU=(function(B,T){
      Sunday lightest; midday moderate; late night sparse. PERF CAP: MAXTHRU=8 concurrent through cars —
      each is a pooled detailed-GLB vehicle shared with the BGLIFE services (pool max 14 records), and
      spawns stay proximity-gated to the player, so off-screen roads never burn draw calls. */
-  var MAXTHRU=24; /* ALIVENESS: raised 8 -> 24 with lane-class budgets below (surface keeps the shipped density table; freeway lanes get their own budget) */
+  var MAXTHRU=26; /* ALIVENESS: raised 8 -> 24 with lane-class budgets below (surface keeps the shipped density table; freeway lanes get their own budget). TRAFFIC & LIFE PASS 1 (2026-12-23): 24 -> 26 — headroom for the raised freeway caps below; the shared vehicle pool (30 records) still bounds the true worst case and spawn fails soft when it is exhausted. */
   function density(m){
     var dt2=WL.dayType(), wk=dt2==='wk', sat=dt2==='sat';
     if(m>=420&&m<570) return wk?{cap:8,ivl:2.8}:(sat?{cap:6,ivl:4.2}:{cap:5,ivl:5.5});    /* 07:00-09:30 morning rush */
@@ -20592,12 +20592,18 @@ var THRU=(function(B,T){
   function laneCls(L){ if(L._cls)return L._cls; var n=L.n||'', len=hyp(L.a[0],L.a[1],L.b[0],L.b[1]);
     L._cls=(/^(I95|I495|HWY|RING|SPUR|CONN|VA7|DC295|GWP|CT)/.test(n)||len>900)?'fw':'surface'; return L._cls; }
   function fwDensity(m){ var dt2=WL.dayType(), wk=dt2==='wk';
-    if(m>=420&&m<570) return wk?{cap:12,ivl:1.6}:{cap:8,ivl:2.4};
-    if(m>=960&&m<1140) return wk?{cap:12,ivl:1.6}:{cap:8,ivl:2.6};
-    if((m>=570&&m<660)||(m>=900&&m<960)||(m>=1140&&m<1230)) return {cap:7,ivl:3.0};
-    if(m>=660&&m<900) return {cap:10,ivl:2.0};
-    if(m>=1230&&m<1380) return {cap:6,ivl:3.8};
-    if(m>=300&&m<420) return {cap:4,ivl:6.0};
+    /* TRAFFIC & LIFE PASS 1 (2026-12-23): caps/ivl raised on the driven-census evidence —
+       the base census saturated the midday cap (fwNow avg 9.9 against cap 10) yet a still
+       frame still caught one direction empty within 600 m in ~60% of drive samples: the
+       population was cap-bound, not spawn-bound. Midday 10/2.0 -> 13/1.5, rush 12/1.6 ->
+       15/1.3, shoulders 7/3.0 -> 9/2.4, evening 6/3.8 -> 7/3.2, early 4/6.0 -> 5/5.0.
+       Late night unchanged (sparse is correct at 3 AM). */
+    if(m>=420&&m<570) return wk?{cap:15,ivl:1.3}:{cap:10,ivl:2.0};
+    if(m>=960&&m<1140) return wk?{cap:15,ivl:1.3}:{cap:10,ivl:2.2};
+    if((m>=570&&m<660)||(m>=900&&m<960)||(m>=1140&&m<1230)) return {cap:9,ivl:2.4};
+    if(m>=660&&m<900) return {cap:13,ivl:1.5};
+    if(m>=1230&&m<1380) return {cap:7,ivl:3.2};
+    if(m>=300&&m<420) return {cap:5,ivl:5.0};
     return {cap:3,ivl:9}; }
   H.fwDensityAt=fwDensity; H.laneCls=laneCls;
   /* PASS 1 (2026-12-21, owner: GTA IV driving feel): CITY class — region street lanes
@@ -20610,10 +20616,10 @@ var THRU=(function(B,T){
     return !(mx>-350&&mx<350&&mz>-400&&mz<400); }
   H.isCityLane=isCityLane;
   function cityDensity(m){ var dt2=WL.dayType(), wk=dt2==='wk';
-    if(m>=420&&m<570) return wk?{cap:7,ivl:3.0}:(dt2==='sat'?{cap:5,ivl:5.0}:{cap:4,ivl:6.0});
-    if(m>=960&&m<1140) return wk?{cap:7,ivl:3.2}:(dt2==='sat'?{cap:5,ivl:5.4}:{cap:4,ivl:6.4});
+    if(m>=420&&m<570) return wk?{cap:8,ivl:2.8}:(dt2==='sat'?{cap:5,ivl:5.0}:{cap:4,ivl:6.0});
+    if(m>=960&&m<1140) return wk?{cap:8,ivl:3.0}:(dt2==='sat'?{cap:5,ivl:5.4}:{cap:4,ivl:6.4});
     if((m>=570&&m<660)||(m>=900&&m<960)||(m>=1140&&m<1230)) return {cap:5,ivl:5.5};
-    if(m>=660&&m<900) return {cap:5,ivl:5.0};
+    if(m>=660&&m<900) return {cap:6,ivl:4.2}; /* TRAFFIC & LIFE PASS 1: midday city cap 5 -> 6, ivl 5.0 -> 4.2 (spot censuses read 3-4 concurrent against cap 5 — a modest raise, the steady state is lane-length/chaining-bound, not timer-bound) */
     if(m>=1230&&m<1380) return {cap:3,ivl:12};
     if(m>=300&&m<420) return {cap:2,ivl:18};
     return {cap:1,ivl:40}; }
@@ -20624,7 +20630,7 @@ var THRU=(function(B,T){
   H.segInfo=segInfo;
   function spawnCar(L,s0){ var len=hyp(L.a[0],L.a[1],L.b[0],L.b[1]); if(len<40)return false;
     var dx=(L.b[0]-L.a[0])/len, dz=(L.b[1]-L.a[1])/len, fw=laneCls(L)==='fw';
-    var tries=[s0]; if(fw){ tries.push(s0-300); tries.push(s0+380); }
+    var tries=[s0]; if(fw){ tries.push(s0-260); tries.push(s0+340); } /* TRAFFIC & LIFE PASS 1: fallbacks follow the tightened spawn band below (were -300/+380 against the old 200-480 band; the +380 try could land past the 850 m despawn radius and die on its first tick) */
     for(var ti=0;ti<tries.length;ti++){ var ss=Math.max(20,Math.min(len-20,tries[ti]));
       var px=L.a[0]+dx*ss, pz=L.a[1]+dz*ss;
       var occ=T.ai.some(function(o){return hyp(o.x,o.z,px,pz)<16;})||H.cars.some(function(k2){return hyp(k2.c.x,k2.c.z,px,pz)<16;})||(B.BUS&&B.BUS.active||[]).some(function(r){return Math.abs(r.x-px)<20&&Math.abs(r.z-pz)<6;});
@@ -20673,6 +20679,33 @@ var THRU=(function(B,T){
     k.chains=(k.chains||0)+1; H.chainCount=(H.chainCount||0)+1;
     return true; }
   H.chainNext=chainNext;
+  /* TRAFFIC & LIFE PASS 1 (2026-12-23): FREEWAY LANE CHAINING. chainNext serves city
+     lanes only, so a freeway car reaching the end of a SEGMENTED lane died on the spot —
+     the trench/connector runs (I95T1 SB1 -> SB2 -> I95 SB, the T2/I-495 sweep, the NB
+     mirror) are chains of short segments, and every joint was a traffic cliff: the base
+     driven census read fwChains 0 because the mechanism did not exist. fwChainNext is the
+     same transfer discipline restricted to fw-class lanes: continuation start within
+     16 m of this lane's end, heading agreement dot >= 0.7 (the 90-degree CONN exit at the
+     I-495 end correctly refuses — that is an exit, not a through joint), live-position
+     projection onto the new lane, occupied transfer point refuses. peek=true answers
+     "does a continuation exist" without mutating (the drop test uses it so a car with
+     somewhere to go is not culled 40 m before the joint). */
+  function fwChainNext(k,peek){ var L=k.L, dx=(L.b[0]-L.a[0])/k.len, dz=(L.b[1]-L.a[1])/k.len;
+    var ex=L.b[0], ez=L.b[1], best=null, bestScore=-2;
+    for(var j=0;j<H.lanes.length;j++){ var M=H.lanes[j]; if(M===L||laneCls(M)!=='fw')continue;
+      var mx=M.a[0]-ex, mz=M.a[1]-ez; if(mx*mx+mz*mz>256)continue;
+      var ml=hyp(M.a[0],M.a[1],M.b[0],M.b[1]); if(ml<40)continue;
+      var dot=((M.b[0]-M.a[0])/ml)*dx+((M.b[1]-M.a[1])/ml)*dz; if(dot<0.7)continue;
+      var score=dot-Math.sqrt(mx*mx+mz*mz)*0.02; if(score>bestScore){ bestScore=score; best=M; } }
+    if(!best)return false; if(peek)return true;
+    var inf=segInfo(best,k.c.x,k.c.z); if(inf.d>7)return false;
+    var ns=Math.max(0,inf.s-2);
+    for(var q=0;q<H.cars.length;q++){ var o=H.cars[q]; if(o!==k&&o.L===best&&o.s<ns+18)return false; }
+    if(T.ai.some(function(o){ return hyp(o.x,o.z,k.c.x,k.c.z)<10; }))return false;
+    k.L=best; k.len=hyp(best.a[0],best.a[1],best.b[0],best.b[1]); k.s=ns;
+    k.chains=(k.chains||0)+1; H.chainCount=(H.chainCount||0)+1; H.fwChains=(H.fwChains||0)+1;
+    return true; }
+  H.fwChainNext=fwChainNext;
   /* LIFE-FIX: lane ends are pulled in to the drawn road (verifier: a car at the north end of x=110, on the grass) */
   function trimLanes(){ H.lanes.forEach(function(L){ var dx=L.b[0]-L.a[0], dz=L.b[1]-L.a[1], l=Math.hypot(dx,dz); dx/=l; dz/=l; var a=L.a.slice(), b=L.b.slice(), k;
       for(k=0;k<60&&!(rendAsphaltAt(a[0],a[1],0)&&rendAsphaltAt(a[0]-dx*2.6,a[1]-dz*2.6,0));k++){ a[0]+=dx; a[1]+=dz; }
@@ -20694,7 +20727,7 @@ var THRU=(function(B,T){
       if(fwN<FD.cap&&H.cars.length<MAXTHRU&&!inside){ var fc=[]; H.lanes.forEach(function(L){ if(laneCls(L)!=='fw')return; var inf=segInfo(L,P.x,P.z); if(inf.d<340)fc.push({L:L,inf:inf}); });
         fc.sort(function(a,b){return a.inf.d-b.inf.d;});
         if(fc.length){ var pick=fc[Math.min(fc.length-1,Math.floor(Math.pow(Math.random(),1.6)*Math.min(4,fc.length)))];
-          var s0=pick.inf.s+(Math.random()<0.62?1:-1)*(200+Math.random()*280); if(spawnCar(pick.L,s0))fwN++; } } }
+          var s0=pick.inf.s+(Math.random()<0.62?1:-1)*(170+Math.random()*260); if(spawnCar(pick.L,s0))fwN++; } } } /* TRAFFIC & LIFE PASS 1: spawn band 200-480 -> 170-430 m. The old band kept every fresh car in the fog-faded zone (fog factor 0.49 at 300 m, 0.16 at 480 m) for its first seconds — the census population was healthy but frames read empty. 170 m stays outside the seen() pop-in veto (130 m), so no car materialises in plain view. */
     for(var i=H.cars.length-1;i>=0;i--){ var k=H.cars[i], c=k.c, L=k.L, dx=(L.b[0]-L.a[0])/k.len, dz=(L.b[1]-L.a[1])/k.len;
       var vt=k.vT||(k.fw?22.5:12.5), ax=c.x, az=c.z, decN=5;
       function ahead(ox,oz,r,md){ var rx=ox-ax, rz=oz-az, al=rx*dx+rz*dz; if(al<1||al>(md||30))return 99; var lat=Math.abs(rx*dz-rz*dx); return lat<r?al:99; }
@@ -20725,10 +20758,13 @@ var THRU=(function(B,T){
          hidden; from the player's side CARCOL treats it as a wall with full impulse. */
       if(curCar&&hyp(c.x,c.z,curCar.x,curCar.z)<4.6){ if(k.v>3)H.contactStops=(H.contactStops||0)+1; vt=0; decN=9; }
       k.v+=clamp(vt-k.v,-decN*dt,2.5*dt); if(k.v<0)k.v=0; k.s+=k.v*dt; c.x=L.a[0]+dx*k.s; c.z=L.a[1]+dz*k.s; c.speed=k.v; T.poseCar(c); T.lightsSet(c,{head:true,brake:vt<k.v-0.5});
-      var drop=(k.s>k.len-40&&!seen(c.x,c.z,3)&&hyp(P.x,P.z,c.x,c.z)>60)||(k.fw&&hyp(P.x,P.z,c.x,c.z)>850)
+      var fwPeek=(k.fw&&k.s>k.len-60)?fwChainNext(k,true):false; /* TRAFFIC & LIFE PASS 1: a freeway car with a continuation is exempt from the near-end cull below, so it survives to the joint and chains */
+      var drop=(k.s>k.len-40&&!fwPeek&&!seen(c.x,c.z,3)&&hyp(P.x,P.z,c.x,c.z)>60)||(k.fw&&hyp(P.x,P.z,c.x,c.z)>850)
         ||(!k.fw&&isCityLane(k.L)&&!seen(c.x,c.z,3)&&hyp(P.x,P.z,c.x,c.z)>550); /* PASS 2: chained city cars clean up mid-lane once the player leaves the region */
       if(k.s>=k.len&&!k.fw&&isCityLane(k.L)&&chainNext(k)){ var NL=k.L, ndx=(NL.b[0]-NL.a[0])/k.len, ndz=(NL.b[1]-NL.a[1])/k.len;
           c.x=NL.a[0]+ndx*k.s; c.z=NL.a[1]+ndz*k.s; c.ang=Math.atan2(ndx,ndz); c.speed=k.v; T.poseCar(c); }
+      else if(k.s>=k.len&&k.fw&&fwChainNext(k)){ var NL2=k.L, ndx2=(NL2.b[0]-NL2.a[0])/k.len, ndz2=(NL2.b[1]-NL2.a[1])/k.len;
+          c.x=NL2.a[0]+ndx2*k.s; c.z=NL2.a[1]+ndz2*k.s; c.ang=Math.atan2(ndx2,ndz2); c.speed=k.v; T.poseCar(c); }
       else if(k.s>=k.len||drop){ T.garageCar(c); B.freeVehicle(k.V); H.cars.splice(i,1); } }
   };
   H.clear=function(){ H.cars.forEach(function(k){ T.garageCar(k.c); B.freeVehicle(k.V); }); H.cars=[]; };
@@ -27616,7 +27652,7 @@ window.__TYNF=TYNF;
     peds.push(p); TYNF.peds++;
   }
   for(var ri=0;ri<ROUTES.length;ri++){ ROUTES[ri]=[J3TYOFF.dx-ROUTES[ri][0],ROUTES[ri][1]+J3TYOFF.dz,J3TYOFF.dx-ROUTES[ri][2],ROUTES[ri][3]+J3TYOFF.dz]; } /* GEO PHASE 3: walker routes follow the island */
-  ROUTES.forEach(function(r,i){ makePed(r,i); if(i%3===0)makePed(r,i+5); });
+  ROUTES.forEach(function(r,i){ makePed(r,i); if(i%3===0)makePed(r,i+5); if(i===1||i===4)makePed(r,i+9); }); /* TRAFFIC & LIFE PASS 1 (2026-12-23): +2 walkers (11 -> 13) — with the 8 standing cast the Tysons core fields 21 active pedestrians at midday, over the aliveness (b) ALIVE bar of 20 */
 
   /* ---- 4) standing cast: buildNPC (the Ch.5 holdout pattern), mall staff + shoppers ---- */
   var STAND=[
@@ -28105,7 +28141,7 @@ window.__GEO4G=G4;
   function pedRoute(R,s0,s1,off){ var a=offPt(along(R.pts,R.cum,s0),off), b=offPt(along(R.pts,R.cum,s1),off); return [a.x,a.z,b.x,b.z]; }
   [pedRoute(MAPLE,20,680,-8.3), pedRoute(MAPLE,30,690,8.3), pedRoute(CHURCH,20,580,6.4),
    pedRoute(CENTER,15,330,-6.4), pedRoute(NUTLEY,20,340,7.4), pedRoute(PARK,15,270,-6.4)
-  ].forEach(function(r,i){ makePed(r,i); if(i%2===0)makePed(r,i+4); });
+  ].forEach(function(r,i){ makePed(r,i); if(i%2===0)makePed(r,i+4); makePed(r,i+8); }); /* TRAFFIC & LIFE PASS 1 (2026-12-23): +6 walkers (9 -> 15) on the same proven routes — with the 6 standing cast the Vienna core fields 21 active pedestrians at midday, over the aliveness (b) ALIVE bar of 20. Bodies ride the shipped attach paths (vienna flag -> ALV late attach). */
 
   /* ---- standing cast: buildNPC (TYNF pattern) ---- */
   var STAND=[
@@ -28773,7 +28809,7 @@ window.__GEO6G=G6;
   function pedRoute(R,s0,s1,off){ var a=offPt(along(R.pts,R.cum,s0),off), b=offPt(along(R.pts,R.cum,s1),off); return [a.x,a.z,b.x,b.z]; }
   [pedRoute(MLK,20,560,-8.6), pedRoute(MLK,30,570,8.6), pedRoute(PENN,690,1100,9.4),
    pedRoute(SCAP,20,640,-9.6), pedRoute(RW,30,560,7.6), pedRoute(GH,15,300,-7)
-  ].forEach(function(r,i){ makePed(r,i); if(i%2===0)makePed(r,i+4); });
+  ].forEach(function(r,i){ makePed(r,i); if(i%2===0)makePed(r,i+4); makePed(r,i+8); }); /* TRAFFIC & LIFE PASS 1 (2026-12-23): +6 walkers (9 -> 15) on the same proven routes — with the 6 standing cast the Southeast DC core fields 21 active pedestrians at midday, over the aliveness (b) ALIVE bar of 20. Bodies ride the shipped attach paths (dc flag -> ALV late attach). */
 
   /* ---- standing cast: buildNPC (TYNF pattern) ---- */
   var STAND=[
@@ -29376,7 +29412,7 @@ window.__GEO7G=G7;
   function pedRoute(R,s0,s1,off){ var a=offPt(along(R.pts,R.cum,s0),off), b=offPt(along(R.pts,R.cum,s1),off); return [a.x,a.z,b.x,b.z]; }
   [pedRoute(MST,20,1100,-9), pedRoute(MST,30,1110,9), pedRoute(WAT,20,600,8),
    pedRoute(WIS,660,940,-8.8), pedRoute(WIS,60,560,8.8), pedRoute(NST,20,560,-7.6)
-  ].forEach(function(r,i){ makePed(r,i); if(i%2===0)makePed(r,i+4); });
+  ].forEach(function(r,i){ makePed(r,i); if(i%2===0)makePed(r,i+4); makePed(r,i+8); }); /* TRAFFIC & LIFE PASS 1 (2026-12-23): +6 walkers (9 -> 15) on the same proven routes — two of them walk M Street itself; with the 6 standing cast the Georgetown core fields 21 active pedestrians at midday, over the aliveness (b) ALIVE bar of 20. Bodies ride the shipped attach paths (dc flag -> ALV late attach). */
 
   /* ---- standing cast: buildNPC (TYNF pattern) ---- */
   var STAND=[
@@ -34106,6 +34142,61 @@ window.__FT={incoming:ftIncoming,end:ftEnd,seen:ftSeen,active:function(){return 
 
   window.__DENSITY2=C;
   console.log('DENSITY2: DC '+JSON.stringify(C.dc)+' GT '+JSON.stringify(C.gt)+' VI '+JSON.stringify(C.vi));
+})();
+
+/* ================= TRAFFIC & LIFE PASS 1 (2026-12-23) =================
+   Two cause-level gaps the driven census proved, closed with the shipped systems:
+   (1) THE G1 CORRIDOR HAD NO TRAFFIC. G1ROAD (the GEO1 road west from the Oak —
+   the corridor the GTA IV board's freeway pair is framed on) is a drawn, lamped,
+   drivable road that no THRU lane ever served: base census at (-700,-100) read
+   0 lanes / 0 cars after a 120 s settle. The region modules push per-segment
+   F/R lanes from their road polylines through window.__THRU (the G6/G7 thruRoad
+   pattern); G1 never got its push. It gets it here, from the shipped polyline.
+   The push waits for THRU.trimmed: trimLanes() runs once on the first tick and
+   pulls lane ends to the asphalt oracle — lanes pushed before it would be
+   trimmed sight-unseen, so these join the registry after the trim has latched.
+   Segment midpoints west of x=-350 classify city (chaining carries cars across
+   the joints); the Oak-end segments classify surface. Same spawn gates as every
+   other lane — nothing special-cased.
+   (2) THE KING TUSK FORECOURT HAD STALL LINES AND NO CARS. The module paints 4
+   stall lines (z 113.6-118.2) but no stall was ever registered there (base
+   census: 0 of 51 registry stalls within 16 m of the forecourt), so the lot
+   fill could never park a customer car. Three stalls are registered between
+   the bollard pairs (bollards at x -27.4/-24.2/-18.9/-15.7/-12.5, z 114.6 —
+   centres -29.5/-21.55/-14.1 keep >=0.65 m of lateral clearance) and filled
+   through the shipped parkCar path, varied types/colours like every other
+   parked car in the game. One painted stall stays empty — real lots have gaps. */
+(function(){
+  var C={g1lanes:0,ktStalls:0,ktParked:[],err:[]};
+  window.__TRAFFICLIFE=C;
+  function pushG1(){
+    try{
+      var TT=(typeof THRU!=='undefined'&&THRU&&THRU.lanes)?THRU:window.__THRU;
+      if(!TT||!TT.lanes){ C.err.push('g1: THRU unavailable'); return; }
+      if(typeof G1ROAD==='undefined'){ C.err.push('g1: G1ROAD unavailable'); return; }
+      for(var i=0;i<G1ROAD.length-1;i++){ var a=G1ROAD[i], b=G1ROAD[i+1];
+        var dx=b[0]-a[0], dz=b[1]-a[1], L=Math.hypot(dx,dz); if(L<30)continue;
+        var tx=dx/L, tz=dz/L, rx=-tz, rz=tx, off=2.3;
+        TT.lanes.push({n:'G1W F',a:[a[0]+rx*off,a[1]+rz*off],b:[b[0]+rx*off,b[1]+rz*off]});
+        TT.lanes.push({n:'G1W R',a:[b[0]-rx*off,b[1]-rz*off],b:[a[0]-rx*off,a[1]-rz*off]});
+        C.g1lanes+=2; }
+    }catch(e){ C.err.push('g1: '+(e&&e.message)); }
+  }
+  var tries=0, iv=setInterval(function(){ tries++;
+    var TT=window.__THRU;
+    if((TT&&TT.trimmed)||tries>120){ clearInterval(iv); pushG1(); }
+  },1000);
+  try{
+    var stalls=window.__STALLS, park=window.__parkCar;
+    if(stalls&&park){
+      var spots=[[-29.5,'coupe',0x9b1b22],[-21.55,'suv',0x254d3a],[-14.1,'sedan',0xb9bcc0]];
+      spots.forEach(function(sp){
+        stalls.push({x:sp[0],z:116.6,fx:0,fz:-1,ang:Math.PI,row:'kt-forecourt',maxL:5.0}); C.ktStalls++; /* maxL 5.0, not the painted 4.6: freeStall rejects a stall shorter than the vehicle, and the SUV is 4.75 long — a small paint overhang is what real lots look like */
+        var c=park(sp[1],'Parked — KING TUSK',sp[2],sp[0],116.6,Math.PI);
+        if(c){ c.locked=(typeof wrnd==='function'&&wrnd()<0.5); C.ktParked.push(sp[1]+'@'+sp[0]); }
+      });
+    } else C.err.push('kt: stalls/parkCar unavailable');
+  }catch(e){ C.err.push('kt: '+(e&&e.message)); }
 })();
 
 applyEnv(); frame();
