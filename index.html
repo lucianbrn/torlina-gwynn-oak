@@ -387,7 +387,7 @@ body.phoneUp #touchBtns{display:none}
 /* ===== CAR RADIO (12-09): the in-car radio list IS the iFruit MUSIC app look (same .phTitle/.phHead/.phRow/.phSoft classes, bezel,
    wallpaper, white selection bar, green Playing avatar) in a free-standing rounded iFruit screen, centre of the screen while Q is held /
    toggled; GTA-style station banner top-centre. Mobile/narrow: JS (MUS.layout) keeps both clear of the toast, money and touch buttons. */
-#radioUI{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.96);width:24em;max-height:calc(100vh - 340px);font-size:16px;font-family:var(--f-ui);color:#fff;display:flex;flex-direction:column;border-radius:1.1em;padding:.45em;background:linear-gradient(160deg,#2b2e33,#121416 38%,#0a0b0d);border:1px solid #4a4f55;box-shadow:inset 0 0 0 2px #1a1c1f,inset 0 0 0 3px #30343a,0 16px 40px rgba(0,0,0,.65);opacity:0;visibility:hidden;transition:opacity .18s,transform .18s,visibility 0s .18s;pointer-events:none;z-index:3}
+#radioUI{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.96);width:24em;max-height:calc(100vh - 340px);max-height:calc(100dvh - 340px);font-size:16px;font-family:var(--f-ui);color:#fff;display:flex;flex-direction:column;border-radius:1.1em;padding:.45em;background:linear-gradient(160deg,#2b2e33,#121416 38%,#0a0b0d);border:1px solid #4a4f55;box-shadow:inset 0 0 0 2px #1a1c1f,inset 0 0 0 3px #30343a,0 16px 40px rgba(0,0,0,.65);opacity:0;visibility:hidden;transition:opacity .18s,transform .18s,visibility 0s .18s;pointer-events:none;z-index:3}
 #radioUI.on{opacity:1;visibility:visible;transform:translate(-50%,-50%) scale(1);transition:opacity .18s,transform .18s;pointer-events:auto}
 #radioUI .rdScr{position:relative;flex:1;min-height:0;border-radius:.6em;overflow:hidden;display:flex;flex-direction:column;background:#0d1117 center/cover no-repeat;box-shadow:inset 0 0 0 1px #000}
 #radioUI .rdBar{display:flex;align-items:center;gap:.32em;padding:.32em .6em .26em;font-size:.7em;font-weight:700;letter-spacing:.05em;background:rgba(0,0,0,.45);text-shadow:0 1px 1px #000}
@@ -1393,7 +1393,7 @@ body #gtjCard{top:calc(var(--u)*82);right:calc(var(--u)*var(--gj-safe-x))}   /* 
   #speedo{top:calc(var(--u)*72)!important}
   .panel:not(#pausePanel){width:min(calc(var(--u)*310),94vw)!important}
   #objLine.dim{font-size:calc(var(--u)*9.6)}
-  #dlg{bottom:calc(var(--u)*124);max-height:calc(100vh - var(--u)*250);overflow:auto}   /* conversation sits above the touch stick + buttons */
+  #dlg{bottom:calc(var(--u)*124);max-height:calc(100vh - var(--u)*250);max-height:calc(100dvh - var(--u)*250);overflow:auto}   /* conversation sits above the touch stick + buttons; dvh variant tracks Safari's collapsing bars (vh fallback kept) */
 }
 /* ---------------------------------------------------------------------------------------------------------------------
    16. VERIFY FIXES (12-10) — overlaps + phone legibility found in the verify captures (qa/ui/shots/verify/)
@@ -2112,6 +2112,13 @@ var LOD=(function(){
   var TEX={}, TL=THREE.TextureLoader&&THREE.TextureLoader.prototype, tlLoad=TL&&TL.load;
   function ktxFor(url){ var m=/^(assets\/(?:textures|int46\/tex)\/.+?)(?:_|\/)?(ao|roughness|rough|diffuse|normal)\.webp$/.exec(String(url||'')); if(!m)return null;
     if(m[2]==='ao'||m[2]==='rough'||m[2]==='roughness'){ var u=String(url); return /^assets\/textures\//.test(u)?u.replace(/_(ao|roughness)\.webp$/,'_orm.ktx2'):u.replace(/\/(ao|rough)\.webp$/,'/orm.ktx2'); }
+    /* BOOTCRASH FIX 2026-12-24: this TextureLoader path was the residual the
+       0952c06 mobile fix named and parked — on handsets it still served the
+       FULL 2048 KTX2 for diffuse/normal maps. Route stems that have a 1024
+       twin (PBR_1K, the 0952c06 set) to the twin on handsets; a stem with no
+       twin keeps the full path, and a failed twin load still falls back to
+       the WebP master in texLoad. Desktop: unchanged. */
+    try{ if(typeof GTJ_MOBILE!=='undefined'&&GTJ_MOBILE&&typeof PBR_1K!=='undefined'&&PBR_1K[m[1].split('/').pop()+'_'+m[2]])return String(url).replace(/\.webp$/,'_1k.ktx2'); }catch(e){}
     return String(url).replace(/\.webp$/,'.ktx2'); }
   function fillFromKTX(ent,tex){ ent.src.data=tex.image; ent.list.forEach(function(p){ p.mipmaps=tex.mipmaps; p.format=tex.format; p.type=tex.type; p.minFilter=tex.minFilter; p.magFilter=tex.magFilter; p.generateMipmaps=false; p.needsUpdate=true; }); S.tex.loaded++; }
   function fillFromImage(ent,img){ var w=img.width,h=img.height,cv=document.createElement('canvas'); cv.width=w; cv.height=h; var g=cv.getContext('2d'); g.translate(0,h); g.scale(1,-1); g.drawImage(img,0,0); /* rows bottom-up = flipY */
@@ -8165,7 +8172,15 @@ gvPadStart();
 function gvStartStory(){if(window.__MODE&&window.__MODE.pending!=='online'){window.__MODE.current='story'; window.__MODE.booted=true;} var s=null, readFailed=false;
   try{ s=readStoredSave(); }catch(e){ readFailed=true; console.error('GTJ BOOT: stored save could not be read — starting fresh WITHOUT deleting it', e); }
   if(s){entryMode='continue'; var applied=false;
-    try{ applySaveData(s); applied=true; }catch(e){ console.error('GTJ BOOT: stored save failed to apply ('+(e&&e.message)+') — clean story start, core progress preserved', e); }
+    try{ /* BOOTCRASH FIX 2026-12-24: validate the numeric envelope BEFORE
+       applying. applySaveData assigns s.clockMin / s.px / s.pz straight into
+       the live clock and player position — a stored save whose envelope is
+       non-numeric (older build's shape, interrupted write) would poison
+       both with NaN and strand the player in a broken world that reads as
+       a boot crash. A bad envelope throws into the existing fallback below,
+       which preserves cash + story progress field-by-field. */
+      if(!s.save||typeof s.save!=='object'||!isFinite(+s.px)||!isFinite(+s.pz)||(s.clockMin!==undefined&&!isFinite(+s.clockMin))||(s.dayIdx!==undefined&&!isFinite(+s.dayIdx))||(s.health!==undefined&&!isFinite(+s.health)))throw new Error('stored save envelope invalid (non-numeric clock/position)');
+      applySaveData(s); applied=true; }catch(e){ console.error('GTJ BOOT: stored save failed to apply ('+(e&&e.message)+') — clean story start, core progress preserved', e); }
     if(applied){ pendingCarRestore=true; console.info('GTJ BOOT: Story Mode — continuing the stored save ('+DAYS[s.dayIdx]+' '+fmtClock(s.clockMin)+', $'+s.save.cash+')'); }
     else{ try{ resetSave(); var sv=s.save||{};
       if(typeof sv.cash==='number')SAVE.cash=sv.cash;
