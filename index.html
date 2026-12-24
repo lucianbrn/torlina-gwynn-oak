@@ -2525,7 +2525,7 @@ window.__SLOPE46={h:slopeH,riseM:+(SLOPE46.grad*2*SLOPE46.halfL).toFixed(2),axis
    grass top at demHeight(island)+0.12; concrete pad = rect 6.9x5.5 at the enclosure
    centre (-6.3,13.4), top at island top +0.10. Returns the delta above demHeight()
    so groundH() lands exactly on those surfaces. */
-var ISLAND={x:-37.2,z:-5.7,a:5.5,b:8.0,rot:-0.35};
+var ISLAND={x:-37.2,z:-5.7,a:12.0,b:14.0,rot:-0.35}; /* DENSITY PASS 2 (2026-12-23): inner-island rebuild — was a:5.5,b:8.0 (11x16 m teardrop); the real loop island measures ~24x28 m (satellite audit: drive centreline 30x34 m minus the loop road width), so semi-axes 12x14. Same centre/rot; the enclosure pad keeps its measured spot, now nearer the island's heart. */
 var ENCLOSURE={x:-39.3,z:-8.6,w:7.3,d:5.9,padW:6.9,padD:5.5,rot:-0.35,fenceH:3.03};
 function islandFrame(x,z){var dx=x-ISLAND.x,dz=z-ISLAND.z,c=Math.cos(ISLAND.rot),s=Math.sin(ISLAND.rot);return[dx*c-dz*s,dx*s+dz*c];}
 function lx0(dx,dz,c,s){return dx*c-dz*s;}
@@ -3023,11 +3023,11 @@ function demHeight(x,z){
      ISLAND below) to the island centre's own height, feathered past the
      rim, so disc, pad and terrain agree everywhere on the circle. */
   if(!ISL_BUSY){ var idx=x+37.2, idz=z+5.7;
-    if(idx>-13&&idx<13&&idz>-15&&idz<15){
+    if(idx>-19&&idx<19&&idz>-21&&idz<21){
       if(ISL_LVL===null){ ISL_BUSY=true; ISL_LVL=demHeight(-37.2,-5.7); ISL_BUSY=false; }
       var ics=Math.cos(-0.35), isn=Math.sin(-0.35);
       var ilx=idx*ics-idz*isn, ilz=idx*isn+idz*ics;
-      var idn=Math.sqrt((ilx/5.5)*(ilx/5.5)+(ilz/8.0)*(ilz/8.0));
+      var idn=Math.sqrt((ilx/12.0)*(ilx/12.0)+(ilz/14.0)*(ilz/14.0)); /* DENSITY PASS 2: denominators follow the rebuilt 24x28 island (were 5.5/8.0) */
       if(idn<1.45){ var iw=idn<=1?1:1-(idn-1)/0.45; iw=iw*iw*(3-2*iw); y+=(ISL_LVL-y)*iw; }
     } }
   return y;
@@ -3168,7 +3168,7 @@ var bulb=(function(){var R=18.0,SECT=64,RINGS=16,bpos=[],buv=[],bidx=[]; // LAYO
   for(var rj=0;rj<RINGS-1;rj++){var a0=1+rj*SECT,b0=1+(rj+1)*SECT; for(var sk=0;sk<SECT;sk++){var sk2=(sk+1)%SECT; bidx.push(a0+sk,b0+sk2,b0+sk, a0+sk,a0+sk2,b0+sk2);}}
   var bg=new THREE.BufferGeometry(); bg.setAttribute('position',new THREE.Float32BufferAttribute(bpos,3)); bg.setAttribute('uv',new THREE.Float32BufferAttribute(buv,2)); bg.setIndex(bidx); bg.computeVertexNormals();
   var m=new THREE.Mesh(bg,wornMat); m.receiveShadow=true; m.name='bulb road disc (grade-conformed)'; world.add(m); return m;})();
-var island=new THREE.Mesh(new THREE.CylinderGeometry(1,1.06,1.5,36),grassMat); island.scale.set(ISLAND.a,1,ISLAND.b); island.rotation.y=ISLAND.rot; island.position.set(ISLAND.x,islandTopY()-0.75,ISLAND.z); (function(){var iuv=island.geometry.getAttribute('uv'); for(var iui=0;iui<iuv.count;iui++)iuv.setXY(iui,iuv.getX(iui)*5,iuv.getY(iui)*1.4); iuv.needsUpdate=true;})(); island.receiveShadow=true; world.add(island); /* LAYOUT PASS: the island is the measured teardrop-ellipse 11x16 at (-4.2,16.3) — Lucian's 'circle of grass'. The fence colliders in the dumpster section below block the fenced sides only, so the open side stays genuinely walkable */
+var island=new THREE.Mesh(new THREE.CylinderGeometry(1,1.06,1.5,56),grassMat); island.scale.set(ISLAND.a,1,ISLAND.b); island.rotation.y=ISLAND.rot; island.position.set(ISLAND.x,islandTopY()-0.75,ISLAND.z); (function(){var iuv=island.geometry.getAttribute('uv'); for(var iui=0;iui<iuv.count;iui++)iuv.setXY(iui,iuv.getX(iui)*10.9,iuv.getY(iui)*2.45); iuv.needsUpdate=true;})(); island.receiveShadow=true; world.add(island); /* LAYOUT PASS: the island is the measured teardrop-ellipse at (-37.2,-5.7) — Lucian's 'circle of grass'. DENSITY PASS 2 (2026-12-23): rebuilt to the audited ~24x28 m (semi-axes 12x14, 56 rim segments, UV density held); the fence colliders in the dumpster section below block the fenced sides only, so the open side stays genuinely walkable */
 /* === DUMPSTER SECTION — CENTRE OF THE CIRCLE, IN FRONT OF 46 (Lucian ground truth) ===
    Paved pad on the bulb island: 3 dumpsters inside the surround. LUCIAN GROUND
    TRUTH 2026-12-05: that surround is a WOODEN FENCE ~10 FEET TALL ringing the
@@ -3979,7 +3979,7 @@ buildWindowUnits();
  function row(x0,z0,x1,z1,n,fx,fz,skip,rowId){for(var i=0;i<n;i++){var t=n===1?0.5:i/(n-1),x=x0+(x1-x0)*t,z=z0+(z1-z0)*t; if(skip&&skip(x,z))continue; reg(x,z,fx,fz,rowId);}}
  (function(){var cx=ROAD_DATA.bulb.x,cz=ROAD_DATA.bulb.z;
    for(var i=0;i<18;i++){var a=-0.5+2.7*(i/17),x=cx+Math.sin(a)*13.9,z=cz+Math.cos(a)*13.9;
-     var f=islandFrame(x,z); if((f[0]/6.5)*(f[0]/6.5)+(f[1]/9.0)*(f[1]/9.0)<1)continue;
+     var f=islandFrame(x,z); if((f[0]/13.0)*(f[0]/13.0)+(f[1]/15.0)*(f[1]/15.0)<1)continue; /* DENSITY PASS 2: veto follows the rebuilt island (12x14 + ~1 m) — was 6.5/9.0 for the 11x16 island */
      reg(x,z,Math.sin(a),Math.cos(a),'bulb-arc');}
  })();
  /* SATELLITE REBUILD: the old west-leg stall row paralleled the pre-rebuild circle road — retired (Torlina's real west leg is a through street; parking = bulb-arc + central lot + NE lot) */
@@ -5344,10 +5344,18 @@ var G2TOTLEN=0; G2ROADS.forEach(function(R){ G2TOTLEN+=R.len; });
   bx(0.9,0.9,0.9,new THREE.MeshStandardMaterial({color:0x8a6f4d,roughness:0.9}),-8.2,dmY+0.45,106.2);
   bx(0.75,0.75,0.75,new THREE.MeshStandardMaterial({color:0x7d6543,roughness:0.9}),-8.2,dmY+1.27,106.2);
 
-  /* ---- pylon sign at the forecourt's SW corner ---- */
-  var pyB=surfY(-11,119.8);
+  /* ---- pylon sign at the forecourt's SW corner ----
+     DENSITY PASS 2 (2026-12-23): nudged east -11 -> -7.5. The board's
+     storefront frame read "KING TUS" — the pylon CABINET covered the
+     fascia's final K from the (-6,125) vantage (toggle-proven: hiding
+     the cabinet reveals the full KING TUSK; the Density 1 blade sign at
+     -11.55 was projection-proven clear of the K and is untouched). At
+     -7.5 the cabinet stands on the Blvd sidewalk east of the storefront,
+     clear of the whole letter row from both board vantages, and its own
+     KING TUSK face still reads to the street. */
+  var pyB=surfY(-7.5,119.8);
   [-0.75,0.75].forEach(function(off){ var post=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,3.0,10),poleMat);
-    post.position.set(-11,pyB+1.5,119.8+off); post.castShadow=true; G.add(post); });
+    post.position.set(-7.5,pyB+1.5,119.8+off); post.castShadow=true; G.add(post); });
   var pylonTex=tex(512,512,function(g){ g.fillStyle='#12211a'; g.fillRect(0,0,512,512); g.fillStyle='#f2c98a'; g.textAlign='center';
     g.font='900 92px Arial'; g.fillText('KING',256,150); g.fillText('TUSK',256,248);
     g.strokeStyle='#f2c98a'; g.lineWidth=4; g.beginPath(); g.moveTo(96,286); g.lineTo(416,286); g.stroke();
@@ -5355,9 +5363,9 @@ var G2TOTLEN=0; G2ROADS.forEach(function(R){ G2TOTLEN+=R.len; });
     g.font='26px Arial'; g.fillStyle='#b9c2bb'; g.fillText('Smoke Cartel LLC',256,404); g.fillText('OPEN DAILY 9 – 9',256,448); });
   var pylonFace=new THREE.MeshBasicMaterial({map:pylonTex});
   var pylonCab=new THREE.Mesh(new THREE.BoxGeometry(0.4,2.7,2.2),[pylonFace,pylonFace,matBand,matBand,matBand,matBand]);
-  pylonCab.position.set(-11,pyB+3.0+1.35,119.8); pylonCab.castShadow=true; G.add(pylonCab);
-  bx(0.5,0.35,2.3,matBand,-11,pyB+3.0+2.7+0.17,119.8);
-  addCollider(-11,119.8,1.0,2.5);
+  pylonCab.position.set(-7.5,pyB+3.0+1.35,119.8); pylonCab.castShadow=true; G.add(pylonCab);
+  bx(0.5,0.35,2.3,matBand,-7.5,pyB+3.0+2.7+0.17,119.8);
+  addCollider(-7.5,119.8,1.0,2.5);
 
   addCollider(CX,CZ,SW+0.4,SD+0.4);
 
@@ -33823,6 +33831,282 @@ window.__FT={incoming:ftIncoming,end:ftEnd,seen:ftSeen,active:function(){return 
 
 
 
+
+/* STREET-LEVEL DENSITY PASS 2 (2026-12-23): regions + the island rebuild.
+   Owner order 2026-12-23 21:55 ET: "Don't stop until the goal is met" (the
+   GTA IV board at >= 7/10; v5 = 3.4). Density Pass 1 worked the Oak +
+   Security Blvd + Tysons street level; this pass applies the same
+   vocabulary to the three outer islands, whose aliveness cells are the
+   thinnest on the grid: SE DC (c) THIN, Georgetown (c) ALIVE but frame-
+   thin at street level, Vienna (c) THIN, and every island road surface
+   bare of the FID2 richness the Oak got. Per region: concrete sidewalk
+   ribbons + joint ticks on both edges of every street, foundation beds +
+   shrubs + meter boxes harvested from the shipped building groups (the
+   ALV collectBuildings pattern), hydrants, bins, newsbox clusters at the
+   commercial nodes, utility poles + sagging wire runs (DC + Vienna;
+   Georgetown's historic core keeps its lamp register — no poles there),
+   and FID2-pattern ground decals scattered on the island roads.
+   The Oak court's inner-island rebuild (24x28 m) is an in-place edit at
+   the ISLAND const, not here. Own RNG — downstream rnd() sequences and
+   Density 1 placements untouched. All furniture merges into ONE vertex-
+   coloured mesh (+1 draw); wires +1; sidewalks +1; decals +1. */
+(function(){
+  var dseed=20261224; function drnd(){dseed=(Math.imul(dseed,1664525)+1013904223)>>>0;return dseed/4294967296;}
+  /* self-contained merge + canvas helpers: the shared merged()/cv() live in
+     an inner build scope that does not reach this late in the main script
+     (proven by two rig diagnostics, 2026-12-23), so this block carries its
+     own. Handles indexed geometries with position/normal/color (+uv when
+     withUv) — the only shapes this block produces. */
+  function mergeGeos(list,withUv){ if(!list.length)return null;
+    var P=0,I=0,i,g; for(i=0;i<list.length;i++){ g=list[i]; P+=g.attributes.position.count; I+=g.index?g.index.count:g.attributes.position.count; }
+    var pos=new Float32Array(P*3), nor=new Float32Array(P*3), col=new Float32Array(P*3),
+        uv=withUv?new Float32Array(P*2):null, idx=(P>65535)?new Uint32Array(I):new Uint16Array(I);
+    var vo=0, io=0;
+    for(i=0;i<list.length;i++){ g=list[i]; var n=g.attributes.position.count;
+      pos.set(g.attributes.position.array,vo*3); nor.set(g.attributes.normal.array,vo*3); col.set(g.attributes.color.array,vo*3);
+      if(withUv)uv.set(g.attributes.uv.array,vo*2);
+      if(g.index){ var ga=g.index.array; for(var k=0;k<ga.length;k++)idx[io+k]=ga[k]+vo; io+=ga.length; }
+      else { for(var k2=0;k2<n;k2++)idx[io+k2]=k2+vo; io+=n; }
+      vo+=n; }
+    var out=new THREE.BufferGeometry();
+    out.setAttribute('position',new THREE.BufferAttribute(pos,3));
+    out.setAttribute('normal',new THREE.BufferAttribute(nor,3));
+    out.setAttribute('color',new THREE.BufferAttribute(col,3));
+    if(withUv)out.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+    out.setIndex(new THREE.BufferAttribute(idx,1)); return out; }
+  function mkCanvas(w,h){ var c=document.createElement('canvas'); c.width=w; c.height=h; return c; }
+  var C={dc:{walk:0,joints:0,poles:0,spans:0,hydrants:0,bins:0,news:0,beds:0,shrubs:0,meters:0,decals:0,bldgs:0},
+         gt:{walk:0,joints:0,poles:0,spans:0,hydrants:0,bins:0,news:0,beds:0,shrubs:0,meters:0,decals:0,bldgs:0},
+         vi:{walk:0,joints:0,poles:0,spans:0,hydrants:0,bins:0,news:0,beds:0,shrubs:0,meters:0,decals:0,bldgs:0}};
+  function paint(geo,hex){ var col=new THREE.Color(hex), n=geo.attributes.position.count, arr=new Float32Array(n*3);
+    for(var i=0;i<n;i++){ arr[i*3]=col.r; arr[i*3+1]=col.g; arr[i*3+2]=col.b; } geo.setAttribute('color',new THREE.BufferAttribute(arr,3)); return geo; }
+  function xf(geo,x,y,z,ry,rx,rz){ var m=new THREE.Matrix4(), e=new THREE.Euler(rx||0,ry||0,rz||0,'YXZ');
+    m.makeRotationFromEuler(e); m.setPosition(x,y,z); geo.applyMatrix4(m); return geo; }
+  var FURN=[];
+  function fbox(w,h,d,hex,x,y,z,ry,rx,rz){ FURN.push(paint(xf(new THREE.BoxGeometry(w,h,d),x,y,z,ry,rx,rz),hex)); }
+  function fcyl(rt,rb,h,seg,hex,x,y,z,rx,rz){ FURN.push(paint(xf(new THREE.CylinderGeometry(rt,rb,h,seg),x,y,z,0,rx,rz),hex)); }
+  function fblob(r,sx,sy,sz,hex,x,y,z){ var g=new THREE.SphereGeometry(r,7,5); g.scale(sx,sy,sz); FURN.push(paint(xf(g,x,y,z,drnd()*3),hex)); }
+  var WOOD=0x4a3826, DARK=0x2b2f33, GALV=0x8f979e, CONC=0x9a9a94, SOIL=0x2e2118, SHRUB=0x2c4426, SHRUB2=0x38512c,
+      BING=0x2e4a34, BINB=0x24507e, JOINT=0x17181a, HYD=0xa8232a;
+  var wirePts=[];
+
+  function pointAt(pts,cum,s){ s=Math.max(0,Math.min(cum[cum.length-1],s));
+    var i=0; while(i<cum.length-2&&cum[i+1]<s)i++;
+    var seg=(cum[i+1]-cum[i])||1, t=(s-cum[i])/seg;
+    var x=pts[i][0]+(pts[i+1][0]-pts[i][0])*t, z=pts[i][1]+(pts[i+1][1]-pts[i][1])*t;
+    var tx=(pts[i+1][0]-pts[i][0])/seg, tz=(pts[i+1][1]-pts[i][1])/seg;
+    return {x:x,z:z,tx:tx,tz:tz}; }
+  function off(p,o){ return {x:p.x-p.tz*o, z:p.z+p.tx*o}; } /* modules' offPt convention */
+
+  /* ---------- sidewalk ribbons (one merged geometry, all regions) ---------- */
+  var walkGeos=[];
+  function walkStrip(R,ground,side,cc){
+    var pos=[],col=[],idx=[],n=0, oA=side*(R.w+0.14), oB=side*(R.w+1.64);
+    var base=new THREE.Color(0x96968e), tmp=new THREE.Color();
+    for(var s=0;s<=R.len+0.01;s+=3){
+      var p=pointAt(R.pts,R.cum,Math.min(s,R.len));
+      var a=off(p,oA), b=off(p,oB);
+      pos.push(a.x,ground(a.x,a.z)+0.055,a.z, b.x,ground(b.x,b.z)+0.055,b.z);
+      tmp.copy(base).offsetHSL(0,0,(drnd()-0.5)*0.03);
+      for(var k=0;k<2;k++){ col.push(tmp.r,tmp.g,tmp.b); }
+      if(n>0){ var q=(n-1)*2; idx.push(q,q+1,q+2, q+1,q+3,q+2); }
+      n++; }
+    if(n<2)return;
+    var g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(pos),3));
+    g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(col),3));
+    g.setIndex(idx); g.computeVertexNormals(); walkGeos.push(g); cc.walk+=n-1; }
+
+  /* ---------- per-region street treatment ---------- */
+  function treatRegion(cfg){
+    var cc=C[cfg.key];
+    cfg.roads.forEach(function(R){
+      if(cfg.skipWalk.indexOf(R.id)>=0)return;
+      walkStrip(R,cfg.ground,1,cc); walkStrip(R,cfg.ground,-1,cc);
+      /* joint ticks across the walk */
+      for(var s=1.2;s<R.len-1;s+=2.4){ var p=pointAt(R.pts,R.cum,s), a=Math.atan2(p.tx,p.tz);
+        [1,-1].forEach(function(side){ var q=off(p,side*(R.w+0.89));
+          fbox(1.5,0.03,0.07,JOINT,q.x,cfg.ground(q.x,q.z)+0.062,q.z,a); cc.joints++; }); }
+    });
+    /* utility poles + wires (not Georgetown) */
+    if(cfg.poles){ cfg.roads.forEach(function(R){
+      if(cfg.skipWalk.indexOf(R.id)>=0)return;
+      [1,-1].forEach(function(side){ var tops=[];
+        for(var s=17;s<R.len-8;s+=36){ var p=pointAt(R.pts,R.cum,s), q=off(p,side*(R.w+1.2));
+          if(cfg.asphalt(q.x,q.z,0))continue;
+          var y=cfg.ground(q.x,q.z); if(!isFinite(y))continue;
+          fcyl(0.13,0.17,8.4,7,WOOD,q.x,y+4.2,q.z);
+          var a=Math.atan2(p.tx,p.tz);
+          fbox(1.9,0.13,0.13,WOOD,q.x,y+7.75,q.z,a);
+          fbox(1.3,0.10,0.10,WOOD,q.x,y+6.9,q.z,a);
+          tops.push([q.x,y,q.z,a]); cc.poles++; }
+        for(var i=0;i<tops.length-1;i++){ var A=tops[i], B=tops[i+1];
+          if(Math.hypot(B[0]-A[0],B[2]-A[2])>60)continue;
+          var ox=Math.cos(A[3]), oz=-Math.sin(A[3]);
+          [[7.75,0.85],[7.75,-0.85],[6.9,0]].forEach(function(cf){
+            var ax=A[0]+ox*cf[1], az=A[2]+oz*cf[1], bx=B[0]+ox*cf[1], bz=B[2]+oz*cf[1];
+            var ay=A[1]+cf[0], by=B[1]+cf[0];
+            for(var sg=0;sg<4;sg++){ var t0=sg/4, t1=(sg+1)/4;
+              function sag(t){ return Math.sin(t*Math.PI)*-0.55; }
+              wirePts.push(ax+(bx-ax)*t0, ay+(by-ay)*t0+sag(t0), az+(bz-az)*t0,
+                           ax+(bx-ax)*t1, ay+(by-ay)*t1+sag(t1), az+(bz-az)*t1); }
+            cc.spans++; }); }
+      }); }); }
+    /* hydrants + bins along the streets */
+    cfg.roads.forEach(function(R){
+      if(cfg.skipWalk.indexOf(R.id)>=0)return;
+      for(var s=26;s<R.len-6;s+=85){ var side=((s/85|0)%2)?1:-1;
+        var p=pointAt(R.pts,R.cum,s), q=off(p,side*(R.w+1.0));
+        if(cfg.asphalt(q.x,q.z,0))continue; var y=cfg.ground(q.x,q.z); if(!isFinite(y))continue;
+        fcyl(0.15,0.19,0.55,8,HYD,q.x,y+0.28,q.z);
+        fcyl(0.06,0.06,0.20,6,GALV,q.x,y+0.65,q.z);
+        fbox(0.30,0.10,0.30,HYD,q.x,y+0.48,q.z,drnd()*3); cc.hydrants++; }
+      for(var s2=52;s2<R.len-6;s2+=110){ var side2=((s2/110|0)%2)?-1:1;
+        var p2=pointAt(R.pts,R.cum,s2), q2=off(p2,side2*(R.w+1.0));
+        if(cfg.asphalt(q2.x,q2.z,0))continue; var y2=cfg.ground(q2.x,q2.z); if(!isFinite(y2))continue;
+        fbox(0.62,0.95,0.62,((s2/110|0)%2)?BING:BINB,q2.x,y2+0.475,q2.z,drnd()*0.6);
+        fbox(0.66,0.07,0.66,DARK,q2.x,y2+0.99,q2.z,drnd()*0.6); cc.bins++; }
+    });
+    /* newsbox clusters at the named commercial nodes */
+    cfg.newsSpots.forEach(function(ns){ var R=null;
+      cfg.roads.forEach(function(r2){ if(r2.id===ns[0])R=r2; }); if(!R)return;
+      var p=pointAt(R.pts,R.cum,ns[1]);
+      [-0.78,0,0.78].forEach(function(along2,bi){ var q=off(p,ns[2]*(R.w+1.0));
+        var x=q.x+p.tx*along2, z=q.z+p.tz*along2;
+        if(cfg.asphalt(x,z,0))return; var y=cfg.ground(x,z); if(!isFinite(y))return;
+        var cols=[0xa8232a,0x2456a8,0xc7a028];
+        fbox(0.56,0.62,0.5,cols[bi],x,y+0.31,z,Math.atan2(p.tx,p.tz));
+        fbox(0.58,0.07,0.52,DARK,x,y+0.65,z,Math.atan2(p.tx,p.tz));
+        fbox(0.4,0.26,0.02,0xd8d5cc,x+p.tz*ns[2]*0.26,y+0.38,z-p.tx*ns[2]*0.26,Math.atan2(p.tx,p.tz)); cc.news++; }); });
+    /* foundation beds + shrubs + meter boxes from the shipped buildings */
+    var grp=null;
+    for(var ci=0;ci<world.children.length;ci++){ var nm=world.children[ci].name||'';
+      if(nm.indexOf(cfg.grpPrefix)===0){ grp=world.children[ci]; break; } }
+    if(grp){ grp.children.forEach(function(ch){
+      if(!ch.isGroup||!ch.children||!ch.children[0]||!ch.children[0].isMesh)return;
+      var geo=ch.children[0].geometry; if(!geo)return;
+      if(!geo.boundingBox)geo.computeBoundingBox(); var bb=geo.boundingBox; if(!bb)return;
+      var w=bb.max.x-bb.min.x, h=bb.max.y-bb.min.y, d=bb.max.z-bb.min.z;
+      if(!(w>=6&&w<=44&&h>=2.6&&h<=32&&d>=5&&d<=44))return;
+      var ry=ch.rotation.y||0, fx=Math.sin(ry), fz=Math.cos(ry), ax=Math.cos(ry), az=-Math.sin(ry);
+      var ccx=(bb.min.x+bb.max.x)/2, ccz=(bb.min.z+bb.max.z)/2;
+      var bx0=ch.position.x+ccx*Math.cos(ry)+ccz*Math.sin(ry),
+          bz0=ch.position.z-ccx*Math.sin(ry)+ccz*Math.cos(ry);
+      var fcx=bx0+fx*(d/2+0.55), fcz=bz0+fz*(d/2+0.55);
+      cc.bldgs++;
+      var segs=Math.max(1,Math.round(w*0.8/5)), ryB=Math.atan2(-az,ax);
+      for(var sg2=0;sg2<segs;sg2++){ var t=(sg2+0.5)/segs-0.5, px=fcx+ax*w*0.8*t, pz=fcz+az*w*0.8*t;
+        if(cfg.asphalt(px,pz,0))continue; var py=cfg.ground(px,pz); if(!isFinite(py))continue;
+        fbox(w*0.8/segs+0.06,0.15,0.85,SOIL,px,py+0.045,pz,ryB); cc.beds++;
+        var nsh=2+((drnd()*2)|0);
+        for(var sh=0;sh<nsh;sh++){ var ox2=(drnd()-0.5)*w*0.8/segs*0.8, oz2=(drnd()-0.5)*0.4;
+          fblob(0.28+drnd()*0.2, 1.25,0.8,1.0, drnd()<0.5?SHRUB:SHRUB2,
+                px+ax*ox2+fx*oz2, py+0.22, pz+az*ox2+fz*oz2); cc.shrubs++; } }
+      if(drnd()<0.65){ var mx=fcx+ax*w*0.30-fx*0.30, mz=fcz+az*w*0.30-fz*0.30,
+          my=cfg.ground(mx-fx*0.4,mz-fz*0.4);
+        if(isFinite(my)&&!cfg.asphalt(mx,mz,0)){ fbox(0.52,0.72,0.2,GALV,mx,my+1.18,mz,ryB);
+          fcyl(0.03,0.03,1.1,5,DARK,mx+ax*0.42,my+0.62,mz+az*0.42); cc.meters++; } }
+    }); }
+  }
+
+  treatRegion({key:'dc', grpPrefix:'GEO PHASE 6', roads:(typeof G6VROADS!=='undefined')?G6VROADS:[],
+    ground:(typeof dcGround==='function')?dcGround:function(){return 0;},
+    surf:(typeof dcSurf==='function')?dcSurf:null,
+    asphalt:(typeof G6ASPHALT==='function')?G6ASPHALT:function(){return false;},
+    poles:true, skipWalk:['riverwalk'],
+    newsSpots:[['mlk',118,1],['penn',695,-1],['scapitol',300,1]]});
+  treatRegion({key:'gt', grpPrefix:'GEO PHASE 7', roads:(typeof G7VROADS!=='undefined')?G7VROADS:[],
+    ground:(typeof gtGround==='function')?gtGround:function(){return 0;},
+    surf:(typeof gtSurf==='function')?gtSurf:null,
+    asphalt:(typeof G7ASPHALT==='function')?G7ASPHALT:function(){return false;},
+    poles:false, skipWalk:['waterfront'],
+    newsSpots:[['mst',638,1],['mst',655,-1],['wisconsin',470,1]]});
+  treatRegion({key:'vi', grpPrefix:'GEO PHASE 4', roads:(typeof G4VROADS!=='undefined')?G4VROADS:[],
+    ground:(typeof viennaGround==='function')?viennaGround:function(){return 0;},
+    surf:(typeof viennaSurf==='function')?viennaSurf:null,
+    asphalt:(typeof G4ASPHALT==='function')?G4ASPHALT:function(){return false;},
+    poles:true, skipWalk:[],
+    newsSpots:[['maple',368,1],['center',150,-1]]});
+
+  /* ---------- merge furniture + walks + wires ---------- */
+  var fgeo=mergeGeos(FURN,true);
+  if(fgeo){ var fm=new THREE.Mesh(fgeo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.88,metalness:0.06}));
+    fm.castShadow=true; fm.receiveShadow=true; fm.userData.noStaticBatch=true;
+    fm.name='DENSITY2 region street furniture (merged)'; world.add(fm); }
+  walkGeos.forEach(function(g){ var n=g.attributes.position.count, z=new Float32Array(n*2);
+    g.setAttribute('uv',new THREE.BufferAttribute(z,2)); });
+  var wgeo=mergeGeos(walkGeos,true);
+  if(wgeo){ var wm=new THREE.Mesh(wgeo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.95,metalness:0}));
+    wm.receiveShadow=true; wm.userData.noStaticBatch=true;
+    wm.name='DENSITY2 region sidewalks (merged)'; world.add(wm); }
+  if(wirePts.length){ var wg=new THREE.BufferGeometry();
+    wg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(wirePts),3));
+    var wires=new THREE.LineSegments(wg,new THREE.LineBasicMaterial({color:0x0c0d0f,transparent:true,opacity:0.85}));
+    wires.userData.noStaticBatch=true; wires.name='DENSITY2 region pole wires'; world.add(wires); }
+
+  /* ---------- ground decals on the island roads (FID2 atlas pattern) ---------- */
+  (function(){
+    var c=mkCanvas(1024,1024),g=c.getContext('2d'); g.clearRect(0,0,1024,1024); g.lineCap='round'; g.lineJoin='round';
+    for(var k=0;k<5;k++){ var x=60+drnd()*380,y=60+drnd()*380,a=drnd()*6.283,pts=[[x,y]];
+      for(var st=0;st<34;st++){ a+=(drnd()-0.5)*0.85; x+=Math.cos(a)*13; y+=Math.sin(a)*13;
+        if(x<16||x>496||y<16||y>496)break; pts.push([x,y]); }
+      [15,9].forEach(function(wd,wi){ g.strokeStyle=wi?'rgba(10,10,12,0.88)':'rgba(16,16,18,0.35)'; g.lineWidth=wd;
+        g.beginPath(); g.moveTo(pts[0][0],pts[0][1]); pts.forEach(function(p){g.lineTo(p[0],p[1]);}); g.stroke(); }); }
+    (function(){ var px=512+56,py=52,pw=400,ph=408;
+      var gr=g.createLinearGradient(px,py,px,py+ph); gr.addColorStop(0,'rgba(18,19,21,0.62)'); gr.addColorStop(1,'rgba(24,25,27,0.55)');
+      g.fillStyle=gr; g.fillRect(px,py,pw,ph);
+      for(var i=0;i<5200;i++){ var v=drnd(); g.fillStyle=v<0.5?'rgba(8,8,10,'+(0.10+drnd()*0.22)+')':'rgba(190,188,178,'+(0.05+drnd()*0.13)+')';
+        g.fillRect(px+drnd()*pw,py+drnd()*ph,1+drnd()*2.4,1+drnd()*2.4); }
+      g.strokeStyle='rgba(6,6,8,0.9)'; g.lineWidth=13; g.strokeRect(px+6,py+6,pw-12,ph-12);
+      g.strokeStyle='rgba(30,30,33,0.5)'; g.lineWidth=26; g.strokeRect(px+2,py+2,pw-4,ph-4); })();
+    (function(){ var ox=24,oy=512+24,cell=44;
+      for(var cy2=0;cy2<10;cy2++)for(var cx2=0;cx2<10;cx2++){ var jx=ox+cx2*cell+(drnd()-0.5)*15,jy=oy+cy2*cell+(drnd()-0.5)*15;
+        g.fillStyle='rgba(12,12,14,'+(0.10+drnd()*0.20)+')';
+        g.beginPath(); g.moveTo(jx,jy);
+        for(var e=0;e<5;e++){ var an=e/5*6.283+drnd()*0.5,rr=cell*(0.42+drnd()*0.2); g.lineTo(jx+Math.cos(an)*rr,jy+Math.sin(an)*rr); }
+        g.closePath(); g.fill(); g.strokeStyle='rgba(8,8,10,0.75)'; g.lineWidth=3.2; g.stroke(); } })();
+    for(var o=0;o<6;o++){ var cx3=768+(drnd()-0.5)*220,cy3=768+(drnd()-0.5)*220,r=90+drnd()*150;
+      var gr2=g.createRadialGradient(cx3,cy3,4,cx3,cy3,r);
+      gr2.addColorStop(0,'rgba(9,10,14,0.66)'); gr2.addColorStop(0.55,'rgba(12,13,16,0.34)'); gr2.addColorStop(1,'rgba(14,14,16,0)');
+      g.fillStyle=gr2; g.beginPath(); g.arc(cx3,cy3,r,0,6.283); g.fill(); }
+    var tex=new THREE.CanvasTexture(c); tex.anisotropy=8; /* ANISO lives in the same inner scope as merged()/cv() — literal here */ if(THREE.SRGBColorSpace!==undefined)tex.colorSpace=THREE.SRGBColorSpace;
+    function uvq(q){var u0=(q%2)*0.5,v0=(q>>1)?0:0.5; return [u0,v0,u0+0.5,v0+0.5];}
+    var geos=[];
+    function rquad(cx,cz,w,h,rot,yFn,uv){
+      var pg=new THREE.PlaneGeometry(w,h,3,3); pg.rotateX(-Math.PI/2); pg.rotateY(rot);
+      (function(){ var n=pg.getAttribute('position').count, ca=new Float32Array(n*3);
+        for(var i2=0;i2<n*3;i2++)ca[i2]=1; pg.setAttribute('color',new THREE.BufferAttribute(ca,3)); })();
+      var pa=pg.getAttribute('position'), ua=pg.getAttribute('uv');
+      for(var i=0;i<pa.count;i++){ var wx=cx+pa.getX(i), wz=cz+pa.getZ(i);
+        pa.setXYZ(i,wx,yFn(wx,wz),wz); if(uv)ua.setXY(i,uv[0]+ua.getX(i)*(uv[2]-uv[0]),uv[1]+ua.getY(i)*(uv[3]-uv[1])); }
+      pg.computeVertexNormals(); return pg; }
+    [{key:'dc',roads:(typeof G6VROADS!=='undefined')?G6VROADS:[],surf:(typeof dcSurf==='function')?dcSurf:null,
+      asphalt:(typeof G6ASPHALT==='function')?G6ASPHALT:function(){return false;},n:300},
+     {key:'gt',roads:(typeof G7VROADS!=='undefined')?G7VROADS:[],surf:(typeof gtSurf==='function')?gtSurf:null,
+      asphalt:(typeof G7ASPHALT==='function')?G7ASPHALT:function(){return false;},n:260},
+     {key:'vi',roads:(typeof G4VROADS!=='undefined')?G4VROADS:[],surf:(typeof viennaSurf==='function')?viennaSurf:null,
+      asphalt:(typeof G4ASPHALT==='function')?G4ASPHALT:function(){return false;},n:200}
+    ].forEach(function(RG){
+      if(!RG.surf)return;
+      var totalLen=0; RG.roads.forEach(function(R){ totalLen+=R.len; });
+      RG.roads.forEach(function(R){ var tries=Math.round(RG.n*R.len/Math.max(1,totalLen));
+        for(var i=0;i<tries;i++){ var s=drnd()*R.len, lat=(drnd()*2-1)*Math.max(0.5,R.w-1.4);
+          var p=pointAt(R.pts,R.cum,s), q=off(p,lat);
+          if(!RG.asphalt(q.x,q.z,0))continue;
+          var roll=drnd(),qq,sz; if(roll<0.30){qq=0;sz=2.6+drnd()*2.2;} else if(roll<0.52){qq=1;sz=3.2+drnd()*3.0;}
+          else if(roll<0.78){qq=2;sz=2.0+drnd()*1.8;} else {qq=3;sz=1.3+drnd()*1.7;}
+          (function(qx,qz,szz,qv,surfFn){ geos.push(rquad(qx,qz,szz,szz*(0.78+drnd()*0.4),drnd()*6.283,
+            function(wx,wz){ return surfFn(wx,wz)+0.02; },uvq(qv))); })(q.x,q.z,sz,qq,RG.surf);
+          C[RG.key].decals++; } });
+    });
+    var gg=mergeGeos(geos,true); if(!gg)return;
+    var m=new THREE.Mesh(gg,new THREE.MeshStandardMaterial({map:tex,transparent:true,depthWrite:false,roughness:0.92,metalness:0,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}));
+    m.renderOrder=3; m.receiveShadow=true; m.userData.noStaticBatch=true; m.name='DENSITY2 region ground decals (DC/GT/VI roads)'; world.add(m);
+  })();
+
+  window.__DENSITY2=C;
+  console.log('DENSITY2: DC '+JSON.stringify(C.dc)+' GT '+JSON.stringify(C.gt)+' VI '+JSON.stringify(C.vi));
+})();
 
 applyEnv(); frame();
 },30);
