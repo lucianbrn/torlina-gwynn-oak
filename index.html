@@ -27775,6 +27775,67 @@ window.__TYNF=TYNF;
 })();
 /* ===================== end TYSONS NF ===================== */
 
+/* ===================== TYSONS FRONTAGE PASS (2026-12-24) =====================
+   Board pair 3 (weakest, 3.0) caps, from the driven session-1 frames
+   (progress-reports/2026-12-24-tysons-frontage/session1): the Center north
+   face reads as one flat dark band — tenant signs float with no fascia
+   rhythm, the wall above the glass is blank to the roofline, and the north
+   lot field has no furniture of its own (no light poles, no kerb islands,
+   no cart corrals, no marked walk to the entrance). This block adds that
+   vocabulary in TYNF's own idiom: LOCAL coords, parented to J3G.tysons,
+   merged per material. Census: window.__TYFRONT. Draw cost +4 by
+   construction (one merged mesh per material). No text geometry (the
+   mirrored group would flip it); TYNF's signs are untouched. */
+(function(){
+'use strict';
+var F={draws:0,err:[],items:{fascia:0,pilasters:0,wallpacks:0,portal:0,lotPoles:0,islands:0,corrals:0,crosswalk:0}};
+window.__TYFRONT=F;
+try{
+  var gyC=tysonsGround(1560,1255);
+  var FC=[], FR=[], FL=[], FP=[];
+  function bx(list,w,h,d,x,y,z){ var g=new THREE.BoxGeometry(w,h,d); g.translate(x,y,z); list.push(g); }
+  function post(list,x,y,z,h,r){ var g=new THREE.CylinderGeometry(r||0.09,r||0.09,h,6); g.translate(x,y+h/2,z); list.push(g); }
+  /* fascia sign band behind the tenant signs (signs at z 1199.9, band front 1199.93) */
+  bx(FC,176,2.6,0.12,1560,gyC+7.4,1199.96); F.items.fascia++;
+  /* storefront cornice strip tying the glass bays to the fascia */
+  bx(FC,176,0.35,0.3,1560,gyC+3.35,1199.82); F.items.fascia++;
+  /* parapet cap along the front roofline */
+  bx(FC,200.5,0.45,0.55,1560,gyC+13.08,1200.28); F.items.fascia++;
+  /* pilasters at the bay boundaries (clear of every tenant sign span) */
+  [1474,1506,1538,1570,1602,1634,1666].forEach(function(x){ bx(FC,1.1,10.6,0.35,x,gyC+5.3,1199.84); F.items.pilasters++; });
+  /* wall-pack fixtures over each glass bay */
+  [1490,1522,1554,1586,1618,1650].forEach(function(x){ bx(FR,0.55,0.25,0.3,x,gyC+3.72,1199.8); F.items.wallpacks++; });
+  /* entrance portal: beam across the canopy front posts + marker pylons */
+  bx(FC,33,0.6,0.55,1560,gyC+4.62,1194.6); F.items.portal++;
+  [1538,1582].forEach(function(x){ bx(FC,0.8,6.2,0.8,x,gyC+3.1,1193); bx(FR,1.05,0.3,1.05,x,gyC+6.35,1193); F.items.portal++; });
+  /* lot light poles on kerb islands, along the aisle between the nose rows */
+  [1500,1560,1620].forEach(function(x){ var gy=tysonsGround(x,1188.5);
+    bx(FC,3.6,0.16,1.7,x,gy+0.08,1188.5);
+    post(FR,x,gy+0.16,1188.5,7.9,0.11);
+    bx(FR,3.0,0.15,0.25,x,gy+8.1,1188.5);
+    bx(FR,0.8,0.1,0.32,x-1.3,gy+8.02,1188.5); bx(FR,0.8,0.1,0.32,x+1.3,gy+8.02,1188.5);
+    F.items.lotPoles++; });
+  /* kerbed shrub islands closing the row ends */
+  [1470,1650].forEach(function(x){ var gy=tysonsGround(x,1188.5);
+    bx(FC,4.4,0.16,2.4,x,gy+0.08,1188.5); bx(FL,3.9,0.55,1.9,x,gy+0.44,1188.5); F.items.islands++; });
+  /* cart corrals interleaved with the poles */
+  [1525,1595].forEach(function(x){ var gy=tysonsGround(x,1188.5);
+    [[-1.1,-0.55],[1.1,-0.55],[-1.1,0.55],[1.1,0.55]].forEach(function(o){ post(FR,x+o[0],gy,1188.5+o[1],0.95,0.05); });
+    [-0.55,0.55].forEach(function(o){ bx(FR,2.3,0.07,0.07,x,gy+0.55,1188.5+o); bx(FR,2.3,0.07,0.07,x,gy+0.9,1188.5+o); });
+    bx(FR,0.07,0.07,1.15,x-1.1,gy+0.9,1188.5); bx(FR,0.07,0.07,1.15,x+1.1,gy+0.9,1188.5);
+    F.items.corrals++; });
+  /* painted crosswalk across the aisle, aligned on the main entrance */
+  for(var ci=0;ci<9;ci++){ var sx=1554.5+ci*1.25; bx(FP,0.55,0.02,8.6,sx,tysonsGround(sx,1188.5)+0.06,1188.5); F.items.crosswalk++; }
+  function mergeAdd(list,mat,shadow){ if(!list.length)return; var g=j3Merge(list); if(!g)return;
+    var m=j3Mesh(g,mat,J3G.tysons); m.castShadow=!!shadow; m.receiveShadow=true; F.draws++; }
+  mergeAdd(FC,J3CONC,true);
+  mergeAdd(FR,J3RAILMAT,false);
+  mergeAdd(FL,J3LEAFMAT,false);
+  mergeAdd(FP,new THREE.MeshStandardMaterial({color:0xe8e8e2,roughness:0.9}),false);
+}catch(e){ F.err.push('tyfront: '+((e&&e.message)||e)); }
+})();
+/* ===================== end TYSONS FRONTAGE PASS ===================== */
+
 /* ===================== GEO PHASE 4 — VIENNA (SCALE-PLAN.md Phase 4 / G4) =====================
    Vienna was Job 03's Exit 2 data stub ("under construction", barriered). This module builds
    it out as the plan orders: Tysons and Vienna are one town pair (real anchor: 4.6 km /
