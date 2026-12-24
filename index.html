@@ -33637,21 +33637,27 @@ function cinSeatNpc(n,x,z,faceX,faceZ){ if(!n)return; try{ storyPin(n); }catch(e
   n.curX=x; n.curZ=z; try{ n.g.position.set(x,groundH(x,z),z); if(faceX!=null)n.g.rotation.y=Math.atan2(faceX-x,faceZ-z); }catch(e){} }
 function cinShots(id){ var D=DOORS[0], dx=D.out[0], dz=D.out[1], px=P.x, pz=P.z, pa=P.angle||0;
   var bx=Math.sin(pa), bz=Math.cos(pa); /* behind-player offset */
+  /* CINCAM PASS 2026-12-24: the 46 bar runs diagonally (rotY -2.69); naive world-axis
+     offsets SE of the door/car land INSIDE it. fvx/fvz = the bar face's outward normal
+     (front), derived from the shipped door data (back-out); fex/fez = along the face
+     toward the door end. All re-pathed keyframes are expressed in this frame. */
+  var fvx=D.back[0]-D.out[0], fvz=D.back[1]-D.out[1], fln=Math.hypot(fvx,fvz)||1; fvx/=fln; fvz/=fln;
+  var fex=-fvz, fez=fvx;
   var circ={x:-3,z:17}; try{ circ=story4CirclePt(); }catch(e){}
   var unc=storyNpc('Unc'); var ux=unc?unc.homeX:circ.x, uz=unc?unc.homeZ:circ.z;
   if(id==='CS1')return [
     {d:5,f:[-34,cinGround(-34,58,15),58],t:[-20,cinGround(-20,46,10),46],l:[dx,1.6,dz],cap:'TORLINA COURT \u2014 GWYNN OAK'},
-    {d:5,f:[dx+13,cinGround(dx+13,dz-7,3.4),dz-7],t:[dx+6,cinGround(dx+6,dz+5,2.4),dz+5],l:[px,1.5,pz]},
-    {d:4.5,f:[px+bx*4.2,cinGround(px,pz,1.8),pz+bz*4.2],t:[px+bx*3,cinGround(px,pz,1.7),pz+bz*3],l:[dx,1.5,dz]}];
+    {d:5,f:[dx+13,cinGround(dx+13,dz+14,3.4),dz+14],t:[dx+9,cinGround(dx+9,dz+11,2.4),dz+11],l:[px,1.5,pz]},
+    {d:4.5,f:[dx+10,cinGround(dx+10,dz+13,2.2),dz+13],t:[dx+7,cinGround(dx+7,dz+11,2.0),dz+11],l:[px,1.5,pz]}];
   if(id==='CS3'){ var cp=cinCamaroPt(), cx=cp.x, cz=cp.z;
     return [
-    {d:4.5,f:[cx+9,cinGround(cx+9,cz+9,2.6),cz+9],t:[cx+4.5,cinGround(cx+4,cz+4,1.9),cz+4.5],l:[cx,1.1,cz],line:0},
-    {d:3.6,f:[px-bx*3,cinGround(px,pz,1.7),pz-bz*3],t:[px-bx*2.6,cinGround(px,pz,1.65),pz-bz*2.6],l:[cx,1.2,cz],line:1},
-    {d:4.2,f:[cx+3.2,cinGround(cx,cz,1.5),cz+2.6],t:[cx+2.4,cinGround(cx,cz,1.35),cz+1.9],l:[cx,1.15,cz],line:2}]; }
+    {d:4.5,f:[cx+fvx*11+fex*5,cinGround(cx+fvx*11+fex*5,cz+fvz*11+fez*5,2.6),cz+fvz*11+fez*5],t:[cx+fvx*5.5+fex*2.5,cinGround(cx+fvx*5.5+fex*2.5,cz+fvz*5.5+fez*2.5,1.9),cz+fvz*5.5+fez*2.5],l:[cx,1.1,cz],line:0},
+    {d:3.6,f:[px-bx*2.2,cinGround(px,pz,1.7),pz-bz*2.2],t:[px-bx*1.9,cinGround(px,pz,1.65),pz-bz*1.9],l:[cx,1.2,cz],line:1},
+    {d:4.2,f:[cx+fvx*3.6-fex*1.2,cinGround(cx,cz,1.5),cz+fvz*3.6-fez*1.2],t:[cx+fvx*2.9-fex*0.9,cinGround(cx,cz,1.35),cz+fvz*2.9-fez*0.9],l:[cx,1.15,cz],line:2}]; }
   if(id==='CS4')return [
-    {d:4.2,f:[dx-8,cinGround(dx-8,dz+9,2.6),dz+9],t:[dx-4,cinGround(dx-4,dz+5,2.1),dz+5],l:[dx,1.6,dz]},
-    {d:3.4,f:[px+bx*3.4+1.5,cinGround(px,pz,1.8),pz+bz*3.4],t:[px+bx*3,cinGround(px,pz,1.75),pz+bz*3],l:[dx,1.5,dz],line:0},
-    {d:4.2,f:[px-bx*2.8,cinGround(px,pz,1.7),pz-bz*2.8],t:[px-bx*2.4,cinGround(px,pz,1.65),pz-bz*2.4],l:[px,1.45,pz],line:1}];
+    {d:4.2,f:[dx+fvx*10-fex*4,cinGround(dx+fvx*10-fex*4,dz+fvz*10-fez*4,2.6),dz+fvz*10-fez*4],t:[dx+fvx*6-fex*2,cinGround(dx+fvx*6-fex*2,dz+fvz*6-fez*2,2.1),dz+fvz*6-fez*2],l:[dx,1.6,dz]},
+    {d:3.4,f:[dx+fvx*5.4-fex*1.4,cinGround(dx+fvx*5.4-fex*1.4,dz+fvz*5.4-fez*1.4,1.9),dz+fvz*5.4-fez*1.4],t:[dx+fvx*4.6-fex*1,cinGround(dx+fvx*4.6-fex*1,dz+fvz*4.6-fez*1,1.8),dz+fvz*4.6-fez*1],l:[dx,1.5,dz],line:0},
+    {d:4.2,f:[px-bx*2.2,cinGround(px,pz,1.7),pz-bz*2.2],t:[px-bx*1.9,cinGround(px,pz,1.65),pz-bz*1.9],l:[px,1.45,pz],line:1}];
   if(id==='CS5'){ var cp2={x:px+6,z:pz+6}; try{ if(typeof STORY4!=='undefined'&&STORY4.cornerPt)cp2=STORY4.cornerPt; }catch(e){}
     return [
     {d:4.6,f:[px+bx*3,cinGround(px,pz,1.75),pz+bz*3],t:[px+bx*2.2,cinGround(px,pz,1.7),pz+bz*2.2],l:[cp2.x,1.3,cp2.z],line:0},
@@ -33659,16 +33665,18 @@ function cinShots(id){ var D=DOORS[0], dx=D.out[0], dz=D.out[1], px=P.x, pz=P.z,
   if(id==='CS6')return [
     {d:5,f:[circ.x-16,cinGround(circ.x-16,circ.z+14,4.5),circ.z+14],t:[circ.x-9,cinGround(circ.x-9,circ.z+8,3.2),circ.z+8],l:[dx,1.8,dz]},
     {d:5,f:[ux+5,cinGround(ux,uz,2.2),uz+5],t:[ux+3.4,cinGround(ux,uz,1.9),uz+3.4],l:[ux,1.4,uz],line:0},
-    {d:4.5,f:[circ.x+10,cinGround(circ.x+10,circ.z-6,5),circ.z-6],t:[circ.x+14,cinGround(circ.x+14,circ.z-10,6.5),circ.z-10],l:[circ.x,1.5,circ.z]}];
+    {d:4.5,f:[circ.x-12,cinGround(circ.x-12,circ.z+10,5),circ.z+10],t:[circ.x-8,cinGround(circ.x-8,circ.z+6,6.5),circ.z+6],l:[circ.x,1.5,circ.z]}];
   if(id==='CS7')return [
     {d:4.6,f:[circ.x-14,cinGround(circ.x-14,circ.z+10,3.6),circ.z+10],t:[circ.x-7,cinGround(circ.x-7,circ.z+5,2.6),circ.z+5],l:[circ.x,1.3,circ.z]},
     {d:4,f:[ux+4.5,cinGround(ux,uz,2),uz+4.5],t:[ux+3,cinGround(ux,uz,1.8),uz+3],l:[ux,1.1,uz]},
-    {d:4.4,f:[px+bx*3.6,cinGround(px,pz,1.8),pz+bz*3.6],t:[px+bx*2.6,cinGround(px,pz,1.7),pz+bz*2.6],l:[circ.x,1.3,circ.z],line:0}];
+    {d:4.4,f:[circ.x-6,cinGround(circ.x-6,circ.z+13,2.2),circ.z+13],t:[circ.x-4,cinGround(circ.x-4,circ.z+10,2.0),circ.z+10],l:[circ.x,1.3,circ.z],line:0}];
   if(id==='CS8'){ var cp8=cinCamaroPt(), cx8=cp8.x, cz8=cp8.z;
     var shots=[], i, camSide, josSide;
+    var jdx=px-cx8, jdz=pz-cz8, jln=Math.hypot(jdx,jdz)||1; jdx/=jln; jdz/=jln;
+    var bvx=fvx+jdx*0.55, bvz=fvz+jdz*0.55, bln=Math.hypot(bvx,bvz)||1; bvx/=bln; bvz/=bln;
     for(i=0;i<8;i++){ var lu=(i%2===0);
-      if(lu){ camSide={f:[cx8+3.4,cinGround(cx8,cz8,1.55),cz8+2.8],t:[cx8+2.6,cinGround(cx8,cz8,1.4),cz8+2.1],l:[cx8,1.15,cz8]}; }
-      else { camSide={f:[px-bx*2.9,cinGround(px,pz,1.7),pz-bz*2.9],t:[px-bx*2.5,cinGround(px,pz,1.65),pz-bz*2.5],l:[cx8,1.2,cz8]}; }
+      if(lu){ camSide={f:[cx8+fvx*4.2+fex*1.5,cinGround(cx8,cz8,1.55),cz8+fvz*4.2+fez*1.5],t:[cx8+fvx*3.4+fex*1.2,cinGround(cx8,cz8,1.4),cz8+fvz*3.4+fez*1.2],l:[cx8,1.15,cz8]}; }
+      else { camSide={f:[cx8+bvx*4.6,cinGround(cx8,cz8,1.7),cz8+bvz*4.6],t:[cx8+bvx*3.9,cinGround(cx8,cz8,1.65),cz8+bvz*3.9],l:[cx8,1.2,cz8]}; }
       camSide.d=(i===0?4.2:3.4); camSide.line=i; shots.push(camSide); }
     return shots; }
   return []; }
