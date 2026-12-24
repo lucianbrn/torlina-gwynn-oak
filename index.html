@@ -18366,6 +18366,7 @@ console.log('TORLINA WORLD DETAIL: '+JSON.stringify({materials:WD.materials,deca
     hips.userData.restY=hips.position.y; /* PLACEMENT FIX: rest height for npcRetarget */
     if(typeof npcBodyMaterials==='function')npcBodyMaterials(root,PED_SRC[i%PED_SRC.length]); if(typeof npcBodyStrip==='function')npcBodyStrip(root);
     var wrap=new THREE.Group(); wrap.name='pedBody'; wrap.add(root); wrap.visible=false; p.g.add(wrap);
+    wrap.scale.setScalar(0.96+((i*37)%9)*0.01); /* CHARPRES 2026-12-24: per-ped height variety 0.96-1.04, deterministic by slot — silhouette variety at street distance (11 unique bodies carry ~70 walkers). Set BEFORE npcFootOffsets below; npcPoseHeights divides by w.scale.y, so sole grounding stays exact. Named cast (attachNPCBody) is NOT scaled — likeness/identity. */
     if(typeof LOD!=='undefined'&&LOD)LOD.skinned(root,'assets/models/people/mix/'+PED_SRC[i%PED_SRC.length]+'.glb'); /* ASSETS: lod1/lod2 body geometry by distance */
     p.body=wrap; p.hips=hips; p.mixer=new THREE.AnimationMixer(root); p.act={}; p.walkW=0; p.shown=false; p.tinted=true;
     /* sole snap data (same scheme as the NPCs: npcPoseHeights over a running per-clip min) */
@@ -34199,6 +34200,106 @@ window.__FT={incoming:ftIncoming,end:ftEnd,seen:ftSeen,active:function(){return 
   }catch(e){ C.err.push('kt: '+(e&&e.message)); }
 })();
 
+/* ================= CHARACTER PRESENCE PASS 1 (2026-12-24) =================
+   The GTA IV board's on-foot pair caps were all character-side, and the deepest
+   one is mechanical, proven by census on 3f7c501: "no anchoring shadow under
+   the character or the cars; the light across the bulb is flat and even."
+   Cause: the renderer has TWO shadow paths and one of them is dark. On real
+   hardware the chain tiers carry CSM sun shadows; on the software/auto path
+   (PERF12-09 swpath, line ~1941) shadowMap.enabled=false and sun.castShadow=
+   false — every frame that path renders, at any hour, in any weather, has
+   literally no directional shadow under anything (base probe: clear 16:00,
+   sunI 0.32, shadowEnabled still false). Feet are NOT floating — the sole-snap
+   system holds the hero's foot bones 0.124 m over groundH at idle and through
+   the gait samples, exactly the rig's ankle offset — the characters only LOOK
+   ungrounded because nothing darkens the ground they stand on.
+   Fix at the cause, inside the shipped registries: one InstancedMesh of soft
+   radial contact discs (+1 draw) that grounds the hero, every ambient/region
+   walker (global peds), every cast NPC (global npcs) and every car (global
+   cars, CAR_DEFS footprints) on EVERY tier — as the only shadow on the
+   software path, and as contact AO under the real CSM shadow on hardware
+   (shadow maps bleed at the contact point: normalBias 0.075-0.09). Opacity
+   rides sun.intensity with a night floor (porch/streetlight pools ground
+   people at night in the owner's reference photo too). Discs are rendering
+   only: no save state, no Story/Online state, no system reads them back.
+   Telemetry: window.__CHARPRES. */
+(function(){
+  var C={chars:0,cars:0,drawn:0,opacity:0,err:[]};
+  window.__CHARPRES=C;
+  try{
+    var cv=document.createElement('canvas'); cv.width=cv.height=128;
+    var cx2=cv.getContext('2d');
+    var gr=cx2.createRadialGradient(64,64,4,64,64,62);
+    gr.addColorStop(0,'rgba(5,6,8,0.85)'); gr.addColorStop(0.55,'rgba(5,6,8,0.42)'); gr.addColorStop(1,'rgba(5,6,8,0)');
+    cx2.fillStyle=gr; cx2.fillRect(0,0,128,128);
+    var tex=new THREE.CanvasTexture(cv);
+    var geo=new THREE.PlaneGeometry(1,1); geo.rotateX(-Math.PI/2);
+    var mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,opacity:0.4});
+    var CAP=384;
+    var im=new THREE.InstancedMesh(geo,mat,CAP);
+    im.count=0; im.frustumCulled=false; im.renderOrder=4; im.name='CHARPRES contact grounding discs';
+    im.userData.noStaticBatch=true;
+    scene.add(im);
+    var M=new THREE.Matrix4(), Q=new THREE.Quaternion(), EU=new THREE.Euler(), VV=new THREE.Vector3(), SS=new THREE.Vector3();
+    function disc(n,x,y,z,sx,sz,rot){
+      if(n>=CAP)return n;
+      EU.set(0,rot||0,0); Q.setFromEuler(EU); VV.set(x,y,z); SS.set(sx,1,sz);
+      M.compose(VV,Q,SS); im.setMatrixAt(n,M); return n+1;
+    }
+    function tick(){
+      var n=0, cam=camera.position, MAXD2=130*130;
+      var sunI=(typeof sun!=='undefined'&&sun&&typeof sun.intensity==='number')?sun.intensity:1;
+      mat.opacity=Math.max(0.17,Math.min(0.46,0.15+0.27*Math.max(0,Math.min(1.2,sunI))/1.2));
+      C.opacity=+mat.opacity.toFixed(3);
+      /* hero */
+      var H=window.__HERO;
+      if(H&&H.shown&&H.wrap&&H.wrap.visible){
+        H.wrap.getWorldPosition(VV);
+        var dx=VV.x-cam.x, dz=VV.z-cam.z;
+        if(dx*dx+dz*dz<MAXD2)n=disc(n,VV.x,VV.y+0.03,VV.z,0.95,0.95,0);
+      }
+      /* walkers: one global registry (Oak ambient + every region's routes) */
+      if(typeof peds!=='undefined'){
+        for(var i=0;i<peds.length;i++){ var p=peds[i];
+          if(!p||!p.g||!p.body||!p.shown||!p.g.visible)continue;
+          var gp=p.g.position, ddx=gp.x-cam.x, ddz=gp.z-cam.z;
+          if(ddx*ddx+ddz*ddz>=MAXD2)continue;
+          var s=(p.body&&p.body.scale)?p.body.scale.y:1;
+          n=disc(n,gp.x,gp.y+0.03,gp.z,0.9*s,0.9*s,0);
+        }
+      }
+      /* cast NPCs */
+      if(typeof npcs!=='undefined'){
+        for(var j=0;j<npcs.length;j++){ var nc=npcs[j];
+          if(!nc||!nc.g||!nc.g.visible||nc.away)continue;
+          var np=nc.g.position, ndx=np.x-cam.x, ndz=np.z-cam.z;
+          if(ndx*ndx+ndz*ndz>=MAXD2)continue;
+          n=disc(n,np.x,np.y+0.03,np.z,0.9,0.9,0);
+        }
+      }
+      C.chars=n;
+      /* cars: parked, resident, player and THRU-driven all register in cars */
+      if(typeof cars!=='undefined'){
+        for(var k=0;k<cars.length;k++){ var c=cars[k];
+          if(!c||!c.g||!c.g.parent)continue;
+          if(!c.g.visible&&!(c.lodProxy&&c.lodProxy.visible)&&!c.lodBatch)continue;
+          var cdx=c.x-cam.x, cdz=c.z-cam.z;
+          if(cdx*cdx+cdz*cdz>=MAXD2)continue;
+          var d=(c.type==='pickup')?{w:2.235,l:5.92}:(c.type==='van')?{w:2.01,l:5.69}:((typeof CAR_DEFS!=='undefined'&&CAR_DEFS[c.type])||{w:1.8,l:4.5});
+          n=disc(n,c.x,c.g.position.y+0.045,c.z,d.w*1.14,d.l*1.05,c.ang||0);
+        }
+      }
+      C.cars=n-C.chars; C.drawn=n;
+      im.count=n; im.instanceMatrix.needsUpdate=true;
+    }
+    var _render=renderer.render;
+    renderer.render=function(sc,cam){
+      if(sc===scene){ try{ tick(); }catch(e){ if(C.err.length<3)C.err.push('tick '+(e&&e.message||e)); } }
+      return _render.apply(this,arguments);
+    };
+  }catch(e){ C.err.push('init '+(e&&e.message||e)); }
+})();
+
 applyEnv(); frame();
 },30);
 </script>
@@ -44475,6 +44576,7 @@ function pedAttachReplica(p,i,rootObj){ var hips=null;
   if(typeof npcBodyMaterials==='function')npcBodyMaterials(rootObj,PED_SRC_ALV[i%PED_SRC_ALV.length]);
   if(typeof npcBodyStrip==='function')npcBodyStrip(rootObj);
   var wrap=new THREE.Group(); wrap.name='pedBody'; wrap.add(rootObj); wrap.visible=false; p.g.add(wrap);
+  wrap.scale.setScalar(0.96+((i*37)%9)*0.01); /* CHARPRES 2026-12-24: same per-ped height variety as the Oak pedAttach (same slot formula) — set BEFORE npcFootOffsets below; npcPoseHeights scale-compensates, grounding stays exact */
   if(typeof LOD!=='undefined'&&LOD&&LOD.skinned)LOD.skinned(rootObj,'assets/models/people/mix/'+PED_SRC_ALV[i%PED_SRC_ALV.length]+'.glb');
   p.body=wrap; p.hips=hips; p.mixer=new THREE.AnimationMixer(rootObj); p.act={}; p.walkW=0; p.shown=false; p.tinted=true;
   p.bodyWrap=wrap; p.bodyBones={};
