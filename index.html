@@ -1885,6 +1885,8 @@ var PERF_DETECTED=(function(){try{
 }catch(e){return 'medium';}})();
 var PERF_TIER=RENDER_Q==='auto'?PERF_DETECTED:RENDER_Q;
 if(window.__GTJ_LITE>=1&&GTJ_MOBILE&&RENDER_Q==='auto'&&PERF_TIER!=='low'){ console.info('GTJ BOOT GUARD: Lite posture - quality tier forced to low (detected '+PERF_TIER+')'); PERF_TIER='low'; } /* LOOPKILL 2026-12-24: a retry boot runs the lightest pipeline; a deliberate ?quality= choice is still honored */
+var GTJ_FULLTIER=(!GTJ_MOBILE&&(PERF_TIER==='high'||PERF_TIER==='ultra'));
+window.__GTJ_FULLTIER=GTJ_FULLTIER; /* FREEWAY DENSITY PASS 2026-12-24: the full-tier flag — desktop high/ultra only. Handsets (any forced tier included), low, medium and the software tier are NEVER full: their traffic caps stay exactly as shipped (phones are memory-bound — Dec 24 boot work). Consumed by fwDensity / MAXTHRU / POOLCAP / the freeway spawn band. */
 /* per tier: chain = post chain on; gtao = ambient-occlusion pass; bloomDiv = bloom resolution divisor on top of its own half-res;
    csm = cascades (0 = single camera-centred sun map of sunMap px over +-sunSpan m); csmSize/csmFar = cascade map size / range;
    shNear/shFar = seconds between redraws of the near/far cascade while the camera moves (0 = every frame), shIdle* = when still;
@@ -20331,6 +20333,7 @@ BGLIFE=(function(){
   function nearP(x,z,r){ return !inside&&hyp(P.x,P.z,x,z)<r; }
   function doorOf(c){ var h=B.hh[c.__L.bg]; return h?h.door:{x:c.x,z:c.z,f:0}; }
   /* ---------------- pool vehicles (vans, police, ambulance, rental truck, sedans) ---------------- */
+  var POOLCAP=(typeof GTJ_FULLTIER!=='undefined'&&GTJ_FULLTIER)?48:30; /* FREEWAY DENSITY PASS 2026-12-24: full tiers get 48 pool records so the raised freeway budget plus BGLIFE services coexist; every other posture keeps the shipped 30. Garaged records are hidden and cost no draws — the cap bounds records, not rendering. */
   var POOL=[], KIND={
     parcel:{fleet:'express',color:0x1b2a4a,txt:'PARCEL',bg:'#1b2a4a',fg:'#ffb21e'}, parcel2:{fleet:'express',color:0x4a3018,txt:'PARCEL SERVICE',bg:'#4a3018',fg:'#e8c060'},
     parcel3:{fleet:'express',color:0xf2f2f2,txt:'XPRESS',bg:'#f2f2f2',fg:'#4b2a8a'}, mail:{fleet:'express',color:0xf2f2f2,txt:'U.S. MAIL',bg:'#f2f2f2',fg:'#1f3a8a',stripe:'#c8102e'},
@@ -20350,7 +20353,7 @@ BGLIFE=(function(){
     g.position.set(0,d.h+0.06,(d.zf+d.zr)/2+0.4); WL.noPerf(g); c.g.add(g); g.userData={a:mA,b:mB,kind:kind,on:false}; return g; }
   B.vehicle=function(kind){
     for(var i=0;i<POOL.length;i++){ var p=POOL[i]; if(!p.busy&&p.kind===kind){ p.busy=true; return p; } }
-    if(POOL.length>=30)return null; /* ALIVENESS: pool raised 14 -> 30 so THRU freeway budgets (MAXTHRU 24) plus BGLIFE services can coexist; garaged records are hidden and cost no draws */
+    if(POOL.length>=POOLCAP)return null; /* ALIVENESS: pool raised 14 -> 30 so THRU freeway budgets (MAXTHRU 24) plus BGLIFE services can coexist; garaged records are hidden and cost no draws */
     var k=KIND[kind]||KIND.sedan, c;
     try{ c=makeCar(k.fleet==='express'||k.fleet==='explorer'?'suv':'sedan','Pool '+kind,k.color,0,-150,0); }catch(e){ WL.werr('pool.make',e); return null; }
     var ix=cars.indexOf(c); if(ix>=0)cars.splice(ix,1);
@@ -20734,7 +20737,7 @@ var THRU=(function(B,T){
      Sunday lightest; midday moderate; late night sparse. PERF CAP: MAXTHRU=8 concurrent through cars —
      each is a pooled detailed-GLB vehicle shared with the BGLIFE services (pool max 14 records), and
      spawns stay proximity-gated to the player, so off-screen roads never burn draw calls. */
-  var MAXTHRU=26; /* ALIVENESS: raised 8 -> 24 with lane-class budgets below (surface keeps the shipped density table; freeway lanes get their own budget). TRAFFIC & LIFE PASS 1 (2026-12-23): 24 -> 26 — headroom for the raised freeway caps below; the shared vehicle pool (30 records) still bounds the true worst case and spawn fails soft when it is exhausted. */
+  var MAXTHRU=(typeof GTJ_FULLTIER!=='undefined'&&GTJ_FULLTIER)?44:26; /* FREEWAY DENSITY PASS 2026-12-24: full tiers 44 (fw rush 26 + city 8 + surface 8 = 42 <= 44); all other postures keep 26 exactly. */ /* ALIVENESS: raised 8 -> 24 with lane-class budgets below (surface keeps the shipped density table; freeway lanes get their own budget). TRAFFIC & LIFE PASS 1 (2026-12-23): 24 -> 26 — headroom for the raised freeway caps below; the shared vehicle pool (30 records) still bounds the true worst case and spawn fails soft when it is exhausted. */
   function density(m){
     var dt2=WL.dayType(), wk=dt2==='wk', sat=dt2==='sat';
     if(m>=420&&m<570) return wk?{cap:8,ivl:2.8}:(sat?{cap:6,ivl:4.2}:{cap:5,ivl:5.5});    /* 07:00-09:30 morning rush */
@@ -20753,7 +20756,16 @@ var THRU=(function(B,T){
      SEGMENT distance with mid-lane entries ahead of / behind the player. */
   function laneCls(L){ if(L._cls)return L._cls; var n=L.n||'', len=hyp(L.a[0],L.a[1],L.b[0],L.b[1]);
     L._cls=(/^(I95|I495|HWY|RING|SPUR|CONN|VA7|DC295|GWP|CT)/.test(n)||len>900)?'fw':'surface'; return L._cls; }
-  function fwDensity(m){ var dt2=WL.dayType(), wk=dt2==='wk';
+  function fwDensityFull(m){ var wk=WL.dayType()==='wk';
+    /* FREEWAY DENSITY PASS (2026-12-24): FULL-TIER freeway table (GTJ_FULLTIER desktops only). Traffic & Life 1's driven census ran AT the shipped caps (fwNow avg 12.8 vs midday cap 13) — the stream was population-bound, not behaviour-bound, and GTA IV's reference frame is a packed freeway. Rush/midday caps x~1.7, spawn intervals tightened in step; late night unchanged (sparse is correct at 3 AM). Handset/low/medium/sw NEVER see this table — fwDensity consults it only under GTJ_FULLTIER. */
+    if(m>=420&&m<570) return wk?{cap:26,ivl:0.8}:{cap:16,ivl:1.4};
+    if(m>=960&&m<1140) return wk?{cap:26,ivl:0.8}:{cap:16,ivl:1.4};
+    if((m>=570&&m<660)||(m>=900&&m<960)||(m>=1140&&m<1230)) return {cap:15,ivl:1.6};
+    if(m>=660&&m<900) return {cap:22,ivl:1.0};
+    if(m>=1230&&m<1380) return {cap:11,ivl:2.2};
+    if(m>=300&&m<420) return {cap:7,ivl:3.6};
+    return {cap:3,ivl:9}; }
+  function fwDensity(m){ if(typeof GTJ_FULLTIER!=='undefined'&&GTJ_FULLTIER)return fwDensityFull(m); var dt2=WL.dayType(), wk=dt2==='wk';
     /* TRAFFIC & LIFE PASS 1 (2026-12-23): caps/ivl raised on the driven-census evidence —
        the base census saturated the midday cap (fwNow avg 9.9 against cap 10) yet a still
        frame still caught one direction empty within 600 m in ~60% of drive samples: the
@@ -20889,7 +20901,7 @@ var THRU=(function(B,T){
       if(fwN<FD.cap&&H.cars.length<MAXTHRU&&!inside){ var fc=[]; H.lanes.forEach(function(L){ if(laneCls(L)!=='fw')return; var inf=segInfo(L,P.x,P.z); if(inf.d<340)fc.push({L:L,inf:inf}); });
         fc.sort(function(a,b){return a.inf.d-b.inf.d;});
         if(fc.length){ var pick=fc[Math.min(fc.length-1,Math.floor(Math.pow(Math.random(),1.6)*Math.min(4,fc.length)))];
-          var s0=pick.inf.s+(Math.random()<0.62?1:-1)*(170+Math.random()*260); if(spawnCar(pick.L,s0))fwN++; } } } /* TRAFFIC & LIFE PASS 1: spawn band 200-480 -> 170-430 m. The old band kept every fresh car in the fog-faded zone (fog factor 0.49 at 300 m, 0.16 at 480 m) for its first seconds — the census population was healthy but frames read empty. 170 m stays outside the seen() pop-in veto (130 m), so no car materialises in plain view. */
+          var s0=pick.inf.s+(Math.random()<0.62?1:-1)*((typeof GTJ_FULLTIER!=='undefined'&&GTJ_FULLTIER)?(150+Math.random()*180):(170+Math.random()*260)); /* FREEWAY DENSITY PASS: full-tier band 150-330 m (still outside the 130 m pop-in veto; fallback tries stay inside the 850 m despawn radius) */ if(spawnCar(pick.L,s0))fwN++; } } } /* TRAFFIC & LIFE PASS 1: spawn band 200-480 -> 170-430 m. The old band kept every fresh car in the fog-faded zone (fog factor 0.49 at 300 m, 0.16 at 480 m) for its first seconds — the census population was healthy but frames read empty. 170 m stays outside the seen() pop-in veto (130 m), so no car materialises in plain view. */
     for(var i=H.cars.length-1;i>=0;i--){ var k=H.cars[i], c=k.c, L=k.L, dx=(L.b[0]-L.a[0])/k.len, dz=(L.b[1]-L.a[1])/k.len;
       var vt=k.vT||(k.fw?22.5:12.5), ax=c.x, az=c.z, decN=5;
       function ahead(ox,oz,r,md){ var rx=ox-ax, rz=oz-az, al=rx*dx+rz*dz; if(al<1||al>(md||30))return 99; var lat=Math.abs(rx*dz-rz*dx); return lat<r?al:99; }
