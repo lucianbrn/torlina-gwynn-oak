@@ -5614,6 +5614,126 @@ var G2TOTLEN=0; G2ROADS.forEach(function(R){ G2TOTLEN+=R.len; });
   window.__GEO1={road:G1ROAD,len:G1LEN,site:{x:-1419.6,z:-96.4},heightAt:G1HEIGHT,terrain:G1TERRAIN,asphaltAt:G1ASPHALT,lot:G1LOT,bulb:G1BULB};
   console.log('GEO PHASE 1: Rolling Rd corridor built — centreline '+Math.round(G1LEN)+' m from Mount Vernon, OAK FUEL relocated to ('+G1LOT[0]+','+G1LOT[1]+')');
 })();
+/* ================= FREEWAY VISUAL FIDELITY — G1 CORRIDOR (window.__FWVIS) =================
+   2026-12-25. The board's freeway pair (3.5) is judged at the G1 vantage —
+   player on the shoulder at (-700,-104) looking west along Rolling Rd.
+   The TL1 frame (progress-reports/2026-12-23-traffic-life1/freeway-g1-1.png)
+   and the density pass's before frame show what that vantage contains: a
+   naked two-lane ribbon — no guardrail, no overhead signage, bare grass
+   flanks running to the horizon shells. Density (486a65a) fixed the stream;
+   this pass fixes the corridor's engineered read, cheapest draws first:
+   (1) W-beam guardrail on both edges, s 252..G1LEN-12 — merged rail steel,
+       merged posts, merged white delineator reflectors. VISUAL ONLY: no
+       colliders registered (G1CLASSIFY / nav oracles untouched — the
+       horizon-apron precedent for corridor dressing).
+   (2) Two overhead gantries (s 960, s 1150) — merged steel truss + wide
+       green guide boards; canvas faces on both sides, text drawn in each
+       plane's own frame so both directions read unmirrored.
+   (3) Flank tree line — merged trunks + two flat-shaded canopy tints at
+       offsets 12–28 m, s 268..1390: corridor enclosure at frame scale.
+   Draw cost +14 by construction (3 rail + 8 gantry + 3 tree). Census at
+   window.__FWVIS. No density table, grade, lane, posture or traffic code
+   is touched by this block. */
+(function(){
+'use strict';
+var F={version:'2026-12-25-fwvis-1',err:[],railSegs:0,posts:0,reflectors:0,gantries:0,boards:0,trees:0,draws:0};
+window.__FWVIS=F;
+function err(t,e){ F.err.push(t+': '+((e&&e.message)||e)); }
+function h1(n){ var x=Math.sin(n*127.1+311.7)*43758.5453; return x-Math.floor(x); }
+function gyAt(x,z,s){ var t=null; try{ t=G1TERRAIN(x,z); }catch(e){} if(t===null||t===undefined||!isFinite(t)){ try{ t=G1PROFH(s); }catch(e){ t=0; } } return t; }
+function mergeParts(parts){ /* parts: {geo,x,y,z,ry,sx,sy,sz} -> one merged BufferGeometry */
+  var pos=[],nor=[],uv=[],M=new THREE.Matrix4(),Q=new THREE.Quaternion(),EU=new THREE.Euler(),V=new THREE.Vector3(),SC=new THREE.Vector3();
+  parts.forEach(function(p){
+    EU.set(0,p.ry||0,0); Q.setFromEuler(EU); V.set(p.x,p.y,p.z); SC.set(p.sx||1,p.sy||1,p.sz||1);
+    M.compose(V,Q,SC);
+    var g=p.geo.clone(); g.applyMatrix4(M); if(g.index)g=g.toNonIndexed();
+    var pa=g.getAttribute('position'),na=g.getAttribute('normal'),ua=g.getAttribute('uv');
+    for(var i=0;i<pa.count;i++){ pos.push(pa.getX(i),pa.getY(i),pa.getZ(i)); nor.push(na.getX(i),na.getY(i),na.getZ(i)); uv.push(ua?ua.getX(i):0,ua?ua.getY(i):0); }
+  });
+  var out=new THREE.BufferGeometry();
+  out.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  out.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+  out.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  return out;
+}
+function addMerged(parts,mat,name,shadow){
+  if(!parts.length)return null;
+  var m=new THREE.Mesh(mergeParts(parts),mat); m.name=name; m.userData.noStaticBatch=true; m.frustumCulled=false;
+  if(shadow){ m.castShadow=true; m.receiveShadow=true; }
+  world.add(m); F.draws++; return m;
+}
+try{
+  /* ---------- (1) guardrail: rail + posts + delineators, both edges ---------- */
+  var railParts=[],postParts=[],reflParts=[];
+  var railGeo=new THREE.BoxGeometry(0.07,0.30,4.15), postGeo=new THREE.BoxGeometry(0.15,0.72,0.20), reflGeo=new THREE.BoxGeometry(0.03,0.09,0.15);
+  [5.7,-5.7].forEach(function(off){
+    for(var s=252;s<=G1LEN-12;s+=4){
+      var p=G1POINT(s), x=p.x-p.tz*off, z=p.z+p.tx*off, gy=gyAt(x,z,s), ry=Math.atan2(p.tx,p.tz), k=Math.round((s-252)/4);
+      railParts.push({geo:railGeo,x:x,y:gy+0.60,z:z,ry:ry}); F.railSegs++;
+      if(k%2===0){ var po=off+(off>0?0.14:-0.14), px=p.x-p.tz*po, pz=p.z+p.tx*po;
+        postParts.push({geo:postGeo,x:px,y:gyAt(px,pz,s)+0.36,z:pz,ry:ry}); F.posts++; }
+      if(k%4===0){ var ro=off-(off>0?0.07:-0.07), rx=p.x-p.tz*ro, rz=p.z+p.tx*ro;
+        reflParts.push({geo:reflGeo,x:rx,y:gy+0.66,z:rz,ry:ry}); F.reflectors++; }
+    }
+  });
+  addMerged(railParts,new THREE.MeshStandardMaterial({color:0x9aa0a4,roughness:0.42,metalness:0.65}),'FWVIS guardrail (merged)',true);
+  addMerged(postParts,new THREE.MeshStandardMaterial({color:0x676c63,roughness:0.9,metalness:0.05}),'FWVIS guardrail posts (merged)',false);
+  addMerged(reflParts,new THREE.MeshBasicMaterial({color:0xf2efe4}),'FWVIS delineators (merged)',false);
+  /* ---------- (2) overhead gantries ---------- */
+  function gantryTex(L,R){
+    var cv=document.createElement('canvas'); cv.width=2048; cv.height=384; var g=cv.getContext('2d');
+    g.fillStyle='#0b4d2e'; g.fillRect(0,0,2048,384);
+    g.strokeStyle='#e8e8e2'; g.lineWidth=10; g.strokeRect(12,12,2024,360);
+    g.lineWidth=6; g.beginPath(); g.moveTo(1024,30); g.lineTo(1024,354); g.stroke();
+    g.fillStyle='#f4f4ec'; g.textAlign='center';
+    [[430,L],[1618,R]].forEach(function(B){
+      g.font='900 112px Arial'; g.fillText(B[1][0],B[0],152);
+      g.font='700 82px Arial'; g.fillText(B[1][1],B[0],256);
+      g.beginPath(); g.moveTo(B[0]-26,296); g.lineTo(B[0]+26,296); g.lineTo(B[0],346); g.closePath(); g.fill();
+    });
+    var tx=new THREE.CanvasTexture(cv); if(THREE.SRGBColorSpace!==undefined)tx.colorSpace=THREE.SRGBColorSpace; if(typeof qualityTexture==='function')qualityTexture(tx);
+    return tx;
+  }
+  function buildGantry(s,L,R){
+    var p=G1POINT(s), gy=gyAt(p.x,p.z,s), ry=Math.atan2(p.tx,p.tz)+Math.PI/2;
+    var parts=[], postG=new THREE.CylinderGeometry(0.16,0.19,6.6,8);
+    [-6.3,6.3].forEach(function(off){ var x=p.x-p.tz*off, z=p.z+p.tx*off;
+      parts.push({geo:postG,x:x,y:gyAt(x,z,s)+3.3,z:z,ry:0}); });
+    parts.push({geo:new THREE.BoxGeometry(13.6,0.85,0.45),x:p.x,y:gy+5.95,z:p.z,ry:ry});
+    parts.push({geo:new THREE.BoxGeometry(13.6,0.16,0.28),x:p.x,y:gy+5.28,z:p.z,ry:ry});
+    for(var hx=-5.4;hx<=5.41;hx+=1.8){ parts.push({geo:new THREE.BoxGeometry(0.09,0.72,0.09),x:p.x-p.tz*hx,y:gy+5.6,z:p.z+p.tx*hx,ry:ry}); }
+    var truss=new THREE.Mesh(mergeParts(parts),new THREE.MeshStandardMaterial({color:0x494f54,roughness:0.55,metalness:0.6}));
+    truss.name='FWVIS gantry truss (merged)'; truss.userData.noStaticBatch=true; truss.frustumCulled=false; truss.castShadow=true; world.add(truss); F.draws++;
+    var board=new THREE.Mesh(new THREE.BoxGeometry(11.2,1.9,0.09),new THREE.MeshStandardMaterial({color:0x24402e,roughness:0.7}));
+    board.position.set(p.x,gy+4.28,p.z); board.rotation.y=ry; board.userData.noStaticBatch=true; board.castShadow=true; world.add(board); F.draws++;
+    var tex=gantryTex(L,R), fm=new THREE.MeshBasicMaterial({map:tex});
+    var plA=new THREE.Mesh(new THREE.PlaneGeometry(11.2,1.9),fm);
+    plA.position.set(p.x-p.tx*0.07,gy+4.28,p.z-p.tz*0.07); plA.rotation.y=Math.atan2(-p.tx,-p.tz); plA.userData.noStaticBatch=true; world.add(plA); F.draws++;
+    var plB=new THREE.Mesh(new THREE.PlaneGeometry(11.2,1.9),fm);
+    plB.position.set(p.x+p.tx*0.07,gy+4.28,p.z+p.tz*0.07); plB.rotation.y=Math.atan2(p.tx,p.tz); plB.userData.noStaticBatch=true; world.add(plB); F.draws++;
+    F.gantries++; F.boards++;
+  }
+  buildGantry(960,['Gwynn Oak','Rolling Rd'],['Woodlawn','Security Blvd']);
+  buildGantry(1150,['OAK FUEL · FOOD','NEXT RIGHT'],['Rolling Rd','NORTH']);
+  /* ---------- (3) flank tree line ---------- */
+  var trunkParts=[],canAParts=[],canBParts=[];
+  var trunkGeo=new THREE.CylinderGeometry(0.13,0.21,1.6,5);
+  for(var ts=268;ts<=1390;ts+=17){
+    var side=(h1(ts*3.7)>0.5)?1:-1, off=side*(12+h1(ts*1.3)*16), tp=G1POINT(ts);
+    var x=tp.x-tp.tz*off, z=tp.z+tp.tx*off, gy=gyAt(x,z,ts), sc=0.85+h1(ts*7.1)*0.7, ry=h1(ts*5.3)*6.28;
+    trunkParts.push({geo:trunkGeo,x:x,y:gy+0.8*sc,z:z,ry:ry,sx:sc,sy:sc,sz:sc});
+    var cans=(h1(ts*2.9)>0.5)?canAParts:canBParts, r=1.7+h1(ts*4.7)*0.9;
+    cans.push({geo:new THREE.IcosahedronGeometry(r,0),x:x,y:gy+(1.6+0.75*r)*sc,z:z,ry:ry,sx:sc,sy:sc*0.88,sz:sc});
+    cans.push({geo:new THREE.IcosahedronGeometry(r*0.62,0),x:x+(h1(ts*9.1)-0.5)*1.6,y:gy+(1.6+1.25*r)*sc,z:z+(h1(ts*6.3)-0.5)*1.6,ry:ry+1.1,sx:sc,sy:sc*0.85,sz:sc});
+    F.trees++;
+  }
+  addMerged(trunkParts,new THREE.MeshStandardMaterial({color:0x5a4632,roughness:0.95}),'FWVIS corridor trunks (merged)',false);
+  addMerged(canAParts,new THREE.MeshStandardMaterial({color:0x4a7038,roughness:0.95,flatShading:true}),'FWVIS corridor canopy A (merged)',true);
+  addMerged(canBParts,new THREE.MeshStandardMaterial({color:0x5d8142,roughness:0.95,flatShading:true}),'FWVIS corridor canopy B (merged)',true);
+  console.log('FWVIS: G1 corridor dressed — rail '+F.railSegs+' segs / '+F.posts+' posts / '+F.reflectors+' reflectors, '+F.gantries+' gantries, '+F.trees+' trees, +'+F.draws+' draws');
+}catch(e){ err('build',e); }
+})();
+
 
 /* === GEO PHASE 2 2026-12-15 — OAK LOCAL BUILD-OUT (SCALE-PLAN.md Phase 2 /
    PROJECT-SCOPE G2). Builds the meshes for the G2 math above: land strips,
