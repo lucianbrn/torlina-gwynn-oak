@@ -9917,7 +9917,83 @@ function damageCar(c,amt){c.damage=Math.min(96,c.damage+amt);
   if(c.bodyMesh){c.bodyMesh.scale.y=1-Math.min(0.22,c.damage*0.0022); c.bodyMesh.position.y=0.55-Math.min(0.1,c.damage*0.001);}
   if(c.cabMesh){if(c.deformDir===undefined)c.deformDir=(wrnd()<0.5?-1:1); c.cabMesh.rotation.z=c.deformDir*Math.min(0.09,c.damage*0.0011); c.cabMesh.position.x=c.deformDir*Math.min(0.06,c.damage*0.0006);}
   if(c.hood)c.hood.rotation.x=-Math.min(0.3,c.damage*0.0032);
-  if(c.damage>55&&!c.flatTire){c.flatTire=(wrnd()*4)|0; if(c.wheels[c.flatTire])c.wheels[c.flatTire].scale.y=0.6; toast('💨 Flat tire — she pulls hard to one side now.');} var st=c.damage>78?'ENGINE CUT-OUT RISK — fire stage':c.damage>55?'Heavy smoke — panels flexed, bent wheel pulls':c.damage>30?'Smoke stage — panels dented':'Panel damage'; if(c.damage>30)toast('💥 '+Math.round(c.damage)+'% — '+st); if(c.damage>82&&wrnd()<0.4){c.engine=false; toast('Engine cut out. J to try restarting.');} updateCarSys();}
+  if(c.damage>55&&!c.flatTire){c.flatTire=(wrnd()*4)|0; if(c.wheels[c.flatTire])c.wheels[c.flatTire].scale.y=0.6; toast('💨 Flat tire — she pulls hard to one side now.');} var st=c.damage>78?'ENGINE CUT-OUT RISK — fire stage':c.damage>55?'Heavy smoke — panels flexed, bent wheel pulls':c.damage>30?'Smoke stage — panels dented':'Panel damage'; if(c.damage>30)toast('💥 '+Math.round(c.damage)+'% — '+st); if(c.damage>82&&wrnd()<0.4){c.engine=false; toast('Engine cut out. J to try restarting.');} try{IVPARITY.hit(c,amt);}catch(e){} updateCarSys();}
+/* ================= IVPARITY (2026-12-26): GTA IV WEAR / DAMAGE PARITY =================
+   IV's damage arc staged on our 0..96 damage scale (damageCar stays the single entry point):
+   - ENGINE SMOKE STAGES: 30-54 pale wisps (oil/coolant weep), 55-77 grey and denser,
+     78+ black and thick with a lick of flame; at 90+ sustained with the engine running the
+     car CATCHES FIRE, burns ~18 s spitting flame, and ends a BURNT-OUT HULK (engine dead
+     until Larry repairs it) — IV's terminal stage, which the old 96 cap + cut-out roll
+     only gestured at. The old single white puff at >55 is replaced by this staging.
+   - TYRE WEAR: sustained wheelspin / burnout / drift wears the driven tyres — grip fades
+     in two steps (x0.94, then x0.86 of the car's IV spec), and a fully worn set can blow
+     a corner (reuses the flatTire path, so Larry's $25 swap covers it).
+   - DIRT: bodywork accumulates dirt with distance — fast off-road, slow road dust — and
+     darkens/roughens the paint; rain washes a little back off. (GW2's per-car dirt is a
+     static build-time tint; this is the live accumulation IV has.)
+   - BREAKAGE BY NAME: hard hits can kill one headlight beam or shatter the cabin glass
+     (per-car glassMat), not just dent panels.
+   Larry's repair paths call IVPARITY.repair()/repairTyres() so every wear state resets
+   with the dents. Draw cost: +0 (the pooled smoke sprites carry smoke, flame and dirt
+   tells; no new meshes, no new lights). Player car carries wear/dirt; smoke/fire staging
+   applies to every damaged car near the player. */
+var IVPARITY=(function(){
+  function poolPuff(x,y,z,big,col){ puff(x,y,z,big); try{ var p=smokePool[(smokeIdx-1+smokePool.length)%smokePool.length]; if(p&&p.s&&p.s.material)p.s.material.color.setHex(col); }catch(e){} }
+  function hit(c,amt){
+    if(amt>=6&&!c.__hlOut&&wrnd()<0.35){ c.__hlOut=(wrnd()<0.5?'L':'R'); if(c===curCar)toast('💡 Headlight out — one beam gone. Larry can sort it.'); }
+    if(amt>=9&&!c.__glassOut&&wrnd()<0.30){ c.__glassOut=true; if(c.glassMat){ if(!c.__glassBase)c.__glassBase={o:c.glassMat.opacity,r:c.glassMat.roughness}; c.glassMat.opacity=0.22; c.glassMat.roughness=0.5; } try{ if(window.AudioDept)AudioDept.event('car.glass_shatter',{pos:c}); }catch(e){} if(c===curCar)subLine('The window shatters.',1800); }
+  }
+  function smokeTick(c,dt,near){
+    var d=c.damage||0;
+    if(c.__burning){
+      c.engine=false; c.__burnT-=dt;
+      c.__smkT=(c.__smkT||0)-dt;
+      if(c.__smkT<=0){ c.__smkT=0.09; poolPuff(c.x+Math.sin(c.ang)*1.4,1.15,c.z+Math.cos(c.ang)*1.4,true,wrnd()<0.6?0xff6a1a:0x181818); }
+      if(c===curCar){ health=Math.max(0,health-dt*3); if(!c.__burnWarned){ c.__burnWarned=true; toast('🔥 SHE\'S BURNING — get out and get clear!'); } }
+      if(c.__burnT<=0){ c.__burning=false; c.__burnt=true; c.damage=96; applyDirt(c); if(c.paint&&c.paint.color)c.paint.color.multiplyScalar(0.3); if(c.__glbPaint&&c.__glbPaint.color)c.__glbPaint.color.multiplyScalar(0.3); if(c===curCar)toast('Burnt out. She\'s a hulk until Larry goes over her.'); }
+      return;
+    }
+    if(c.__burnt){ c.engine=false; return; }
+    if(d>=90&&c.engine){ c.__burnArm=(c.__burnArm||0)+dt; if(c.__burnArm>2.5){ c.__burning=true; c.__burnT=18; if(c===curCar)toast('🔥 The engine bay catches — FIRE!'); } }
+    else c.__burnArm=Math.max(0,(c.__burnArm||0)-dt);
+    if(d>=30&&(c.engine||Math.abs(c.speed||0)>2)&&near){
+      var rate=d>=78?14:(d>=55?8:3);
+      c.__smkT=(c.__smkT||0)-dt;
+      if(c.__smkT<=0){ c.__smkT=1/rate; poolPuff(c.x+Math.sin(c.ang)*2,1.1,c.z+Math.cos(c.ang)*2,true,d>=78?0x161616:(d>=55?0x6f6f6f:0xf0f0f0)); if(d>=78&&wrnd()<0.3)poolPuff(c.x+Math.sin(c.ang)*2,1.2,c.z+Math.cos(c.ang)*2,false,0xff6a1a); }
+    }
+    if(c.__hlOut){ var bm=c.__hlOut==='L'?c.beamL:c.beamR; if(bm)bm.intensity=0; }
+  }
+  function wearTick(c,dt){
+    if(!c||c.__burnt)return;
+    if(c.engine&&!c.__burning){
+      var spin=Math.abs(c.spin||0), sl=Math.abs(c.slip||0), av=Math.abs(c.speed||0), w=0;
+      if(spin>0.4&&av<6)w+=dt*0.012;            /* burnout / dig-in: ~80 s of it eats a set */
+      else if(sl>0.20&&av>5)w+=dt*0.004;        /* sustained drift / handbrake sliding */
+      if(w>0){ c.__tyreWear=Math.min(1,(c.__tyreWear||0)+w);
+        var k=c.__tyreWear>=0.8?0.86:(c.__tyreWear>=0.5?0.94:1);
+        if(k!==(c.__wearK||1)){ var spec=c.__spec||(c.__spec=handlingFor(c)), prev=c.__wearK||1; spec.muLat=spec.muLat/prev*k; spec.muLong=spec.muLong/prev*k; c.__wearK=k; if(c===curCar)toast(k<=0.86?'🛞 Tyres are cooked — grip is going off. One more push could blow one.':'🛞 Tyres wearing thin — she grips a little less than she did.'); }
+        if(c.__tyreWear>=1&&(c.flatTire===undefined||c.flatTire===null)){ var cw=(spec0Drive(c)==='FWD')?((wrnd()*2)|0):(2+((wrnd()*2)|0)); c.flatTire=cw; if(c.wheels&&c.wheels[cw])c.wheels[cw].scale.y=0.6; c.__tyreWear=0.55; if(c===curCar){ toast('💨 Worn tyre let go — flat. Larry can swap it.'); updateCarSys(); } }
+      }
+    }
+    /* dirt: distance-based, fast off-road; rain rinses a little */
+    if(c.__dirtPX!==undefined){ var dd=Math.hypot(c.x-c.__dirtPX,c.z-c.__dirtPZ); if(dd<60){ var sn='asphalt'; try{ sn=surfaceAt(c.x,c.z); }catch(e){} var off=(sn!=='asphalt'&&sn!=='sidewalk'&&sn!=='pool deck'); c.__dirt=Math.max(0,Math.min(0.85,(c.__dirt||0)+(off?dd*0.004:dd*0.00012)-((typeof W!=='undefined'&&W.rain)?dt*0.004:0))); applyDirt(c); } }
+    c.__dirtPX=c.x; c.__dirtPZ=c.z;
+  }
+  function spec0Drive(c){ try{ var s=c.__spec||handlingFor(c); return s.drive; }catch(e){ return 'RWD'; } }
+  function applyDirt(c){
+    var dk=c.__dirt||0;
+    [c.paint,c.__glbPaint].forEach(function(pm){ if(!pm||!pm.color)return; if(!pm.userData)pm.userData={}; if(pm.userData.__dirtBase===undefined){ pm.userData.__dirtBase=pm.color.getHex(); pm.userData.__dirtRough=(pm.roughness!==undefined?pm.roughness:null); } pm.color.setHex(pm.userData.__dirtBase); pm.color.multiplyScalar(1-0.38*dk); if(pm.userData.__dirtRough!==null&&pm.roughness!==undefined)pm.roughness=Math.min(0.95,pm.userData.__dirtRough+dk*0.3); });
+  }
+  function repairTyres(c){ if(!c)return; if(c.__wearK&&c.__wearK!==1){ try{ var spec=c.__spec||(c.__spec=handlingFor(c)); spec.muLat/=c.__wearK; spec.muLong/=c.__wearK; }catch(e){} } c.__wearK=1; c.__tyreWear=0; }
+  function repair(c){ if(!c)return; repairTyres(c); c.__burning=false; c.__burnt=false; c.__burnArm=0; c.__burnWarned=false; c.__dirt=0; applyDirt(c); c.__hlOut=null; if(c.__glassOut){ c.__glassOut=false; if(c.glassMat&&c.__glassBase){ c.glassMat.opacity=c.__glassBase.o; c.glassMat.roughness=c.__glassBase.r; } } if(c.lights){ if(c.beamL)c.beamL.intensity=BEAM_I; if(c.beamR)c.beamR.intensity=BEAM_I; } }
+  function tick(dt){
+    try{ for(var i=0;i<smokePool.length;i++){ var p=smokePool[i]; if(p.life<=0&&p.s.material.color.getHex()!==0xffffff)p.s.material.color.setHex(0xffffff); } }catch(e){}
+    try{ for(var j=0;j<cars.length;j++){ var c=cars[j]; if(!c||c.proxy)continue; var near=Math.hypot(c.x-P.x,c.z-P.z)<130; if((c.damage||0)>=30||c.__burning||c.__burnt||c.__hlOut)smokeTick(c,dt,near); } }catch(e){}
+    try{ wearTick(curCar,dt); }catch(e){}
+  }
+  return {hit:hit,tick:tick,repair:repair,repairTyres:repairTyres,applyDirt:applyDirt};
+})();
+/* ================= end IVPARITY ================= */
 
 /* Input */
 addEventListener('keydown',function(e){
@@ -11219,7 +11295,7 @@ function frame(){
       $('smokeLabel').style.opacity=(smoking||drinking||smokeMeter>15||drinkMeter>15)?1:0;
       /* --- PARTICLES --- */
       smokePool.forEach(function(p){if(p.life>0){p.life-=dt*0.55; p.s.position.x+=p.vx*dt; p.s.position.y+=p.vy*dt; p.s.position.z+=p.vz*dt; var sc=(1.4-p.life)*0.9*p.big+0.25; p.s.scale.set(sc,sc,1); p.s.material.opacity=p.life*0.5; if(p.life<=0)p.s.visible=false;}});
-      if(curCar&&curCar.damage>55&&wrnd()<0.25){puff(curCar.x+Math.sin(curCar.ang)*2,1.1,curCar.z+Math.cos(curCar.ang)*2,true);}
+      try{IVPARITY.tick(dt);}catch(e){} /* IVPARITY (2026-12-26): staged engine smoke / fire / tyre wear / dirt tick — replaces the old single >55 white puff */
       /* --- RAIN / STORM --- */
       if(W.rain){var pos=rainGeo.attributes.position.array; var _w1rv=window.__W1?__W1.rainVec(windA):null; for(var i=0;i<rainCount;i++){pos[i*3+1]-=dt*(_w1rv?_w1rv.fall:26); if(_w1rv){pos[i*3]+=_w1rv.dx*dt; pos[i*3+2]+=_w1rv.dz*dt;} if(pos[i*3+1]<0){pos[i*3+1]=28; pos[i*3]=(curCar?curCar.x:P.x)+(wrnd()-0.5)*120; pos[i*3+2]=(curCar?curCar.z:P.z)+(wrnd()-0.5)*120;}} rainGeo.attributes.position.needsUpdate=true;
         var _w1fl=window.__W1?__W1.strikeTick(dt):0; if(_w1fl>0)lightning=_w1fl; else if(!window.__W1&&W.thunder&&wrnd()<0.006){lightning=0.14; if(!(window.AudioDept&&AudioDept.event('thunder')))beep(55,0.7,'sawtooth',0.2);}}
@@ -12340,7 +12416,7 @@ function followTick(dt){
     if(d>2.6){var sp=2.6*dt; n.curX+=dx/d*sp; n.curZ+=dz/d*sp; n.g.position.set(n.curX,groundH(n.curX,n.curZ),n.curZ); var _ta3=Math.atan2(dx,dz), _da3=_ta3-n.g.rotation.y; while(_da3>Math.PI)_da3-=Math.PI*2; while(_da3<-Math.PI)_da3+=Math.PI*2; var _mx3=5.0*dt; n.g.rotation.y+=_da3>_mx3?_mx3:(_da3<-_mx3?-_mx3:_da3); poseWalk(n,performance.now()/1000);} /* PASS 3: heading rate-capped at 5 rad/s */
     else{n.followT=0;
       if(breakdown&&breakdown.stage==='dead'&&car===breakdown.car){if(Math.hypot(P.x-n.curX,P.z-n.curZ)<7)larryJumpDlg();}
-      else if(car.damage>0){car.damage=0; npcMem(n).affinity=Math.min(1,npcMem(n).affinity+0.05); toast('Larry went over her — sorted. Damage cleared.');}
+      else if(car.damage>0){car.damage=0; try{IVPARITY.repair(car);}catch(e){} npcMem(n).affinity=Math.min(1,npcMem(n).affinity+0.05); toast('Larry went over her — sorted. Damage cleared.');}
     }
     if(n.followT<=0&&d>2.6)toast(n.name+' gave up the walk.');
   });
@@ -23266,8 +23342,8 @@ var _lpTalk=talkTo; talkTo=function(n){ try{ if(n&&n.larry&&!(breakdown&&breakdo
 LOOP.serviceCar=function(){ var L=LARRY_N, c=LOOP.lastCar; if(c&&Math.hypot(c.x-L.curX,c.z-L.curZ)<26)return c; c=personalCar; if(c&&Math.hypot(c.x-L.curX,c.z-L.curZ)<26)return c; return null; };
 LOOP.larry=function(n){ var car=LOOP.serviceCar(), btns=[], lines=[];
   if(car&&car.fuel!=null&&car.fuel<70)btns.push({label:'Top up the tank — $15',fn:function(){ dlgClose(); if(LOOP.spend(15,'gas')){ car.fuel=Math.min(100,car.fuel+50); try{ updateCarSys(); }catch(e){} toast('Larry topped up the '+shortName(car.name)+' — fuel '+Math.round(car.fuel)+'%. '+LOOP.fundTxt()+'.'); } }});
-  if(car&&car.flatTire!=null&&car.flatTire!==undefined)btns.push({label:'Swap the flat — $25',fn:function(){ dlgClose(); if(LOOP.spend(25,'flat swap')){ try{ if(car.wheels&&car.wheels[car.flatTire])car.wheels[car.flatTire].scale.y=1; }catch(e){} car.flatTire=null; try{ updateCarSys(); }catch(e){} toast('Larry swapped the flat on the '+shortName(car.name)+'. She tracks straight again. '+LOOP.fundTxt()+'.'); } }});
-  if(car&&(car.damage||0)>=8){ var cost=clampN(Math.round(car.damage*1.2),10,120); btns.push({label:'Fix the dents — '+cash$(cost),fn:function(){ dlgClose(); if(LOOP.spend(cost,'repairs')){ car.damage=0; try{ updateCarSys(); }catch(e){} toast('Larry went over the '+shortName(car.name)+'. Dents out. '+LOOP.fundTxt()+'.'); } }}); }
+  if(car&&car.flatTire!=null&&car.flatTire!==undefined)btns.push({label:'Swap the flat — $25',fn:function(){ dlgClose(); if(LOOP.spend(25,'flat swap')){ try{ if(car.wheels&&car.wheels[car.flatTire])car.wheels[car.flatTire].scale.y=1; }catch(e){} car.flatTire=null; try{IVPARITY.repairTyres(car);}catch(e){} try{ updateCarSys(); }catch(e){} toast('Larry swapped the flat on the '+shortName(car.name)+'. She tracks straight again. '+LOOP.fundTxt()+'.'); } }});
+  if(car&&(car.damage||0)>=8){ var cost=clampN(Math.round(car.damage*1.2),10,120); btns.push({label:'Fix the dents — '+cash$(cost),fn:function(){ dlgClose(); if(LOOP.spend(cost,'repairs')){ car.damage=0; try{IVPARITY.repair(car);}catch(e){} try{ updateCarSys(); }catch(e){} toast('Larry went over the '+shortName(car.name)+'. Dents out. '+LOOP.fundTxt()+'.'); } }}); }
   var price=LOOP.price();
   if(LOOP.truck&&!SAVE.ownCar&&SAVE.lineupDone&&SAVE.cash>=price){ lines.push((price<LOOP.PRICE?'For you? Thirteen-fifty. Don\'t tell nobody.':'Fourteen-fifty if you don\'t haggle. Fifteen if you do.')+' Andre\'s blue '+LOOP.CAR+' on the west leg. He\'s on the bus now, she\'s yours if you want her.');
     btns.unshift({label:'Buy the '+LOOP.CAR+' — '+cash$(price),fn:function(){ dlgClose(); LOOP.buyTruck(price); }}); }
