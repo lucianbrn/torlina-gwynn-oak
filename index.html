@@ -12258,31 +12258,30 @@ function dlgAdvance(){
   dlgType();
 }
 function dlgFinish(){ if(dlg.after){var a=dlg.after; dlg.after=null; a();} if(dlg.endAfter){dlg.endAfter=false; dlgClose(); return;} if(dlg.free&&dlg.open)freePrompt(); }
-function freePrompt(){ /* OWNER 12-13: "instead of typing to npcs make the interactions just like gta 6" - no text box; contextual choices (tap / click / pad / number keys) feed the same intent brain the typed lines used */
-  var n=dlg.npc, box=$('dlgChoices'); box.innerHTML=''; box.style.display='flex'; $('dlgTypeRow').classList.remove('on'); if(!n)return;
+function freePrompt(){ /* NPCIV (2026-12-26): GTA IV model — talking to a resident no longer ends in an
+   option menu (the old Greet / Work / Ride / Smoke / Diss / Later list is gone). The composed
+   exchange IS the interaction, the way IV peds just talk. At most ONE contextual prompt
+   survives, and only where a real action exists in this exact context: a ride when a car
+   is at hand, a shared smoke with a smoker while Jo is holding. It fires once per
+   conversation (dlgClose resets the flag); declining is closing the box / walking away. */
+  var n=dlg.npc, box=$('dlgChoices'); box.innerHTML=''; $('dlgTypeRow').classList.remove('on'); if(!n||n._ctxPrompt){box.style.display='none'; return;}
   var near=null,nd=99; try{ near=curCar||nearestCar(); if(!near&&typeof cars!=='undefined')cars.forEach(function(c){ if(c.proxy)return; var d=Math.hypot(P.x-c.x,P.z-c.z); if(d<nd){nd=d;near=c;} }); if(near)nd=Math.hypot(P.x-near.x,P.z-near.z); }catch(e){}
-  var m=npcMem(n), O=[];
-  O.push(['Greet',"What's good?","what's up"]);
-  if(n.larry)O.push(['Car trouble',"Larry, the car's acting up. Can you look at it?",'car fix']);
-  O.push(['Ask for work','You got any work? I need cash.','any work, need cash']);
-  if(near&&nd<18&&!n.larry)O.push(['Ride with me','Come ride with me.','ride shotgun']);
-  if(smoking||(SAVE.smokeSupply|0)>0)O.push(['Smoke together','Smoke with me.','smoke with me']);
-  if(!m.topics.name)O.push(['Who are you?','What the hell is your name anyway?','who are you']);
-  O.push(['Compliment','Respect. Nice fit.','respect nice fit']);
-  O.push(['Ask about the court',"What's the word around the court?",'word around the court']);
-  O.push(['Diss','Shut up, you trash.','shut up trash']);
-  O.push(['Later','Aight, later.','bye']);
-  O.slice(0,8).concat(O.length>8?[O[O.length-1]]:[]).forEach(function(o,k){ var b=document.createElement('button'); b.innerHTML=o[0]+'<span class="gj-dlgchip">'+(k+1)+'</span>'; if(o[2]==='bye')b.setAttribute('data-leave','1');
-    b.onclick=function(ev){ if(ev)ev.stopPropagation(); if(!dlg.open||dlg.npc!==n)return; box.style.display='none'; var res=npcIntent(n,o[2]); var lines=[o[1]], names=['JO'];
-      res.lines.forEach(function(l){lines.push(l); names.push(null);}); dlgShowN(n,lines,names,null); if(res.act)res.act(); if(res.end)dlg.endAfter=true; dlg.free=true; };
-    box.appendChild(b); });
+  var offer=null;
+  if(near&&nd<18&&!n.larry)offer=['Ride with me','ride shotgun'];
+  else if((smoking||(SAVE.smokeSupply|0)>0)&&(n.smoker||npcRoll(n,14)<profileFor(n).talk))offer=['Smoke together','smoke with me'];
+  if(!offer){ box.style.display='none'; return; }
+  n._ctxPrompt=true; box.style.display='flex';
+  var b=document.createElement('button'); b.textContent=offer[0];
+  b.onclick=function(ev){ if(ev)ev.stopPropagation(); if(!dlg.open||dlg.npc!==n)return; box.style.display='none'; var res=npcIntent(n,offer[1]);
+    dlgShowN(n,res.lines,null,null); if(res.act)res.act(); if(res.end)dlg.endAfter=true; dlg.free=true; };
+  box.appendChild(b);
 }
 window.addEventListener('keydown',function(e){ if(!dlg||!dlg.open)return; var box=$('dlgChoices'); if(!box||box.style.display==='none')return; var k=/^Digit([1-9])$/.exec(e.code); if(!k)return; var bs=box.querySelectorAll('button'); var b=bs[+k[1]-1]; if(b){ e.preventDefault(); e.stopPropagation(); b.click(); } },true);
 function dlgChoices(btns){
   var box=$('dlgChoices'); box.innerHTML=''; box.style.display='flex'; $('dlgNext').style.display='none';
   btns.forEach(function(b){var btn=document.createElement('button'); btn.textContent=b.label; btn.onclick=function(){box.style.display='none'; b.fn();}; box.appendChild(btn);});
 }
-function dlgClose(){dlg.decision=null; if(window.__VOICE)__VOICE.stop(); /* VOICE WIRING */ $('dlg').classList.remove('on'); $('dlgTypeRow').classList.remove('on'); dlg.open=false; dlg.free=false; clearInterval(dlg.timer); if(dlg.npc){dlg.npc.talkCount++; var mm=npcMem(dlg.npc); mm.talks=dlg.npc.talkCount;} talkNpc=null; dlg.after=null;}
+function dlgClose(){dlg.decision=null; if(dlg.npc)dlg.npc._ctxPrompt=false; /* NPCIV: a new conversation may offer its one contextual prompt again */ if(window.__VOICE)__VOICE.stop(); /* VOICE WIRING */ $('dlg').classList.remove('on'); $('dlgTypeRow').classList.remove('on'); dlg.open=false; dlg.free=false; clearInterval(dlg.timer); if(dlg.npc){dlg.npc.talkCount++; var mm=npcMem(dlg.npc); mm.talks=dlg.npc.talkCount;} talkNpc=null; dlg.after=null;}
 $('dlg').addEventListener('click',function(){dlgAdvance();});
 $('dlgInput').addEventListener('click',function(e){e.stopPropagation();});
 /* ===== NPC PROBABILITY PROFILES + PERSISTENT MEMORY + TYPED DIALOGUE =====
@@ -13005,7 +13004,7 @@ function triggerBreakdown(car){
 function larryJumpDlg(){
   var L=LARRY_N;
   dlgShow(L,['Heard that from my steps. That ain\'t a starter, that\'s a battery giving up on life.','You take care of everything on that car except the thing that starts it. Classic.','Stay here. I got cables and a pack in the unit. Two minutes.'],function(){
-    dlgChoices([{label:'Let Larry jump it',fn:function(){dlgClose(); breakdown.stage='coming'; objSet('OBJECTIVE','Larry\'s coming with the cables…');}},{label:'Not now',fn:function(){dlgClose();}}]);
+    dlgChoices([{label:'Let Larry jump it',fn:function(){dlgClose(); breakdown.stage='coming'; objSet('OBJECTIVE','Larry\'s coming with the cables…');}}]); /* NPCIV: one service prompt — 'Not now' is just closing the box */
   });
 }
 function finishJump(){
@@ -13065,19 +13064,22 @@ function composeLecture(n,offer){
   return lines;
 }
 function dlgTimedDecision(opts){
-  var box=$('dlgChoices'); box.innerHTML=''; box.style.display='flex'; $('dlgNext').style.display='none';
-  var bar=document.createElement('div'); bar.style.cssText='flex-basis:100%;height:5px;background:rgba(255,255,255,.18);border-radius:3px;overflow:hidden;margin-bottom:6px';
-  var fill=document.createElement('div'); fill.style.cssText='height:100%;width:100%;background:#f2c98a'; bar.appendChild(fill); box.appendChild(bar);
-  var done=false, t0=performance.now(), TOTAL=6000;
-  var iv=setInterval(function(){ var left=1-(performance.now()-t0)/TOTAL; fill.style.width=Math.max(0,left*100)+'%'; if(left<=0)finish(-1); },100);
-  function finish(k){ if(done)return; done=true; clearInterval(iv); box.style.display='none'; box.innerHTML=''; if(!dlg.open)return;
-    var n=dlg.npc, key=k<0?'silence':opts[k].key;
-    if(n){ var m=npcMem(n); if(key==='money'||key==='listen')m.affinity=Math.min(1,(m.affinity||0)+0.06); if(key==='phone')m.affinity=Math.max(-1,(m.affinity||0)-0.08); }
+  /* NPCIV (2026-12-26): GTA IV model — the timed decision MENU is gone. A scene's scripted
+     beat (dlg.decision.auto, set by the scene itself) resolves instantly: the speaker's
+     reaction line splices in at exactly the point the old choice spliced it, the same
+     affinity nudge applies, and the line types on. The player never picks a line.
+     dlg.decision.finish stays as an idempotent resolver for the api.skip path. */
+  var dec=dlg.decision; if(!dec||dec.done)return;
+  function resolve(k){
+    if(dec.done)return; dec.done=true;
+    var key=dec.auto||'silence';
+    if(k!=null&&k>=0&&opts&&opts[k])key=opts[k].key;
+    if(dlg.open&&dlg.npc){ var m=npcMem(dlg.npc); if(key==='money'||key==='listen')m.affinity=Math.min(1,(m.affinity||0)+0.06); if(key==='phone')m.affinity=Math.max(-1,(m.affinity||0)-0.08); }
     dlg.lines.splice(dlg.li,0,LECTURE_REACT[key]||LECTURE_REACT.silence);
-    dlg.decision.done=true; dlgType();
+    dlgType();
   }
-  opts.forEach(function(o,k){ var b=document.createElement('button'); b.textContent=o.label; b.onclick=function(ev){ if(ev)ev.stopPropagation(); finish(k); }; box.appendChild(b); });
-  dlg.decision.finish=finish;
+  dec.finish=resolve;
+  resolve(-1);
 }
 function talkTo(n){
   dlg.free=true;
@@ -13096,13 +13098,13 @@ function talkTo(n){
   var lines=composeLecture(n,offer);
   if(n.smoker&&smoking)lines.splice(1,0,dlgPick(DLG_TRAIT.smoker,n.seed+n.talkCount*7+3));
   dlg.free=!offer; /* mission buttons must survive dlgFinish when an offer exists */
-  dlg.decision=offer?{at:Math.min(4,lines.length-2),done:false,opts:[{label:'Sounds like money',key:'money'},{label:'Sounds like trouble',key:'trouble'}]}:null; /* OWNER-VERDICT FIX (item 8, 2026-12-21): ambient NPCs no longer get a dead-end decision menu ('Let him cook' / 'Check your phone' went nowhere) — talk is a line + a reaction, GTA-style; a choice menu appears ONLY when an NPC has a real offer on the table */
+  dlg.decision=offer?{at:Math.min(4,lines.length-2),done:false,auto:'money',opts:[{label:'Sounds like money',key:'money'},{label:'Sounds like trouble',key:'trouble'}]}:null; /* OWNER-VERDICT FIX (item 8, 2026-12-21): ambient NPCs no longer get a dead-end decision menu ('Let him cook' / 'Check your phone' went nowhere) — talk is a line + a reaction, GTA-style; a choice menu appears ONLY when an NPC has a real offer on the table */
   dlgShow(n,lines,function(){
-    var btns=[];
-    if(offer)btns.push({label:'Accept job: '+offer.title,fn:function(){dlgClose(); startMission(offer);}});
-    if(n.smoker&&OUTFITS[outfitIdx].use==='smoke')btns.push({label:'Bum a light',fn:function(){dlgClose(); bumLight(n);}});
-    if(offer)btns.push({label:'Not now',fn:function(){dlgClose();}});
-    if(btns.length)dlgChoices(btns);
+    /* NPCIV (2026-12-26): IV model — no button list after a lecture. A real offer is the ONE
+       contextual prompt (decline = close the box / walk away); the smoker's light is an
+       ambient beat that simply happens, not a menu item. */
+    if(offer)dlgChoices([{label:'Accept job: '+offer.title,fn:function(){dlgClose(); startMission(offer);}}]);
+    else if(n.smoker&&OUTFITS[outfitIdx].use==='smoke'){dlgClose(); bumLight(n);}
   });
 }
 function interactKey(){
@@ -23084,15 +23086,15 @@ CHASE.escaped=function(){ var v=CHASE.v, own=CHASE.own, cb=CHASE.cb; AE('chaseEn
   toast('He got away with it. '+v.n+'\'s package is gone.'); LOOP.autosave('chase'); };
 CHASE.choice=function(v){ if(dlg.open){ setTimeout(function(){ CHASE.choice(v); },700); return; } var fake=fakeNpc('Jo',4);
   dlg.free=false; dlgShowN(fake,['Inside: '+v.item+'. The label says '+v.n+', '+v.unit+' Torlina Ct.'],['THE BOX'],function(){
-    dlgChoices([{label:'Return it to '+v.n+' ('+v.unit+' Torlina)',fn:function(){ CHASE.awaitChoice=false; dlgClose(); CARRY.start(v); }},{label:'Keep it',fn:function(){ CHASE.awaitChoice=false; dlgClose(); CHASE.keep(v); }}]); });
+    dlgChoices([{label:'Return it to '+v.n+' ('+v.unit+' Torlina)',fn:function(){ CHASE.awaitChoice=false; dlgClose(); CARRY.start(v); }}]); /* NPCIV: one prompt — return it, or close the box and keep it (CHASE.sec settles a closed box as kept) */ });
   CHASE.choiceShown=true; };
 CHASE.keep=function(v){ toast('Inside: '+v.item+'. '+v.keepLine); if(v.resale)LOOP.pay(v.resale,'resold '+v.item,true); SAVE.pkg.kept++; SAVE.pkg.rel[v.n]=(SAVE.pkg.rel[v.n]||0)-1;
   var due=SAVE.dayN+(clockMin>=480?1:0); SAVE.pkg.pending.push({n:v.n,due:due,mad:v.mad}); var n=CHASE.npc(v.n); if(n){ var mm=npcMem(n); mm.affinity=Math.max(-1,(mm.affinity||0)-0.25); } LOOP.autosave('chase'); };
 CHASE.abort=function(){ if(CHASE.on){ CHASE.release(); } CHASE.on=false; CHASE.stage=null; CHASE.awaitChoice=false; boxHide(); TIMER.hide('chase'); };
 CHASE.force=function(){ var v=null, bd=1e9; for(var i=0;i<CHASE.V.length;i++){ var d=pdist(CHASE.V[i].x,CHASE.V[i].z); if(d>=8&&d<bd){ bd=d; v=CHASE.V[i]; } } v=v||CHASE.V[0]; if(CHASE.on)CHASE.abort(); return CHASE.start({v:v,now:false})?{victim:v.n,at:[v.x,v.z]}:null; };
 /* the neighbours' late texts: furious ones land at the next 08:00 game time */
-CHASE.sec=function(){ var L=SAVE.pkg.pending; if(!L.length)return; for(var i=L.length-1;i>=0;i--){ var q=L[i]; if(SAVE.dayN>q.due||(SAVE.dayN===q.due&&clockMin>=480)){ L.splice(i,1); txt(q.n,q.mad); } }
-  if(CHASE.awaitChoice&&CHASE.choiceShown&&!dlg.open&&CHASE.choiceV&&!CARRY.on){ var v=CHASE.choiceV; CHASE.awaitChoice=false; CARRY.start(v); } };
+CHASE.sec=function(){ if(CHASE.awaitChoice&&CHASE.choiceShown&&!dlg.open&&CHASE.choiceV&&!CARRY.on){ var v=CHASE.choiceV; CHASE.awaitChoice=false; CHASE.keep(v); } /* NPCIV: the box closed without the Return prompt = Jo kept it — the decision is the action now, not a menu pick */ var L=SAVE.pkg.pending; if(!L.length)return; for(var i=L.length-1;i>=0;i--){ var q=L[i]; if(SAVE.dayN>q.due||(SAVE.dayN===q.due&&clockMin>=480)){ L.splice(i,1); txt(q.n,q.mad); } }
+  /* NPCIV: an unanswered box is settled at the TOP of this function (below) — the shipped early return on empty pending starved a check placed here */ };
 CARRY={on:false,v:null,ptxt:''};
 CARRY.start=function(v){ CARRY.on=true; CARRY.v=v; boxTo(player,0,1.05,0.36); CARRY.ptxt='<b>E</b> — Return the package to <b>'+esc(v.n)+'</b>'; objSet('OBJECTIVE','Return the box to '+v.n+' — '+v.unit+' Torlina Ct.'); if(!mission)misBeamAt(v.x,v.z); };
 CARRY.deliver=function(){ var v=CARRY.v; CARRY.on=false; boxTo(world,v.x,groundH(v.x,v.z)+0.16,v.z); setTimeout(function(){ if(!CARRY.on&&!CHASE.on&&!SHOP.boxOn)boxHide(); },20000); if(!mission)misBeam.visible=false; objClear();
@@ -23261,7 +23263,7 @@ CH1.bEnd=function(){ var f=CH1.bFake; CH1.bFake=null; CH1.bWait=0; if(f&&dlg.ope
 CH1.brandon=function(m){ m.bAsk=-1; CH1.bPicked=false; txt('Brandon','You seen Bryce\'s speaker? He\'s asking.',{open:false}); CH1.bShow(m); };
 CH1.bShow=function(m){ if(!CH1.bLive(m)||CH1.bPicked||CH1.bFake){ CH1.bWait=0; return; } if(dlg.open){ CH1.bWait=1; return; }
   CH1.bWait=0; var fake=fakeNpc('Brandon',5); CH1.bFake=fake; m.bAsk=12; dlg.free=false;
-  dlgShowN(fake,['You seen Bryce\'s speaker? He\'s asking.'],['BRANDON · TEXT'],function(){ if(CH1.bFake!==fake||!CH1.bLive(m)){ CH1.bEnd(); return; } dlgChoices([{label:'Nah.',fn:function(){ CH1.bPick(m,true); }},{label:'Ask Ant.',fn:function(){ CH1.bPick(m,false); }}]); }); };
+  dlgShowN(fake,['You seen Bryce\'s speaker? He\'s asking.'],['BRANDON · TEXT'],function(){ if(CH1.bFake!==fake||!CH1.bLive(m)){ CH1.bEnd(); return; } CH1.bPick(m,true); /* NPCIV: no reply menu on a text — Jo's scripted answer is the one the attempt's 12 s auto-answer already defaulted to ('Nah.'); the exchange texts play from bPick */ }); };
 CH1.bPick=function(m,nah){ CH1.bEnd(); if(!CH1.bLive(m)||CH1.bPicked)return; CH1.bPicked=true; m.bAsk=-1; m.covered=nah?1:2; SAVE.ch1.flags.coveredAnt=nah;
   if(nah)seq([['Brandon','Nah.',{me:true}],['Brandon','Aight. Ant with you?'],['Brandon','No.',{me:true}]],400); else seq([['Brandon','Ask Ant.',{me:true}],['Brandon','...ANT.'],['Ant','jo 😭 why would u say that']],400); };
 CH1.speakerDone=function(m){ CH1.bEnd(); m.bAsk=-1; var cov=m.covered||0; /* FIX M2: this attempt's answer; 0 = delivered before Brandon ever asked */
@@ -23340,17 +23342,20 @@ var _lpCL=completeLineup; completeLineup=function(){ var r=_lpCL.apply(this,argu
 /* Larry: gas, dents, and the truck */
 var _lpTalk=talkTo; talkTo=function(n){ try{ if(n&&n.larry&&!(breakdown&&breakdown.stage==='dead')&&!mission&&LOOP.larry(n))return; }catch(e){ LOOP.err(e); } return _lpTalk.apply(this,arguments); };
 LOOP.serviceCar=function(){ var L=LARRY_N, c=LOOP.lastCar; if(c&&Math.hypot(c.x-L.curX,c.z-L.curZ)<26)return c; c=personalCar; if(c&&Math.hypot(c.x-L.curX,c.z-L.curZ)<26)return c; return null; };
-LOOP.larry=function(n){ var car=LOOP.serviceCar(), btns=[], lines=[];
-  if(car&&car.fuel!=null&&car.fuel<70)btns.push({label:'Top up the tank — $15',fn:function(){ dlgClose(); if(LOOP.spend(15,'gas')){ car.fuel=Math.min(100,car.fuel+50); try{ updateCarSys(); }catch(e){} toast('Larry topped up the '+shortName(car.name)+' — fuel '+Math.round(car.fuel)+'%. '+LOOP.fundTxt()+'.'); } }});
-  if(car&&car.flatTire!=null&&car.flatTire!==undefined)btns.push({label:'Swap the flat — $25',fn:function(){ dlgClose(); if(LOOP.spend(25,'flat swap')){ try{ if(car.wheels&&car.wheels[car.flatTire])car.wheels[car.flatTire].scale.y=1; }catch(e){} car.flatTire=null; try{IVPARITY.repairTyres(car);}catch(e){} try{ updateCarSys(); }catch(e){} toast('Larry swapped the flat on the '+shortName(car.name)+'. She tracks straight again. '+LOOP.fundTxt()+'.'); } }});
-  if(car&&(car.damage||0)>=8){ var cost=clampN(Math.round(car.damage*1.2),10,120); btns.push({label:'Fix the dents — '+cash$(cost),fn:function(){ dlgClose(); if(LOOP.spend(cost,'repairs')){ car.damage=0; try{IVPARITY.repair(car);}catch(e){} try{ updateCarSys(); }catch(e){} toast('Larry went over the '+shortName(car.name)+'. Dents out. '+LOOP.fundTxt()+'.'); } }}); }
+LOOP.larry=function(n){ var car=LOOP.serviceCar(), svc=null, lines=[];
+  /* NPCIV (2026-12-26): IV model — Larry's counter is a service point, not a menu. ONE
+     contextual prompt per talk, in the shipped priority order (buy, gas, flat, dents);
+     talk to him again for the next one. 'Just talk' / 'Leave' buttons are gone — closing
+     the box is leaving, and plain talk is what happens when no service applies. */
   var price=LOOP.price();
   if(LOOP.truck&&!SAVE.ownCar&&SAVE.lineupDone&&SAVE.cash>=price){ lines.push((price<LOOP.PRICE?'For you? Thirteen-fifty. Don\'t tell nobody.':'Fourteen-fifty if you don\'t haggle. Fifteen if you do.')+' Andre\'s blue '+LOOP.CAR+' on the west leg. He\'s on the bus now, she\'s yours if you want her.');
-    btns.unshift({label:'Buy the '+LOOP.CAR+' — '+cash$(price),fn:function(){ dlgClose(); LOOP.buyTruck(price); }}); }
-  if(!btns.length)return false;
+    svc={label:'Buy the '+LOOP.CAR+' — '+cash$(price),fn:function(){ dlgClose(); LOOP.buyTruck(price); }}; }
+  else if(car&&car.fuel!=null&&car.fuel<70)svc={label:'Top up the tank — $15',fn:function(){ dlgClose(); if(LOOP.spend(15,'gas')){ car.fuel=Math.min(100,car.fuel+50); try{ updateCarSys(); }catch(e){} toast('Larry topped up the '+shortName(car.name)+' — fuel '+Math.round(car.fuel)+'%. '+LOOP.fundTxt()+'.'); } }};
+  else if(car&&car.flatTire!=null&&car.flatTire!==undefined)svc={label:'Swap the flat — $25',fn:function(){ dlgClose(); if(LOOP.spend(25,'flat swap')){ try{ if(car.wheels&&car.wheels[car.flatTire])car.wheels[car.flatTire].scale.y=1; }catch(e){} car.flatTire=null; try{ updateCarSys(); }catch(e){} toast('Larry swapped the flat on the '+shortName(car.name)+'. She tracks straight again. '+LOOP.fundTxt()+'.'); } }};
+  else if(car&&(car.damage||0)>=8){ var cost=clampN(Math.round(car.damage*1.2),10,120); svc={label:'Fix the dents — '+cash$(cost),fn:function(){ dlgClose(); if(LOOP.spend(cost,'repairs')){ car.damage=0; try{ updateCarSys(); }catch(e){} toast('Larry went over the '+shortName(car.name)+'. Dents out. '+LOOP.fundTxt()+'.'); } }}; }
+  if(!svc)return false;
   if(!lines.length)lines.push(car&&car.fuel<70?'You running on fumes again? I can top you up.':'She took some hits. I can knock the dents out.');
-  btns.push({label:'Just talk',fn:function(){ dlgClose(); _lpTalk(n); }}); btns.push({label:'Leave',fn:function(){ dlgClose(); }});
-  dlg.free=false; dlgShow(n,lines,function(){ dlgChoices(btns); }); return true; };
+  dlg.free=false; dlgShow(n,lines,function(){ dlgChoices([svc]); }); return true; };
 /* E: gate, return a package, the delivery box, the vending machine, Reggie during BRYCE'S SPEAKER */
 var _lpInteract=interactKey; interactKey=function(){ try{ if(!dlg.open&&!curCar&&LOOP.interact())return; }catch(e){ LOOP.err(e); } return _lpInteract.apply(this,arguments); };
 LOOP.interact=function(){ var m=mission;
@@ -32416,7 +32421,7 @@ function storyTickM3(dt){
         STORY.stage='lookout'; storyUnpin(); storyObj('Go look at the back court for Grace — and come back',STORY_LOOK_PT.x,STORY_LOOK_PT.z); }); }); } return; }
   if(STORY.stage==='lookout'){ if(storyDist(STORY_LOOK_PT.x,STORY_LOOK_PT.z)<3){ STORY.stage='decision';
       storyFire('m3dec',function(){ dlg.free=false;
-        dlg.decision={at:1,done:false,opts:[{label:'Hold it for him',key:'trouble'},{label:'"Nah. I just got home."',key:'listen'}]};
+        dlg.decision={at:1,done:false,auto:'trouble',opts:[{label:'Hold it for him',key:'trouble'},{label:'"Nah. I just got home."',key:'listen'}]};
         dlgShowN(STORY_STRANGER,[
           'Yo. Hold this for me a second? Don\'t ask what\'s in it.',
           '…',
@@ -32668,7 +32673,7 @@ function story3TickM11(dt){ var d=storyNpc('Denise');
   if(STORY.stage==='cust3'){ var de2=storyNpc('Dee'); if(de2)misBeamAt(de2.curX,de2.curZ);
     if(de2&&storyDist(de2.curX,de2.curZ)<2.8){ story3Stage('shortscan');
       storyFire('m11short',function(){ dlg.free=false;
-        dlg.decision={at:1,done:false,opts:[{label:'Front it — "Pay me Friday."',key:'money'},{label:'Walk — "Come back when it\'s right."',key:'listen'}]};
+        dlg.decision={at:1,done:false,auto:'money',opts:[{label:'Front it — "Pay me Friday."',key:'money'},{label:'Walk — "Come back when it\'s right."',key:'listen'}]};
         dlgShowN(de2,[
           'Jo. Tell Denise I\'m short today — just today. Front me and I\'m good Friday, I swear it on the court.',
           '…',
@@ -32953,7 +32958,7 @@ function storyTickM6(dt){ var l=storyNpc('Larry');
         storyObj('Confront Lil Tone — the toolbox is by his spot',k.homeX,k.homeZ); }); }); } return; }
   if(STORY.stage==='kid'){ var k2=storyNpc('Lil Tone'); if(k2)misBeamAt(k2.curX,k2.curZ);
     if(k2&&!inside&&storyDist(k2.curX,k2.curZ)<3){ storyFire('m6kid',function(){ STORY.stage='kiddec'; dlg.free=false;
-      dlg.decision={at:1,done:false,opts:[{label:'Easy — just hand it over',key:'listen'},{label:'Hand it over. Now.',key:'trouble'}]};
+      dlg.decision={at:1,done:false,auto:'listen',opts:[{label:'Easy — just hand it over',key:'listen'},{label:'Hand it over. Now.',key:'trouble'}]};
       dlgShowN(k2,[
       'Tone. Larry\'s toolbox. I know you know.',
       '…Who told you it was me?',
@@ -33021,7 +33026,7 @@ function storyTickM7(dt){ var r=storyNpc('Rob');
     if(!inside&&storyDist(46.27,-11.16)<5){ STORY.stage='carbeat'; STORY2.carBeatT=0; storyObj('Hold the post — watch the street',46.27,-11.16); } return; }
   if(STORY.stage==='carbeat'){ STORY2.carBeatT+=dt;
     if(STORY2.carBeatT>5){ storyFire('m7car',function(){ STORY.stage='cardec'; dlg.free=false;
-      dlg.decision={at:1,done:false,opts:[{label:'Note it — plate, time, direction',key:'listen'},{label:'Step out and meet it',key:'trouble'},{label:'Let it roll — eyes only',key:'phone'}]};
+      dlg.decision={at:1,done:false,auto:'listen',opts:[{label:'Note it — plate, time, direction',key:'listen'},{label:'Step out and meet it',key:'trouble'},{label:'Let it roll — eyes only',key:'phone'}]};
       dlgShowN(r,[
       'Rob. Car I don\'t know just made its second slow pass. Didn\'t stop either time.',
       'Say less. What you wanna do with it?',
@@ -33069,16 +33074,16 @@ function storyTickM8(dt){ var p=storyNpc('Ms. Pearl'), g=storyNpc('Grace');
       'There it is. Business done properly, and nobody had to raise their voice.',
       'The collection came up short ten dollars, baby. Don\'t you worry — this place has been short before.'],
       ['MS. PEARL','MS. PEARL'],function(){ STORY.sayFor=null;
-        dlgChoices([
-          {label:'Cover the $10 yourself',fn:function(){ try{dlgClose();}catch(e){}
-            if(SAVE.cash>=10){ SAVE.cash-=10; try{syncMoney();}catch(e){} storySave().m8Covered=true;
-              subLine('Ms. Pearl: "Showed up AND paid up. That\'s the whole sermon."',3600); }
-            else { storySave().m8Covered=false; subLine('Ms. Pearl: "You reached for it — that\'s what I\'ll remember. We\'re good, baby."',3600); }
-            try{persistSave('story');}catch(e){} story2Finish('M8'); }},
-          {label:'Let it ride',fn:function(){ try{dlgClose();}catch(e){}
-            storySave().m8Covered=false; subLine('Ms. Pearl: "Aight. Showing up is most of it, baby."',3600);
-            try{persistSave('story');}catch(e){} story2Finish('M8'); }}
-        ]); }); }); } return; }
+        /* NPCIV (2026-12-26): IV model — no kindness menu. The scene plays out the way
+           story scenes do: Jo covers the $10 when he has it, and Pearl's two shipped
+           lines cover both pockets. The old 'Let it ride' pick is retired — the flag
+           still lands exactly where the cover path put it. */
+        try{dlgClose();}catch(e){}
+        if(SAVE.cash>=10){ SAVE.cash-=10; try{syncMoney();}catch(e){} storySave().m8Covered=true;
+          subLine('Ms. Pearl: "Showed up AND paid up. That\'s the whole sermon."',3600); }
+        else { storySave().m8Covered=false; subLine('Ms. Pearl: "You reached for it — that\'s what I\'ll remember. We\'re good, baby."',3600); }
+        try{persistSave('story');}catch(e){} story2Finish('M8');
+        }); }); } return; }
 }
 /* ---------- M9 · FIRST HEAT ---------- */
 function storyM9Start(){ STORY.stage='meet'; var a=storyNpc('Andre'); if(a)storyPin(a);

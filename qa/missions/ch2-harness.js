@@ -129,7 +129,7 @@ near('Jasmine'); tick(2);
 A(dlg.open && dlg.lines[0].indexOf('I know where *you* were Tuesday')>=0, 'M6 Jasmine verbatim line');
 closeDlg(); A(STORY.stage==='kid' && !!STORY.pkg, 'M6 -> kid, toolbox prop spawned');
 near('Lil Tone'); tick(2);
-A(dlg.open && !!dlg.decision, 'M6 kid timed decision present');
+A(dlg.open && !!dlg.decision && dlg.decision.auto==='listen', 'M6 kid scene: scripted auto-line, no player menu (IV model)');
 decideKey('listen'); tick(2);
 A(storySave().m6Choice==='polite', 'M6 decision recorded: polite');
 closeDlg(); A(STORY.stage==='collect', 'M6 -> collect');
@@ -157,7 +157,7 @@ A(dlg.open && dlg.npc && dlg.npc.name==='Loiterer', 'M7 loiterer 2 dialogue');
 closeDlg(); A(STORY.stage==='carwait', 'M7 -> carwait');
 goto(46.27,-11.16); tick(2); A(STORY.stage==='carbeat', 'M7 -> carbeat');
 tick(60);
-A(dlg.open && !!dlg.decision && dlg.decision.opts.length===3, 'M7 car timed decision (3 options)');
+A(dlg.open && !!dlg.decision && dlg.decision.auto==='listen', 'M7 car scene: scripted auto-line, no player menu (IV model)');
 decideKey('listen'); tick(2);
 A(storySave().m7Choice==='noted', 'M7 decision recorded: noted');
 closeDlg(); A(STORY.stage==='robreturn', 'M7 -> robreturn');
@@ -182,10 +182,10 @@ tick(70); A(STORY.stage==='home', 'M8 -> home');
 var pn = storyNpc('Ms. Pearl'); goto(pn.homeX, pn.homeZ); tick(2);
 A(storyNpc('Ms. Pearl').passenger===false, 'M8 passengers released at home');
 A(dlg.open, 'M8 closing dialogue');
-closeDlg();
-A(!!__choices && __choices.length===2, 'M8 kindness choice presented');
-var cash1 = SAVE.cash; __choices[0].fn(); /* cover the $10 */
-A(SAVE.cash===cash1-10, 'M8 cover choice deducts $10');
+var cash1 = SAVE.cash;
+closeDlg(); /* NPCIV: the closing now resolves inside dlg.after — no menu is presented */
+A(!__choices, 'M8 closing: no choice menu — scene resolves linearly (IV model)');
+A(SAVE.cash===cash1-10, 'M8: Jo covers the $10 himself (scripted)');
 A(storyState('M8')==='done' && storySave().m8Covered===true, 'M8 done + covered flag');
 A(storySave().affinityPearl===true && storySave().affinityGrace===true, 'M8 affinity flags set');
 
