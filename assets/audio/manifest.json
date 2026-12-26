@@ -422,9 +422,15 @@
    "space": "2D",
    "bus": "ui",
    "group": 1,
-   "proc": "U1",
    "gain": 0.8,
-   "variant": "set (+5th)"
+   "variant": "set (+5th)",
+   "files": [
+    "sfx/ui/menu_confirm.ogg"
+   ],
+   "alt": {
+    "sfx/ui/menu_confirm.ogg": "sfx/ui/menu_confirm.mp3"
+   },
+   "note": "AUDIO PASS 2026-12-26: real recorded sample replaces the procedural tone"
   },
   "ui.waypoint_clear": {
    "pri": "M",
@@ -432,9 +438,15 @@
    "space": "2D",
    "bus": "ui",
    "group": 1,
-   "proc": "U1",
    "gain": 0.8,
-   "variant": "clear (-4th)"
+   "variant": "clear (-4th)",
+   "files": [
+    "sfx/ui/menu_back.ogg"
+   ],
+   "alt": {
+    "sfx/ui/menu_back.ogg": "sfx/ui/menu_back.mp3"
+   },
+   "note": "AUDIO PASS 2026-12-26: real recorded sample replaces the procedural tone"
   },
   "ui.gps_arrive": {
    "pri": "S",
@@ -442,9 +454,15 @@
    "space": "2D",
    "bus": "ui",
    "group": 1,
-   "proc": "U1",
    "gain": 0.8,
-   "variant": "arrive (octave)"
+   "variant": "arrive (octave)",
+   "files": [
+    "sfx/ui/mission_start.ogg"
+   ],
+   "alt": {
+    "sfx/ui/mission_start.ogg": "sfx/ui/mission_start.mp3"
+   },
+   "note": "AUDIO PASS 2026-12-26: real recorded sample replaces the procedural tone"
   },
   "ui.help_popup": {
    "pri": "M",
@@ -578,9 +596,15 @@
    "space": "2D",
    "bus": "ui",
    "group": 3,
-   "proc": "U1",
    "gain": 0.8,
-   "variant": "up two-note"
+   "variant": "up two-note",
+   "files": [
+    "sfx/ui/menu_select.ogg"
+   ],
+   "alt": {
+    "sfx/ui/menu_select.ogg": "sfx/ui/menu_select.mp3"
+   },
+   "note": "AUDIO PASS 2026-12-26: real recorded sample replaces the procedural tone"
   },
   "ui.affinity_down": {
    "pri": "N",
@@ -588,9 +612,15 @@
    "space": "2D",
    "bus": "ui",
    "group": 3,
-   "proc": "U1",
    "gain": 0.8,
-   "variant": "down two-note"
+   "variant": "down two-note",
+   "files": [
+    "sfx/ui/menu_back.ogg"
+   ],
+   "alt": {
+    "sfx/ui/menu_back.ogg": "sfx/ui/menu_back.mp3"
+   },
+   "note": "AUDIO PASS 2026-12-26: real recorded sample replaces the procedural tone"
   },
   "ui.save": {
    "pri": "S",
@@ -609,9 +639,15 @@
    "space": "2D",
    "bus": "ui",
    "group": 2,
-   "proc": "U2",
    "gain": 0.8,
-   "variant": "slow fade whoosh + int.clock tick"
+   "variant": "slow fade whoosh + int.clock tick",
+   "files": [
+    "sfx/ui/pause_close.ogg"
+   ],
+   "alt": {
+    "sfx/ui/pause_close.ogg": "sfx/ui/pause_close.mp3"
+   },
+   "note": "AUDIO PASS 2026-12-26: real recorded sample replaces the procedural tone"
   },
   "ui.camera_mode": {
    "pri": "N",
@@ -631,9 +667,15 @@
    "space": "2D",
    "bus": "ui",
    "group": 1,
-   "proc": "U2",
    "gain": 0.8,
-   "variant": "open (400->3000 Hz)"
+   "variant": "open (400->3000 Hz)",
+   "files": [
+    "sfx/ui/menu_move.ogg"
+   ],
+   "alt": {
+    "sfx/ui/menu_move.ogg": "sfx/ui/menu_move.mp3"
+   },
+   "note": "AUDIO PASS 2026-12-26: real recorded sample replaces the procedural tone"
   },
   "ui.radio_wheel_close": {
    "pri": "M",
@@ -641,9 +683,15 @@
    "space": "2D",
    "bus": "ui",
    "group": 1,
-   "proc": "U2",
    "gain": 0.8,
-   "variant": "close (3000->400 Hz)"
+   "variant": "close (3000->400 Hz)",
+   "files": [
+    "sfx/ui/menu_back.ogg"
+   ],
+   "alt": {
+    "sfx/ui/menu_back.ogg": "sfx/ui/menu_back.mp3"
+   },
+   "note": "AUDIO PASS 2026-12-26: real recorded sample replaces the procedural tone"
   },
   "ui.radio_wheel_tick": {
    "pri": "M",
@@ -666,9 +714,15 @@
    "space": "2D",
    "bus": "sting",
    "group": 1,
-   "proc": "U3",
    "gain": 0.9,
-   "variant": "gain (+2 semitones per star)"
+   "variant": "gain (+2 semitones per star)",
+   "files": [
+    "sfx/ui/mission_start.ogg"
+   ],
+   "alt": {
+    "sfx/ui/mission_start.ogg": "sfx/ui/mission_start.mp3"
+   },
+   "note": "AUDIO PASS 2026-12-26: real recorded sample replaces the procedural tone"
   },
   "wanted.warning_flash": {
    "pri": "M",
@@ -686,9 +740,15 @@
    "space": "2D",
    "bus": "sting",
    "group": 1,
-   "proc": "U3",
    "gain": 0.9,
-   "variant": "lost (descending 3-note)"
+   "variant": "lost (descending 3-note)",
+   "files": [
+    "sfx/ui/error.ogg"
+   ],
+   "alt": {
+    "sfx/ui/error.ogg": "sfx/ui/error.mp3"
+   },
+   "note": "AUDIO PASS 2026-12-26: real recorded sample replaces the procedural tone"
   },
   "wanted.heat_icon": {
    "pri": "S",
@@ -696,9 +756,15 @@
    "space": "2D",
    "bus": "ui",
    "group": 1,
-   "proc": "U1",
    "gain": 0.8,
-   "variant": "tick"
+   "variant": "tick",
+   "files": [
+    "sfx/ui/menu_move.ogg"
+   ],
+   "alt": {
+    "sfx/ui/menu_move.ogg": "sfx/ui/menu_move.mp3"
+   },
+   "note": "AUDIO PASS 2026-12-26: real recorded sample replaces the procedural tone"
   },
   "sting.busted": {
    "pri": "M",
@@ -706,9 +772,15 @@
    "space": "2D",
    "bus": "sting",
    "group": 1,
-   "proc": "U4",
    "gain": 0.9,
-   "variant": "busted + bus low-pass/rate ramp"
+   "variant": "busted + bus low-pass/rate ramp",
+   "files": [
+    "sfx/ui/error.ogg"
+   ],
+   "alt": {
+    "sfx/ui/error.ogg": "sfx/ui/error.mp3"
+   },
+   "note": "AUDIO PASS 2026-12-26: real Kenney error sample replaces the synth sting"
   },
   "sting.wasted": {
    "pri": "S",
@@ -716,9 +788,15 @@
    "space": "2D",
    "bus": "sting",
    "group": 2,
-   "proc": "U4",
    "gain": 0.9,
-   "variant": "wasted + heartbeat"
+   "variant": "wasted + heartbeat",
+   "files": [
+    "sfx/ui/error.ogg"
+   ],
+   "alt": {
+    "sfx/ui/error.ogg": "sfx/ui/error.mp3"
+   },
+   "note": "AUDIO PASS 2026-12-26: real Kenney error sample replaces the synth sting"
   },
   "music.chase_bed": {
    "pri": "S",
@@ -735,9 +813,15 @@
    "space": "2D",
    "bus": "ui",
    "group": 1,
-   "proc": "U2",
    "gain": 0.8,
-   "variant": "open"
+   "variant": "open",
+   "files": [
+    "sfx/ui/pause_open.ogg"
+   ],
+   "alt": {
+    "sfx/ui/pause_open.ogg": "sfx/ui/pause_open.mp3"
+   },
+   "note": "AUDIO PASS 2026-12-26: real recorded sample replaces the procedural tone"
   },
   "phone.close": {
    "pri": "M",
@@ -745,9 +829,15 @@
    "space": "2D",
    "bus": "ui",
    "group": 1,
-   "proc": "U2",
    "gain": 0.8,
-   "variant": "close"
+   "variant": "close",
+   "files": [
+    "sfx/ui/pause_close.ogg"
+   ],
+   "alt": {
+    "sfx/ui/pause_close.ogg": "sfx/ui/pause_close.mp3"
+   },
+   "note": "AUDIO PASS 2026-12-26: real recorded sample replaces the procedural tone"
   },
   "phone.tick": {
    "pri": "M",
@@ -807,9 +897,14 @@
    "space": "2D",
    "bus": "ui",
    "group": 1,
-   "proc": "TEXT",
    "gain": 0.8,
-   "note": "existing procedural text tone"
+   "note": "AUDIO PASS 2026-12-26: real recorded sample replaces the procedural tone",
+   "files": [
+    "sfx/ui/menu_select.ogg"
+   ],
+   "alt": {
+    "sfx/ui/menu_select.ogg": "sfx/ui/menu_select.mp3"
+   }
   },
   "phone.text_send": {
    "pri": "S",
@@ -890,9 +985,15 @@
    "space": "2D",
    "bus": "ui",
    "group": 3,
-   "proc": "U1",
    "gain": 0.8,
-   "variant": "1 kHz 0.5 s"
+   "variant": "1 kHz 0.5 s",
+   "files": [
+    "sfx/ui/menu_confirm.ogg"
+   ],
+   "alt": {
+    "sfx/ui/menu_confirm.ogg": "sfx/ui/menu_confirm.mp3"
+   },
+   "note": "AUDIO PASS 2026-12-26: real recorded sample replaces the procedural tone"
   },
   "phone.caller_voice": {
    "pri": "S",
@@ -923,9 +1024,14 @@
    "space": "2D",
    "bus": "ui",
    "group": 1,
-   "proc": "LIKE",
    "gain": 0.8,
-   "note": "existing procedural pop"
+   "note": "AUDIO PASS 2026-12-26: real recorded sample replaces the procedural tone",
+   "files": [
+    "sfx/ui/menu_select.ogg"
+   ],
+   "alt": {
+    "sfx/ui/menu_select.ogg": "sfx/ui/menu_select.mp3"
+   }
   },
   "phone.upload": {
    "pri": "N",
@@ -2491,11 +2597,17 @@
    "space": "3D",
    "bus": "world",
    "group": 3,
-   "proc": "U1",
    "gain": 0.8,
    "refDist": 1,
    "maxDist": 6,
-   "variant": "CharmCard beep"
+   "variant": "CharmCard beep",
+   "files": [
+    "sfx/ui/cash.ogg"
+   ],
+   "alt": {
+    "sfx/ui/cash.ogg": "sfx/ui/cash.mp3"
+   },
+   "note": "AUDIO PASS 2026-12-26: real recorded sample replaces the procedural tone"
   },
   "schoolbus.engine": {
    "pri": "S",
@@ -2821,11 +2933,20 @@
    "space": "3D",
    "bus": "traffic",
    "group": 3,
-   "proc": "S1+S3",
    "gain": 0.85,
    "refDist": 15,
    "maxDist": 400,
-   "variant": "wail/yelp/hi-lo + air horn"
+   "variant": "wail/yelp/hi-lo + air horn",
+   "files": [
+    "sfx/police/siren_wail_loop.ogg"
+   ],
+   "alt": {
+    "sfx/police/siren_wail_loop.ogg": "sfx/police/siren_wail_loop.mp3"
+   },
+   "note": "AUDIO PASS 2026-12-26: real Whelen wail recording (Freesound CC0, Jefflix #157867) — replaces the synth siren recipe; all modes play the wail loop",
+   "mp3LoopLen": {
+    "sfx/police/siren_wail_loop.mp3": 5.0
+   }
   },
   "fire.siren": {
    "pri": "S",
@@ -2833,10 +2954,19 @@
    "space": "3D",
    "bus": "traffic",
    "group": 3,
-   "proc": "S2+S3",
    "gain": 0.85,
    "refDist": 15,
-   "maxDist": 400
+   "maxDist": 400,
+   "files": [
+    "sfx/police/siren_wail_loop.ogg"
+   ],
+   "alt": {
+    "sfx/police/siren_wail_loop.ogg": "sfx/police/siren_wail_loop.mp3"
+   },
+   "note": "AUDIO PASS 2026-12-26: real Whelen wail recording (Freesound CC0, Jefflix #157867) — replaces the synth siren recipe; all modes play the wail loop",
+   "mp3LoopLen": {
+    "sfx/police/siren_wail_loop.mp3": 5.0
+   }
   },
   "pol.siren_wail": {
    "pri": "M",
@@ -2844,11 +2974,20 @@
    "space": "3D",
    "bus": "traffic",
    "group": 2,
-   "proc": "S1",
    "gain": 0.85,
    "refDist": 15,
    "maxDist": 400,
-   "variant": "wail"
+   "variant": "wail",
+   "files": [
+    "sfx/police/siren_wail_loop.ogg"
+   ],
+   "alt": {
+    "sfx/police/siren_wail_loop.ogg": "sfx/police/siren_wail_loop.mp3"
+   },
+   "note": "AUDIO PASS 2026-12-26: real Whelen wail recording (Freesound CC0, Jefflix #157867) — replaces the synth siren recipe; all modes play the wail loop",
+   "mp3LoopLen": {
+    "sfx/police/siren_wail_loop.mp3": 5.0
+   }
   },
   "pol.siren_yelp": {
    "pri": "M",
@@ -2856,11 +2995,20 @@
    "space": "3D",
    "bus": "traffic",
    "group": 2,
-   "proc": "S1",
    "gain": 0.85,
    "refDist": 15,
    "maxDist": 400,
-   "variant": "yelp"
+   "variant": "yelp",
+   "files": [
+    "sfx/police/siren_wail_loop.ogg"
+   ],
+   "alt": {
+    "sfx/police/siren_wail_loop.ogg": "sfx/police/siren_wail_loop.mp3"
+   },
+   "note": "AUDIO PASS 2026-12-26: real Whelen wail recording (Freesound CC0, Jefflix #157867) — replaces the synth siren recipe; all modes play the wail loop",
+   "mp3LoopLen": {
+    "sfx/police/siren_wail_loop.mp3": 5.0
+   }
   },
   "pol.siren_hilo": {
    "pri": "S",
@@ -2868,11 +3016,20 @@
    "space": "3D",
    "bus": "traffic",
    "group": 2,
-   "proc": "S1",
    "gain": 0.85,
    "refDist": 15,
    "maxDist": 400,
-   "variant": "hi-lo / phaser"
+   "variant": "hi-lo / phaser",
+   "files": [
+    "sfx/police/siren_wail_loop.ogg"
+   ],
+   "alt": {
+    "sfx/police/siren_wail_loop.ogg": "sfx/police/siren_wail_loop.mp3"
+   },
+   "note": "AUDIO PASS 2026-12-26: real Whelen wail recording (Freesound CC0, Jefflix #157867) — replaces the synth siren recipe; all modes play the wail loop",
+   "mp3LoopLen": {
+    "sfx/police/siren_wail_loop.mp3": 5.0
+   }
   },
   "pol.chirp": {
    "pri": "M",
@@ -2904,10 +3061,16 @@
    "space": "3D",
    "bus": "traffic",
    "group": 2,
-   "proc": "S3",
    "gain": 0.85,
    "refDist": 15,
-   "maxDist": 400
+   "maxDist": 400,
+   "files": [
+    "sfx/car/horn_01.ogg"
+   ],
+   "alt": {
+    "sfx/car/horn_01.ogg": "sfx/car/horn_01.mp3"
+   },
+   "note": "AUDIO PASS 2026-12-26: real recorded car horn (GGBotNet CC0) replaces the synth airhorn"
   },
   "pol.engine": {
    "pri": "S",
@@ -4101,20 +4264,11 @@
    "space": "3D",
    "bus": "world",
    "group": 2,
-   "files": [
-    "sfx/world/ac_hum_loop.ogg"
-   ],
-   "alt": {
-    "sfx/interior/fridge_hum_loop.ogg": "sfx/interior/fridge_hum_loop.mp3"
-   },
-   "mp3LoopLen": {
-    "sfx/interior/fridge_hum_loop.mp3": 10.0
-   },
-   "proc": "E1",
    "gain": 0.4,
    "refDist": 1,
    "maxDist": 10,
-   "variant": "compressor cycle"
+   "variant": "compressor cycle",
+   "note": "AUDIO PASS 2026-12-26: retired silent — its only file was the ffmpeg-synthesized ac_hum_loop.ogg (sfx LICENSES.md s4); revive with a real room-tone recording"
   },
   "int.fridge_door": {
    "pri": "M",
@@ -4586,9 +4740,15 @@
    "space": "2D",
    "bus": "ambience",
    "group": 3,
-   "proc": "S1",
    "gain": 0.6,
-   "variant": "far: LP 1.5 kHz + far-city IR"
+   "variant": "far: LP 1.5 kHz + far-city IR",
+   "files": [
+    "sfx/police/siren_wail_loop.ogg"
+   ],
+   "alt": {
+    "sfx/police/siren_wail_loop.ogg": "sfx/police/siren_wail_loop.mp3"
+   },
+   "note": "AUDIO PASS 2026-12-26: real Whelen wail recording (Freesound CC0, Jefflix #157867), distant gain"
   },
   "amb.aircraft": {
    "pri": "N",

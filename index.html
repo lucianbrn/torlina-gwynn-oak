@@ -7887,7 +7887,7 @@ function updatePeds(dt,t){
 /* ============ AUDIO (procedural) ============ */
 var AC=null, master=null, musicTimer=null, step=0;
 function ensureAudio(){if(AC)return; try{AC=new (window.AudioContext||window.webkitAudioContext)(); master=AC.createGain(); master.gain.value=0.7; master.connect(AC.destination);}catch(e){}}
-function beep(freq,dur,type,vol,when){if(!AC)return; var o=AC.createOscillator(),gn=AC.createGain(); o.type=type||'sine'; o.frequency.value=freq; gn.gain.setValueAtTime(vol||0.15,AC.currentTime+(when||0)); gn.gain.exponentialRampToValueAtTime(0.001,AC.currentTime+(when||0)+(dur||0.2)); o.connect(gn); gn.connect((window.AudioDept&&AudioDept.out&&AudioDept.out('ui'))||master); o.start(AC.currentTime+(when||0)); o.stop(AC.currentTime+(when||0)+(dur||0.2)+0.05);} /* SND v2: beeps ride the ui bus (volume slider + limiter, SOUND-PLAN 1.4 #3) */
+function beep(freq,dur,type,vol,when){return;/*AUDIO PASS 2026-12-26: oscillator beep retired (owner: no robotic audio) — every caller has a real-sample primary (AudioDept/SND) or was itself a synth fallback*/if(!AC)return; var o=AC.createOscillator(),gn=AC.createGain(); o.type=type||'sine'; o.frequency.value=freq; gn.gain.setValueAtTime(vol||0.15,AC.currentTime+(when||0)); gn.gain.exponentialRampToValueAtTime(0.001,AC.currentTime+(when||0)+(dur||0.2)); o.connect(gn); gn.connect((window.AudioDept&&AudioDept.out&&AudioDept.out('ui'))||master); o.start(AC.currentTime+(when||0)); o.stop(AC.currentTime+(when||0)+(dur||0.2)+0.05);} /* SND v2: beeps ride the ui bus (volume slider + limiter, SOUND-PLAN 1.4 #3) */
 function horn(){if(window.AudioDept&&AudioDept.event('horn'))return; var __hd=0.97+Math.random()*0.05; beep(370*__hd,0.35,'square',0.12); beep(440*__hd,0.35,'square',0.1); /* SWEEP 2026-12-25 #10: horn pitch wanders \u00b13% press to press \u2014 voltage sag on a real horn, not a synth metronome */
   /* SWEEP 2026-12-23 #8+#9: the horn was sound-only — nobody in the world reacted
      to it. Now the nearest named NPC inside 14 m answers with their authored
@@ -8156,7 +8156,7 @@ function gvAC(){try{ensureAudio();}catch(e){} return (typeof AC!=='undefined'&&A
 function gvNoiseBuf(ac){if(GVA.noise)return GVA.noise; var len=ac.sampleRate*2,b=ac.createBuffer(1,len,ac.sampleRate),d=b.getChannelData(0); for(var i=0;i<len;i++)d[i]=Math.random()*2-1; return GVA.noise=b;}
 function gvBus(){var ac=gvAC(); if(!ac)return null; if(!GVA.bus){GVA.bus=ac.createGain(); GVA.bus.connect(ac.destination);} GVA.bus.gain.value=0.7*gvVol()/0.7; return GVA.bus;}
 function gvNoise(at,dur,vol,type,f0,f1,q){var ac=gvAC(),bus=gvBus(); if(!ac||!bus)return; var t=ac.currentTime+at; var s=ac.createBufferSource(); s.buffer=gvNoiseBuf(ac); var bf=ac.createBiquadFilter(); bf.type=type||'highpass'; bf.frequency.setValueAtTime(f0||3000,t); if(f1)bf.frequency.exponentialRampToValueAtTime(f1,t+dur); bf.Q.value=q||0.7; var g=ac.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+Math.min(0.02,dur*0.2)); g.gain.exponentialRampToValueAtTime(0.0001,t+dur); s.connect(bf); bf.connect(g); g.connect(bus); s.start(t,Math.random()); s.stop(t+dur+0.05);}
-function gvTone(at,dur,type,f0,f1,vol,lp,att){var ac=gvAC(),bus=gvBus(); if(!ac||!bus)return; var t=ac.currentTime+at; var o=ac.createOscillator(); o.type=type; o.frequency.setValueAtTime(f0,t); if(f1&&f1!==f0)o.frequency.exponentialRampToValueAtTime(f1,t+dur); var g=ac.createGain(); var a=att||0.03; g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+a); g.gain.setValueAtTime(vol,t+Math.max(a,dur-0.25)); g.gain.exponentialRampToValueAtTime(0.0001,t+dur); var last=o; if(lp){var f=ac.createBiquadFilter(); f.type='lowpass'; f.frequency.value=lp; o.connect(f); last=f;} last.connect(g); g.connect(bus); o.start(t); o.stop(t+dur+0.05); return o;}
+function gvTone(at,dur,type,f0,f1,vol,lp,att){return;/*AUDIO PASS 2026-12-26: boot-screen synth tones retired*/var ac=gvAC(),bus=gvBus(); if(!ac||!bus)return; var t=ac.currentTime+at; var o=ac.createOscillator(); o.type=type; o.frequency.setValueAtTime(f0,t); if(f1&&f1!==f0)o.frequency.exponentialRampToValueAtTime(f1,t+dur); var g=ac.createGain(); var a=att||0.03; g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+a); g.gain.setValueAtTime(vol,t+Math.max(a,dur-0.25)); g.gain.exponentialRampToValueAtTime(0.0001,t+dur); var last=o; if(lp){var f=ac.createBiquadFilter(); f.type='lowpass'; f.frequency.value=lp; o.connect(f); last=f;} last.connect(g); g.connect(bus); o.start(t); o.stop(t+dur+0.05); return o;}
 function gvStingAudio(){var ac=gvAC(); if(!ac)return; try{if(ac.resume)ac.resume();}catch(e){}
   gvNoise(0.3,0.55,0.55,'highpass',2600); for(var i=0;i<7;i++)gvTone(0.3+i*0.035+Math.random()*0.05,0.09,'sine',2200+Math.random()*3800,0,0.05,0,0.003); /* glass */
   gvNoise(0.75,0.05,0.25,'bandpass',1800,0,4); gvNoise(0.86,0.05,0.25,'bandpass',2100,0,4); /* hot-wire clicks */
@@ -8169,7 +8169,7 @@ function gvStingAudio(){var ac=gvAC(); if(!ac)return; try{if(ac.resume)ac.resume
   gvTone(10.3,0.25,'sine',2640,0,0.04,0,0.004); gvTone(11.9,0.25,'sine',2960,0,0.035,0,0.004); /* star twinkles */
   gvNoise(13.2,0.5,0.3,'bandpass',300,3200,1.4); /* whoosh: the logo leaves */
 }
-function gvTick(kind){var ac=gvAC(); if(!ac)return; try{var t=ac.currentTime, mv=gvVol()/0.7; var blip=function(at,f,d,v,ty){var o=ac.createOscillator(),g=ac.createGain(); o.type=ty||'sine'; o.frequency.value=f; g.gain.setValueAtTime(0.0001,t+at); g.gain.exponentialRampToValueAtTime(Math.max(0.0002,v*mv),t+at+0.004); g.gain.exponentialRampToValueAtTime(0.0001,t+at+d); o.connect(g); g.connect(ac.destination); o.start(t+at); o.stop(t+at+d+0.03);};
+function gvTick(kind){return;/*AUDIO PASS 2026-12-26: boot-screen synth ticks retired*/var ac=gvAC(); if(!ac)return; try{var t=ac.currentTime, mv=gvVol()/0.7; var blip=function(at,f,d,v,ty){var o=ac.createOscillator(),g=ac.createGain(); o.type=ty||'sine'; o.frequency.value=f; g.gain.setValueAtTime(0.0001,t+at); g.gain.exponentialRampToValueAtTime(Math.max(0.0002,v*mv),t+at+0.004); g.gain.exponentialRampToValueAtTime(0.0001,t+at+d); o.connect(g); g.connect(ac.destination); o.start(t+at); o.stop(t+at+d+0.03);};
   if(kind==='move')blip(0,1200,0.02,0.05); else if(kind==='select'){blip(0,1500,0.05,0.07); blip(0.07,2000,0.06,0.07);} else if(kind==='error')blip(0,110,0.08,0.06,'square'); else blip(0,420,0.08,0.07);}catch(e){}}
 function gvMusicStart(){if(!menuMusicWanted)startMenuMusic(0);}
 function gvMusicFade(ms){if(!menuMusicWanted)return; var t0=performance.now(); var iv=setInterval(function(){var p=Math.min(1,(performance.now()-t0)/ms); fadeMenuMusic(p); if(p>=1)clearInterval(iv);},50);}
@@ -9021,7 +9021,7 @@ var MUS=(function(){
     try{ var inp=AC.createGain(), lp=AC.createBiquadFilter(), out=AC.createGain(); lp.type='lowpass'; lp.frequency.value=18000; lp.Q.value=0.4; out.gain.value=0;
       inp.connect(lp); lp.connect(out); out.connect((window.AudioDept&&AudioDept.out&&AudioDept.out('radio'))||master); M.ch={inp:inp,lp:lp,out:out}; /* SND v2: radio bus (Radio slider + phone duck) */ }catch(e){ M.ch=null; }
     return M.ch; }
-  function mBeep(freq,dur,type,vol,when){ var c=chain(); if(!c){ beep(freq,dur,type,vol,when); return; }
+  function mBeep(freq,dur,type,vol,when){ return;/*AUDIO PASS 2026-12-26: phone music-app synth ticks retired*/ var c=chain(); if(!c){ beep(freq,dur,type,vol,when); return; }
     try{ var t0=AC.currentTime+(when||0), d=dur||0.2, o=AC.createOscillator(), g=AC.createGain(); o.type=type||'sine'; o.frequency.value=freq;
       g.gain.setValueAtTime(vol||0.15,t0); g.gain.exponentialRampToValueAtTime(0.001,t0+d); o.connect(g); g.connect(c.inp); o.start(t0); o.stop(t0+d+0.05); }catch(e){} }
   /* ---------- state ---------- */
@@ -12198,7 +12198,7 @@ var VOICE=(function(){
   var V={
     ready:function(){ return !!map; },
     active:function(){ if(dlgAudio&&dlgAudio.src&&!dlgAudio.paused&&!dlgAudio.ended)return true; return pend&&(performance.now()-pendAt<3000); },
-    lineStart:function(speaker,text){ load(); halt(barkAudio); barkAudio=null; halt(clipAudio); resetClipBtn();
+    lineStart:function(speaker,text){ return false;/*AUDIO PASS 2026-12-26: Kokoro TTS line files retired — dialogue is text + real SFX; clip() below still plays REAL voice recordings*/ load(); halt(barkAudio); barkAudio=null; halt(clipAudio); resetClipBtn();
       var f=lookup(speaker,text); pend=false; if(!f){ halt(dlgAudio); return false; }
       if(!dlgAudio){ dlgAudio=new Audio(); dlgAudio.preload='auto'; }
       halt(dlgAudio); dlgAudio.onerror=function(){ pend=false; };
@@ -12206,7 +12206,7 @@ var VOICE=(function(){
       var p=dlgAudio.play(); if(p&&p.catch)p.catch(function(){ pend=false; });
       return true; },
     stop:function(){ pend=false; halt(dlgAudio); },
-    bark:function(speaker,text){ load(); if(V.active())return false; var f=lookup(speaker,text); if(!f)return false;
+    bark:function(speaker,text){ return false;/*AUDIO PASS 2026-12-26: Kokoro TTS bark files retired*/ load(); if(V.active())return false; var f=lookup(speaker,text); if(!f)return false;
       if(!barkAudio){ barkAudio=new Audio(); barkAudio.preload='auto'; }
       halt(barkAudio); barkAudio.volume=vol(); barkAudio.src=f; var p=barkAudio.play(); if(p&&p.catch)p.catch(function(){}); return true; },
     preloadDlg:function(d){ if(!d||!d.lines)return; load(); if(!map)return;
@@ -12243,7 +12243,7 @@ function dlgType(){
   clearInterval(dlg.timer);
   dlg.timer=setInterval(function(){
     dlg.shown++; var n=dlg.npc;
-    if(dlg.shown%3===0&&AC&&!(window.__VOICE&&__VOICE.active())&&!(window.AudioDept&&AudioDept.event('voiceBlip',{npc:n})))beep(520+(n?n.voice*45:200)+Math.sin(dlg.shown)*30,0.03,'square',0.025);
+    /*AUDIO PASS 2026-12-26: typewriter voice blips removed — dialogue types silently, GTA-style*/;
     $('dlgText').textContent=line.slice(0,dlg.shown);
     if(dlg.shown>=line.length){clearInterval(dlg.timer); $('dlgNext').style.display=dlg.li<dlg.lines.length-1?'block':'none'; if(dlg.li>=dlg.lines.length-1)dlgFinish();}
   },18);
@@ -14980,6 +14980,7 @@ var AudioDept=(function(){
     }catch(e){}
   }
   function acHumSet(g){
+    T.acHum=0; return; /*AUDIO PASS 2026-12-26: retired — its only source was the ffmpeg-synthesized ac_hum_loop.ogg (sfx LICENSES.md s4); the fridge stays silent until a real room-tone recording replaces it*/
     g=Math.max(0,Math.min(0.6,g||0));
     if(!A.ready){ T.acHum=0; return; }
     T.acHum=+g.toFixed(3);
@@ -15104,7 +15105,7 @@ var AudioDept=(function(){
       }
     }catch(e){}
     engineFrame();
-    try{ engsampLoad(); }catch(e){} /* ENGSAMP: kick the recording preload as soon as audio is live (idempotent; no-ops until AC exists) */
+    try{ engsampLoad(); engfallLoad(); }catch(e){} /* ENGSAMP: kick the recording preload as soon as audio is live (idempotent; no-ops until AC exists) — AUDIO PASS 2026-12-26: ENGFALL recordings kick here too, so the first engine start of a session already plays real samples */
     try{ engvFrame(); }catch(e){} /* JOB 07: ENGSYN voices tick per frame (player + world; engineFrame alone early-returns on foot) */
     listenerFrame(); try{ dopFrame(); }catch(e){} SND.spAcc+=dt; if(SND.spAcc>=1/15){ SND.spAcc=0; try{ spatialTick(); }catch(e){} } /* SND v2: listener + Doppler every frame, other emitters/chatter at 15 Hz */
     A.tickAcc+=dt;
@@ -15373,9 +15374,7 @@ var AudioDept=(function(){
       if(o.click){ for(i=0;i<2;i++){ var tt=t+i*0.22, s=nzS('white'), b=fN('bandpass',1800,2), g=gN(0); envAD(g.gain,tt,0.0005,0.6,0.02); s.connect(b); b.connect(g); g.connect(out); nzStart(s,tt,tt+0.05); R.srcs.push(s); } R.dur=0.5; return R; }
       var ib=A.buffers['car/ignition_01.ogg']||A.buffers['car/ignition_02.ogg'], d=rnd(0.8,1.2);
       if(ib){ var bg=gN(0.9); bg.gain.setValueAtTime(0.9,t+d-0.1); bg.gain.linearRampToValueAtTime(0.0001,t+d); bg.connect(out); var bs=bufSrc(ib,bg,t,1,0,d+0.05); bs.playbackRate.setValueAtTime(1,t); bs.playbackRate.linearRampToValueAtTime(0.8,t+d); R.srcs.push(bs); R.dur=d+0.1; return R; }
-      var x=oN('sawtooth',90), am=gN(0.3), lfo=oN('square',8), ld=gN(0.25), lp=fN('lowpass',700,0.7), g2=gN(0.6); x.frequency.setValueAtTime(90,t); x.frequency.linearRampToValueAtTime(70,t+d);
-      x.connect(lp); lp.connect(am); lfo.connect(ld); ld.connect(am.gain); am.connect(g2); g2.connect(out); g2.gain.setValueAtTime(0.6,t+d-0.1); g2.gain.linearRampToValueAtTime(0.0001,t+d);
-      x.start(t); lfo.start(t); x.stop(t+d+0.05); lfo.stop(t+d+0.05); R.srcs.push(x,lfo); R.dur=d+0.1; return R; },
+      R.dur=0.1; return R; }, /*AUDIO PASS 2026-12-26: the sawtooth crank fallback is retired — the recorded ignition buffers above are the only crank*/
     CRASH:function(o,out,t){ var k=o.k==null?0.6:o.k, R={srcs:[],dur:0}, d=0.22+0.38*k, s=nzS('white'), lp=fN('lowpass',900+2400*k,0.7), g=gN(0);
       lp.frequency.setValueAtTime(900+2400*k,t); lp.frequency.exponentialRampToValueAtTime(180,t+d); g.gain.setValueAtTime(0.25+0.55*k,t); g.gain.exponentialRampToValueAtTime(0.0001,t+d); s.connect(lp); lp.connect(g); g.connect(out); nzStart(s,t,t+d+0.05); R.srcs.push(s);
       var th=oN('sine',80), tg=gN(0); th.frequency.setValueAtTime(80,t); th.frequency.exponentialRampToValueAtTime(34,t+0.35); envAD(tg.gain,t,0.002,0.15+0.45*k,0.36); th.connect(tg); tg.connect(out); th.start(t); th.stop(t+0.42); R.srcs.push(th);
@@ -15694,10 +15693,10 @@ var AudioDept=(function(){
         buf=bp.length>1?pick(bp,'bank:'+id+(opt.layer||'')):bp[0]; b.lastUse=aT(); }
       else { if(b&&b.state==='none')bankLoad(id); var lg=LEGACY_FOR[id]; if(lg){ var lf=pick(lg,'leg:'+id); buf=A.buffers[lf]||null; if(!buf&&lf)loadFile(lf); } } }
     var pend=null;
-    if(!buf){ rec=procFor(id,def,opt); if(!rec||!RECIPES[rec.name]){ rec=null; /* no recipe: a loop waits (virtual) for its file; anything else borrows a sibling id until its own file is decoded */
+    if(!buf){ rec=procFor(id,def,opt); if(rec&&!PROC_KEEP[rec.name])rec=null; if(!rec||!RECIPES[rec.name]){ rec=null; /* no recipe: a loop waits (virtual) for its file; anything else borrows a sibling id until its own file is decoded */
         if(!!(opt.loop!=null?opt.loop:def.type==='L'))pend=pendingP(id,b); if(!pend){ var al=aliasOf(id); return (al&&!opt.__al)?sPlay(al,Object.assign({},opt,{__al:id})):null; } }
       else if(def.type==='1'&&!opt.loop&&recLoops(rec)&&!rec.par.oneShot)rec.par.oneShot=opt.dur||2.5; } /* a looping recipe asked for as a one-shot burst */
-    else if(def.proc&&!opt.buf&&!opt.noLayer){ layer=procFor(id,def,{}); if(layer&&(NO_LAYER[layer.name]||!RECIPES[layer.name]))layer=null; if(layer){ layer.par.layer=1; layer.par.clunk=false; if(def.type!=='L'&&recLoops(layer))layer=null; } }
+    else if(def.proc&&!opt.buf&&!opt.noLayer){ layer=procFor(id,def,{}); if(layer&&!PROC_KEEP[layer.name])layer=null; if(layer&&(NO_LAYER[layer.name]||!RECIPES[layer.name]))layer=null; if(layer){ layer.par.layer=1; layer.par.clunk=false; if(def.type!=='L'&&recLoops(layer))layer=null; } }
     var space=opt.space||((opt.pos||opt.follow)?'3D':'2D'); if(space==='3D'&&!(opt.pos||opt.follow))space='2D';
     var v={vid:SND.nextVid++,id:id,grp:opt.grp||grpOf(id),pri:opt.pri||priOf(id,def),bus:opt.bus||def.bus||busFor(id),space:space,
       gain:(opt.gain!=null?opt.gain:1)*(def.gain!=null?def.gain:1),ref:opt.ref||opt.refDist||def.refDist||refFor(id),max:opt.max||opt.maxDist||def.maxDist||maxFor(id),
@@ -15742,6 +15741,7 @@ var AudioDept=(function(){
     else if(n==='N1'){ if(/loud/.test(s))p.loud=1; if(/phone/.test(s))p.tel=1; if(/laugh/.test(s)){ p.syl=5; p.pitch=210; } if(/cry/.test(s)){ p.syl=6; p.pitch=420; } }
     else if(n==='N2'&&/kid/.test(s)){ p.n=3; p.speakers=[{pitch:280},{pitch:310},{pitch:265}]; p.laugh=1; } else if(n==='M2'){ if(/speaker/.test(s))p.speaker=1; if(/wall/.test(s))p.wall=1; }
     else if(n==='V4'&&/truck/.test(s))p.f=[300,360]; else if(n==='E1'&&/cycle/.test(s))p.cycle=1; return p; }
+  var PROC_KEEP={click:1,U2:1,R1:1,R2:1,V1:1,V2:1,E2:1,KNOCK:1,COUGH:1,LIGHTER:1,CLOTH:1,WINDN:1,SCRAPE:1,TICK:1,SPARK:1,CRACKLE:1,HISS:1,VENT:1,WATER:1,JET:1,COOL:1,ROOM:1,W2:1,CUFFS:1}; /*AUDIO PASS 2026-12-26: only noise/buffer-texture recipes pass this gate — every oscillator, formant or melodic recipe (U1/U3/U4/P3/P4, N1/N2, S1/S2/S3, M1/M2, V3/V4/V5/V6, E1/E3, A1/A2, W1/W4, C1, H1, DTMF/TONE/BELL/BUZZ/POWER/GEN/KEYS/TV/NIGHT/TEETH/CHIRP/CRASH/GLASS/THUMP/BOTTLE/SKID/SQUEAL/POP/ATM) refuses, so its ids play their real file or stay silent*/
   function procFor(id,def,opt){ /* opt.proc > SOUND-PLAN PROC_FOR (tuned per id) > manifest proc (+variant) */
     if(opt.proc&&RECIPES[opt.proc])return {name:opt.proc,par:Object.assign({},(PROC_FOR[id]&&PROC_FOR[id][0]===opt.proc)?PROC_FOR[id][1]:{},opt)};
     if(PROC_FOR[id])return {name:PROC_FOR[id][0],par:Object.assign({},PROC_FOR[id][1],opt)};
@@ -15857,6 +15857,13 @@ var AudioDept=(function(){
       fetch('assets/audio/engines/'+nm+'.'+ext).then(function(r){ if(!r.ok)throw new Error('http'); return r.arrayBuffer(); })
       .then(function(ab){ return AC.decodeAudioData(ab); })
       .then(function(buf){ ENGSAMP.bufs[nm]=buf; },function(){ ENGSAMP.failed[nm]=1; }); }); }); }
+  var ENGFALL={bufs:{},started:false};
+  var ENGFALL_CFG={refIdle:850,refRev:2300,gIdle:1.00,gRev:1.00};
+  function engfallLoad(){ if(ENGFALL.started)return; if(!AC||!AC.decodeAudioData)return; ENGFALL.started=true;
+    var au=document.createElement('audio'); var ext=(au.canPlayType&&au.canPlayType('audio/ogg; codecs="vorbis"'))?'ogg':'mp3';
+    [['a','engine_loop_a'],['b','engine_loop_b']].forEach(function(pr){ fetch('assets/audio/sfx/car/'+pr[1]+'.'+ext).then(function(r){ if(!r.ok)throw new Error('http '+r.status); return r.arrayBuffer(); }).then(function(ab){ return AC.decodeAudioData(ab); }).then(function(buf){ ENGFALL.bufs[pr[0]]=buf; },function(){}); }); }
+  function engfallFor(key){ if(key==='ev')return null; if(!ENGFALL.bufs.a||!ENGFALL.bufs.b)return null; return {key:'legacy',cfg:ENGFALL_CFG,idleBuf:ENGFALL.bufs.a,revBuf:ENGFALL.bufs.b}; }
+  /* AUDIO PASS 2026-12-26: ENGFALL = the legacy real-recording engine loops (GGBotNet CC0 engine_loop_a/b, already in the tree) as the no-profile fallback voice — replaces the retired synth fallback in engvStart */
   function engsampFor(key,car){ var k=engsampKeyFor(key,car), c=ENGSAMP_CFG[k]; if(!c)return null;
     var bi=ENGSAMP.bufs[c.idle], br=ENGSAMP.bufs[c.rev]; if(!bi||!br)return null;
     return {key:k,cfg:c,idleBuf:bi,revBuf:br}; }
@@ -15869,7 +15876,7 @@ var AudioDept=(function(){
   function engvTeardown(v){ if(!v||v._dead)return; v._dead=true;
     for(var i=0;i<v.nodes.length;i++){ var nd=v.nodes[i]; try{ if(nd.stop)nd.stop(); }catch(e){} try{ nd.disconnect(); }catch(e){} }
     var ix=ENGV.list.indexOf(v); if(ix>=0)ENGV.list.splice(ix,1); }
-  function engvStart(car,o){ o=o||{}; if(!A.ready){ if(!init())return null; } engsampLoad();
+  function engvStart(car,o){ o=o||{}; if(!A.ready){ if(!init())return null; } engsampLoad(); engfallLoad();
     for(var i=ENGV.list.length-1;i>=0;i--){ if(ENGV.list[i].car===car)engvTeardown(ENGV.list[i]); } /* one voice per car, dying ones included */
     if(engvCount()>=ENGV.MAX){ var victim=null, vg=1e9; /* steal the quietest world voice; the player voice is never stolen */
       for(var j=0;j<ENGV.list.length;j++){ var w=ENGV.list[j]; if(w.player)continue; if(w.lastGain<vg){ vg=w.lastGain; victim=w; } }
@@ -15885,33 +15892,17 @@ var AudioDept=(function(){
       v.shaper.connect(v.lp); v.lp.connect(v.out);
       if(v.pan){ v.out.connect(v.pan); v.pan.connect(A.bus.traffic); v.nodes.push(v.pan); } else v.out.connect(A.bus.traffic);
       v.nodes.push(v.out,v.lp,v.shaper);
-      var samp=engsampFor(key,car);
+      var samp=engsampFor(key,car)||engfallFor(key);
       if(samp){ v.sample=samp; /* ENGSAMP voice: two recorded loops through the shared shaper+LP */
         v.sIdle=AC.createBufferSource(); v.sIdle.buffer=samp.idleBuf; v.sIdle.loop=true;
         v.gSIdle=gN(0); v.sIdle.connect(v.gSIdle); v.gSIdle.connect(v.shaper); v.sIdle.start(); v.nodes.push(v.sIdle,v.gSIdle);
         v.sRev=AC.createBufferSource(); v.sRev.buffer=samp.revBuf; v.sRev.loop=true;
         v.gSRev=gN(0); v.sRev.connect(v.gSRev); v.gSRev.connect(v.shaper); v.sRev.start(); v.nodes.push(v.sRev,v.gSRev);
-      } else if(P.cyl>0){
-        v.srcLope=AC.createBufferSource(); v.srcLope.buffer=engvBuf(key,true); v.srcLope.loop=true;
-        v.gLope=gN(0); v.srcLope.connect(v.gLope); v.gLope.connect(v.shaper); v.srcLope.start(); v.nodes.push(v.srcLope,v.gLope);
-        v.srcSmooth=AC.createBufferSource(); v.srcSmooth.buffer=engvBuf(key,false); v.srcSmooth.loop=true;
-        v.gSmooth=gN(0); v.srcSmooth.connect(v.gSmooth); v.gSmooth.connect(v.shaper); v.srcSmooth.start(); v.nodes.push(v.srcSmooth,v.gSmooth);
-        v.saw=oN('sawtooth',80); v.gSaw=gN(0); v.saw.connect(v.gSaw); v.gSaw.connect(v.shaper); v.saw.start(); v.nodes.push(v.saw,v.gSaw);
-        v.sub=oN('sine',30); v.gSub=gN(0); v.sub.connect(v.gSub); v.gSub.connect(v.lp); v.sub.start(); v.nodes.push(v.sub,v.gSub);
-        if(P.growl>0){ v.growl=oN('triangle',80); v.gGrowl=gN(0); v.growl.connect(v.gGrowl); v.gGrowl.connect(v.shaper); v.growl.start(); v.nodes.push(v.growl,v.gGrowl); } /* growl body (v6): triangle at firing freq, kept dark by the shared shaper+LP */
-        if(P.clatter>0){ v.hp=fN('highpass',2400,0.7); v.gClat=gN(0); v.gLope.connect(v.hp); v.hp.connect(v.gClat); v.gClat.connect(v.lp); v.nodes.push(v.hp,v.gClat); }
-      } else { /* EV: whine pair only — near-silent at standstill, pitch follows rpm */
-        v.saw=oN('sine',40); v.gSaw=gN(0); v.saw.connect(v.gSaw); v.gSaw.connect(v.shaper); v.saw.start(); v.nodes.push(v.saw,v.gSaw);
-        v.sub=oN('triangle',80); v.gSub=gN(0); v.sub.connect(v.gSub); v.gSub.connect(v.shaper); v.sub.start(); v.nodes.push(v.sub,v.gSub);
-      }
-      if(!samp){ v.noise=nzS('pink'); v.bp=fN('bandpass',800,0.6); v.gNoise=gN(0);
-        v.noise.connect(v.bp); v.bp.connect(v.gNoise); v.gNoise.connect(v.shaper); v.noise.start(); v.nodes.push(v.noise,v.bp,v.gNoise); }
+      } /*AUDIO PASS 2026-12-26: the synth fallback voice (generated-cycle buffers + saw/sub/growl oscillators) and the EV sine/triangle pair are retired — with no recording decoded the engine stays silent until its next start; recordings are kicked at audio init*/
+      /*AUDIO PASS 2026-12-26: the no-sample noise bed went with the synth voice — sample voices never had it*/
       if(o.inCar&&P.crank>0){ /* crank -> catch -> settle, player car only (world cars are already running when heard) */
         v.phase='crank'; v.crankT=P.crankS*(0.55+Math.random()*0.6)*(((typeof clockMin!=='undefined')&&(clockMin<420||clockMin>1200))?1.2:1); v.rpmAbs=P.crank; /* MICRO-DETAIL #18: crank time varies with temperature/battery state instead of one fixed length per profile */
-        v.starter=oN('sine',640); v.gStarter=gN(0); v.starter.connect(v.gStarter); v.gStarter.connect(v.out); v.starter.start();
-        try{ v.gStarter.gain.setValueAtTime(0.045,t); v.gStarter.gain.exponentialRampToValueAtTime(0.012,t+v.crankT);
-          v.starter.frequency.setValueAtTime(640,t); v.starter.frequency.exponentialRampToValueAtTime(390,t+v.crankT); }catch(e){}
-        v.nodes.push(v.starter,v.gStarter);
+        /*AUDIO PASS 2026-12-26: the sine starter-motor tone is retired — the crank is carried by the recorded loops (dkS dip) and the real ignition one-shot*/
       }
     }catch(e){ engvTeardown(v); return null; }
     ENGV.list.push(v); return v;
@@ -16069,7 +16060,7 @@ var AudioDept=(function(){
     var vv=(n&&typeof n.voice==='number')?n.voice:(h%9), mum=!!vo.mumble||/^kam(eron)?\b/i.test(nm); /* Kam mumbles (owner, SOUND-NOTES) */
     return {pitch:vo.pitch||(mum?84+(vv%3)*3:(kid?265+vv*8:(fem?172+vv*8:96+vv*5))),fem:fem,kid:kid,h:h,mum:mum,rate:vo.rate||(0.9+((h>>>4)%21)/100),ttsPitch:vo.ttsPitch||(mum?0.5:clamp((kid?1.5:(fem?1.15:0.78))+(((h>>>3)%9)-4)*0.04,0.4,1.9))}; }
   function SS(){ return window.speechSynthesis; }
-  function ttsOK(){ if(SND.tts.ok===false)return false; try{ if(!window.speechSynthesis||typeof SpeechSynthesisUtterance==='undefined'){ SND.tts.ok=false; return false; } }catch(e){ SND.tts.ok=false; return false; } SND.tts.ok=true; return true; }
+  function ttsOK(){ return false;/*AUDIO PASS 2026-12-26: speechSynthesis TTS retired (owner: no robotic audio) — NPC barks are subtitle + real reaction sounds only*/ if(SND.tts.ok===false)return false; try{ if(!window.speechSynthesis||typeof SpeechSynthesisUtterance==='undefined'){ SND.tts.ok=false; return false; } }catch(e){ SND.tts.ok=false; return false; } SND.tts.ok=true; return true; }
   function ttsVoices(){ try{ var vs=SS().getVoices()||[]; if(vs.length)SND.tts.voices=vs.filter(function(x){ return /^en([-_]|$)/i.test(x.lang||''); }); }catch(e){} return SND.tts.voices; }
   function speak(line,vp,d,o){ try{ var u=new SpeechSynthesisUtterance(line), vs=ttsVoices();
       if(vs.length){ var fem=vs.filter(function(x){ return /female|woman|zira|samantha|victoria|karen|moira|tessa|fiona|susan|allison|ava|serena|jenny|aria|libby|sonia|hazel|emma/i.test(x.name); }), mal=vs.filter(function(x){ return fem.indexOf(x)<0; });
@@ -22529,8 +22520,7 @@ function carCrunch(k){
     for(var i=0;i<n;i++){ var e=Math.pow(1-i/n,2.4); d[i]=(Math.random()*2-1)*e*(1+0.35*Math.sin(i*0.021)); }
     var src=AC.createBufferSource(); src.buffer=buf; var lp=AC.createBiquadFilter(); lp.type='lowpass'; lp.frequency.setValueAtTime(900+2200*k,t0); lp.frequency.exponentialRampToValueAtTime(180,t0+dur);
     var CO=(window.AudioDept&&AudioDept.out&&AudioDept.out('traffic'))||master; /* SND v2: fallback rides the traffic bus (slider + limiter, SOUND-PLAN 1.4 #3) */ var g=AC.createGain(); g.gain.value=0.2+0.5*k; src.connect(lp); lp.connect(g); g.connect(CO); src.start(t0);
-    var o=AC.createOscillator(), og=AC.createGain(); o.type='sine'; o.frequency.setValueAtTime(72,t0); o.frequency.exponentialRampToValueAtTime(34,t0+0.32);
-    og.gain.setValueAtTime(0.08+0.32*k,t0); og.gain.exponentialRampToValueAtTime(0.001,t0+0.36); o.connect(og); og.connect(CO); o.start(t0); o.stop(t0+0.4);
+    /*AUDIO PASS 2026-12-26: the sine sub osc under the crunch fallback is retired — the noise crunch alone remains (the primary path is the real crash samples)*/
   }catch(e){}
 }
 /* ---------- telemetry re-modelled on the DRIVING REALISM physics (validateGate2 prints it; bounds 1<t<6 s, 4<d<12 m) ----------
@@ -24839,10 +24829,9 @@ function cbShotSound(def){ if(!AC)return; try{ var t0=AC.currentTime;
   var f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=def.cal==='12ga'?1400:(def.cls==='longarm'?2300:3600);
   var g=AC.createGain(); g.gain.setValueAtTime(def.cal==='12ga'?0.85:0.6,t0); g.gain.exponentialRampToValueAtTime(0.001,t0+(def.cal==='12ga'?0.32:0.2));
   src.connect(f); f.connect(g); g.connect(master); src.start(t0); src.stop(t0+0.36);
-  var o=AC.createOscillator(), og=AC.createGain(); o.type='triangle'; o.frequency.setValueAtTime(120,t0); o.frequency.exponentialRampToValueAtTime(38,t0+0.14);
-  og.gain.setValueAtTime(0.4,t0); og.gain.exponentialRampToValueAtTime(0.001,t0+0.16); o.connect(og); og.connect(master); o.start(t0); o.stop(t0+0.18);
+  /*AUDIO PASS 2026-12-26: the triangle body osc under the gunshot is retired — the filtered noise burst alone carries the shot*/
 }catch(e){} }
-function cbDrySound(){ beep(2100,0.03,'square',0.05); }
+function cbDrySound(){ try{ if(window.AudioDept&&AudioDept.play)AudioDept.play('ui.camera_mode',{gain:0.5}); }catch(e){} } /*AUDIO PASS 2026-12-26: real click recipe replaces the square beep*/
 function cbBoomSound(){ if(!AC)return; try{ var t0=AC.currentTime; var src=AC.createBufferSource(); src.buffer=cbNoise();
   var f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=700; var g=AC.createGain();
   g.gain.setValueAtTime(1.0,t0); g.gain.exponentialRampToValueAtTime(0.001,t0+0.7); src.connect(f); f.connect(g); g.connect(master); src.start(t0); src.stop(t0+0.75); }catch(e){} }

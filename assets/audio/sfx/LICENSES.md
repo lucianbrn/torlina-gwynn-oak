@@ -365,3 +365,11 @@ Same-name `.mp3` next to each existing `.ogg` (104 files): every file in `ui/`, 
 | Recorded laughs, children, crowds, coughs (BSB / Freesound) | owner rule 12-09: no real people's recorded voices; these ids are procedural (N1/N2) |
 | BSB "iPhone - Camera" | Apple UI sound: not used; SLR shutters used instead |
 | Pixabay | host refused the connection (403) from this session; nothing taken |
+
+## 2026-12-26 AUDIO PASS addition (owner order: no robotic audio anywhere)
+
+| File | Source | License | Notes |
+|---|---|---|---|
+| sfx/police/siren_wail_loop.ogg / .mp3 | "Whelen Wail" by Jefflix, Freesound sound 157867 — a wail miked directly from the Whelen siren box | CC0 (Creative Commons 0, per the sound page) | One full 5.0 s wail cycle extracted and wrap-crossfaded into a seamless loop in the sample domain; peak-normalized -1 dBFS; mono 32 kHz twins (40,387 B ogg / 40,725 B mp3). Replaces the synthesized S1/S2/S3 siren recipes for pol.siren_wail / pol.siren_yelp / pol.siren_hilo / ems.siren / fire.siren / amb.distant_siren. |
+
+Retirements the same day (no files added): the Kokoro TTS line/bark files under assets/audio/voice/ are no longer played (kept on disk for provenance; Josiah's REAL recordings vm-roast/vm-voicemail still play via VOICE.clip); speechSynthesis barks disabled; the oscillator recipe set (formant/tonal/melodic PROC recipes) is gated off in code; the ENGSYN synth engine fallback and EV pair are replaced by the real GGBotNet engine_loop_a/b recordings (section 2) or silence; the ffmpeg-synthesized world/ac_hum_loop.ogg (section 4) is no longer played. This supersedes the 12-09 house note above ("these ids are procedural (N1/N2)") for voice ids: they are now silent with subtitles, per the owner's 2026-12-26 order.
