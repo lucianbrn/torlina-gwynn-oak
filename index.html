@@ -24712,7 +24712,15 @@ function cbRearCar(){ if(curCar)return null; var best=null,bd=2.7;
   cars.forEach(function(c){ if(c.proxy)return; var L=(c.cfg&&c.cfg.l)||(c.__dims?Math.abs(c.__dims.zf-c.__dims.zr):4.6);
     var rx=c.x-Math.sin(c.ang)*L*0.46, rz=c.z-Math.cos(c.ang)*L*0.46, d=Math.hypot(P.x-rx,P.z-rz); if(d<bd){bd=d;best=c;} });
   return best; }
-function cbTrunkOpenUI(car){ if(!car||COMBAT.trunk.open)return; COMBAT.trunk.open=true; COMBAT.trunk.car=car; window.__CBLOCK=true;
+function cbTrunkOpenUI(car){ if(!car||COMBAT.trunk.open)return;
+  /* PLAYTESTFIX 2026-12-26 (owner playtest): the trunk checks the SAME lock state as the door.
+     A locked car the player has not opened (not the personal car, not broken into — break-in
+     clears car.locked) keeps its trunk shut too, with the entry path's own locked feedback
+     (tug rattle + toast). Stored trunk contents (SAVE.combat.trunks) are untouched either way. */
+  if(car.locked&&car!==personalCar){ var sndTug2=!!(window.AudioDept&&AudioDept.event&&AudioDept.event('carTug',{pos:car})); if(!sndTug2)beep(160,0.07,'square',0.12);
+    setTimeout(function(){ if(!sndTug2)beep(140,0.06,'square',0.1); },140);
+    toast('Locked. You tug the handle — it rattles and stays shut.'); return; }
+  COMBAT.trunk.open=true; COMBAT.trunk.car=car; window.__CBLOCK=true;
   car.trunkOpen=true; if(car.hood)car.hood.rotation.x=-0.55;
   if(window.AudioDept&&AudioDept.event)AudioDept.event('trunk',{pos:car}); cbTrunkRender(); cbTrunkEl.style.display='block'; }
 function cbTrunkCloseUI(){ if(!COMBAT.trunk.open)return; var car=COMBAT.trunk.car; COMBAT.trunk.open=false; COMBAT.trunk.car=null; window.__CBLOCK=false;
@@ -24753,7 +24761,7 @@ function cbAfterTransfer(u){ var st=cbSt(); var inst=u?st.instances[u]:null;
 /* prompt: trunk beats the door prompt when you stand at a car's rear */
 var _cbPrompt=promptOverride; promptOverride=function(pr){ var r=_cbPrompt.apply(this,arguments);
   try{ if(!curCar&&!dlg.open&&!inside&&started&&!COMBAT.trunk.open){ var c=cbRearCar();
-    if(c){ pr.style.display='block'; pr.innerHTML='<b>E</b> — Open trunk · <b>'+c.name+'</b>'; } } }catch(e){} return r; };
+    if(c){ pr.style.display='block'; pr.innerHTML=(c.locked&&c!==personalCar)?'<b>E</b> — Trunk · <b>'+c.name+'</b> &nbsp;·&nbsp; <span style="color:#F0C850">LOCKED</span>':'<b>E</b> — Open trunk · <b>'+c.name+'</b>'; } } }catch(e){} return r; };
 /* ================= input ================= */
 addEventListener('keydown',function(e){
   if(!started||paused)return;
@@ -44608,15 +44616,14 @@ try{ var css=document.createElement('style'); css.id='modesepCss';
   setInterval(function(){ try{ var on=!!(window.__MODE&&window.__MODE.current==='online');
     document.body.classList.toggle('mode-online',on); document.body.classList.toggle('mode-story',!on); }catch(e){} },800);
 }catch(e){}
-var MS_ROUTED=false;
-setInterval(function(){
-  if(MS_ROUTED)return;
-  try{
-    if(msPref()!=='online')return;
-    if(typeof GV==='undefined'||GV.phase!=='menu'||GV.sa!=='top')return;
-    for(var i=0;i<GV.saItems.length;i++){ if(GV.saItems[i].a==='online'){ MS_ROUTED=true; GV.saSel=i; if(typeof saActivate==='function')saActivate(); return; } }
-  }catch(e){}
-},600);
+var MS_ROUTED=false; /* PLAYTESTFIX 2026-12-26 (owner playtest: "every time I load the game it
+  automatically loads me into the story mode I want to do online... there's no menus anymore"):
+  the modesep startup-preference auto-router that used to sit here fired saActivate() on the
+  Online menu item by itself whenever gtj-mode-pref==='online' — the boot clicked through the
+  mode select before the player could use it, and when the Online entry chain then stalled the
+  player was simply left standing in the story load the entry driver had started. REMOVED:
+  a cold boot now ALWAYS waits at the mode-select menu; the stored 'Start in' preference is
+  kept as data but activates nothing. The player picks Story or Online at the menu, every boot. */
 console.info('MODESEP: GTA V mode separation live - phone profiles, boot mode select, save v2 namespaces ('+MS_KEY+'), init gating.');
 })();
 /*__MODESEP_END__*/
