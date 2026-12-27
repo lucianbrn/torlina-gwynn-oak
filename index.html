@@ -2915,6 +2915,7 @@ var RB_DONE=false, RB_ON=false, RB_ROADS=[], RB_GRID={};
 var ISL_LVL=null, ISL_BUSY=false; /* PLAYTEST FIX 2026-12-23: dumpster-island level (see demHeight) */
 var NE_LVL=null, NE_BUSY=false; /* D-05 FIX 2026-12-26: NE lot level (see demHeight) */
 var KT_LVL=null, KT_BUSY=false; /* D-06 FIX 2026-12-27: KING TUSK forecourt level (see demHeight) */
+var WL_LVL=null, WL_BUSY=false; /* D-07 FIX 2026-12-27: West Lot C north-end level (see demHeight) */
 var RB_BAKED=false, RB_DELTA=null, RB_GX=-232, RB_GZ=-212, RB_GS=2, RB_GW=232, RB_GH=212;
 function rbDeltaAt(x,z){
   var fx=(x-RB_GX)/RB_GS, fz=(z-RB_GZ)/RB_GS;
@@ -3227,6 +3228,35 @@ function demHeight(x,z){
     if(kd<5){
       if(KT_LVL===null){ KT_BUSY=true; KT_LVL=demHeight(-20,118); KT_BUSY=false; }
       var kw=kd<=0?1:1-(kd/5); kw=kw*kw*(3-2*kw); y+=(KT_LVL-y)*kw;
+    } }
+  /* D-07 FIX 2026-12-27 (playtest audit DEFECTS.md D-07): westlot-C
+     stall #32 (-133,18) fitted 4.22/7.37 deg and the Parked Beater on
+     it 4.27/7.30 deg while every other west-lot stall sits at ~0 —
+     demHeight holds the lot's level (4.248) across the lot only to
+     z ~15, then the NE terrain shoulder rises inside the lot's NE
+     corner (demHeight (-133,21) 4.968, (-133,24) 5.318, (-126,18)
+     5.332), so this one stall's wheels and its ground-mesh facet
+     vertices sample the shoulder. FIX, same precedent as the
+     bulb/NE/KT pads above: after ROADBED, blend demHeight to the
+     lot's own level WL_LVL (= demHeight(-140,18) — the flat lot
+     level at the same z, west of the shoulder) at full weight over
+     x -137.5..-128, z 13.5..20.5 (widened past the stall to cover
+     the 2.8125 m facet vertices its wheels sample: x -135..-129.375,
+     z 16.875/19.6875), feathered 4 m — the Torlina ribbon
+     centreline passes ~4 m north of the rect and stays outside
+     the feather (replica: ribbon centreline samples move <=0.03 m, via shared terrain sampling). WL_LVL is computed only once
+     RB_BAKED, under the WL_BUSY guard, like KT_LVL. Everything
+     downstream (ground mesh, the west-lot SURF_PLANE via surfPlaneH,
+     stall fits, car fits) samples demHeight, so the whole corner
+     agrees at once. Replica AFTER: stall #32 fit 0.000/0.000 deg;
+     ROADBED table unchanged; westlot-B #25 (-147,24, 1.22/-1.20 deg,
+     at the FLATS feather's west edge) is outside this pad and stays
+     a marginal residual, untouched. */
+  if(!WL_BUSY&&RB_BAKED){ var wdx=Math.max(-137.5-x,0,x+128), wdz=Math.max(13.5-z,0,z-20.5);
+    var wd=Math.max(wdx,wdz);
+    if(wd<4){
+      if(WL_LVL===null){ WL_BUSY=true; WL_LVL=demHeight(-140,18); WL_BUSY=false; }
+      var ww=wd<=0?1:1-(wd/4); ww=ww*ww*(3-2*ww); y+=(WL_LVL-y)*ww;
     } }
   var cs3=corridorST(x,z);
   if(cs3.d<4){
