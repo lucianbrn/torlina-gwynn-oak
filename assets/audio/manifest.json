@@ -3111,16 +3111,7 @@
    "space": "3D",
    "bus": "world",
    "group": 2,
-   "files": [
-    "sfx/speech/police/chatter_01.mp3",
-    "sfx/speech/police/chatter_02.mp3",
-    "sfx/speech/police/chatter_03.mp3",
-    "sfx/speech/police/chatter_04.mp3",
-    "sfx/speech/police/chatter_05.mp3",
-    "sfx/speech/police/chatter_06.mp3",
-    "sfx/speech/police/chatter_07.mp3",
-    "sfx/speech/police/chatter_08.mp3"
-   ],
+   "_deadFilesPruned": "2026-12-26 climb-1954: chatter_01-08.mp3 never existed in repo (live 404, LOADTIME residual #3); fileless = bank proc state, R1 carries the radio",
    "proc": "R1",
    "gain": 0.7,
    "refDist": 3,
@@ -3966,16 +3957,7 @@
    "space": "3D",
    "bus": "world",
    "group": 2,
-   "files": [
-    "sfx/animals/cat_meow_01.mp3",
-    "sfx/animals/cat_meow_02.mp3",
-    "sfx/animals/cat_meow_03.mp3",
-    "sfx/animals/cat_meow_04.mp3",
-    "sfx/animals/cat_meow_05.mp3",
-    "sfx/animals/cat_meow_06.mp3",
-    "sfx/animals/cat_meow_07.mp3",
-    "sfx/animals/cat_meow_08.mp3"
-   ],
+   "_deadFilesPruned": "2026-12-26 climb-1954: cat_meow_01-08.mp3 never existed in repo (live 404, LOADTIME residual #3); fileless = bank proc state, silent-by-design per AUDIO pass",
    "gain": 0.8,
    "refDist": 2,
    "maxDist": 25
@@ -3986,15 +3968,7 @@
    "space": "3D",
    "bus": "world",
    "group": 2,
-   "files": [
-    "sfx/animals/cat_purr_loop.ogg"
-   ],
-   "alt": {
-    "sfx/animals/cat_purr_loop.ogg": "sfx/animals/cat_purr_loop.mp3"
-   },
-   "mp3LoopLen": {
-    "sfx/animals/cat_purr_loop.mp3": 5.0
-   },
+   "_deadFilesPruned": "2026-12-26 climb-1954: cat_purr_loop.ogg/mp3 never existed in repo (live 404, LOADTIME residual #3 class); fileless = bank proc state, C1 carries the purr",
    "proc": "C1",
    "gain": 0.6,
    "refDist": 1,
@@ -4006,11 +3980,7 @@
    "space": "3D",
    "bus": "world",
    "group": 2,
-   "files": [
-    "sfx/animals/cat_hiss_01.mp3",
-    "sfx/animals/cat_hiss_02.mp3",
-    "sfx/animals/cat_growl_01.mp3"
-   ],
+   "_deadFilesPruned": "2026-12-26 climb-1954: cat_hiss_01-02 + cat_growl_01.mp3 never existed in repo (live 404, LOADTIME residual #3 class); fileless = bank proc state, silent-by-design per AUDIO pass",
    "gain": 0.8,
    "refDist": 2,
    "maxDist": 20
