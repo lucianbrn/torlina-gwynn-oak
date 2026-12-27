@@ -4216,8 +4216,20 @@ buildWindowUnits();
      reg(x,z,Math.sin(a),Math.cos(a),'bulb-arc');}
  })();
  /* SATELLITE REBUILD: the old west-leg stall row paralleled the pre-rebuild circle road — retired (Torlina's real west leg is a through street; parking = bulb-arc + central lot + NE lot) */
- row(50.5,-72,50.5,56,64,1,0,null,'east-W');
- row(63.5,-72,63.5,56,64,-1,0,null,'east-E');
+ /* D-09 FIX 2026-12-27 (playtest audit DEFECTS.md D-09): the east-W (x=50.5)
+    and east-E (x=63.5) row() calls are RETIRED. Census on this build (node
+    replica of the shipped stallBad chain, terrain functions byte-identical):
+    64/64 candidates on EACH row rejected, ALL FOUR corners failing
+    stallSurfaceOK on every candidate — the Satellite Rebuild (2026-12-20)
+    deleted the east-lot SURF_PLANES trio ("lawn now") and retired the bay
+    wedge (BAY_ZMAX=-71), ruling the true layout has NO parking bay east of
+    Torlina; parking is bulb-arc + central lot + NE lot. The rows were
+    pre-rebuild leftovers that could never register, and every named
+    placement aimed at them (Primo, 10 static entries, 6 MODEL_REGISTRY
+    fleet spots, CN-05 TARGETS, 4 NPC adopt/spawn points) silently never
+    spawned. Those placements are re-homed to real registered stalls in
+    this same pass. Registry total unchanged: 53 (bulb-arc 15, westlot-B
+    13, westlot-C 7, ne-lot 18). */
  row(-147,-27,-147,24,18,1,0,null,'westlot-B'); /* SATELLITE REBUILD: central lot rows (N-S, z-aligned — the M1 parkit snap qualifies) */
  row(-133,-27,-133,24,18,-1,0,null,'westlot-C');
  row(66,-113,90,-113,9,0,1,null,'ne-lot');
@@ -4387,7 +4399,7 @@ function seatLongInStall(c,st){ /* call right after makeCar for a pickup/van par
   window.__LINEUP_STALLS=LS;
   var RES=LS.filter(function(x){return !!x;});
   /* CarConcept visitor: first spot with a free east-bay stall clear of the registry/static targets placed later */
-  var TARGETS=[[63.5,-65.9],[50.5,47.9],[50.5,23.5],[63.5,-17.1],[50.5,51.9],[63.5,-45.6],[50.5,-49.7],[50.5,-23.2],[50.5,15.4],[63.5,41.5],[63.5,-39.5],[63.5,-7.0],[63.5,25.5],[63.5,47.9],[63.5,-51.7]];
+  var TARGETS=[[90,-113],[75,-103],[90,-103],[87,-103],[69,-113],[-147,-27],[72,-113],[84,-113],[-147,24],[66,-103],[72,-103],[84,-103],[-147,21],[-147,18],[-133,-24]]; /* D-09 FIX 2026-12-27: the named cars' new stall centres (was the dead east points) */
   var VS=[[63.5,-19.2],[50.5,29.6],[63.5,47.9],[63.5,-45.6],[50.5,35.6],[63.5,33.5],[50.5,7.5],[63.5,0.5]], vst=null;
   for(var vi=0;vi<VS.length&&!vst;vi++){ vst=nearestStall(VS[vi][0],VS[vi][1],12,function(st){ if(String(st.row).indexOf('east')!==0)return false;
       for(var t=0;t<TARGETS.length;t++){if(Math.hypot(TARGETS[t][0]-st.x,TARGETS[t][1]-st.z)<4.6)return false;} return true;}); }
@@ -7889,17 +7901,17 @@ var __homeStall=nearestStall(-22.1,-4.9,3)||{x:-22.1,z:-4.9,ang:1.56}; /* SATELL
 var homeCar=makeCar('sedan','Sultan',0x2e5f8a,__homeStall.x,__homeStall.z,__homeStall.ang); // LAYOUT PASS: in a bulb-arc stall facing 46 — the default personal car until THE LINEUP is claimed (VEHICLES FIX: snapped to the registered arc stall)
 if(__homeStall.row)homeCar.stall=__homeStall; /* M1 FIX 2026-12-19: homeCar claims the 46 stall on the record — it was created stall-less, so stall-based systems treated the bay as unclaimed */
 var personalCar=homeCar; // MISSIONS PASS: claimLineupCar() moves this role to the claimed lineup car
-parkCar('coupe','Futo Coupe',0x9b1b22,-7.8,30.4,-0.3);             // bulb arc, SW side (arc stall #1)
+parkCar('coupe','Futo Coupe',0x9b1b22,-36.3,8.9,-0.3);             // D-09 FIX 2026-12-27: bulb arc, S side (arc stall #1 centre; was (-7.8,30.4) — 34 m from any stall, never spawned)
 parkCar('suv','Huntley SUV',0x1c1e20,78,-113,0);      // west-leg bay (V03: was at z=-30, inside 43-45's west end wall)
 parkCar('beater','Emperor Beater',0x6e5a3a,78,-103,Math.PI); // west-leg bay (V01: was broadside across both lanes of Mount Vernon Dr)
-parkCar('sedan','Primo',0xe9e9e4,50.5,19.4,Math.PI/2);             // east bay W row stall #45 (V02: the Express van no longer shares it)
+parkCar('sedan','Primo',0xe9e9e4,66,-113,0);             // D-09 FIX 2026-12-27: NE lot stall (66,-113) (was east bay (50.5,19.4) — no stall ever registered there, never spawned; Ms. Carter's adopt point follows)
 function swCourtStall(index,row){return [0,0];} /* LAYOUT PASS: the SW court is refuted — dead stub; the static spots below are west-lot registry stall centres */
-var swStaticA=[-147,-18],swStaticB=[-133,-9],swStaticC=[-133,0]; // SATELLITE REBUILD: central-lot registry centres: row B stall 3, row C stall 6, row C stall 9 (18 stalls, /17 intervals)
-/* Parked density from the satellite: east strip two rows, west lot, west-leg bay (locked — hotwire if you want one).
+var swStaticA=[-147,-18],swStaticB=[-133,-9],swStaticC=[-133,-18]; // SATELLITE REBUILD: central-lot registry centres (D-09 FIX 2026-12-27: swStaticC was [-133,0] — row C registers no stall at z=0 (gap -9..15), entry could never spawn; now the registered (-133,-18) centre)
+/* Parked density from the satellite: NE lot + central lot rows (D-09 FIX 2026-12-27: the east strip is lawn since the Satellite Rebuild — its two rows register zero stalls; every entry below now targets a real registered stall centre).
    VEHICLES FIX: every entry is snapped to its registered stall by parkCar (V20/V29: the hand-rounded metres straddled the
    paint lines); the two arterial-lane cars (V22: [104,-34],[112,44] stood in traffic lanes) moved to east-bay stalls;
    colours from the real palette (OWNER-SPOTTED #6). Entry: [x,z,type,colour,ang,alarm]. */
-[[50.5,-49.7,'sedan',0xb9bcc0,Math.PI/2],[63.5,-23.2,'suv',0x254d3a,Math.PI/2] /* SWEEP 2026-12-19: was [50.5,-23.2] east-W — zero stalls register on that hillside stretch (probe: 0 within 9 m), entry could never spawn; east-E row at same z registers */,[50.5,15.4,'sedan',0x9b1b22,Math.PI/2,true],[63.5,41.5,'coupe',0x2b2d30,-Math.PI/2],[63.5,-39.5,'sedan',0x5b86b5,-Math.PI/2],[63.5,-7.0,'beater',0x8a4a1a,-Math.PI/2],[63.5,25.5,'sedan',0xdcdcd8,-Math.PI/2],[63.5,47.9,'suv',0x121315,-Math.PI/2],[swStaticA[0],swStaticA[1],'sedan',0xf2f1ec,Math.PI/2],[swStaticB[0],swStaticB[1],'coupe',0xc9b899,-Math.PI/2],[swStaticC[0],swStaticC[1],'sedan',0x1f3a66,-Math.PI/2],[-147,-21,'sedan',0xa7a9ad,Math.PI/2],[-133,15,'beater',0x6e1419,-Math.PI/2],[63.5,-51.7,'sedan',0x7d8084,-Math.PI/2],[63.5,-11.0,'suv',0xf2f1ec,-Math.PI/2] /* SWEEP 2026-12-19: was [50.5,-17.1] east-W — same dead hillside stretch; east-E stall at (63.5,-11.0) registers (probe-verified) and clears the hero LS400 stall at (63.5,-17.1) by 6.1 m */].forEach(function(pk){
+[[72,-113,'sedan',0xb9bcc0,0],[84,-113,'suv',0x254d3a,0] /* D-09 FIX 2026-12-27: NE lot (84,-113) — the east rows register ZERO stalls on both rows (D-09 census); Dee's adopt point follows */,[-147,24,'sedan',0x9b1b22,Math.PI/2,true],[66,-103,'coupe',0x2b2d30,0],[72,-103,'sedan',0x5b86b5,0],[84,-103,'beater',0x8a4a1a,0],[-147,21,'sedan',0xdcdcd8,Math.PI/2],[-147,18,'suv',0x121315,Math.PI/2],[swStaticA[0],swStaticA[1],'sedan',0xf2f1ec,Math.PI/2],[swStaticB[0],swStaticB[1],'coupe',0xc9b899,-Math.PI/2],[swStaticC[0],swStaticC[1],'sedan',0x1f3a66,-Math.PI/2],[-147,-24,'sedan',0xa7a9ad,Math.PI/2],[-133,18,'beater',0x6e1419,-Math.PI/2],[-133,-24,'sedan',0x7d8084,-Math.PI/2],[-133,-27,'suv',0xf2f1ec,-Math.PI/2] /* D-09 FIX 2026-12-27: westlot-C (-133,-27) — no east stall registers on either row (D-09 census) */].forEach(function(pk){
   var pc=parkCar(pk[2],pk[2]==='suv'?'Parked SUV':pk[2]==='coupe'?'Parked Coupe':pk[2]==='beater'?'Parked Beater':'Parked Sedan',pk[3],pk[0],pk[1],pk[4]); if(!pc)return; pc.locked=(wrnd()<0.3); pc.alarm=!!pk[5];
 });
 /* Dawn occupancy pass [sat]: seeded fill of the VERIFIED stall registry toward
@@ -7920,7 +7932,7 @@ var swStaticA=[-147,-18],swStaticB=[-133,-9],swStaticC=[-133,0]; // SATELLITE RE
  function vehAsphaltAt(x,z){ if(surfaceAt(x,z)==='asphalt')return true; if(z<-70||z>0||x>-57.8)return false; var T=ROAD_DATA.torlina,tx=T[0][0]; for(var ti=0;ti<T.length-1;ti++){var a=T[ti],b=T[ti+1]; if((z>=a[1]&&z<=b[1])||(z>=b[1]&&z<=a[1])){var tt=(z-a[1])/((b[1]-a[1])||1); tx=a[0]+(b[0]-a[0])*tt; break;}} return x>=tx+1.5; }
  window.__vehAsphaltAt=vehAsphaltAt;
  /* stalls reserved for the named registry cars + the visitor (placed later, after MODEL_REGISTRY exists) — keep them and their neighbours free */
- var VEH_RESERVED=[[63.5,-65.9],[50.5,47.9],[-66,41],[-62.5,-17.6],[50.5,23.5],[63.5,-17.1],[-69.4,52],[-57.8,46],[50.5,51.9],[-62.5,-47.1],[63.5,-45.6],[63.5,-19.2]];
+ var VEH_RESERVED=[[90,-113],[75,-103],[81,-113],[87,-113],[90,-103],[87,-103],[75,-113],[81,-103],[69,-113],[69,-103],[-147,-27],[-133,-12]]; /* D-09 FIX 2026-12-27: the MODEL_REGISTRY spots' new stall centres (was the dead east/west-leg points — the keep-clear protected lawn, so the fleet layer starved) + the CN-05 visitor stall */
  slots.forEach(function(st){if(cars.length>=LOT_TARGET)return; if(inFootprint(st.x,st.z,1.2))return; if(!vehAsphaltAt(st.x,st.z))return; for(var rv=0;rv<VEH_RESERVED.length;rv++){if(Math.hypot(VEH_RESERVED[rv][0]-st.x,VEH_RESERVED[rv][1]-st.z)<4.5)return;} if(st.row==='bulb-arc'&&Math.hypot(st.x+22.1,st.z+4.9)<8)return; /* keep the arc stalls nearest 45/46 (#7-#17) for Larry's truck + moveHomeCarAside (V26: at 16 m an occupancy car in arc #8 left the 2.5 m Ram no clear stall one boot in three) */ if(String(st.row).indexOf('westlot')===0&&Math.abs(st.x+140)+Math.abs(st.z+2)<16)return; /* THE LINEUP's five stalls + their neighbours */ if(stallReservedConflict(st))return; /* CN-05: reserved lineup/visitor stalls */
    for(var np=0;np<NO_PARK.length;np++){if(Math.hypot(NO_PARK[np][0]-st.x,NO_PARK[np][1]-st.z)<NO_PARK[np][2])return;}
    var typs=['sedan','suv','coupe','beater']; var tp=typs[(wrnd()*4)|0]; /* LOT FILL PH2: draw the type FIRST, then test that type's TRUE box (parkOverlapAt) — the old inflated carOverlapAt(2.3 x 5.2) + the 3.4 m centre rule together forbade every adjacent-stall pair at the 2.03 m pitch. Now a drawn sedan/coupe/beater (true width + 0.15 m margin <= 2.00 m) may take a stall beside a parked neighbour, while a drawn SUV (2.15 m with margin) skips a tight adjacent stall instead of forcing it. */
@@ -12126,7 +12138,7 @@ function carModelTemplate(r){return r.id==='lexus-ls400'?window.__LS400:r.id==='
       lawn before 43-45, [63,64] pine island, [48,52] stall head) moved to free stalls. Each car is dressed as the model
       its name says (FLEET_FOR_REG) — the two LS400s get the LS400 GLB, the other Lexus variants the NX body + NX name. */
    var FLEET_FOR_REG={'lexus-ls400':'ls400','lexus-es300h':'nx','lexus-lbx':'nx','lexus-nx350h':'nx','civic-typer':'civic','explorer':'explorer','ram-trx':'ram','express-van':'express'};
-   var spots=[[63.5,-65.9,'lexus-ls400',0x2b2d30],[50.5,47.9,'civic-typer',0x9b1b22],[-66,41,'explorer',0x254d3a],[-62.5,-17.6,'ram-trx',0x4b4e52],[50.5,23.5,'express-van',0xe9e9e4],[63.5,-17.1,'lexus-ls400',0xc9b899],[-69.4,52,'civic-typer',0xf2f1ec],[-57.8,46,'explorer',0xdcdcd8],[50.5,51.9,'lexus-es300h',0xb9bcc0],[-62.5,-47.1,'lexus-lbx',0x5b86b5],[63.5,-45.6,'lexus-nx350h',0x1f3a66]];
+   var spots=[[90,-113,'lexus-ls400',0x2b2d30],[75,-103,'civic-typer',0x9b1b22],[81,-113,'explorer',0x254d3a],[87,-113,'ram-trx',0x4b4e52],[90,-103,'express-van',0xe9e9e4],[87,-103,'lexus-ls400',0xc9b899],[75,-113,'civic-typer',0xf2f1ec],[81,-103,'explorer',0xdcdcd8],[69,-113,'lexus-es300h',0xb9bcc0],[69,-103,'lexus-lbx',0x5b86b5],[-147,-27,'lexus-nx350h',0x1f3a66]];
   spots.forEach(function(s,i){var reg=MODEL_REGISTRY.find(function(r){return r.id===s[2];}); var want=FLEET_FOR_REG[s[2]]||null; var shownName=(want==='nx')?'2025 Lexus NX 350h':reg.name;
     var vc=parkCar(reg.def,'Parked '+shownName,s[3],s[0],s[1],0,20,(reg.def==='pickup'||reg.def==='van')?4.2:3.4); if(!vc)return; vc.locked=(i%3===0); vc.alarm=(i===1); vc.__fleetWant=want; vc.__radioClass=s[2]; vc.__fleetColor=s[3];
     if(i===2){vc.flatTire=1; vc.wheels[1].scale.y=0.6; vc.damage=24;}
@@ -13647,7 +13659,7 @@ function dressFleetCars(def){
   /* CarConcept — single scripted visitor, east strip (never resident dressing). */
   /* VEHICLES FIX V04: the first spot [63.5,32] was entirely inside 22-24 Torlina Ct (stalls under that slab are no longer
      registered, so parkCar can only land on a real free stall; the island spot [63.5,52] is gone). */
-  var spots=[[63.5,-19.2],[50.5,29.6],[63.5,47.9],[63.5,-45.6]];
+  var spots=[[75,-113],[81,-103],[69,-113],[87,-103]]; /* D-09 FIX 2026-12-27: NE lot stalls (was dead east points) */
   for(var vi=0;vi<spots.length;vi++){
     var VST=window.__VISITOR_STALL; /* CARS-NIGHT FIX CN-05: the reserved visitor stall (parkCar/freeStall now refuse reserved stalls) */
     var vc=VST?makeCar('coupe','Visitor — CarConcept',0x8a1f2f,VST.x,VST.z,VST.ang):parkCar('coupe','Visitor — CarConcept',0x8a1f2f,spots[vi][0],spots[vi][1],0,12,3.4); if(vc&&VST)vc.stall=VST;
@@ -19238,24 +19250,24 @@ var CL_DEFS={
    car:{stage:4,spawn:{type:'sedan',color:0xb9bcc0,name:"Keisha's Sedan",prefer:[-12,0.5],fleet:'nx'}},
    barks:{greet:['Hey.'],close:['Shh. He\'s finally asleep.'],runPast:['Don\'t run past my window, you\'ll wake him!'],honk:['If my son wakes up, you\'re putting him back to sleep.'],late:['Some of us got work in the morning.'],inCar:['Mirror, signal... okay, show-off.'],nearMiss:['Are you CRAZY? There\'s kids out here!'],followUp:['Back again? Okay. Talk quiet.'],smoke:['Not by my door. He breathes that.'],weather:['Two buses in this cold. With a four-year-old. Pray for me.']},
    arc:{name:'Keisha\'s Test',gate:'talk',stages:['Studying the driver\'s manual on my lunch. Two buses every morning is a lifestyle I did not choose.','Okay. Mirror, signal, then what? You drive every day. Talk to me like I\'m slow.','Test day. Good jacket on. If I come back on the bus, don\'t say nothing.','Looking at used cars. Larry says don\'t buy nothing that "sounds like a cough".','I got a CAR, Josiah. Silver. Ugly. Mine. Daycare in eight minutes now!']}},
- 'Rob':{unit:'21',aff:0.1,car:{adopt:[63.5,-17.1],stage3:[50.5,23.5]},
+ 'Rob':{unit:'21',aff:0.1,car:{adopt:[87,-103],stage3:[90,-103]}, /* D-09 FIX 2026-12-27: adopt = the hero LS400's new NE stall; stage3 = the Express van's new NE stall (was dead east points) */
    wk:'06:45 out door smoke|07:00 lean rob_wall|08:10 drive_out NE warm|14:30 drive_in box|15:00 lean rob_wall|17:00 go rob_smoke phonepace|17:40 go rob_smoke smoke|21:30 in',
    sat:'10:00 out door|10:30 lean rob_wall|13:00 drive_out NE|14:00 drive_in bags=1|14:20 go rob_smoke smoke|20:00 in', sun:'10:00 out door|10:30 lean rob_wall|15:00 go rob_smoke smoke|20:00 in',
    barks:{greet:['Kid.'],close:['You got a light? ...Kidding, I always got a light.'],runPast:['Running from the lights too, huh?'],honk:['Lean on that horn one more time, see what happens. Nothing. Nothing happens. Just stop.'],late:['Streetlights on. They\'re watching.'],inCar:['Lexus or not, it\'s the driver that counts.'],nearMiss:['Hey! I\'m leaning here!'],followUp:['Back for the wisdom. Smart.'],smoke:['Now we\'re talking. Pass me one, I\'ll owe you.'],weather:['Every furnace in this complex is about to call me.']},
    arc:{name:'Rob\'s Van',gate:'auto',stages:['Maintenance company undercuts me by forty bucks and shows up three days late. Forty bucks for three days of cold.','Leasing office called ME to fix two AC units. Me. Life is funny.','Pearl thinks I\'m "the van guy". I don\'t even HAVE a van.','...I have a van now. Don\'t tell Pearl. She\'ll think she was right.','Hand-lettered it myself. ROB\'S HEATING & AIR. Spelled it right on the second try.']}},
- 'Dee':{unit:'10',aff:0.1,car:{adopt:[50.5,-23.2]},
+ 'Dee':{unit:'10',aff:0.1,car:{adopt:[84,-113]}, /* D-09 FIX 2026-12-27: the static SUV's new NE stall (was dead east point) */
    wk:'08:30 out door|09:00 sit dee_lounger|10:00 rounds R_DEE|11:00 sit dee_lounger|13:00 rounds R_DEE|14:00 go dee_stand text|16:00 rounds R_DEE|17:00 in',
    add:{FRI:'21:30 drive_out NE'},
    sat:'01:45 drive_in|01:55 in|13:00 out door|14:00 go door text|17:00 in', sun:'10:00 out door|10:15 rounds R_DEE|11:00 sit dee_lounger|15:00 in',
    barks:{greet:['Sir. This is a secured area. ...Hi, Josiah.'],close:['Seen anybody dumping bags by the fence? Asking for my job.'],runPast:['No running on the deck! ...It\'s closed but still.'],honk:['Noise complaint. Filed. In my head.'],late:['Rounds are over, go home.'],inCar:['Five miles an hour in the lot. It\'s on the sign. I made the sign.'],nearMiss:['I will WRITE you up!'],followUp:['Patrol log: Josiah, again.'],weather:['Pool\'s closed, deck\'s mine.']},
    arc:{name:'Dee\'s Rounds',gate:'auto',stages:['Somebody keeps leaving trash bags by the pool fence. Somebody is about to be famous.','You seen who\'s doing it? I won\'t say you said. Professionally.','Caught Marquis. "Allegedly". Allegedly he\'s picking them up.','Interview with the property manager today. Leasing agent. Benefits. Say a prayer.','Leasing agent Dee. The lanyard is real. The clipboard is real. Respect the clipboard.']}},
- 'Ms. Carter':{unit:'29',aff:0.15,car:{adopt:[50.5,19.4]},
+ 'Ms. Carter':{unit:'29',aff:0.15,car:{adopt:[66,-113]}, /* D-09 FIX 2026-12-27: Primo's new NE stall (was dead east point) */
    wk:'05:55 out door|06:20 drive_out MV_E warm|15:30 drive_in bags=1|16:00 loop carter_stand carter_far walk|17:30 go carter_stand phone2|19:30 in',
    day:{MON:'05:55 out door|06:20 drive_out MV_E warm|23:20 drive_in|23:30 in',WED:'05:55 out door|06:20 drive_out MV_E warm|23:20 drive_in|23:30 in',FRI:'05:55 out door|06:20 drive_out MV_E warm|23:20 drive_in|23:30 in'},
    sat:'09:00 out door|10:00 drive_out MV_E|12:30 drive_in bags=3|14:00 go cookout2 talk4|18:00 in', sun:'11:00 out door|11:10 go door idle2|17:00 in',
    barks:{greet:['Hey, sweetheart.'],close:['I can talk, but I gotta keep walking.'],runPast:['My knees just watched you run and filed a complaint.'],honk:['Baby, I been up since five, please.'],late:['Go to bed, Josiah. One of us should.'],inCar:['Seatbelt. I\'ve seen what I\'ve seen.'],nearMiss:['Oh, Jesus, keep me!'],followUp:['You came back. You want a plate? Go see Denise.'],bags:['Denise is gonna hear you did this. Thank you, baby.'],weather:['Cold gets in the knees first.']},
    arc:{name:'The Doubles',gate:'auto',stages:['Double shift, baby. My feet are writing letters to my lawyer.','Friday groceries. If you see me at the trunk, I won\'t say no to help.','I fell asleep in the car last night. Engine running. Lord.','Jasmine borrowed the car, so a coworker picks me up. I\'m a passenger princess now.','A whole day off. I\'m sitting on this step until it gets dark and nobody can stop me.']}},
- 'Jasmine':{unit:'29',aff:0.1,car:{adopt:[50.5,47.9],want:'civic',r2:30,spawn:{type:'coupe',color:0x9b1b22,name:"Jasmine's Civic",prefer:[50.5,40],fleet:'civic'}},
+ 'Jasmine':{unit:'29',aff:0.1,car:{adopt:[75,-103],want:'civic',r2:30,spawn:{type:'coupe',color:0x9b1b22,name:"Jasmine's Civic",prefer:[72,-98],fleet:'civic'}}, /* D-09 FIX 2026-12-27: adopt = the Civic Type R's new NE stall; spawn prefer re-centred on the NE lot (was dead east points) */
    wk:'08:20 out door textwalk|08:45 drive_out MV_E|14:40 drive_in bags=1|15:00 go jas_stand textstand|16:00 go jas_stand2 textstand|19:00 go jas_stand talk4|21:00 in',
    day:{TUE:'08:20 out door textwalk|08:45 drive_out MV_E|14:40 drive_in bags=1|15:00 go jas_stand textstand|16:00 loop carter_stand carter_far walk|19:00 go jas_stand talk4|21:00 in',THU:'08:20 out door textwalk|08:45 drive_out MV_E|14:40 drive_in bags=1|15:00 go jas_stand textstand|16:00 loop carter_stand carter_far walk|19:00 go jas_stand talk4|21:00 in'},
    sat:'09:00 out door|09:30 drive_out MV_E|18:10 drive_in|18:30 go cookout3 talk4|21:00 in', sun:'12:00 out door|12:15 go jas_stand textstand|14:30 go jas_stand2 textstand|17:00 in',
