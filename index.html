@@ -148,7 +148,8 @@ body.gv-cine #cbHud,body.gv-cine #cbX,body.gv-cine #touch{display:none!important
 #startGate.focus{color:#000}
 #startGate.focus::before{animation:acBreathe 1s ease-in-out infinite}
 @keyframes acBreathe{0%,100%{opacity:1}50%{opacity:.65}}
-#acAv{position:relative;width:44px;height:44px;flex:0 0 44px;border-radius:50%;background:#222 url(assets/torlina-cover-16x9.webp) 78% 64%/330% auto no-repeat;box-shadow:0 0 0 2px #fff}
+#acAv{position:relative;width:44px;height:44px;flex:0 0 44px;border-radius:50%;background:#222 center/cover no-repeat;box-shadow:0 0 0 2px #fff}
+#acAv.guest{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%233a3f45'/%3E%3Ccircle cx='50' cy='38' r='17' fill='%239aa1a8'/%3E%3Cpath d='M14 100c4-24 18-34 36-34s32 10 36 34z' fill='%239aa1a8'/%3E%3C/svg%3E")}
 #startGate.focus #acAv{box-shadow:0 0 0 2px #000}
 #acTxt{position:relative;display:flex;flex-direction:column;gap:4px;min-width:96px}
 #acName{font:600 16px/18px var(--f-ui);white-space:nowrap}
@@ -8136,7 +8137,7 @@ var GTJ_TITLE='GRAND THEFT DMV', STUDIO_NAME='BRUCKSTAR GAMES'; /* one-line rena
 var GV={phase:'account',phaseAt:0,acc:0,menuOn:false,sa:'top',saSel:0,saLock:0,saItems:[],suSel:0,suFrom:null,handoff:false,entered:false,fsP:null,cardsP:null,cards:null,
   lsT0:0,lsN:0,loadStep:null,warmMs:null,l2At:0,stW:1280,stH:720,s:1,compact:false,lightIv:null};
 var GV_EASE={cubicIO:'cubic-bezier(.65,0,.35,1)',quartOut:'cubic-bezier(.25,1,.5,1)',sineOut:'cubic-bezier(.61,1,.88,1)',quadOut:'cubic-bezier(.5,1,.89,1)'};
-var GV_ACCOUNTS=[{name:'Josiah',pos:'78% 64%'},{name:'Guest',pos:'20% 22%'}]; /* avatars: crops of the court cover art (no faces) */
+var GV_ACCOUNTS=[{name:'Josiah',img:'assets/ui/snapmatic/avatars/josiah.webp'},{name:'Guest',img:null}]; /* QICON FIX 2026-12-26: switch pill shows the character's real portrait (Josiah's verified profile avatar), Guest gets the neutral silhouette — never a crop of the cover/loading art (owner report: "icon a pic of the loading screen — not accurate to real gta") */
 var GV_LS_FALLBACK=['assets/boot/loading/card-josiah-ps2.webp','assets/boot/loading/card-kendall-brooke-ps2.webp','assets/boot/loading/card-chayse-ps2.webp','assets/boot/loading/card-abdul-ps2.webp']; /* only if cards.json is missing — must agree with cards.json exactly: the four PS2 intro cards only (owner order 2026-12-19 18:31). The -ps2 files are loading-screen-only: the original card-*.webp are shared with contacts/Snapmatic avatars and must never be altered (owner order 2026-12-19 17:58) */
 var GV_CARD_MS=10000, GV_XFADE_MS=1500, GV_WARM_FRAMES=3, GV_WARM_CAP_MS=300000;
 function gvPhase(p){GV.phase=p; GV.phaseAt=performance.now(); console.info('GTJ BOOT: '+p);}
@@ -8199,7 +8200,7 @@ function gvFirstStage(){if(GV.fsP)return GV.fsP;
 /* ---------- 0: black + account picker bottom-left ---------- */
 var gateOpen=true;
 try{var _ga=localStorage.getItem('gtj-account'); GV_ACCOUNTS.forEach(function(a,i){if(a.name===_ga)GV.acc=i;});}catch(e){}
-function gvAccRender(){var a=GV_ACCOUNTS[GV.acc]; $('acName').textContent=a.name; $('acAv').style.backgroundPosition=a.pos; $('startGate').setAttribute('aria-label','Play as '+a.name);}
+function gvAccRender(){var a=GV_ACCOUNTS[GV.acc],av=$('acAv'); $('acName').textContent=a.name; av.style.backgroundImage=a.img?('url('+a.img+')'):''; av.classList.toggle('guest',!a.img); $('startGate').setAttribute('aria-label','Play as '+a.name);}
 function gvAccSwitch(d){if(!gateOpen||GV.phase!=='account')return; GV.acc=(GV.acc+(d||1)+GV_ACCOUNTS.length)%GV_ACCOUNTS.length; gvAccRender(); gvTick('move');}
 function gvAccountScreen(){gateOpen=true; introVideoOn=true; GV.menuOn=false; gvPhase('account'); bootShow('bootAccount'); $('bootAccount').classList.remove('out'); gvAccRender(); gvPadStart();}
 function startGatePass(src){
