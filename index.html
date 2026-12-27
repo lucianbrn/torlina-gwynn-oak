@@ -1558,7 +1558,7 @@ kbd.gj-tch,.gj-tch{display:inline-flex;align-items:center;justify-content:center
     <div class="gvPill" id="lsPill"><span id="lsText">Entering Story Mode</span><span class="gvSpin"></span></div></div></div>
 </div>
 <div id="gvFade"></div>
-<audio id="menuMusic" src="assets/menu.mp3" loop preload="auto"></audio>
+<audio id="menuMusic" src="assets/menu.mp3" loop preload="none"></audio>
 <audio id="loadTheme" src="assets/boot/loading/theme.mp3" loop preload="none"></audio>
 <div id="creditsRoll"><img id="creditsImg" src="assets/panel-night-court.webp" alt=""/><div id="creditsShade"></div><div id="creditsText"></div></div>
 <div id="zoomWisp"></div>
@@ -8194,7 +8194,7 @@ function gvFirstStage(){if(GV.fsP)return GV.fsP;
   var ps=['assets/torlina-cover-16x9.webp','assets/boot/bruckstar-logo.webp','assets/boot/title-logo.webp'].map(gvImg);
   ps.push(gvCardsLoad().then(function(l){return Promise.all(l.slice(0,3).map(function(c){return gvImg(c.src);}));}));
   ps.push((document.fonts&&document.fonts.ready)?document.fonts.ready:Promise.resolve());
-  ps.push(new Promise(function(res){var m=$('menuMusic'); if(!m||m.readyState>=3)return res(); m.addEventListener('canplaythrough',function(){res();},{once:true}); m.addEventListener('error',function(){res();},{once:true}); setTimeout(res,12000);}));
+  ps.push(new Promise(function(res){var m=$('menuMusic'); if(!m||m.readyState>=3)return res(); try{m.preload='auto'; m.load();}catch(e){} /* LOADTIME 2026-12-26: element is preload=none; first-stage loads it here */ m.addEventListener('canplaythrough',function(){res();},{once:true}); m.addEventListener('error',function(){res();},{once:true}); setTimeout(res,12000);}));
   return GV.fsP=Promise.race([Promise.all(ps),new Promise(function(r){setTimeout(r,20000);})]);}
 /* ---------- 0: black + account picker bottom-left ---------- */
 var gateOpen=true;
@@ -45956,5 +45956,7 @@ P5.state=function(){ return {version:P5.version,hiddenNow:P5.hiddenNow,totalHide
 setInterval(function(){ sweep(); },5000);
 })();
 </script>
+<script>/* LOADTIME 2026-12-26: service worker — repeat boots serve /assets from local cache (sw.js: index stays network-first, ships are never masked). Registered on window load so it never competes with boot resources. */
+if('serviceWorker' in navigator){addEventListener('load',function(){try{navigator.serviceWorker.register('sw.js').catch(function(){});}catch(e){}});}</script>
 </body></body>
 </html>
