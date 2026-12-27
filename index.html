@@ -26283,6 +26283,7 @@ function J3DECKAT(x,z,ry){ if(!J3SEG)return null; var best=null,bd=1e9;
 var J3TYOFF={dx:-1860,dz:5490}; /* GEOGRAPHY FLIP 2026-12-21: E-W mirror (real Tysons is SW of the Oak) — J3G.tysons scale.x=-1, world x = dx - local x */
 var J3CONNPROF=null; /* [localZ, deckY] profile of the VA-123 connector, filled by j3InitPure */
 var J3TY={x0:-3730,x1:-2990,z0:6330,z1:6950};
+var TY_LVL=null, TY_BUSY=false; /* D-08 FIX 2026-12-27: Tysons Galleria south lot level (see tysonsGround) */
 function tysonsRaw(x,z){
   var h=2.6+1.6*Math.sin(x*0.010+1.7)*Math.cos(z*0.0125)+1.1*Math.sin(x*0.021+0.4)*Math.sin(z*0.017+0.6)+0.5*Math.sin(x*0.043)*Math.cos(z*0.037+2.1);
   var dx=Math.max(1240-x,0,x-1760), dz=Math.max(950-z,0,z-1350), d=Math.sqrt(dx*dx+dz*dz), t=Math.min(1,d/115), s=t*t*(3-2*t);
@@ -26312,6 +26313,28 @@ function tysonsGround(x,z){ var raw=tysonsRaw(x,z), sw=0, st=0;
      same raw blend) and interpolates smoothly only where flats overlap. */
   for(var i=0;i<J3TYFLATS.length;i++){ var F=J3TYFLATS[i], dx=Math.max(Math.abs(x-F[0])-F[2],0), dz=Math.max(Math.abs(z-F[1])-F[3],0), d=Math.max(dx,dz); if(d>=F[4])continue; var w=1-(d/F[4]); w=w*w*(3-2*w); sw+=w; st+=w*F[5]; }
   var h=sw>0? (raw*Math.max(0,1-sw)+st)/Math.max(1,sw) : raw;
+  /* D-08 FIX 2026-12-27 (playtest audit DEFECTS.md D-08): the Galleria
+     south parking row (local z 1109, x 1468..1598 — TYNF parkRow rows,
+     world z 6599) sat in the overlap of three flats with targets
+     0.956 (Galleria) / 3.800 (VA-7, feather reaching z 1099) / 3.903
+     (VA-123); the normalized blend averages them into a graded saddle
+     (ground 1.447 at the row ends -> 2.559 mid-row), pitching every
+     parked car -4.06 deg at the ends (audit census; node replica of
+     this chain reproduces -4.061 exactly). A J3TYFLATS entry alone
+     was tested in replica and REJECTED — a w=1 interior still averages
+     with the other w=1 flats (worst 1.66 deg). So, the Oak pad
+     precedent (D-01/D-05/D-06/D-07): a post-blend pad in tysonsGround
+     levelling the lot to its own centre level TY_LVL (= pre-pad
+     tysonsGround(1533,1109) = 2.559, computed once under the TY_BUSY
+     recursion guard), full weight x 1461..1605 / z 1099..1119 (covers
+     both row segments + every wheel sample), 5 m smoothstep feather.
+     Replica on the patched chain: all row fits 0.000/0.000 deg; every
+     other Tysons parked row identical; zero ground diff outside the
+     pad+feather box; the VA-123 centreline through the lot smooths
+     (2.484 -> 2.559 at z 1105, <=0.20 m everywhere). */
+  if(!TY_BUSY){ var tdx=Math.max(Math.abs(x-1533)-72,0), tdz=Math.max(Math.abs(z-1109)-10,0), td=Math.max(tdx,tdz);
+    if(td<5){ if(TY_LVL===null){ TY_BUSY=true; TY_LVL=tysonsGround(1533,1109); TY_BUSY=false; }
+      var tw=td<=0?1:1-(td/5); tw=tw*tw*(3-2*tw); h+=(TY_LVL-h)*tw; } }
   /* landfall road cut: along the VA-123 connector corridor (local x=1540, entering the
      island's south edge) the terrain is capped at the connector profile, so the shore
      hill can never poke through the deck (mesh and oracle agree) */
