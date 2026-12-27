@@ -7752,8 +7752,36 @@ function updateCarLODInstances(){
 /* VEHICLES FIX (PLACEMENT V12/V13/V24/V27): a rigid car sat on ONE surfY sample, so on the lots' hillside its wheels floated
    or sank up to 1.2 m. seatCar() fits the car to the ground at its four wheel points: mean height + pitch/roll from the
    plane fit, Euler order YXZ so pitch/roll are car-local (yaw first). Used by makeCar, every re-seat and car exit. */
+/* D-04 FIX 2026-12-27 (playtest audit DEFECTS.md D-04): the bulb pad
+   (D-01) made demHeight flat inside R 14, but parked arc cars still
+   fitted 1.13-3.44 deg of pitch/roll in the shipped census, because
+   carGroundFit samples surfY at the four wheel points and three
+   bounded samplers disagree with the pad there: (1) meshHeight's
+   2.8125 m ground facets quantize the pad's feather edge, (2) the
+   stepped-walk corridor re-applied over the pad lands at 4.508 vs
+   the bulb level 4.612 — a 0.105 m trench across the east arc, and
+   (3) one inner wheel of the north/south arc stalls lands inside the
+   island ellipse and reads islandTopY (+0.09 m). The disc itself is
+   a flat paved plane by design (D-01), so a stationary car wholly
+   on it seats on the disc's analytic surface: the bulb's own level
+   (demHeight at the island centre — the ISL_LVL source) + the disc's
+   0.03 offset, pitch/roll exactly 0. Gate: centre within R 17 of the
+   bulb centre AND all four wheel points within R 18.5 (the drawn
+   disc is R 18.0), stationary cars only (a moving car keeps the
+   sampled fit, so driving onto the loop has no seat pop). Replica
+   on the shipped terrain chain AFTER: all 15 bulb-arc stalls
+   0.000/0.000 deg (were worst -3.440/-3.414); NE/KT/WL stall fits
+   unchanged at 0.000; ROADBED table identical. */
+function bulbDiscFit(x,z,ang,hw,hl){
+  var bx=ROAD_DATA.bulb.x, bz=ROAD_DATA.bulb.z;
+  if(Math.hypot(x-bx,z-bz)>=17) return null;
+  var ca=Math.cos(ang), sa=Math.sin(ang), pts=[[-hw,hl],[hw,hl],[-hw,-hl],[hw,-hl]];
+  for(var i=0;i<4;i++){ if(Math.hypot(x+pts[i][0]*ca+pts[i][1]*sa-bx, z-pts[i][0]*sa+pts[i][1]*ca-bz)>=18.5) return null; }
+  return {y:demHeight(-37.2,-5.7)+0.03, pitch:0, roll:0, span:0};
+}
 function carGroundFit(c){
   var cfg=c.cfg||CAR_DEFS[c.type]||CAR_DEFS.sedan, hw=cfg.w/2-0.04, hl=cfg.l/2-0.85, ca=Math.cos(c.ang), sa=Math.sin(c.ang);
+  if(!c.speed){ var df=bulbDiscFit(c.x,c.z,c.ang,hw,hl); if(df)return df; } /* D-04: analytic disc seat for stationary cars on the bulb */
   function hAt(lx,lz){return surfY(c.x+lx*ca+lz*sa, c.z-lx*sa+lz*ca, (c.g&&c.g.position)?c.g.position.y:undefined);} /* GEO PHASE 5: ride height threaded so a car fits to the deck it is actually on at stacked crossings */
   var fl=hAt(-hw,hl), fr=hAt(hw,hl), rl=hAt(-hw,-hl), rr=hAt(hw,-hl);
   return {y:(fl+fr+rl+rr)/4, pitch:-Math.atan2(((fl+fr)-(rl+rr))/2,2*hl), roll:Math.atan2(((fr+rr)-(fl+rl))/2,2*hw), span:Math.max(fl,fr,rl,rr)-Math.min(fl,fr,rl,rr)};
@@ -34799,6 +34827,8 @@ window.__FT={incoming:ftIncoming,end:ftEnd,seen:ftSeen,active:function(){return 
         if(t>1.0&&A.carFail.length<40)A.carFail.push({n:c.name||c.type,x:+c.x.toFixed(1),z:+c.z.toFixed(1),p:+(f.pitch*57.2958).toFixed(2),r:+(f.roll*57.2958).toFixed(2)}); });
       var cfg=CAR_DEFS.sedan, hw=cfg.w/2-0.04, hl=cfg.l/2-0.85;
       (window.__STALLS||[]).forEach(function(s){ var ca=Math.cos(s.ang), sa=Math.sin(s.ang);
+        var df=(typeof bulbDiscFit==='function')?bulbDiscFit(s.x,s.z,s.ang,hw,hl):null;
+        if(df){ A.stalls++; return; } /* D-04: a car parked in this stall seats on the analytic disc plane (carGroundFit) — prospective fit is 0/0 by construction */
         function hAt(lx,lz){ return surfY(s.x+lx*ca+lz*sa, s.z-lx*sa+lz*ca); }
         var fl=hAt(-hw,hl), fr=hAt(hw,hl), rl=hAt(-hw,-hl), rr=hAt(hw,-hl);
         var p=-Math.atan2(((fl+fr)-(rl+rr))/2,2*hl)*57.2958, r=Math.atan2(((fr+rr)-(fl+rl))/2,2*hw)*57.2958;
