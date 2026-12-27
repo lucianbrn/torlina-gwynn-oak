@@ -2914,6 +2914,7 @@ function flatTarget(F){
 var RB_DONE=false, RB_ON=false, RB_ROADS=[], RB_GRID={};
 var ISL_LVL=null, ISL_BUSY=false; /* PLAYTEST FIX 2026-12-23: dumpster-island level (see demHeight) */
 var NE_LVL=null, NE_BUSY=false; /* D-05 FIX 2026-12-26: NE lot level (see demHeight) */
+var KT_LVL=null, KT_BUSY=false; /* D-06 FIX 2026-12-27: KING TUSK forecourt level (see demHeight) */
 var RB_BAKED=false, RB_DELTA=null, RB_GX=-232, RB_GZ=-212, RB_GS=2, RB_GW=232, RB_GH=212;
 function rbDeltaAt(x,z){
   var fx=(x-RB_GX)/RB_GS, fz=(z-RB_GZ)/RB_GS;
@@ -3192,6 +3193,40 @@ function demHeight(x,z){
     if(nd<5){
       if(NE_LVL===null){ NE_BUSY=true; NE_LVL=demHeight(78,-108); NE_BUSY=false; }
       var nw=nd<=0?1:1-(nd/5); nw=nw*nw*(3-2*nw); y+=(NE_LVL-y)*nw;
+    } }
+  /* D-06 FIX 2026-12-27 (playtest audit DEFECTS.md D-06): the KING TUSK
+     forecourt's 3 stalls (TRAFFICLIFE pushes at z 116.6, x -29.5/-21.55/
+     -14.1, bypassing reg()/stallBad) sat on a 12% fall: demHeight at
+     x -20 runs -3.88 at the Security Blvd edge (z 118, where the roadbed
+     profile rules) to -5.96 at the storefront (z 112), so the parked
+     sedan fitted 15.20/4.47 deg, the SUV 14.97/4.90, the coupe
+     -7.22/9.99 (node replica of the terrain chain, matching the rig
+     census to ~0.02 deg). FIX, same precedent as the bulb/NE pads
+     above: after ROADBED, blend demHeight to the forecourt's own
+     street-edge level KT_LVL (= demHeight(-20,118) — the level the
+     boulevard already holds at the apron's south edge, so the pad
+     meets the street seamlessly instead of dipping it) at full weight
+     over x -33.8..-8, z 112..121 (the drawn forecourt plane is
+     22x6.4 at (-20,115.2); the rect is widened to cover the ground
+     mesh's 2.8125 m facet rows/columns the stall wheels sample —
+     z 120.9375 south, x -33.75 west — so meshHeight, the drawn plane
+     via surfPlaneH, stall fits and car fits all agree), feathered
+     5 m. KT_LVL is computed only once RB_BAKED (the ROADBED delta
+     bake calls demHeight with the bed off; a level taken then would
+     be the un-bedded sunken centre and would dip the street).
+     Everything downstream samples demHeight, so the whole forecourt
+     agrees at once. Replica AFTER: all 3 parked-car fits and all 3
+     prospective stall fits 0.000/0.000 deg; ROADBED table unchanged
+     (11 roads, crossings 6, crossDelta 0.16); Security centreline at
+     (-20,126) unchanged; the store's foundation max corner (NW,
+     -3.30) is outside the pad, so its seat height does not move —
+     the south corners conform to the pad and the stepped plinth
+     absorbs the change, as it was built to do. */
+  if(!KT_BUSY&&RB_BAKED){ var kdx=Math.max(-33.8-x,0,x+8), kdz=Math.max(112-z,0,z-121);
+    var kd=Math.max(kdx,kdz);
+    if(kd<5){
+      if(KT_LVL===null){ KT_BUSY=true; KT_LVL=demHeight(-20,118); KT_BUSY=false; }
+      var kw=kd<=0?1:1-(kd/5); kw=kw*kw*(3-2*kw); y+=(KT_LVL-y)*kw;
     } }
   var cs3=corridorST(x,z);
   if(cs3.d<4){
