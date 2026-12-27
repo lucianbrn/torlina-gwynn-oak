@@ -5,7 +5,7 @@
   {
    "id": "liked-songs",
    "name": "Liked Songs",
-   "sub": "Josiah · 15 songs",
+   "sub": "Josiah · 14 songs",
    "owner": "Josiah",
    "kind": "playlist",
    "dir": "tracks",
@@ -75,11 +75,6 @@
      "file": "barbie-dolled-up.mp3",
      "title": "Barbie Dolled Up",
      "artist": "Drake"
-    },
-    {
-     "file": "beautiful-ones.mp3",
-     "title": "The Beautiful Ones",
-     "artist": "Prince"
     },
     {
      "file": "overtime.mp3",
@@ -303,12 +298,6 @@
      "title": "Bold Generation",
      "artist": "Prince",
      "genre": "Funk"
-    },
-    {
-     "file": "beautiful-ones.mp3",
-     "title": "The Beautiful Ones",
-     "artist": "Prince",
-     "genre": "Soul / R&B Ballad"
     },
     {
      "file": "burn.mp3",
