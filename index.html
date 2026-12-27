@@ -2916,6 +2916,7 @@ var ISL_LVL=null, ISL_BUSY=false; /* PLAYTEST FIX 2026-12-23: dumpster-island le
 var NE_LVL=null, NE_BUSY=false; /* D-05 FIX 2026-12-26: NE lot level (see demHeight) */
 var KT_LVL=null, KT_BUSY=false; /* D-06 FIX 2026-12-27: KING TUSK forecourt level (see demHeight) */
 var WL_LVL=null, WL_BUSY=false; /* D-07 FIX 2026-12-27: West Lot C north-end level (see demHeight) */
+var RIB_PROF=null, RIB_BUSY=false; /* D-10 FIX 2026-12-27: Torlina ribbon grade-limited profile (see demHeight) */
 var RB_BAKED=false, RB_DELTA=null, RB_GX=-232, RB_GZ=-212, RB_GS=2, RB_GW=232, RB_GH=212;
 function rbDeltaAt(x,z){
   var fx=(x-RB_GX)/RB_GS, fz=(z-RB_GZ)/RB_GS;
@@ -3070,6 +3071,38 @@ function rbNear(x,z){
     best.y=(best.y*wa+best2.y*wb)/(wa+wb);
   }
   return best;
+}
+function ribProfileBuild(){
+  /* D-10 FIX 2026-12-27: build the grade-limited profile of the DRAWN
+     Torlina ribbon once (called lazily from demHeight under RIB_BUSY,
+     only after RB_BAKED). The spline is THREE.CatmullRomCurve3
+     (ROAD_DATA.torlina, 'catmullrom', tension 0.35) ported exactly as
+     hermite segments with reflected endpoints — replica-verified
+     0.0000 m against THREE getPoints(420) — then filtered like the
+     ribbon build (z > -99, outside the bulb disc rim) and resampled
+     at ~1.5 m. Heights are the shipped demHeight centreline values
+     limited to 5.5% by the ROADBED envelope (rbLimit at stretched
+     ds: 0.08*0.6875 = 0.055), the start hard-pinned to Eberhart's bed
+     height at the junction (-160,46) and the end to the bulb level
+     ISL_LVL, so the ribbon meets both streets it joins seamlessly. */
+  RIB_BUSY=true;
+  var cps=ROAD_DATA.torlina;
+  var ext=[[2*cps[0][0]-cps[1][0],2*cps[0][1]-cps[1][1]]].concat(cps,[[2*cps[cps.length-1][0]-cps[cps.length-2][0],2*cps[cps.length-1][1]-cps[cps.length-2][1]]]);
+  var raw=[];
+  for(var gi=0;gi<=420;gi++){ var tt=gi/420, seg=Math.min(cps.length-2,Math.floor(tt*(cps.length-1))), u=tt*(cps.length-1)-seg;
+    var p0=ext[seg],p1=ext[seg+1],p2=ext[seg+2],p3=ext[seg+3], u2=u*u, u3=u2*u, pt=[0,0];
+    for(var gd=0;gd<2;gd++){ var m1=(p2[gd]-p0[gd])*0.35, m2=(p3[gd]-p1[gd])*0.35; pt[gd]=(2*u3-3*u2+1)*p1[gd]+(u3-2*u2+u)*m1+(-2*u3+3*u2)*p2[gd]+(u3-u2)*m2; }
+    if(pt[1]>-99.0&&Math.hypot(pt[0]+36,pt[1]+5)>15.9)raw.push(pt);
+  }
+  var cum=[0]; for(var ci=1;ci<raw.length;ci++)cum.push(cum[ci-1]+Math.hypot(raw[ci][0]-raw[ci-1][0],raw[ci][1]-raw[ci-1][1]));
+  var len=cum[cum.length-1], n=Math.max(2,Math.round(len/1.5)+1), ds=len/(n-1), pts=[], ys=[];
+  for(var si=0;si<n;si++){ var s=si*ds, k=1; while(k<cum.length-1&&cum[k]<s)k++; var a=raw[k-1], b=raw[k], sg=cum[k]-cum[k-1], t=sg?(s-cum[k-1])/sg:0;
+    var px=a[0]+(b[0]-a[0])*t, pz=a[1]+(b[1]-a[1])*t; pts.push([px,pz]); ys.push(demHeight(px,pz)); }
+  if(ISL_LVL===null){ ISL_LVL=demHeight(-37.2,-5.7); }
+  var pins={}; pins[0]=demHeight(-160,46); pins[n-1]=ISL_LVL;
+  var lim=rbLimit(ys, ds*0.6875, pins);
+  RIB_PROF={pts:pts, ys:lim, ds:ds, len:len};
+  RIB_BUSY=false;
 }
 function demHeight(x,z){
   if(!RB_DONE&&typeof ROAD_DATA!=='undefined')rbBuild();
@@ -3258,6 +3291,40 @@ function demHeight(x,z){
       if(WL_LVL===null){ WL_BUSY=true; WL_LVL=demHeight(-140,18); WL_BUSY=false; }
       var ww=wd<=0?1:1-(wd/4); ww=ww*ww*(3-2*ww); y+=(WL_LVL-y)*ww;
     } }
+  /* D-10 FIX 2026-12-27 (playtest audit DEFECTS.md D-10): the Torlina
+     ribbon graded to 13.9% (audit) although ROADBED's torlina bed is
+     8%-limited — three leaks: (1) the bed's Eberhart junction is an
+     ENDPOINT touch, so the crossing solve never pins it: the bed
+     starts at 7.36 while Eberhart's bed holds 8.05 at (-160,46), a
+     0.69 m step the ribbon ramps over its first metres; (2) the 2 m
+     delta-bake grid + the 2.8125 m ground facets re-steepen the
+     bedded profile between centreline samples (14% measured at
+     (-139,32.9) on a 6.7%-average bed segment); (3) the D-07 WL pad's
+     feather crosses the ribbon at (-128..-124, 20..24) and tilts it
+     (20% there in the current replica). FIX, same precedent as the
+     pads above and AFTER the WL pad so it wins on the ribbon: blend
+     demHeight to the ribbon's own grade-limited profile (see
+     ribProfileBuild) at full weight within 3.4 m of the drawn
+     centreline (the ROADBED pavement width), feathered to 6.0 m (the ROADBED minimum shoulder), so the junction ramp stays inside the junction apron and never reaches Eberhart's through lane.
+     Everything downstream (ground mesh, the ribbon mesh via
+     meshHeight, surfY, car fits) samples demHeight, so the driven
+     surface agrees at once. RIB_LVL guard precedent: the profile is
+     built only once RB_BAKED, under RIB_BUSY. */
+  if(!RIB_BUSY&&RB_BAKED){
+    if(x>-172&&x<-18&&z>-30&&z<58){
+      if(RIB_PROF===null)ribProfileBuild();
+      var rp=RIB_PROF, rbd=1e9, rbs=0;
+      for(var rj=0;rj<rp.pts.length-1;rj++){ var ra=rp.pts[rj], rbq=rp.pts[rj+1];
+        var rdx=rbq[0]-ra[0], rdz=rbq[1]-ra[1], rq=rdx*rdx+rdz*rdz;
+        var rt=rq?Math.max(0,Math.min(1,((x-ra[0])*rdx+(z-ra[1])*rdz)/rq)):0;
+        var rd=Math.hypot(x-(ra[0]+rdx*rt), z-(ra[1]+rdz*rt));
+        if(rd<rbd){ rbd=rd; rbs=(rj+rt)*rp.ds; } }
+      if(rbd<6.0){ var ri=Math.max(0,Math.min(rp.ys.length-2,Math.floor(rbs/rp.ds)));
+        var rf=Math.max(0,Math.min(1,(rbs-ri*rp.ds)/rp.ds));
+        var ry=rp.ys[ri]+(rp.ys[ri+1]-rp.ys[ri])*rf;
+        var rw=rbd<=3.4?1:1-(rbd-3.4)/2.6; rw=rw*rw*(3-2*rw); if(rbd>3.4&&rbs<10)rw*=rbs/10; y+=(ry-y)*rw; }
+    }
+  }
   var cs3=corridorST(x,z);
   if(cs3.d<4){
     var cw3=cs3.d<=1.6?1:1-((cs3.d-1.6)/2.4); cw3=cw3*cw3*(3-2*cw3);
