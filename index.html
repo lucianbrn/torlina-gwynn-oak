@@ -2913,6 +2913,7 @@ function flatTarget(F){
    is closed from this side). === */
 var RB_DONE=false, RB_ON=false, RB_ROADS=[], RB_GRID={};
 var ISL_LVL=null, ISL_BUSY=false; /* PLAYTEST FIX 2026-12-23: dumpster-island level (see demHeight) */
+var NE_LVL=null, NE_BUSY=false; /* D-05 FIX 2026-12-26: NE lot level (see demHeight) */
 var RB_BAKED=false, RB_DELTA=null, RB_GX=-232, RB_GZ=-212, RB_GS=2, RB_GW=232, RB_GH=212;
 function rbDeltaAt(x,z){
   var fx=(x-RB_GX)/RB_GS, fz=(z-RB_GZ)/RB_GS;
@@ -3156,6 +3157,41 @@ function demHeight(x,z){
       if(ISL_LVL===null){ ISL_BUSY=true; ISL_LVL=demHeight(-37.2,-5.7); ISL_BUSY=false; }
       var bd=Math.hypot(bdx,bdz);
       if(bd<24){ var bw=bd<=14?1:1-(bd-14)/10; bw=bw*bw*(3-2*bw); y+=(ISL_LVL-y)*bw; }
+    } }
+  /* D-05 FIX 2026-12-26 (playtest audit DEFECTS.md D-05, owner playtest:
+     the NE lot's 18 stalls sat on a hillside, worst -17.97 deg): the lot
+     HAS a FLATS level zone (x 59..97, z -122..-94, target demBase at its
+     centre (78,-108) = -9.679), but two later systems re-tilt it inside
+     demHeight. (1) The CHURCH lot's FLATS zone (x 64..106, z -141..-115,
+     level -11.28, ~1.6 m lower) overlaps the NE rect's north strip and
+     its 4 m blend band reaches z -111, so the z -113 stall row sits in
+     the church blend: pitch to -17.95 deg (node replica of the terrain
+     chain, matching the rig census -17.88/-17.97). (2) The northroad
+     ROADBED (centreline z -100, hw 3.75) runs through the lot's south
+     row (z -103): its grade-limited envelope profile is raised at its
+     east end by the terrain west of the complex, so the z -103 row
+     seated on the bed, not the lot (roll to +16.7 deg). FIX, same
+     precedent as the bulb pad above: after ROADBED (and the island/bulb
+     blocks), blend demHeight to the lot's own level NE_LVL (=
+     demHeight(78,-108), the FLATS target the centre already holds) at
+     full weight over the drawn lot rect plus a small apron (x 62..94,
+     z -119..-97; the drawn plane / SURF_PLANES rect is 30x20 at
+     (78,-108)), feathered 5 m so the rim meets the lawn and the church
+     lot's south edge with a ramp, not a step. Everything downstream
+     (ground mesh, the drawn lot plane via surfPlaneH's meshHeight
+     sampling, stall validation, car fits) samples demHeight, so the
+     whole lot agrees at once. Replica AFTER: all 18 ne-lot stalls
+     0.00/0.00 deg, lot relief 0.00 m; ROADBED table unchanged
+     (11 roads, crossings 6, crossDelta 0.16). Known side effect,
+     accepted: the backdrop church lot (no stalls, no parked cars)
+     shifts +0.28 m at its centre via the lafontaine bed knock-on and
+     ramps at its south edge in the feather; its drawn plane conforms
+     to the same meshHeight, so nothing floats or sinks there. */
+  if(!NE_BUSY){ var ndx=Math.max(62-x,0,x-94), ndz=Math.max(-119-z,0,z+97);
+    var nd=Math.max(ndx,ndz);
+    if(nd<5){
+      if(NE_LVL===null){ NE_BUSY=true; NE_LVL=demHeight(78,-108); NE_BUSY=false; }
+      var nw=nd<=0?1:1-(nd/5); nw=nw*nw*(3-2*nw); y+=(NE_LVL-y)*nw;
     } }
   var cs3=corridorST(x,z);
   if(cs3.d<4){
