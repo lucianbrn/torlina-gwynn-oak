@@ -3124,6 +3124,44 @@ function demHeight(x,z){
       var idn=Math.sqrt((ilx/12.0)*(ilx/12.0)+(ilz/14.0)*(ilz/14.0)); /* DENSITY PASS 2: denominators follow the rebuilt 24x28 island (were 5.5/8.0) */
       if(idn<1.45){ var iw=idn<=1?1:1-(idn-1)/0.45; iw=iw*iw*(3-2*iw); y+=(ISL_LVL-y)*iw; }
     } }
+  /* PLAYTEST AUDIT FIX 2026-12-26/27 (owner: the loop in front of Josiah's
+     "still has fucking grass on it and all the cars are parked on like an
+     angle... There's like slopes"): measured on the shipped build, the bulb
+     was flat only inside R ~10 — the fitted FLATS plane's blend weight dies
+     at the rect edge (x -49..-23, z -18..8, margin 3.5) and ROADBED's torlina
+     bed ends at the bulb centre, so the R 18 disc draped the natural terrain
+     shoulder: relief 1.45 m at R 14.5, 2.98 m at R 17 (demHeight, base
+     47c6a63), and all 13 bulb-arc stalls fitted 1.5-17.9 deg of pitch/roll
+     (Sultan -17.89 deg). The disc read as a grassy bank at its rim. FIX:
+     extend demHeight's effective flat core over the whole disc — inside
+     R 14 the surface is the bulb's own fitted level (the same ISL_LVL the
+     island block above levels to, which equals the fitted plane at the
+     centre), feathered out to R 24 so the rim meets the lawn with no step.
+     v1 of this fix feathered out by R 21 and the natural shoulder's fall
+     re-entered through the ring (arc stalls 1.1-6.3 deg, rig census
+     2026-12-27); the wider feather keeps the ring's own grade gentle
+     (~2-3 deg) instead of the shoulder's 8-14 deg. NOTE: the FLATS "plane"
+     itself (fit over demBase) is NOT flat — it is an 8.1 deg drainage plane
+     that demHeight never actually applies at the disc (the island level +
+     torlina bed override it there); blending to it would tilt the whole
+     loop, so the level is the target, per the owner's "cars are not flat".
+     The stepped-walk corridor is re-applied AFTER the blend (its band
+     weight is 1 within 1.6 m), so the 46 descent keeps its exact profile.
+     Everything downstream (ground mesh, the disc, the ribbon end, stall
+     validation, car fits) samples demHeight, so the whole loop agrees at
+     once. Centre literals mirror ROAD_DATA.bulb (-36,-5), same precedent as
+     the island block's literals above. */
+  if(!ISL_BUSY){ var bdx=x+36, bdz=z+5;
+    if(bdx>-25&&bdx<25&&bdz>-25&&bdz<25){
+      if(ISL_LVL===null){ ISL_BUSY=true; ISL_LVL=demHeight(-37.2,-5.7); ISL_BUSY=false; }
+      var bd=Math.hypot(bdx,bdz);
+      if(bd<24){ var bw=bd<=14?1:1-(bd-14)/10; bw=bw*bw*(3-2*bw); y+=(ISL_LVL-y)*bw; }
+    } }
+  var cs3=corridorST(x,z);
+  if(cs3.d<4){
+    var cw3=cs3.d<=1.6?1:1-((cs3.d-1.6)/2.4); cw3=cw3*cw3*(3-2*cw3);
+    y+=(corridorProfileY(cs3.s)-y)*cw3;
+  }
   return y;
 }
 window.__DEM={grid:'USGS 3DEP 1m via elevation-grid.json (47x50 @5u, rel pool datum)',spot:{door46:+demGrid(9.5,6.1).toFixed(2),bulb:+demGrid(-3,17).toFixed(2),pool:+demGrid(0,-40).toFixed(2),swale:+demGrid(0,-83).toFixed(2),swBench:+demGrid(-80,84).toFixed(2)}};
@@ -7302,7 +7340,7 @@ function surfaceAt(x,z){
  if(Math.abs(x-ROAD_DATA.pool.x)<11.8&&Math.abs(z-ROAD_DATA.pool.z)<15.5)return 'pool deck';
  if(backdropAsphaltAt(x,z,0))return 'asphalt'; /* VEG FIX: backdrop roads/lots + E-W road + west-leg bay lot */
  if(bayAsphaltAt(x,z,0))return 'asphalt'; /* CARS-NIGHT FIX CN-01: the drawn west-leg bay wedge is asphalt (surfaceAt called every parked bay car 'grass') */
- if(pathDistance(x,z,ROAD_DATA.torlina)<3.4||pathDistance(x,z,ROAD_DATA.lafontaine)<3.4||(Math.abs(x-ROAD_DATA.westLot.x)<ROAD_DATA.westLot.w/2&&Math.abs(z-ROAD_DATA.westLot.z)<ROAD_DATA.westLot.d/2)||(Math.hypot(x-ROAD_DATA.bulb.x,z-ROAD_DATA.bulb.z)<16.5)||(z>-103.8&&z<-96.2&&x>-30&&x<64)||(window.__NORTH_ROAD&&pathDistance(x,z,window.__NORTH_ROAD)<3.4))return 'asphalt';
+ if(pathDistance(x,z,ROAD_DATA.torlina)<3.4||pathDistance(x,z,ROAD_DATA.lafontaine)<3.4||(Math.abs(x-ROAD_DATA.westLot.x)<ROAD_DATA.westLot.w/2&&Math.abs(z-ROAD_DATA.westLot.z)<ROAD_DATA.westLot.d/2)||(Math.hypot(x-ROAD_DATA.bulb.x,z-ROAD_DATA.bulb.z)<18.0) /* PLAYTEST AUDIT FIX 2026-12-26: was 16.5 — the drawn disc is R 18.0, so the paved rim ring classified as grass (footstep surface, walker + scatter logic) */||(z>-103.8&&z<-96.2&&x>-30&&x<64)||(window.__NORTH_ROAD&&pathDistance(x,z,window.__NORTH_ROAD)<3.4))return 'asphalt';
  if(pathDistance(x,z,ROAD_DATA.torlina)<5.2||pathDistance(x,z,ROAD_DATA.lafontaine)<5.4)return 'sidewalk';
  if(concStripAt(x,z,0.05))return 'sidewalk'; /* VEG FIX: buildStrip concrete walks (Mount Vernon walks, front walks, path network) */
  return 'grass';}
@@ -34640,6 +34678,38 @@ window.__FT={incoming:ftIncoming,end:ftEnd,seen:ftSeen,active:function(){return 
       });
     } else C.err.push('kt: stalls/parkCar unavailable');
   }catch(e){ C.err.push('kt: '+(e&&e.message)); }
+})();
+
+/* ================= PLAYTEST AUDIT FIX (2026-12-26) =================
+   Regression census for the court-bulb pad + worldwide parked-car seating.
+   Recomputes every parked car's 4-wheel fit and every registered stall's
+   prospective fit (the audit's own sampling math) once the build settles,
+   and the bulb disc's meshHeight relief. Fail = |pitch| or |roll| > 1 deg.
+   Audit of record: progress-reports/2026-12-26-playtest-audit/ (DEFECTS.md). */
+(function(){
+  var A={fix:'bulb-pad-2026-12-26',cars:0,stalls:0,carFail:[],stallFail:[],bulb:null,err:[]};
+  window.__PLAYTEST_AUDIT=A;
+  var tries=0, iv=setInterval(function(){ tries++;
+    if(!((typeof cars!=='undefined'&&cars.length>200)&&(window.__STALLS||[]).length>=54)){ if(tries>240)clearInterval(iv); return; }
+    clearInterval(iv);
+    try{
+      cars.forEach(function(c){ if(c.speed)return; var f; try{ f=carGroundFit(c); }catch(e){ return; } if(!f)return; A.cars++;
+        var t=Math.max(Math.abs(f.pitch),Math.abs(f.roll))*57.2958;
+        if(t>1.0&&A.carFail.length<40)A.carFail.push({n:c.name||c.type,x:+c.x.toFixed(1),z:+c.z.toFixed(1),p:+(f.pitch*57.2958).toFixed(2),r:+(f.roll*57.2958).toFixed(2)}); });
+      var cfg=CAR_DEFS.sedan, hw=cfg.w/2-0.04, hl=cfg.l/2-0.85;
+      (window.__STALLS||[]).forEach(function(s){ var ca=Math.cos(s.ang), sa=Math.sin(s.ang);
+        function hAt(lx,lz){ return surfY(s.x+lx*ca+lz*sa, s.z-lx*sa+lz*ca); }
+        var fl=hAt(-hw,hl), fr=hAt(hw,hl), rl=hAt(-hw,-hl), rr=hAt(hw,-hl);
+        var p=-Math.atan2(((fl+fr)-(rl+rr))/2,2*hl)*57.2958, r=Math.atan2(((fr+rr)-(fl+rl))/2,2*hw)*57.2958;
+        A.stalls++;
+        if(Math.max(Math.abs(p),Math.abs(r))>1.0&&A.stallFail.length<40)A.stallFail.push({row:s.row,x:+s.x.toFixed(1),z:+s.z.toFixed(1),p:+p.toFixed(2),r:+r.toFixed(2)}); });
+      var mn=1e9,mx=-1e9;
+      for(var ri=0;ri<7;ri++){ var rr2=[2,4.5,7,9.5,12,14.5,17][ri];
+        for(var si=0;si<24;si++){ var an=si/24*Math.PI*2, h=meshHeight(-36+Math.cos(an)*rr2,-5+Math.sin(an)*rr2);
+          if(h<mn)mn=h; if(h>mx)mx=h; } }
+      A.bulb={meshMin:+mn.toFixed(3),meshMax:+mx.toFixed(3)};
+    }catch(e){ A.err.push(''+(e&&e.message)); }
+  },1000);
 })();
 
 /* ================= CHARACTER PRESENCE PASS 1 (2026-12-24) =================
