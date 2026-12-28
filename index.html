@@ -2620,7 +2620,7 @@ window.__SLOPE46={h:slopeH,riseM:+(SLOPE46.grad*2*SLOPE46.halfL).toFixed(2),axis
    centre (-6.3,13.4), top at island top +0.10. Returns the delta above demHeight()
    so groundH() lands exactly on those surfaces. */
 var ISLAND={x:-37.2,z:-5.7,a:12.0,b:14.0,rot:-0.35}; /* DENSITY PASS 2 (2026-12-23): inner-island rebuild — was a:5.5,b:8.0 (11x16 m teardrop); the real loop island measures ~24x28 m (satellite audit: drive centreline 30x34 m minus the loop road width), so semi-axes 12x14. Same centre/rot; the enclosure pad keeps its measured spot, now nearer the island's heart. */
-var ENCLOSURE={x:-14.4,z:38.2,w:7.3,d:5.9,padW:6.9,padD:5.5,rot:-2.688,fenceH:3.03}; /* LOOP-SURFACE FIX 2026-12-27 (D-15, owner order): the corral leaves the middle of the loop - now against the REAR wall of 46's bar (building 10, centre (-2.37,19.56), long axis (-0.899,0.438)): axis +19 m from centre, 11.5 m behind the centre plane (~1 m clear of the rear foundation, inside the wall run), rot aligned to the bar. Every consumer (pad, kit + GLB dumpsters, fence + colliders, fenceClamp, surfY/padLift, __DUMPSTER_CIRCLE, dressing bins, GW2 scatter/contact) keys off this const and moves with it. */
+var ENCLOSURE={x:-14.4,z:38.2,w:7.3,d:5.9,padW:7.3,padD:5.9,rot:-2.688,fenceH:3.03}; /* LOOP-SURFACE FIX 2026-12-27 (D-15, owner order): the corral leaves the middle of the loop - now against the REAR wall of 46's bar (building 10, centre (-2.37,19.56), long axis (-0.899,0.438)): axis +19 m from centre, 11.5 m behind the centre plane (~1 m clear of the rear foundation, inside the wall run), rot aligned to the bar. Every consumer (pad, kit + GLB dumpsters, fence + colliders, fenceClamp, surfY/padLift, __DUMPSTER_CIRCLE, dressing bins, GW2 scatter/contact) keys off this const and moves with it. FENCE-GRASS FIX 2026-12-27 (D-19): padW/padD now EQUAL w/d - the slab runs to the fence line on all four sides; the 6.9x5.5 pad left a 0.20 m grass ring (5.12 m2) inside the fence, which is what the owner saw under the fence perimeter. */
 function islandFrame(x,z){var dx=x-ISLAND.x,dz=z-ISLAND.z,c=Math.cos(ISLAND.rot),s=Math.sin(ISLAND.rot);return[dx*c-dz*s,dx*s+dz*c];}
 function lx0(dx,dz,c,s){return dx*c-dz*s;}
 function lz0(dx,dz,c,s){return dx*s+dz*c;}
@@ -4850,7 +4850,7 @@ window.__NORTH_ROAD=[[-38,-100],[62,-100]];
   /* ---- SECOND DUMPSTER CORRAL at (19,-94), north side ---- */
   (function(){
     var cx=-30, cz=-91.5, base=demHeight(cx,cz); /* STRUCTURE FIX S28: 2.5 m south — the pad and the fence's south side sat on the Mount Vernon sidewalk strip (z -96.6..-94.4) */
-    var padG=new THREE.BoxGeometry(4.8,0.14,3.8); uvScaleBoxGeo(padG,4.8,0.14,3.8,concMat.userData.uvTile);
+    var padG=new THREE.BoxGeometry(5.0,0.14,4.0); uvScaleBoxGeo(padG,5.0,0.14,4.0,concMat.userData.uvTile); /* FENCE-GRASS FIX 2026-12-27 (D-19): pad == fence rect (HW 2.5 x HD 2.0 = 5.0x4.0); was 4.8x3.8 - a 0.10 m grass ring (1.76 m2) inside this fence too */
     var pad=new THREE.Mesh(padG,concMat); pad.position.set(cx,base+0.07,cz); pad.receiveShadow=true; world.add(pad);
     var dm1=new THREE.MeshStandardMaterial({color:0x2e4a2e,roughness:0.55,metalness:0});
     var dm2=new THREE.MeshStandardMaterial({color:0x3a3f45,roughness:0.55,metalness:0});
