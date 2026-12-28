@@ -7537,7 +7537,7 @@ function updateBlackboard(dt){
  BLACKBOARD.inCar=!!curCar; BLACKBOARD.surface=curCar?'asphalt':surfaceAt(P.x,P.z);
  var mt=curCar?'seated':(drinkMeter>=25?'drunk':(smokeMeter>=20?'high':'normal'));
  BLACKBOARD.motionType=mt;
- var T=MOTION_TYPES[mt], k=Math.min(1,dt*2.6); // transition-table blend rate
+ var T=MOTION_TYPES[mt], k=frc(2.6,dt); // transition-table blend rate (FLUIDITY: frame-rate-correct form)
  for(var key in T){P.mp[key]+=(T[key]-P.mp[key])*k;}
  // drunk balance corrections: random spring impulses (patent: stagger + recovery)
  if(mt==='drunk'&&wrnd()<dt*0.55){P.leanVel+=(wrnd()-0.5)*2.8; P.pitchVel+=(wrnd()-0.3)*0.9;}
@@ -11085,7 +11085,7 @@ var stick=$('stick'),nub=$('nub');
 stick.addEventListener('pointerdown',function(e){stick.setPointerCapture(e.pointerId);moveJoy(e);});
 stick.addEventListener('pointermove',function(e){if(e.buttons)moveJoy(e);});
 stick.addEventListener('pointerup',function(){joy.x=0;joy.y=0;nub.style.left='31px';nub.style.top='31px';});
-function moveJoy(e){var r=stick.getBoundingClientRect();var dx=e.clientX-(r.left+55),dy=e.clientY-(r.top+55);var m=Math.min(34,Math.hypot(dx,dy));var a=Math.atan2(dy,dx);joy.x=Math.cos(a)*m/34;joy.y=Math.sin(a)*m/34;nub.style.left=(31+Math.cos(a)*m)+'px';nub.style.top=(31+Math.sin(a)*m)+'px';}
+function moveJoy(e){var r=stick.getBoundingClientRect();var dx=e.clientX-(r.left+55),dy=e.clientY-(r.top+55);var m=Math.min(34,Math.hypot(dx,dy));var a=Math.atan2(dy,dx);var jm=m/34; jm=jm<0.12?0:Math.min(1,(jm-0.12)/0.88); joy.x=Math.cos(a)*jm;joy.y=Math.sin(a)*jm;nub.style.left=(31+Math.cos(a)*m)+'px';nub.style.top=(31+Math.sin(a)*m)+'px';} /* FLUIDITY: radial deadzone 0.12 + rescale at the source — the pad sticks already shape this way (padStick); the nub still tracks the raw finger */
 $('tAct').onclick=function(){if(curCar)exitCar();else tryEnterCar(nearestCar());};
 $('tJump').onclick=function(){if(!curCar&&P.onGround){P.vy=5.6;P.onGround=false;}}; /* PHYS-IV: touch jump unified to vy 5.6 (was 5.2) */
 $('tSmoke').onclick=function(){toggleSmoke();};
@@ -11536,6 +11536,52 @@ window.__LIFE={
 };
 LIFE.ready=true;
 
+/* ===== FLUIDITY PASS (2026-12-27 — owner order: "study the mechanics science of
+   how real gta feels fluid and implement"; research + sources:
+   progress-reports/2026-12-27-fluidity/INDEX.md) =====
+   The mechanism GTA-class feel is built on: a critically damped spring stepped
+   with its EXACT closed-form solution (Juckett), so the response is identical at
+   30/60/144 fps. A constant-factor lerp is frame-rate dependent AND its velocity
+   jumps the instant the target moves — a visible jolt on every start/stop.
+   frc(k,dt) = 1-exp(-k*dt) is the frame-rate-correct first-order factor; every
+   smoothing term in the systems this pass touches uses frc() or the spring. */
+/*__FLUIDITY_START__*/
+function frc(k,dt){ return 1-Math.exp(-k*dt); }
+/* scalar critically damped spring, state {x,v}; omega in rad/s (Hz = omega/2PI) */
+function springStep(st,target,omega,dt){
+  if(!(dt>0))return st.x;
+  var k=Math.exp(-omega*dt), e=st.x-target, j=st.v+omega*e;
+  st.x=target+(e+j*dt)*k; st.v=(st.v-omega*j*dt)*k; return st.x;
+}
+/* angle spring: same spring on the wrapped angular error */
+function springAngle(st,target,omega,dt){
+  if(!(dt>0))return st.x;
+  var e=st.x-target; while(e>Math.PI)e-=Math.PI*2; while(e<-Math.PI)e+=Math.PI*2;
+  var k=Math.exp(-omega*dt), j=st.v+omega*e;
+  st.x=target+(e+j*dt)*k; st.v=(st.v-omega*j*dt)*k; return st.x;
+}
+/* 3-axis spring, state {x,y,z,vx,vy,vz}; vertical softer than horizontal —
+   steps and slopes must not bob the whole world */
+function springVec(st,tx,ty,tz,omH,omV,dt){
+  if(!(dt>0))return st;
+  var kH=Math.exp(-omH*dt), kV=Math.exp(-omV*dt), e, j;
+  e=st.x-tx; j=st.vx+omH*e; st.x=tx+(e+j*dt)*kH; st.vx=(st.vx-omH*j*dt)*kH;
+  e=st.y-ty; j=st.vy+omV*e; st.y=ty+(e+j*dt)*kV; st.vy=(st.vy-omV*j*dt)*kV;
+  e=st.z-tz; j=st.vz+omH*e; st.z=tz+(e+j*dt)*kH; st.vz=(st.vz-omH*j*dt)*kH;
+  return st;
+}
+/*__FLUIDITY_END__*/
+/* camera spring states (null = resync from camera.position on next use) */
+var FCAM=null, CCAM=null, CAMYAW={x:0,v:0,on:false}, CAMANG={x:Math.PI,v:0};
+var FL_ENTER_T=0, FL_EXIT_T=0; /* transition handover clocks (performance.now ms) */
+/* transition handover: entering starts a 0.5 s progressive control handover (the
+   drive loop scales authority by the same smoothstep envelope HERO.trans uses for
+   the sit blend); exiting starts a 0.45 s on-foot blend in the walk block. */
+var _flEnterCar=enterCar; enterCar=function(c){ var r=_flEnterCar.apply(this,arguments); if(curCar)FL_ENTER_T=performance.now(); return r; };
+var _flExitCar=exitCar; exitCar=function(){ var had=!!curCar; var r=_flExitCar.apply(this,arguments); if(had&&!curCar)FL_EXIT_T=performance.now(); return r; };
+window.__FLUIDITY={ver:1,frc:frc,springStep:springStep,springAngle:springAngle,springVec:springVec,
+  footHz:2.5,footVertHz:1.7,footYawHz:0.57,carHz:1.9,carYawHz:1.8,carVertHz:1.4,doorFadeMs:200,handoverMs:500,exitBlendMs:450};
+
 function frame(){
   requestAnimationFrame(frame);
   var wallNow=performance.now(),rafDeltaMs=lastFrameAt?Math.max(0,Math.min(100,wallNow-lastFrameAt)):TARGET_FRAME_MS; lastFrameAt=wallNow;
@@ -11627,10 +11673,11 @@ function frame(){
         if(c.__stallT>0)c.__stallT-=dt; /* SWEEP 2026-12-24 #4 (cont.): crank delay counts down here, in the drive loop */ if(c.engine&&c.fuel<=0){ c.engine=false; c.__stallT=1.2; updateCarSys(); toast('\u26fd Out of gas \u2014 she coughed and died.'); } /* SWEEP 2026-12-25 #2: an empty tank now actually kills the engine (fuel hit 0 before and the car ran on) */ if(!c.engine&&!(c.__stallT>0)&&(throttle>0||brake>0||Math.abs(steerIn)>0.35||(PAD.active&&PAD.mag>0.3))){ if(window.__attemptStart)window.__attemptStart(c); }
         var handbrake=keys['Space']||(PAD.active&&PAD.hand);
         /* PHYS-REBASE S4.4: digital keyboard inputs ramp to full over ~0.15 s (steer) / ~0.14 s (throttle/brake) — IV-weight inputs, no more instant lock; gamepad stick/triggers stay analogue (they snap the ramp state to their live value) */
-        if(PAD.active&&Math.abs(PAD.steer)>0.01)kbS=-PAD.steer; else if(Math.abs(joy.x)>0.25)kbS=-joy.x; else { var kbd=dt/0.15; kbS+=drvClamp(steerIn-kbS,-kbd,kbd); }
-        if(PAD.active&&PAD.throttle>0.1)kbT=PAD.throttle; else { var kbt=dt/0.14; kbT+=drvClamp(((keys['KeyW']||keys['ArrowUp']||joy.y<-0.25)?1:0)-kbT,-kbt,kbt); }
-        if(PAD.active&&PAD.brake>0.1)kbB=PAD.brake; else { var kbb=dt/0.14; kbB+=drvClamp(((keys['KeyS']||keys['ArrowDown']||joy.y>0.25)?1:0)-kbB,-kbb,kbb); }
+        if(PAD.active&&Math.abs(PAD.steer)>0.01)kbS=-PAD.steer; else if(Math.abs(joy.x)>0.25)kbS=-joy.x; else { kbS+=(steerIn-kbS)*frc(16,dt); } /* FLUIDITY: exponential approach (tau ~62 ms) replaces the linear 0.15 s ramp — bite inside ~50 ms (Swink's window), soft arrival with no kink, frame-rate correct */
+        if(PAD.active&&PAD.throttle>0.1)kbT=PAD.throttle; else { kbT+=(((keys['KeyW']||keys['ArrowUp']||joy.y<-0.25)?1:0)-kbT)*frc(15,dt); } /* FLUIDITY: tau ~67 ms (was the linear 0.14 s ramp) */
+        if(PAD.active&&PAD.brake>0.1)kbB=PAD.brake; else { kbB+=(((keys['KeyS']||keys['ArrowDown']||joy.y>0.25)?1:0)-kbB)*frc(15,dt); }
         throttle=kbT; brake=kbB; steerIn=kbS;
+        if(FL_ENTER_T){ var hoE=(performance.now()-FL_ENTER_T)/500; if(hoE>=1)FL_ENTER_T=0; else { hoE=hoE*hoE*(3-2*hoE); throttle*=hoE; brake*=hoE; steerIn*=0.35+0.65*hoE; } } /* FLUIDITY: progressive control handover across the 0.5 s entry blend — no full authority the frame he sits down; steering keeps a third so the car can be pointed while he settles */
         if(c.coughT>0)c.coughT-=dt;
         if(smoking&&cabinHaze>0.65&&c.coughT<=0&&wrnd()<dt*0.3){c.coughT=1.1; if(!(window.AudioDept&&AudioDept.event('cough'))){beep(130,0.11,'sawtooth',0.14); setTimeout(function(){beep(110,0.13,'sawtooth',0.12);},150);} toast('😮‍💨 Coughing fit — coasting, no throttle…');}
         if(c.coughT>0)throttle=0; // cough-while-driving coast
@@ -11723,7 +11770,7 @@ function frame(){
         // (soft cars wallow and settle slowly, firm cars snap flat) — under-damped, visible settle
         var specC=c.__spec||handlingFor(c);
         /* PHYS-IV visual transfer lag */
-        if(c.aLongVis===undefined)c.aLongVis=c.aLongSm||0; c.aLongVis+=((c.aLongSm||0)-c.aLongVis)*Math.min(1,dt*3); /* the body reads a slower transfer state (~3/s) than the physics aLongSm (5/s), so it visibly FOLLOWS the force transfer */
+        if(c.aLongVis===undefined)c.aLongVis=c.aLongSm||0; c.aLongVis+=((c.aLongSm||0)-c.aLongVis)*(1-Math.exp(-3*dt)); /* FLUIDITY: frame-rate-correct 1-exp(-k*dt) form, written inline — the physiv lab extracts this line standalone, so no helper call here */ /* the body reads a slower transfer state (~3/s) than the physics aLongSm (5/s), so it visibly FOLLOWS the force transfer */
         var rollTarget=-(c.yawR*c.speed)*0.0155*(0.45+specC.roll*1.15); if(rollTarget>0.24)rollTarget=0.24; if(rollTarget<-0.24)rollTarget=-0.24; if(Math.abs(c.speed)>4)c.__wasFast=1; if(Math.abs(c.speed)<0.25&&c.__wasFast){c.__wasFast=0;c.__settleT=0.7+Math.min(0.5,(c.damage||0)*0.004); /* SWEEP 2026-12-27 #4: the post-drive settle lasts longer on a damaged car -- worn, bent suspension keeps rocking after a clean car has gone still */} if(c.__settleT>0){c.__settleT-=dt; rollTarget+=Math.sin(c.__settleT*10)*0.011*c.__settleT;} /* SWEEP 2026-12-26 #4 / MICRO-DETAIL #28: after a real drive the parked car settles a beat longer, rocking a shade toward the driver side as the suspension unloads unevenly */ /* PHYS-IV: roll gain 0.0105 -> 0.0155 (sedan ~5.3 -> ~8 deg at the limit), clamp 0.20 -> 0.24 rad */
         rollTarget+=Math.sin(t*7.7)*0.0022*specC.soft*Math.min(1,av/6); /* soft cars breathe a little at cruise */
         var pitchTarget=-(c.aLongVis||0)*0.0082*(0.45+specC.wt*0.9)*(0.55+specC.soft*0.75); if(pitchTarget>0.12)pitchTarget=0.12; if(pitchTarget<-0.12)pitchTarget=-0.12; /* PHYS-IV: pitch gain 0.0052 -> 0.0082 (full-brake dive ~2.4 -> ~4 deg), clamp 0.09 -> 0.12 */
@@ -11736,10 +11783,10 @@ function frame(){
         var drvW=specC.drive==='FWD'?[2,3]:(specC.drive==='RWD'?[0,1]:[0,1,2,3]); /* wheelspin shows on the driven axle */
         c.wheels.forEach(function(w,i){w.rotation.x+=(c.speed+(drvW.indexOf(i)>=0?wheelSpin:0))*dt*2.6; if(i>=2)w.rotation.y=c.steer*0.95;});
         if(c.engine&&throttle>0.9&&av>0.3&&av<2.5&&wrnd()<dt*6){ puff(c.x-Math.sin(c.ang)*2.1,c.g.position.y+0.28,c.z-Math.cos(c.ang)*2.1,false); } /* SWEEP 2026-12-25 #11: a hard launch puffs the exhaust once or twice getting away \u2014 unburnt breath under load, gone by 2.5 m/s */ if(WEATHERS[wxIdx].rain&&av>8&&wrnd()<dt*5){puff(c.x-Math.sin(c.ang)*2.0,c.g.position.y+0.22,c.z-Math.cos(c.ang)*2.0,false);} if(WEATHERS[wxIdx].rain&&av>14&&wrnd()<dt*3){puff(c.x+Math.sin(c.ang)*1.8,c.g.position.y+0.2,c.z+Math.cos(c.ang)*1.8,false);} /* SWEEP 2026-12-27 #9: past ~14 m/s the front tyres throw their own rain spray too -- at speed the whole car is ploughing water, not just the rears */ /* SWEEP 2026-12-26 #9: rain spray thrown off the rear tyres at speed -- a wet road finally reads wet behind the car */ if(wheelSpin>3.5){skidT-=dt; if(skidT<=0){skidT=0.07; var sd=(wrnd()<0.5?-1:1)*(0.55+wrnd()*0.3), axo= /* SWEEP 2026-12-27 #18: wheelspin smoke leaves from a slightly different lateral offset each puff (0.55-0.85) instead of alternating two fixed points */specC.drive==='FWD'?1.5:-1.5; puff(c.x+Math.sin(c.ang)*axo+Math.cos(c.ang)*sd,c.g.position.y+0.2,c.z+Math.cos(c.ang)*axo-Math.sin(c.ang)*sd,false);}} if(c.engine&&(c.__coldT>0||(av<0.5&&clockMin<420))&&(clockMin<600||clockMin>1140)&&wrnd()<dt*7) /* SWEEP 2026-12-25 #12: pre-07:00 a warm engine idling still breathes vapour in the cold air \u2014 Dec-24 #19 only puffed during the cold-start window */{ puff(c.x-Math.sin(c.ang)*2.1,c.g.position.y+0.28,c.z-Math.cos(c.ang)*2.1,false); } /* SWEEP 2026-12-24 #19: cold-start exhaust vapour — on a cold morning/night start the tailpipe breathes visible puffs while __coldT runs; warm starts and warm weather stay clean */
-        /* speed-sensitive FOV: 62 -> ~70 at top speed, eased; the frame's camera.fov line applies P.fovKick */
-        P.fovKick=(P.fovKick||0)+((8*Math.pow(Math.min(1,av/24),1.2))-(P.fovKick||0))*Math.min(1,dt*2.2); P.__lf=(P.__lf||0)+(((dInfo.aLong>4)?1.7:0)-(P.__lf||0))*Math.min(1,dt*((dInfo.aLong>4)?7:2.5)); P.fovKick+=P.__lf; /* PHYS-REBASE S4.6: +1.7 deg FOV transient on hard launch (longitudinal accel > 4 m/s^2), on top of the kept +8 deg speed kick */
+        /* speed-sensitive FOV: 62 -> ~73 at top speed, eased; the frame's camera.fov line applies P.fovKick */
+        P.fovKick=(P.fovKick||0)+((11*(1-Math.pow(1-Math.min(1,av/26),2.2)))-(P.fovKick||0))*frc(2.2,dt); P.__lf=(P.__lf||0)+(((dInfo.aLong>4)?1.7:0)-(P.__lf||0))*frc((dInfo.aLong>4)?7:2.5,dt); P.fovKick+=P.__lf; /* FLUIDITY: SATURATING curve — most of the widening arrives early, then tapers (1-(1-x)^2.2, +11 deg across 0-26 m/s) — replacing the convex pow-1.2 (most widening late); easings in frame-rate-correct form. PHYS-REBASE S4.6: +1.7 deg FOV transient on hard launch (longitudinal accel > 4 m/s^2), on top of the speed kick */
         c.sw.rotation.z=-c.steer*1.6;
-        c.doorPivot.rotation.y+= ((c.doorOpen?-1.05+Math.min(0.35,Math.abs(c.speed)*0.02):0)-c.doorPivot.rotation.y)*Math.min(1,dt*Math.max(3.5,7-Math.abs(c.speed)*0.25)); /* SWEEP 2026-12-27 #10: at speed the wind pushes the open door part-way toward closed (up to 0.35 rad) -- it never hangs at the full parked angle while moving */ /* SWEEP 2026-12-26 #10: the open door swings slower against the wind at speed instead of snapping at one parked rate */
+        c.doorPivot.rotation.y+= ((c.doorOpen?-1.05+Math.min(0.35,Math.abs(c.speed)*0.02):0)-c.doorPivot.rotation.y)*frc(Math.max(3.5,7-Math.abs(c.speed)*0.25),dt); /* SWEEP 2026-12-27 #10: at speed the wind pushes the open door part-way toward closed (up to 0.35 rad) -- it never hangs at the full parked angle while moving */ /* SWEEP 2026-12-26 #10: the open door swings slower against the wind at speed instead of snapping at one parked rate */
         // brake / reverse / indicator lights
         blinkT+=dt; var blink=(blinkT%0.85)<0.45;
         if(brake)c.__brakeHold=0.38+Math.abs(Math.sin(c.x*2.1+c.z))*0.18; /* SWEEP 2026-12-25 #13: brake-lamp hold varies 0.38\u20130.56 s by car \u2014 Dec-24 #3's fixed 0.45 s read as a timer, not a pedal */ else if(c.__brakeHold>0)c.__brakeHold-=dt; var brakeLit=brake||(c.__brakeHold>0); /* SWEEP 2026-12-24 #3: brake-light hold — a real pedal release does not kill the lamps the same frame; they hold ~0.45 s after lift-off (and through a heel-toe blip) */ c.tlL.material.color.setHex(brakeLit?0xff2222:(c.lights?0xaa2222:0x551111)); c.tlR.material.color.setHex(brakeLit?0xff2222:(c.lights?0xaa2222:0x551111));
@@ -11780,13 +11827,20 @@ function frame(){
         else if(camMode===1){camera.position.set(c.x+Math.sin(c.ang)*0.2,c.g.position.y+1.19,c.z+Math.cos(c.ang)*0.2); var lx2=c.x+Math.sin(c.ang)*20, lz2=c.z+Math.cos(c.ang)*20; camera.lookAt(lx2,c.g.position.y+1.02,lz2);}
         else{var dist=camMode===2?13:8.5; /* PHYS-REBASE S4.6: follow reference blends heading -> velocity direction (ang - slip), weight 0 below 2 deg slip -> 0.6 above 12 deg; yaw lag 2.6 -> 2.15/s (heavier IV chase) */
           var slipA=c.slip||0, camW=0.6*drvSstep(Math.abs(slipA),0.035,0.21), camRef=c.ang-slipA*camW;
-          var da2=camRef-camAngLag; while(da2>Math.PI)da2-=Math.PI*2; while(da2<-Math.PI)da2+=Math.PI*2; camAngLag+=da2*Math.min(1,dt*2.15);
-          var cx=c.x-Math.sin(camAngLag)*dist+Math.cos(camAngLag)*-1.3, cz=c.z-Math.cos(camAngLag)*dist-Math.sin(camAngLag)*-1.3; // offset slightly LEFT, low
-          camera.position.lerp(new THREE.Vector3(cx,c.g.position.y+2.57+(camMode===2?1.4:0),cz),Math.min(1,dt*5.4)); if(shake>0){camera.position.x+=perfShake(0)*shake;camera.position.y+=perfShake(1)*shake;shake-=dt;} /* PERF12-09:shake */
+          if(CAMANG.x!==camAngLag){ CAMANG.x=camAngLag; CAMANG.v=0; } /* an external snap (teleport/reset hooks write camAngLag directly) is adopted, stale spring velocity dropped */
+          springAngle(CAMANG,camRef,11.31,dt); camAngLag=CAMANG.x; /* FLUIDITY: critically damped spring, 1.8 Hz, exact closed form — replaces the 2.15/s exponential (PHYS-REBASE S4.6). Same IV weight, but velocity-continuous: no jolt when the heading snaps (collision spin, drift catch), identical at any fps */
+          P.camMassLat=(P.camMassLat||0)+(((c.yawR||0)*(c.speed||0)*0.02)-(P.camMassLat||0))*frc(5,dt); if(P.camMassLat>0.35)P.camMassLat=0.35; if(P.camMassLat<-0.35)P.camMassLat=-0.35;
+          P.camMassBack=(P.camMassBack||0)+(((c.aLongVis||0)*0.045)-(P.camMassBack||0))*frc(5,dt); if(P.camMassBack>0.4)P.camMassBack=0.4; if(P.camMassBack<-0.2)P.camMassBack=-0.2;
+          var __flRX=Math.cos(camAngLag), __flRZ=-Math.sin(camAngLag), __flFX=Math.sin(camAngLag), __flFZ=Math.cos(camAngLag);
+          var cx=c.x-Math.sin(camAngLag)*dist+Math.cos(camAngLag)*-1.3+__flRX*P.camMassLat-__flFX*P.camMassBack, cz=c.z-Math.cos(camAngLag)*dist-Math.sin(camAngLag)*-1.3+__flRZ*P.camMassLat-__flFZ*P.camMassBack; // offset slightly LEFT, low. FLUIDITY: camera MASS — the lagged telemetry offsets (tau ~0.2 s behind the forces) lean the camera out of the turn and settle it back under acceleration / forward under braking
+          if(!CCAM)CCAM={x:camera.position.x,y:camera.position.y,z:camera.position.z,vx:0,vy:0,vz:0};
+          else if(Math.abs(CCAM.x-camera.position.x)+Math.abs(CCAM.y-camera.position.y)+Math.abs(CCAM.z-camera.position.z)>1.5){ CCAM.x=camera.position.x; CCAM.y=camera.position.y; CCAM.z=camera.position.z; CCAM.vx=CCAM.vy=CCAM.vz=0; } /* another system moved the camera (mode cut, teleport, CABIN): resync — never spring across the world */
+          springVec(CCAM,cx,c.g.position.y+2.57+(camMode===2?1.4:0),cz,11.94,8.80,dt); /* FLUIDITY: 1.9 Hz horizontal / 1.4 Hz vertical spring replaces the 5.4/s per-frame-allocated lerp */
+          camera.position.set(CCAM.x,CCAM.y,CCAM.z); if(shake>0){camera.position.x+=perfShake(0)*shake;camera.position.y+=perfShake(1)*shake;shake-=dt;} /* PERF12-09:shake */
           camSegApply(c.x,c.g.position.y+1.5,c.z); /* PERFCAM 2026-12-22: chase camera collides with buildings too */
           var la2=2+Math.min(6,Math.abs(c.speed)*0.12); /* look-ahead: 2 m + speed*0.12, added part capped at +6 m */
           camera.lookAt(c.x+Math.sin(c.ang)*la2,c.g.position.y+0.97,c.z+Math.cos(c.ang)*la2);
-          camRollK+=(((c.roll||0)*0.22)-camRollK)*Math.min(1,dt*3); camera.rotation.z+=camRollK; /* body-roll coupling x0.22, eased */}
+          camRollK+=(((c.roll||0)*0.22)-camRollK)*frc(3,dt); camera.rotation.z+=camRollK; /* body-roll coupling x0.22, eased */}
         drawMap(c.x,c.z,c.ang);
       } else {
         /* --- WALK --- */
@@ -11816,13 +11870,14 @@ function frame(){
         else if(fallT<=0){
           var mDir=Math.max(ml,0.001), mMag=moving?((PAD.active&&PAD.mag>0.05)?1:Math.min(1,ml)):0;
           var mInp={dx:mx/mDir,dz:mz/mDir,mag:mMag,run:!!run,walkTop:mvWalkTop,runTop:mvRunTop,onGround:!!P.onGround,capScale:inside?0:1,dt:dt};
+          if(FL_EXIT_T){ var xoE=(performance.now()-FL_EXIT_T)/450; if(xoE>=1)FL_EXIT_T=0; else mInp.mag*=0.3+0.7*(xoE*xoE*(3-2*xoE)); } /* FLUIDITY: exit handover — the first 0.45 s on foot blends in with the exit transition instead of full stride the frame the door closes */
           MOVE.step(P,mInp); MOVE.face(P,mInp,dt);
         }
         var spdNow=Math.hypot(P.vx,P.vz); moving=spdNow>0.35;
         if(spdNow>0.05){P.leanTarget=THREE.MathUtils.clamp(-(P.faceDa||0)*0.12,-0.05,0.05)*Math.min(1,spdNow/4)*(P.mp?P.mp.leanK:1); /* OWNER FIX 12-09: barely-visible <=3 degree lean that only shows at running speed (da is now MOVE.face's residual turn error) */
           var nx2=P.x+P.vx*dt, nz2=P.z+P.vz*dt; if(inside){nx2=Math.max(380,Math.min(600,nx2)); nz2=Math.max(-30,Math.min(30,nz2));} else {var __j3c2=J3CLAMP(nx2,nz2); nx2=__j3c2[0]; nz2=__j3c2[1]; /* JOB 03: union-of-maps bounds */}
           var rr=resolve(nx2,nz2,0.45); if(Math.abs(rr.x-nx2)>0.01||Math.abs(rr.z-nz2)>0.01){if(P.stagger<=0&&spdNow>4)padRumble(0.22,0.35,110); /* GTA VI PAD: running into a wall */ P.stagger=0.45; P.vx*=0.3; P.vz*=0.3;} if(typeof VEHCOL!=='undefined'&&VEHCOL)VEHCOL.walk(P.x,P.z,rr,dt); /* VEHCOL: cars + people are solid (swept) */ P.x=rr.x;P.z=rr.z; P.walkPhase+=dt*(4+spdNow*1.6)*(0.92+(P.runBlend||0)*0.25);
-        } else {P.walkPhase*=0.85; P.leanTarget=0;}
+        } else {P.walkPhase*=Math.exp(-9.7*dt); P.leanTarget=0;} /* FLUIDITY: was a constant x0.85 PER FRAME — at 144 Hz it decayed ~2.4x faster than at 60 Hz; now the same 0.85-per-60fps-frame as a rate */
         if(P.stagger>0)P.stagger-=dt; if(typeof VEHCOL!=='undefined'&&VEHCOL)VEHCOL.tick(dt); /* VEHCOL: moving cars + people push him out */
         if(P.onGround)intact().groundAt=performance.now();
         var jBuf=intact().jumpAt&&(performance.now()-intact().jumpAt)<160&&(P.onGround||performance.now()-(intact().groundAt||0)<120);
@@ -11834,21 +11889,21 @@ function frame(){
         P.vy-=22*dt; P.y+=P.vy*dt;
         if(P.y<=gy){
           if(!wasGround&&P.vy<-3.5){P.landImpact=Math.min(9,-P.vy); P.y=gy; P.vy=0; P.onGround=true;} /* MOVEMENT VI PASS: a real landing snaps and reports its impact for the hero crouch */
-          else { P.y+=(gy-P.y)*Math.min(1,dt*18); if(gy-P.y<0.004)P.y=gy; P.vy=0; P.onGround=true; } /* grounded: ride curbs/small steps smoothly instead of popping (foot IK plants on groundH, so feet stay down while the body eases) */
+          else { P.y+=(gy-P.y)*frc(18,dt); if(gy-P.y<0.004)P.y=gy; P.vy=0; P.onGround=true; } /* grounded: ride curbs/small steps smoothly instead of popping (foot IK plants on groundH, so feet stay down while the body eases) */
         }
-        else if(wasGround&&P.y-gy<0.34&&P.vy<=0){P.y+=(gy-P.y)*Math.min(1,dt*18); if(P.y-gy<0.004)P.y=gy; P.vy=0; P.onGround=true;} /* step-down ease, same 0.34 m window as before */
+        else if(wasGround&&P.y-gy<0.34&&P.vy<=0){P.y+=(gy-P.y)*frc(18,dt); if(P.y-gy<0.004)P.y=gy; P.vy=0; P.onGround=true;} /* step-down ease, same 0.34 m window as before */
         else P.onGround=false;
         /* MOVEMENT VI PASS: slope alignment — ease a body pitch toward the terrain grade along
            his facing (outdoors only; interiors keep the old flat read) */
         if(P.onGround&&!inside){ var sfA=Math.sin(P.angle), cfA=Math.cos(P.angle);
           var slpA=Math.atan2(groundH(P.x+sfA*0.55,P.z+cfA*0.55,P.y)-groundH(P.x-sfA*0.55,P.z-cfA*0.55,P.y),1.1); /* GEO PHASE 5: slope probes ride the same deck as the walker */
-          P.slopePitch=(P.slopePitch||0)+(THREE.MathUtils.clamp(slpA,-0.3,0.3)-(P.slopePitch||0))*Math.min(1,dt*8);
-        } else P.slopePitch=(P.slopePitch||0)*(1-Math.min(1,dt*8));
+          P.slopePitch=(P.slopePitch||0)+(THREE.MathUtils.clamp(slpA,-0.3,0.3)-(P.slopePitch||0))*frc(8,dt);
+        } else P.slopePitch=(P.slopePitch||0)*Math.exp(-8*dt); /* FLUIDITY: = 1-frc(8,dt) */
         /* GAIT BLENDING — idle / start / walk / run / stop are separate phases:
            starts attack fast, stops decay slower, run blends in above 4.2 m/s */
         var gTarget=(spdNow>0.4&&!RAG.on)?1:0; /* RAGDOLL: gait weights bleed to idle while he's down */
-        P.gaitBlend+=(gTarget-P.gaitBlend)*Math.min(1,dt*(gTarget?5.2:2.6));
-        P.runBlend+=(((RAG.on?0:THREE.MathUtils.clamp((spdNow-3.9)/1.7,0,1))-P.runBlend)*Math.min(1,dt*2.4)); /* MOVEMENT VI PASS: jog->run is a speed BAND (walk below 3.9, full run above 5.6), so the gait tracks actual velocity through the sprint ramp instead of switching at 4.2 */
+        P.gaitBlend+=(gTarget-P.gaitBlend)*frc(gTarget?5.2:4.0,dt); /* FLUIDITY: frame-rate-correct form; stop bleed 2.6 -> 4.0/s (tau 0.25 s — the studied plant-stop bleed) so the gait weights land WITH the body (decel 15 m/s^2 stops him in ~0.23 s from a jog) instead of cycling past the stop */
+        P.runBlend+=(((RAG.on?0:THREE.MathUtils.clamp((spdNow-3.9)/1.7,0,1))-P.runBlend)*frc(2.4,dt)); /* MOVEMENT VI PASS: jog->run is a speed BAND (walk below 3.9, full run above 5.6), so the gait tracks actual velocity through the sprint ramp instead of switching at 4.2 */
         P.gaitState=spdNow>4.2?'run':(spdNow>0.4?(P.gaitBlend<0.65?(gTarget?'start':'stop'):'walk'):(P.gaitBlend>0.15?'stop':'idle'));
         /* FOOT IK — two-bone solve per leg, ground-raycast planting (DEM + kerb lift) */
         var mp=P.mp||MOTION_TYPES.normal;
@@ -11874,7 +11929,7 @@ function frame(){
         if(smoking||drinking){var fcy=(t%4.2); var fr=fcy<1.5?Math.sin(Math.min(1,fcy/1.5)*Math.PI):0;
           armR.rotation.x=sw2*0.8+(-2.12-sw2*0.8)*fr; armRe.rotation.x=-0.2-0.5*fr; armR.rotation.z=-0.06-0.2*fr; headG.rotation.x=-0.05*fr;}
         else{armR.rotation.x=sw2*0.8; armRe.rotation.x=-0.22-Math.max(0,-sw2)*0.45; armR.rotation.z=-0.06; headG.rotation.x=0;}
-        var fkT=(run&&spdNow>4.2)?3.2:0; P.fovKick=(P.fovKick||0)+(fkT-(P.fovKick||0))*Math.min(1,dt*3); // sprint FOV ease
+        var fkT=(run&&spdNow>4.2)?3.2:0; P.fovKick=(P.fovKick||0)+(fkT-(P.fovKick||0))*frc(3,dt); // sprint FOV ease (FLUIDITY: frame-rate-correct form)
         var bob=moving?Math.abs(Math.sin(P.walkPhase))*0.07:Math.sin(t*1.8)*0.015;
         player.position.set(P.x,P.y+bob,P.z); player.rotation.y=P.angle;
         /* lean spring: velocity controller leans into turns + acceleration (VI patent: procedural lean) */
@@ -11916,13 +11971,17 @@ function frame(){
         } else {
         headG.visible=true;
         /* GAMEPLAY DEPT: IV over-the-shoulder — Josiah sits left of centre; the camera auto-centres behind him slowly while he walks (held 1.6 s after a mouse drag) */
-        if(!dragging&&!walkActive&&!inside&&spdNow>0.6&&performance.now()>(P.camHoldT||0)){var tyaw=P.angle+Math.PI, dyw=tyaw-camYaw; while(dyw>Math.PI)dyw-=Math.PI*2; while(dyw<-Math.PI)dyw+=Math.PI*2; camYaw+=dyw*Math.min(1,dt*1.6); /* OWNER-VERDICT FIX item 10: follow-cam auto-centre 0.9/s -> 1.6/s — less rubber-banding behind turns */}
+        if(!dragging&&!walkActive&&!inside&&spdNow>0.6&&performance.now()>(P.camHoldT||0)){ if(!CAMYAW.on){CAMYAW.x=camYaw; CAMYAW.v=0; CAMYAW.on=true;} springAngle(CAMYAW,P.angle+Math.PI,3.6,dt); camYaw=CAMYAW.x; /* FLUIDITY: auto-centre on the critically damped spring (omega 3.6) instead of the 1.6/s exponential (OWNER-VERDICT FIX item 10) — comparable centring speed, velocity-continuous: no rubber-band kink when he starts or stops */ } else CAMYAW.on=false;
         var cdist=camMode===1?3.2:camMode===2?10:5.9, osR=camMode===2?0.9:(camMode===1?0.45:0.62);
         var crx=Math.cos(camYaw), crz=-Math.sin(camYaw); /* camera-right in xz */
         var cx2=P.x+Math.sin(camYaw)*cdist+crx*osR, cz2=P.z+Math.cos(camYaw)*cdist+crz*osR;
-        camera.position.lerp(new THREE.Vector3(cx2,((fallT>0||RAG.on)?0.7:P.y+1.62+camPitch*3.1),cz2),Math.min(1,dt*6.4)); /* RAGDOLL: camera sinks to the body on the ground */
+        if(!FCAM)FCAM={x:camera.position.x,y:camera.position.y,z:camera.position.z,vx:0,vy:0,vz:0};
+        else if(Math.abs(FCAM.x-camera.position.x)+Math.abs(FCAM.y-camera.position.y)+Math.abs(FCAM.z-camera.position.z)>1.5){ FCAM.x=camera.position.x; FCAM.y=camera.position.y; FCAM.z=camera.position.z; FCAM.vx=FCAM.vy=FCAM.vz=0; } /* another system moved the camera (teleport, cutscene, car): resync — never spring across the world */
+        springVec(FCAM,cx2,((fallT>0||RAG.on)?0.7:P.y+1.62+camPitch*3.1),cz2,15.71,10.68,dt); /* FLUIDITY: 2.5 Hz horizontal / 1.7 Hz vertical critically damped spring replaces the 6.4/s per-frame-allocated lerp. RAGDOLL: camera sinks to the body on the ground (the target y carries it) */
+        camera.position.set(FCAM.x,FCAM.y,FCAM.z);
         camSegApply(P.x,P.y+1.5,P.z); /* PERFCAM 2026-12-22: orbit camera collides with buildings — never inside a house again */
-        camera.lookAt(P.x+crx*osR,P.y+(RAG.on?0.5:1.38+camPitch*0.45),P.z+crz*osR);
+        var __flLX=(P.vx||0)*0.18, __flLZ=(P.vz||0)*0.18, __flLM=Math.hypot(__flLX,__flLZ); if(__flLM>1.2){__flLX*=1.2/__flLM; __flLZ*=1.2/__flLM;}
+        camera.lookAt(P.x+crx*osR+__flLX,P.y+(RAG.on?0.5:1.38+camPitch*0.45),P.z+crz*osR+__flLZ); /* FLUIDITY: dual forward focus — the look target leads him by velocity x 0.18 s, capped at 1.2 m, so he sees what he is running into (Keren, GDC 2015) */
         camera.rotation.z+=Math.sin(t*1.9)*(drinkMeter/100)*0.055+Math.sin(t*0.7)*(smokeMeter/100)*0.012; // drunk camera roll / high drift
         }
         drawMap(P.x,P.z,camYaw+Math.PI);
@@ -12926,7 +12985,7 @@ var DOORS=[
  {id:'pool',label:'Pool House',out:[POOL_HOUSE.x+6.6,POOL_HOUSE.z-0.2],inn:[562.5,1.2],back:[POOL_HOUSE.x+7.8,POOL_HOUSE.z-0.2],cam:3.14}]; /* PLACEMENT P27: door at the EAST gable on the deck, inside the pool fence (the old 'out' sat exactly on the fence line and 'back' teleported the player outside the fence) */
 (function(){ var py=surfY(9.7,8.3); var pkg=box(0.42,0.3,0.32,new THREE.MeshStandardMaterial({color:0x9a7a52,roughness:0.95}),9.7,py+0.15,8.3); pkg.rotation.y=0.3;
   var shm=new THREE.MeshStandardMaterial({color:0x2a2d33,roughness:0.9}); var s1=box(0.27,0.09,0.11,shm,9.15,py+0.045,8.75); var s2=box(0.27,0.09,0.11,shm,9.44,py+0.045,8.82); s2.rotation.y=0.22; })(); /* MICRO-DETAIL #14: a package + one pair of shoes on one side of 46's stoop only — nothing mirrored */
-function fadeTeleport(x,z,cam){var f=$('fadeBlack'); f.style.opacity=1; setTimeout(function(){P.x=x; P.z=z; P.vx=0; P.vz=0; if(inside){P.y=0; P.vy=0;} /* MOM 12-10: walking in from 46's stoop (groundH 5.07 m at DOORS[0].out) kept the outdoor P.y, and floor46 (P.y>1.5 => 2.44) dropped Jo onto the L2 plane at the front door; interiors start on their ground floor */ if(cam!==undefined)camYaw=cam; player.position.set(x,0,z); setTimeout(function(){f.style.opacity=0;},120);},480);}
+function fadeTeleport(x,z,cam){var f=$('fadeBlack'); f.style.transition='opacity .2s'; f.style.opacity=1; setTimeout(function(){ /* FLUIDITY: routine teleports (door entries above all) fade in 200 ms — was a 480 ms hold under the shared .45s CSS fade, ~1.05 s of black per door. The shared #fadeBlack keeps its .45s default for sleep/ceremony; restored below */P.x=x; P.z=z; P.vx=0; P.vz=0; if(inside){P.y=0; P.vy=0;} /* MOM 12-10: walking in from 46's stoop (groundH 5.07 m at DOORS[0].out) kept the outdoor P.y, and floor46 (P.y>1.5 => 2.44) dropped Jo onto the L2 plane at the front door; interiors start on their ground floor */ if(cam!==undefined)camYaw=cam; player.position.set(x,0,z); setTimeout(function(){f.style.opacity=0; setTimeout(function(){f.style.transition='';},280);},40);},210);}
 /* IV bed save (bible §15): sleep at the safehouse bed = save + clock advances 6h + health restored */
 function sleepSave(){var f=$('fadeBlack'); f.style.opacity=1; setTimeout(function(){clockMin+=360; if(clockMin>=1440){clockMin-=1440; dayIdx=(dayIdx+1)%7;} health=100; SAVE.slept=(SAVE.slept||0)+1; persistSave('sleep'); applyEnv(); setTimeout(function(){f.style.opacity=0;},160); toast('Slept at 46 — six hours pass. Health restored, game saved.');},540);}
 function enterInterior(d){ if(d&&(d.id==='larry'||d.id==='studio'||d.id==='deluxe'||d.id==='pool')){ if(!(window.AudioDept&&AudioDept.event('error'))){beep(210,0.07,'square',0.07); setTimeout(function(){beep(170,0.09,'square',0.07);},95);} toast(d.label+' — locked. Handle jiggles, nothing gives.'); return; } try{if(window.__PERF_BUILD46)window.__PERF_BUILD46(); if(d&&d.id==='46'&&typeof perfShrink46==='function')perfShrink46();}catch(_b46){} window.__intCamSave=camMode; camMode=3; inside=d.id; fadeTeleport(d.inn[0],d.inn[1],d.cam); INT_LIGHTS.forEach(function(L){L.light.visible=(L.plan===d.id);}); INT_SMOKER.g.visible=(d.id==='studio'); toast('— '+d.label+' —');}
@@ -14347,7 +14406,7 @@ function npcBodyTick(dt){
         var a=n.actions[useKey];
         if(n.curAction!==a){
           a.reset(); a.setLoop(THREE.LoopRepeat,Infinity); a.setEffectiveWeight(1); a.setEffectiveTimeScale(1); a.time=((n.seed%97)/97)*src.duration*0.5; /* seeded phase: no synchronised twins */
-          if(n.curAction){ var fd=(NPC_SEATED[useKey]||NPC_SEATED[n.curClipKey])?0.45:0.3; a.enabled=true; a.fadeIn(fd); n.curAction.fadeOut(fd); n.fadeT=fd+0.1; /* the blended pose during a crossfade must not seed the clip's sole minimum */ }
+          if(n.curAction){ var fd=(NPC_SEATED[useKey]||NPC_SEATED[n.curClipKey])?0.35:0.25; /* FLUIDITY: crossfades into the studied band (general 0.25 s, seated 0.35 s for the bigger pose change; was 0.3/0.45) */ a.enabled=true; a.fadeIn(fd); n.curAction.fadeOut(fd); n.fadeT=fd+0.1; /* the blended pose during a crossfade must not seed the clip's sole minimum */ }
           a.play();
         }
         n.curAction=a; n.curClipKey=(useKey===key)?key:null;
@@ -18977,7 +19036,7 @@ console.log('TORLINA WORLD DETAIL: '+JSON.stringify({materials:WD.materials,deca
     var tr=HERO.trans, e=0;
     if(tr){ tr.t+=rawDt; e=Math.min(1,tr.t/tr.dur); e=e*e*(3-2*e); if(tr.t>=tr.dur)HERO.trans=null; }
     var sitT=inCar?1:0; if(tr)sitT=(tr.type==='enter')?e:(1-e);
-    HERO.sitBlend+=(sitT-HERO.sitBlend)*Math.min(1,rawDt/CFG.fade); if(Math.abs(HERO.sitBlend-sitT)<0.003)HERO.sitBlend=sitT;
+    HERO.sitBlend+=(sitT-HERO.sitBlend)*frc(1/CFG.fade,rawDt); if(Math.abs(HERO.sitBlend-sitT)<0.003)HERO.sitBlend=sitT;
     var s=HERO.sitBlend, talking=!inCar&&dlg&&dlg.open;
     var wIdle=(1-gb)*(1-s), wSit=aSit?s:0, wTalk=0; if(!aSit)wIdle+=s;
     if(talking&&aTalk){wTalk=wIdle; wIdle=0;}
@@ -19054,7 +19113,7 @@ console.log('TORLINA WORLD DETAIL: '+JSON.stringify({materials:WD.materials,deca
     /* turning lean: bank the torso into the turn by yaw rate x ground speed (subtle at a walk, up to ~11 deg at a run) */
     var yawNow=player.rotation.y; if(HERO.prevYaw===undefined)HERO.prevYaw=yawNow;
     var yawRate=dt>0?wrapPi(yawNow-HERO.prevYaw)/dt:0; HERO.prevYaw=yawNow;
-    HERO.turn=(HERO.turn||0)+(clamp(yawRate,-6,6)-(HERO.turn||0))*Math.min(1,dt*6);
+    HERO.turn=(HERO.turn||0)+(clamp(yawRate,-6,6)-(HERO.turn||0))*frc(6,dt);
     if(!inCar&&gb>0.02){ var lean=clamp(-HERO.turn*spd*CFG.turnLeanK,-0.06,0.06)*gb;
       if(Math.abs(lean)>1e-3){ _fwd.set(Math.sin(yawNow),0,Math.cos(yawNow)); addWorldRot(b['DEF-spine.001'],_fwd,lean*0.6); addWorldRot(b['DEF-spine.003'],_fwd,lean*0.4); } }
     /* MOVEMENT VI PASS (owner 12-15): physics body-feel layer — post-mixer, same pattern as the
@@ -19066,8 +19125,8 @@ console.log('TORLINA WORLD DETAIL: '+JSON.stringify({materials:WD.materials,deca
       var aX=dt>0?((P.vx||0)-pvx)/dt:0, aZ=dt>0?((P.vz||0)-pvz)/dt:0;
       var fAx=Math.sin(yawNow), fAz=Math.cos(yawNow);
       var fA=aX*fAx+aZ*fAz, lA=aX*fAz-aZ*fAx; /* acceleration along / across his facing */
-      HERO.mvLean=(HERO.mvLean||0)+(clamp(fA*0.0087,-0.045,0.122)-(HERO.mvLean||0))*Math.min(1,dt*9);
-      HERO.mvRoll=(HERO.mvRoll||0)+(clamp(-lA*0.005,-0.055,0.055)-(HERO.mvRoll||0))*Math.min(1,dt*9);
+      HERO.mvLean=(HERO.mvLean||0)+(clamp(fA*0.0087,-0.045,0.122)-(HERO.mvLean||0))*frc(9,dt);
+      HERO.mvRoll=(HERO.mvRoll||0)+(clamp(-lA*0.005,-0.055,0.055)-(HERO.mvRoll||0))*frc(9,dt);
       if(Math.abs(HERO.mvLean)>0.002){ addWorldRot(b['DEF-spine.001'],R,HERO.mvLean*0.6); addWorldRot(b['DEF-spine.003'],R,HERO.mvLean*0.4); }
       if(Math.abs(HERO.mvRoll)>0.002){ _fwd.set(fAx,0,fAz); addWorldRot(b['DEF-spine.003'],_fwd,HERO.mvRoll); }
       var crT=0; if(fA<-11)crT=Math.min(0.45,0.18+(-fA-11)*0.03); /* hard stop: braking past ~11 m/s^2 */
