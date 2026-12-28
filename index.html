@@ -10583,6 +10583,7 @@ var PAD_ACT={
   footBack:function(){ if(dlg.open){ dlgClose(); return; } GP.runLvl=0; GP.runIdle=0; }, /* no crouch in this game: Circle/B drops a run / sprint to a walk */
   interact:function(){ ensureAudio(); if(dlg.open){dlgAdvance(); return;}
     if(breakdown&&breakdown.stage==='key'&&Math.hypot(P.x-breakdown.car.x,P.z-breakdown.car.z)<4){padKey('KeyJ'); return;}
+    if(!inside&&intTalkTarget()){interactKey(); return;} /* D-17: pad/touch — an engaged NPC beats the car door (was car-first: E climbed into a car instead of talking) */
     var nc=inside?null:nearestCar(); if(nc&&nearCarDoor(nc,2.5)){tryEnterCar(nc); return;}
     var pr=$('prompt'); if(pr&&pr.style.display==='block'){interactKey(); return;}
     if(nc){tryEnterCar(nc); return;} interactKey(); },
@@ -11823,7 +11824,7 @@ function frame(){
         /* prompt */
         var nc=nearestCar(); var pr=$('prompt');
         if(nc&&nearCarDoor(nc,2.5)){pr.style.display='block';pr.innerHTML='Press <b>F</b> to enter <b>'+nc.name+'</b>'+(nc.locked?' &nbsp;·&nbsp; <span style="color:#F0C850">LOCKED</span>':'');} /* OWNER-SPOTTED 9/10: only within 2.5 m of a door */
-        else if(Math.hypot(P.x-homePos.x,P.z-homePos.z)<3.4){pr.style.display='block';pr.innerHTML='★ <b>46 Torlina Ct — Home</b> &nbsp; <b>E</b> Enter · his room &amp; dresser are upstairs';}
+        else if(Math.hypot(P.x-DOORS[0].out[0],P.z-DOORS[0].out[1])<2.3){pr.style.display='block';pr.innerHTML='★ <b>46 Torlina Ct — Home</b> &nbsp; <b>E</b> Enter · his room &amp; dresser are upstairs';} /* D-17: was homePos<3.4 — a ring around the stoop where the prompt promised E-Enter but the door trigger (2.3) never fired */
         else pr.style.display='none';
         promptOverride(pr);
         if(window.__WARD&&__WARD.active){ /* WARDROBE (Job 05): SA-style dresser framing — fixed front camera, he models the fit live */
@@ -13350,6 +13351,60 @@ function talkTo(n){
     else if(n.smoker&&OUTFITS[outfitIdx].use==='smoke'){dlgClose(); bumLight(n);}
   });
 }
+/* ===== INTPRIO (D-17, owner playtest 2026-12-27): ONE interaction priority rule =====
+   ROOT CAUSE of "E enters Josiah's house when I walk up to Larry": prompt/action
+   selection was a pile of independent checks with no shared rule. The base path
+   asked npcFacing(2.6) — nearest NPC inside a strict 60-degree cone (cos>=0.866
+   past 0.7 m) — and ANY door within 2.3 won whenever the cone missed, which is
+   most real approaches (facing is travel/camera facing, never target-locked).
+   Larry leans 1.86 from his own door trigger and Josiah's NPC post is 1.82 from
+   46's, so a missed cone at either man = a door. Three more paths bypassed even
+   that check: PAD_ACT.interact (gamepad + touch) entered a car before looking
+   at the prompt; the combat trunk owned keyboard E in capture phase at any car
+   rear (2.7, no facing test) and overwrote the prompt the same way; LOOP's
+   step-box / vending / gate / blip prompts overwrote #prompt and consumed E
+   ahead of talk (the shop step is 0.66 from 46's door).
+   THE RULE (intWinner — the only talk-vs-door arbiter; interactKey and
+   promptOverride both consume it, so the prompt always names what E will do):
+     tier 0  mission-critical talk (active mission giver, story-pinned NPC, an
+             NPC with a live offer, Larry during the breakdown, Unc while his
+             meet objective is live): range 3.4 — engaged at arm's length
+             (<=1.6, not directly behind: cos>=-0.2) or loosely in front
+             (cos>=0) at any range. At conversational distance (<=1.6) it is
+             NEVER shadowed — by a door, a trunk, a car, or a world prop.
+     tier 1  engaged talk: nearest visible NPC within 2.6 who is close (<=1.2,
+             any angle) or loosely faced (cos>=0.2 — the D-9 cone was 0.866;
+             a diagonal approach-and-stop reads cos~0.33 and must still talk).
+     door    the deliberate exception: a door beats an engaged NPC only when
+             the player is NOT meaningfully facing that NPC (cos<0.5) AND the
+             door is clearly closer (doorDist + 0.8 < npcDist, tier 0: + 1.4).
+             Facing the person means talking to the person, wherever the door
+             point sits — Larry's door point lies IN the approach path to
+             Larry, so a distance-only margin still lost to it (probe D-17.2).
+   Everything else (stash, fetch, toolbox return, interior targets) keeps its
+   existing fallthrough order behind this decision. */
+function intTalkTarget(){
+  if(curCar||dlg.open||inside)return null;
+  var fa=player.rotation.y, fx=Math.sin(fa), fz=Math.cos(fa), best=null, bd=1e9, bt=9, bestCos=0;
+  for(var i=0;i<npcs.length;i++){ var n=npcs[i]; if(!n.g.visible||n.passenger)continue;
+    var dx=n.curX-P.x, dz=n.curZ-P.z, dd=Math.hypot(dx,dz); if(dd>3.4)continue;
+    var cos=dd>0.05?(dx*fx+dz*fz)/dd:1, tier=-1;
+    var crit=false; try{ crit=(mission&&mission.giver===n)||!!n.__storyPin||giverHasOffer(n)||(n.larry&&!!breakdown)||(n.unc&&uncObjectiveActive()); }catch(e){}
+    if(crit&&((dd<=1.6&&cos>=-0.2)||cos>=0))tier=0;
+    else if(dd<=2.6&&(dd<=1.2||cos>=0.2))tier=1;
+    if(tier<0)continue;
+    if(tier<bt||(tier===bt&&dd<bd)){bt=tier; bd=dd; best=n; bestCos=cos;}
+  }
+  return best?{n:best,d:bd,tier:bt,cos:bestCos}:null;
+}
+function intDoorNear(){ var best=null,bd=2.3; for(var i=0;i<DOORS.length;i++){ var dd=Math.hypot(P.x-DOORS[i].out[0],P.z-DOORS[i].out[1]); if(dd<bd){bd=dd; best=DOORS[i];} } return {d:best,dist:bd}; }
+function intWinner(){
+  var tt=intTalkTarget(), dn=intDoorNear();
+  if(tt&&tt.tier===0&&tt.d<=1.6)return {kind:'talk',tt:tt}; /* mission talk at conversational distance: unshadowable */
+  if(tt){ var mg=tt.tier===0?1.4:0.8; if(dn.d&&tt.cos<0.5&&dn.dist+mg<tt.d)return {kind:'door',d:dn.d,dist:dn.dist}; return {kind:'talk',tt:tt}; }
+  if(dn.d)return {kind:'door',d:dn.d,dist:dn.dist};
+  return null;
+}
 function interactKey(){
   if(dlg.open){dlgAdvance(); return;}
   if(curCar)return;
@@ -13371,10 +13426,9 @@ function interactKey(){
      instead of talking to him. Doors still fire whenever nobody is in talk
      range; the breakdown special case below still catches Larry when he is
      not talkable (passenger/invisible). */
-  var best=npcFacing(2.6); /* PLACEMENT: the NPC the player FACES (60-degree cone), not the nearest overall */
-  if(best){talkTo(best); return;}
-  var dNear=null,dNearD=2.3; for(var i=0;i<DOORS.length;i++){var ddN=pd(DOORS[i].out[0],DOORS[i].out[1]); if(ddN<dNearD){dNearD=ddN; dNear=DOORS[i];}}
-  if(dNear){var d=dNear;
+  var _win=intWinner(); /* D-17 INTPRIO: engaged/mission NPC talk beats doors; a door wins only when clearly closer (rule above) */
+  if(_win&&_win.kind==='talk'){talkTo(_win.tt.n); return;}
+  if(_win&&_win.kind==='door'){var d=_win.d;
     if(d.id==='larry'&&breakdown&&breakdown.stage==='dead'){talkTo(LARRY_N); return;}
     enterInterior(d); return;}
   if(SAVE.supplyUnlocked&&pd(STASH.x,STASH.z)<2.4){
@@ -13405,10 +13459,10 @@ function promptOverride(pr){
     else{
       /* GPSFIX D-9: the talk prompt wins over the door prompt when an NPC is in
          talk range — mirrors interactKey, so the prompt names what E will do. */
-      var best=npcFacing(2.6); /* PLACEMENT: prompt names the NPC in front of the player (60-degree cone), not the nearest overall */
-      if(best)txt='<b>E</b> — Talk to <b>'+best.name+'</b>'+(giverHasOffer(best)?' &nbsp;·&nbsp; <span style="color:#f2c98a">has a job</span>':'');
-      if(!txt){var bdO=2.3,labO=null,idO=null; for(var i=0;i<DOORS.length;i++){var ddO=pd(DOORS[i].out[0],DOORS[i].out[1]); if(ddO<bdO){bdO=ddO; labO=DOORS[i].label; idO=DOORS[i].id;}}
-        if(labO)txt=(idO==='larry'||idO==='studio'||idO==='deluxe')?'<b>'+labO+'</b> — locked':'<b>E</b> — Enter '+labO;}
+      var _win=intWinner(); /* D-17 INTPRIO: the prompt names what E will do — same winner as interactKey */
+      if(_win&&_win.kind==='talk'){var best=_win.tt.n; txt='<b>E</b> — Talk to <b>'+best.name+'</b>'+(giverHasOffer(best)?' &nbsp;·&nbsp; <span style="color:#f2c98a">has a job</span>':'');}
+      if(!txt&&_win&&_win.kind==='door'){var labO=_win.d.label, idO=_win.d.id;
+        txt=(idO==='larry'||idO==='studio'||idO==='deluxe')?'<b>'+labO+'</b> — locked':'<b>E</b> — Enter '+labO;}
       if(!txt&&SAVE.supplyUnlocked&&pd(STASH.x,STASH.z)<2.4)txt='<b>E</b> — Buy smoke supply · $20 · you have '+SAVE.smokeSupply;
       if(!txt&&mission&&mission.tpl==='fetch'&&mission.stage==='get'&&pd(mission.tx,mission.tz)<2.4)txt='<b>E</b> — Pick up the package';
     }
@@ -21468,11 +21522,11 @@ try{ window.__THRU=THRU; }catch(e){} /* TYNF INTEGRATION (2026-12-15): THRU is W
   /* "E — Help X with the bags" + "· wants you" */
   W.prompt=function(pr){
     if(curCar||dlg.open||inside)return;
-    var b=T.bagPrompt(); if(b&&!npcFacing(2.6)){ pr.style.display='block'; pr.innerHTML='<b>E</b> — Help <b>'+b.n.name+'</b> with the bags'; return; }
+    var b=T.bagPrompt(); var _btt=intTalkTarget(); if(b&&(!_btt||_btt.n===b.n)){ pr.style.display='block'; pr.innerHTML='<b>E</b> — Help <b>'+b.n.name+'</b> with the bags'; return; } /* D-17: bags yield to an engaged talk target (the bag carrier himself still wins) */
     if(T.carry){ var st=T.carry.stoop; if(hyp(P.x,P.z,st.x,st.z)<12&&pr.style.display!=='block'){ pr.style.display='block'; pr.innerHTML='Carrying <b>'+T.carry.b.n.name+'</b>\'s bags — to the door'; } return; }
     var n=npcFacing(2.6); if(n&&n.L&&n.L.wants&&pr.innerHTML.indexOf('wants you')<0&&pr.innerHTML.indexOf('Talk to')>=0)pr.innerHTML+=' &nbsp;·&nbsp; <span style="color:#9fd0ff">wants you</span>';
   };
-  W.interact=function(){ if(!W.ready||curCar||dlg.open||inside)return false; var b=T.bagPrompt(); if(b&&!npcFacing(2.6)){ T.helpBags(b); return true; } return false; };
+  W.interact=function(){ if(!W.ready||curCar||dlg.open||inside)return false; var b=T.bagPrompt(); var _itt=intTalkTarget(); if(b&&(!_itt||_itt.n===b.n)){ T.helpBags(b); return true; } /* D-17: same yield as the prompt */ return false; };
   /* debug jumps: everyone to the state of the new clock (fast-forward, visible teleports allowed) */
   W.jump=function(){
     if(!W.ready)return;
@@ -23601,10 +23655,10 @@ LOOP.interact=function(){ var m=mission;
   if(inside==='studio'){ if(m&&m.tpl==='ch1'&&m.ch===4&&m.stage==='reggie'&&Math.hypot(P.x-478,P.z+1)<2.6){ CH1.reggie(); return true; } return false; }
   if(inside)return false;
   if(CARRY.on&&pdist(CARRY.v.x,CARRY.v.z)<2.2){ CARRY.deliver(); return true; }
-  if(SHOP.boxOn&&!CHASE.on&&SAVE.shop.pending&&SAVE.shop.pending.state==='delivered'&&!(m&&m.ch===2)&&pdist(SHOP.STEP.x,SHOP.STEP.z)<1.8){ SHOP.pickup(); return true; }
-  if(GATES.near(2.4)&&!GATES.isOpen){ if(m&&m.tpl==='ch1'&&m.ch===5&&m.stage==='gate'){ CH1.finale(); return true; } GATES.rattle(); toast(SAVE.ch1.done?'Padlocked. Somebody has the key. A car of your own would help.':'Padlocked. Rusty, heavy, not going anywhere.'); return true; }
-  if(SHOP.vendG&&pdist(LOOP.vend.x,LOOP.vend.z)<1.7){ SHOP.vend(); return true; }
-  if(LOOP.nearBlip&&!m&&!CHASE.on&&!CARRY.on){ var nb=LOOP.nearBlip; LOOP.nearBlip=null; LOOP.blipCool[nb]=true; BOARD.startInvite(nb); return true; }
+  if(SHOP.boxOn&&!CHASE.on&&SAVE.shop.pending&&SAVE.shop.pending.state==='delivered'&&!(m&&m.ch===2)&&!intTalkTarget()&&pdist(SHOP.STEP.x,SHOP.STEP.z)<1.8){ SHOP.pickup(); return true; }
+  if(GATES.near(2.4)&&!GATES.isOpen){ if(m&&m.tpl==='ch1'&&m.ch===5&&m.stage==='gate'){ CH1.finale(); return true; } if(intTalkTarget())return false; /* D-17: gate rattle yields to an engaged NPC */ GATES.rattle(); toast(SAVE.ch1.done?'Padlocked. Somebody has the key. A car of your own would help.':'Padlocked. Rusty, heavy, not going anywhere.'); return true; }
+  if(SHOP.vendG&&!intTalkTarget()&&pdist(LOOP.vend.x,LOOP.vend.z)<1.7){ SHOP.vend(); return true; }
+  if(LOOP.nearBlip&&!m&&!CHASE.on&&!CARRY.on&&!intTalkTarget()){ var nb=LOOP.nearBlip; LOOP.nearBlip=null; LOOP.blipCool[nb]=true; BOARD.startInvite(nb); return true; }
   return false; };
 var _lpPrompt=promptOverride; promptOverride=function(pr){ var r=_lpPrompt.call(this,pr); try{ LOOP.prompt(pr); }catch(e){} return r; };
 LOOP.PR_BOX='<b>E</b> — Pick up your iFruit Store box'; LOOP.PR_VEND='<b>Vending machine</b> &nbsp;·&nbsp; <b>E</b> Snacks — chips $2 · cookies $4 · water $1'; LOOP.PR_REGGIE='<b>E</b> — Ask Reggie for Bryce\'s speaker';
@@ -23612,10 +23666,10 @@ LOOP.prompt=function(pr){ if(curCar||dlg.open)return; var t=null, m=mission;
   if(inside==='studio'){ if(m&&m.tpl==='ch1'&&m.ch===4&&m.stage==='reggie'&&Math.hypot(P.x-478,P.z+1)<2.6)t=LOOP.PR_REGGIE; }
   else if(!inside){
     if(CARRY.on&&pdist(CARRY.v.x,CARRY.v.z)<2.2)t=CARRY.ptxt;
-    else if(SHOP.boxOn&&!CHASE.on&&!(m&&m.ch===2)&&pdist(SHOP.STEP.x,SHOP.STEP.z)<1.8)t=LOOP.PR_BOX;
-    else if(!GATES.isOpen&&GATES.near(2.4))t=(SAVE.ch1.done&&!(m&&m.ch===5))?GATES.PROMPT_KEY:GATES.PROMPT_TRY;
-    else if(SHOP.vendG&&pdist(LOOP.vend.x,LOOP.vend.z)<1.7)t=LOOP.PR_VEND;
-    else if(LOOP.nearBlip&&!m)t=LOOP.blipTxt; }
+    else if(SHOP.boxOn&&!CHASE.on&&!(m&&m.ch===2)&&!intTalkTarget()&&pdist(SHOP.STEP.x,SHOP.STEP.z)<1.8)t=LOOP.PR_BOX;
+    else if(!GATES.isOpen&&GATES.near(2.4)&&!intTalkTarget())t=(SAVE.ch1.done&&!(m&&m.ch===5))?GATES.PROMPT_KEY:GATES.PROMPT_TRY;
+    else if(SHOP.vendG&&!intTalkTarget()&&pdist(LOOP.vend.x,LOOP.vend.z)<1.7)t=LOOP.PR_VEND;
+    else if(LOOP.nearBlip&&!m&&!intTalkTarget())t=LOOP.blipTxt; }
   if(t){ pr.style.display='block'; pr.innerHTML=t; } };
 /* Snapmatic shots (RATE THE POST, FRESH FIT): every shot ends in __PHONE.notify('Josiah posted a new Snapmatic') */
 (function(){ var PHN=window.__PHONE; if(!PHN||typeof PHN.notify!=='function')return; var _n=PHN.notify; PHN.notify=function(msg){ var r=_n.apply(this,arguments); try{ if(typeof msg==='string'&&msg.indexOf('Josiah posted')===0)CH1.onShot(); }catch(e){ LOOP.err(e); } return r; }; })();
@@ -25009,7 +25063,7 @@ function cbAfterTransfer(u){ var st=cbSt(); var inst=u?st.instances[u]:null;
   cbPersist(); }
 /* prompt: trunk beats the door prompt when you stand at a car's rear */
 var _cbPrompt=promptOverride; promptOverride=function(pr){ var r=_cbPrompt.apply(this,arguments);
-  try{ if(!curCar&&!dlg.open&&!inside&&started&&!COMBAT.trunk.open){ var c=cbRearCar();
+  try{ if(!curCar&&!dlg.open&&!inside&&started&&!COMBAT.trunk.open&&!intTalkTarget()&&!(typeof onlActive==='function'&&onlActive())){ var c=cbRearCar(); /* D-17: an engaged NPC owns the prompt — the trunk no longer overwrites Talk; Online keeps its own prompt channel */
     if(c){ pr.style.display='block'; pr.innerHTML=(c.locked&&c!==personalCar)?'<b>E</b> — Trunk · <b>'+c.name+'</b> &nbsp;·&nbsp; <span style="color:#F0C850">LOCKED</span>':'<b>E</b> — Open trunk · <b>'+c.name+'</b>'; } } }catch(e){} return r; };
 /* ================= input ================= */
 addEventListener('keydown',function(e){
@@ -25019,7 +25073,7 @@ addEventListener('keydown',function(e){
     if(/^Digit/.test(e.code)){ var n=+e.code.slice(5)-1; if(COMBAT.wheel.slots[n]){ COMBAT.wheel.sel=n; cbWheelRender(); } } return; }
   if(e.code==='Tab'){ if(dlg.open||COMBAT.trunk.open)return; e.preventDefault(); e.stopPropagation(); cbWheelOpen('kbd'); return; }
   if(COMBAT.trunk.open&&(e.code==='KeyE'||e.code==='Escape')){ e.preventDefault(); e.stopPropagation(); cbTrunkCloseUI(); return; }
-  if(e.code==='KeyE'&&!curCar&&!dlg.open){ var c=cbRearCar(); if(c){ e.preventDefault(); e.stopPropagation(); cbTrunkOpenUI(c); } return; }
+  if(e.code==='KeyE'&&!curCar&&!dlg.open){ if(intTalkTarget())return; if(typeof onlActive==='function'&&onlActive())return; var c=cbRearCar(); if(c){ e.preventDefault(); e.stopPropagation(); cbTrunkOpenUI(c); } return; } /* D-17: an engaged NPC owns E — fall through to interactKey and talk (Larry works at car rears; the trunk owned E there); Online owns its own E */
   if(e.code==='KeyX'&&!dlg.open&&cbSt().inHand){ e.preventDefault(); e.stopPropagation(); cbMelee(); return; }
   if(e.code==='KeyR'&&!curCar&&!dlg.open&&cbSt().inHand){ e.preventDefault(); e.stopPropagation(); cbStartReload(); return; }
   if(e.code==='KeyG'&&!curCar&&!dlg.open){ var d=cbDef(cbSt().inHand); if(d&&d.cls==='explosive'){ e.preventDefault(); e.stopPropagation(); cbThrowFrag(); } }
