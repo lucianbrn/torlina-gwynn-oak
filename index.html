@@ -28903,6 +28903,65 @@ try{
 }catch(e){ S.err.push('tysouth: '+((e&&e.message)||e)); }
 })();
 /* ===================== end TYSOUTH ===================== */
+/* ===================== TYDEPTH — TYSONS STOREFRONT DEPTH (2026-12-28 climb loop) =====================
+   Board pair 3 (Commercial street, tied lowest at 3.5/10) named gaps:
+   "storefront depth" and frontage detail that does not read at board
+   distance. TYSOUTH dressed the blank faces with signs/glass/pilasters, but
+   every dressed bay is FLAT: the glass is a 0.18 m box flush with the wall
+   and the only canopies in Tysons are the two centre-entrance slabs (TYNF).
+   At the board frame's distance, flush detail cannot read — depth has to
+   project. This block adds, in the TYSOUTH idiom (LOCAL coords, parented
+   to J3G.tysons, merged per material):
+   (1) PER-BAY CANOPIES — a 3.4 m-deep slab over every dressed glass bay:
+       Center north 6 (z 1200 face, projecting -z), Center south 6
+       (z 1310, +z), Galleria south 3 (z 1095, +z), Galleria north 3
+       (z 1015, -z). Dark front edge band + two slim front posts per bay.
+       Slabs cast shadows — the shadow line under each canopy is the depth
+       cue that survives frame distance.
+   (2) BLADE SIGNS — perpendicular dark boxes at the Center's bay-boundary
+       pilasters on both faces (7 per face), each with a lit tip strip.
+       No text (the group is mirrored; a text blade risks mirrored type —
+       the KING TUSK blade precedent is shape, not lettering, here).
+   Visual only: no colliders, no placement/count changes elsewhere,
+   DOORS untouched. Census: window.__TYDEPTH. */
+(function(){
+'use strict';
+var S={canopies:0,posts:0,blades:0,draws:0,err:[]};
+window.__TYDEPTH=S;
+try{
+  var DC=[], DR=[], DL=[];
+  function bx(list,w,h,d,x,y,z){ var g=new THREE.BoxGeometry(w,h,d); g.translate(x,y,z); list.push(g); }
+  function post(list,x,yBase,z,h){ var g=new THREE.CylinderGeometry(0.07,0.07,h,6); g.translate(x,yBase+h/2,z); list.push(g); }
+  var gyC=tysonsGround(1560,1255), gyG=tysonsGround(1530,1055);
+  function canopy(list,x,y,faceZ,dir,w){
+    /* slab centre sits dir*1.61 out from the face; front band at its lip */
+    bx(DC,w,0.26,3.4,x,y,faceZ+dir*1.61);
+    bx(DR,w,0.34,0.14,x,y-0.04,faceZ+dir*3.24);
+    [-1,1].forEach(function(sgn){ post(DR,x+sgn*(w/2-0.9),y-3.85,faceZ+dir*3.05,3.72); S.posts++; });
+    S.canopies++;
+  }
+  /* Center north face (glass z 1199.92, outward -z): bays 17 wide */
+  [1490,1522,1554,1586,1618,1650].forEach(function(x){ canopy(DC,x,gyC+3.85,1200,-1,18.4); });
+  /* Center south face (glass z 1310.08, outward +z) */
+  [1490,1522,1554,1586,1618,1650].forEach(function(x){ canopy(DC,x,gyC+3.85,1310,1,18.4); });
+  /* Galleria south face (glass z 1095.08, outward +z): bays 20 wide */
+  [1475,1530,1585].forEach(function(x){ canopy(DC,x,gyG+3.70,1095,1,21.4); });
+  /* Galleria north face (glass z 1014.92, outward -z) */
+  [1475,1530,1585].forEach(function(x){ canopy(DC,x,gyG+3.70,1015,-1,21.4); });
+  /* blade signs at the Center bay boundaries, both faces */
+  [1474,1506,1538,1570,1602,1634,1666].forEach(function(x){
+    bx(DR,0.16,1.15,2.3,x,gyC+5.45,1200-1.15); bx(DL,0.2,0.9,0.12,x,gyC+5.45,1200-2.28); S.blades++;
+    bx(DR,0.16,1.15,2.3,x,gyC+5.45,1310+1.15); bx(DL,0.2,0.9,0.12,x,gyC+5.45,1310+2.28); S.blades++;
+  });
+  function mergeAdd(list,mat,shadow){ if(!list.length)return; var g=j3Merge(list); if(!g)return;
+    var m=j3Mesh(g,mat,J3G.tysons); m.castShadow=!!shadow; m.receiveShadow=true; S.draws++; }
+  mergeAdd(DC,new THREE.MeshStandardMaterial({color:0x3a3f45,roughness:0.6,metalness:0.35}),true);
+  mergeAdd(DR,J3RAILMAT,false);
+  mergeAdd(DL,new THREE.MeshBasicMaterial({color:0xffd9a0}),false);
+}catch(e){ S.err.push('tydepth: '+((e&&e.message)||e)); }
+})();
+/* ===================== end TYDEPTH ===================== */
+
 
 /* ===================== GEO PHASE 4 — VIENNA (SCALE-PLAN.md Phase 4 / G4) =====================
    Vienna was Job 03's Exit 2 data stub ("under construction", barriered). This module builds
