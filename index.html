@@ -6074,6 +6074,108 @@ try{
 }catch(e){ err('build',e); }
 })();
 
+/* ================= FREEWAY BRIDGE & SKYLINE — G1 VANTAGE (window.__FWBRIDGE) =================
+   2026-12-28 (climb loop, board pair 6 Freeway 3.5 — named gap 3). The board's
+   freeway verdict, still open in the FWVIS2 and FWDENS-MID INDEXes: "no bridge
+   structure, riveted steelwork or skyline — horizon blocks plain grey slabs."
+   This block adds, in the FWVIS/FWVIS2 idiom (merged geometry, visual only):
+   (1) A RIVETED STEEL TRUSS BRIDGE crossing OVER G1 at s 820 — in frame from
+       the shoulder vantage (-700,-104, looking west), ahead of the s 960
+       gantry: 2 concrete piers seated outside the +-5.7 guardrail line, a
+       deck + parapets at ~6.8 m clearance over the road profile, and on both
+       faces: top/bottom chords, 9 verticals, 8 diagonals and 9 rivet plates
+       per face. Truss built in local space (X = across the road, Y = up,
+       Z = along the road), diagonals pre-rotated in the geometry, one merged
+       steel mesh, one merged concrete mesh.
+   (2) A SKYLINE CLUSTER at the corridor's far end (s ~1480, spread across
+       the view axis): 9 towers of varied height/footprint carrying a canvas
+       window-grid texture (lit + dark windows) instead of the plain grey
+       slab read — one merged mesh, one texture.
+   Draw cost +3 by construction. No colliders, lanes, density tables, grades
+   or traffic code touched. Census at window.__FWBRIDGE. */
+(function(){
+'use strict';
+var F={version:'2026-12-28-fwbridge-1',err:[],piers:0,chords:0,verticals:0,diagonals:0,rivets:0,deck:0,towers:0,draws:0};
+window.__FWBRIDGE=F;
+function err(t,e){ F.err.push(t+': '+((e&&e.message)||e)); }
+function h3(n){ var x=Math.sin(n*149.3+57.7)*43758.5453; return x-Math.floor(x); }
+function gyAt(x,z,s){ var t=null; try{ t=G1TERRAIN(x,z); }catch(e){} if(t===null||t===undefined||!isFinite(t)){ try{ t=G1PROFH(s); }catch(e){ t=0; } } return t; }
+function mergeGeos(list){ /* pre-transformed geometries -> one merged BufferGeometry */
+  var pos=[],nor=[],uv=[];
+  list.forEach(function(g0){
+    var g=g0.index?g0.toNonIndexed():g0;
+    var pa=g.getAttribute('position'),na=g.getAttribute('normal'),ua=g.getAttribute('uv');
+    for(var i=0;i<pa.count;i++){ pos.push(pa.getX(i),pa.getY(i),pa.getZ(i)); nor.push(na.getX(i),na.getY(i),na.getZ(i)); uv.push(ua?ua.getX(i):0,ua?ua.getY(i):0); }
+  });
+  var out=new THREE.BufferGeometry();
+  out.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  out.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+  out.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  return out;
+}
+function bx(list,w,h,d,x,y,z,rz){
+  var g=new THREE.BoxGeometry(w,h,d); if(rz)g.rotateZ(rz); g.translate(x,y,z); list.push(g); return g;
+}
+try{
+  /* ---------- (1) truss bridge over G1 at s 820 ---------- */
+  var S=820, p=G1POINT(S), roadY=G1PROFH(S);
+  var theta=Math.atan2(-p.tx,-p.tz); /* local X -> across-road unit (-tz,0,tx) */
+  var steel=[], conc=[];
+  var DECKY=roadY+6.8, SPAN=23; /* deck centre height; span across both carriageways + shoulders */
+  [-10.6,10.6].forEach(function(off){
+    var x=p.x-p.tz*off, z=p.z+p.tx*off, gy=gyAt(x,z,S);
+    bx(conc,1.4,DECKY-gy-0.4,2.6,off,(gy+DECKY-0.4)/2,0); F.piers++;
+    bx(conc,2.2,0.5,3.2,off,DECKY-0.65,0); /* pier cap */
+  });
+  bx(conc,SPAN+1.5,0.55,3.4,0,DECKY,0); F.deck++;
+  bx(conc,SPAN+1.5,0.5,0.18,0,DECKY+0.52,-1.62); bx(conc,SPAN+1.5,0.5,0.18,0,DECKY+0.52,1.62); /* parapets */
+  [-1.45,1.45].forEach(function(zo){
+    bx(steel,SPAN,0.42,0.24,0,DECKY+3.55,zo); F.chords++;
+    bx(steel,SPAN,0.42,0.24,0,DECKY+0.62,zo); F.chords++;
+    for(var i=0;i<9;i++){ var ux=-SPAN/2+1.2+i*(SPAN-2.4)/8;
+      bx(steel,0.22,2.95,0.2,ux,DECKY+2.08,zo); F.verticals++;
+      bx(steel,0.5,0.5,0.3,ux,DECKY+0.62,zo); F.rivets++;
+    }
+    for(var dI=0;dI<8;dI++){ var cx=-SPAN/2+1.2+(dI+0.5)*(SPAN-2.4)/8;
+      var len=Math.sqrt(Math.pow((SPAN-2.4)/8,2)+Math.pow(2.93,2));
+      bx(steel,len,0.18,0.16,cx,DECKY+2.08,zo,(dI%2===0?1:-1)*Math.atan2(2.93,(SPAN-2.4)/8)); F.diagonals++;
+    }
+  });
+  for(var bI=0;bI<5;bI++){ var bxX=-SPAN/2+2+bI*(SPAN-4)/4;
+    bx(steel,0.16,0.16,3.1,bxX,DECKY+3.55,0); /* top cross bracing */
+  }
+  var steelMesh=new THREE.Mesh(mergeGeos(steel),new THREE.MeshStandardMaterial({color:0x4a5158,roughness:0.5,metalness:0.65}));
+  steelMesh.position.set(p.x,0,p.z); steelMesh.rotation.y=theta; steelMesh.name='FWBRIDGE truss steel (merged)';
+  steelMesh.userData.noStaticBatch=true; steelMesh.frustumCulled=false; steelMesh.castShadow=true; steelMesh.receiveShadow=true;
+  /* steel parts were built with absolute Y (roadY-based); shift mesh so local Y is world Y: position y stays 0 */
+  world.add(steelMesh); F.draws++;
+  var concMesh=new THREE.Mesh(mergeGeos(conc),new THREE.MeshStandardMaterial({color:0x8d8d88,roughness:0.9,metalness:0.02}));
+  concMesh.position.set(p.x,0,p.z); concMesh.rotation.y=theta; concMesh.name='FWBRIDGE piers + deck (merged)';
+  concMesh.userData.noStaticBatch=true; concMesh.frustumCulled=false; concMesh.castShadow=true; concMesh.receiveShadow=true;
+  world.add(concMesh); F.draws++;
+  /* ---------- (2) skyline cluster at the far end ---------- */
+  var cv=document.createElement('canvas'); cv.width=256; cv.height=512; var g2=cv.getContext('2d');
+  g2.fillStyle='#565b60'; g2.fillRect(0,0,256,512);
+  for(var wy=10;wy<500;wy+=18){ for(var wx=10;wx<246;wx+=16){
+    var lit=h3(wx*3.1+wy*7.7);
+    g2.fillStyle=lit>0.62?'#ffd9a0':(lit>0.3?'#7d8894':'#3f444a'); g2.fillRect(wx,wy,9,11);
+  } }
+  var tex=new THREE.CanvasTexture(cv); if(THREE.SRGBColorSpace!==undefined)tex.colorSpace=THREE.SRGBColorSpace; if(typeof qualityTexture==='function')qualityTexture(tex);
+  var towers=[];
+  var TDEF=[[-46,26,15],[-30,38,18],[-16,30,14],[-4,46,20],[8,34,16],[20,42,18],[33,27,14],[47,33,16],[60,24,13]];
+  TDEF.forEach(function(td,i){
+    var tp=G1POINT(1480), off=td[0], x=tp.x-tp.tz*off, z=tp.z+tp.tx*off, gy=gyAt(x,z,1480);
+    var bg=new THREE.BoxGeometry(td[2],td[1],td[2]); bg.translate(x,gy+td[1]/2-1.5,z); towers.push(bg); F.towers++;
+  });
+  var skyMesh=new THREE.Mesh(mergeGeos(towers),new THREE.MeshStandardMaterial({map:tex,roughness:0.85,metalness:0.05}));
+  skyMesh.name='FWBRIDGE skyline cluster (merged)'; skyMesh.userData.noStaticBatch=true; skyMesh.frustumCulled=false;
+  world.add(skyMesh); F.draws++;
+  console.log('FWBRIDGE: G1 truss bridge + skyline — piers '+F.piers+' / chords '+F.chords+' / verticals '+F.verticals+' / diagonals '+F.diagonals+' / rivets '+F.rivets+' / towers '+F.towers+', +'+F.draws+' draws');
+}catch(e){ err('build',e); }
+})();
+
+
+
 
 /* === GEO PHASE 2 2026-12-15 — OAK LOCAL BUILD-OUT (SCALE-PLAN.md Phase 2 /
    PROJECT-SCOPE G2). Builds the meshes for the G2 math above: land strips,
