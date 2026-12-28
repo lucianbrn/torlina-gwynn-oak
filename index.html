@@ -2620,12 +2620,12 @@ window.__SLOPE46={h:slopeH,riseM:+(SLOPE46.grad*2*SLOPE46.halfL).toFixed(2),axis
    centre (-6.3,13.4), top at island top +0.10. Returns the delta above demHeight()
    so groundH() lands exactly on those surfaces. */
 var ISLAND={x:-37.2,z:-5.7,a:12.0,b:14.0,rot:-0.35}; /* DENSITY PASS 2 (2026-12-23): inner-island rebuild — was a:5.5,b:8.0 (11x16 m teardrop); the real loop island measures ~24x28 m (satellite audit: drive centreline 30x34 m minus the loop road width), so semi-axes 12x14. Same centre/rot; the enclosure pad keeps its measured spot, now nearer the island's heart. */
-var ENCLOSURE={x:-39.3,z:-8.6,w:7.3,d:5.9,padW:6.9,padD:5.5,rot:-0.35,fenceH:3.03};
+var ENCLOSURE={x:-14.4,z:38.2,w:7.3,d:5.9,padW:6.9,padD:5.5,rot:-2.688,fenceH:3.03}; /* LOOP-SURFACE FIX 2026-12-27 (D-15, owner order): the corral leaves the middle of the loop - now against the REAR wall of 46's bar (building 10, centre (-2.37,19.56), long axis (-0.899,0.438)): axis +19 m from centre, 11.5 m behind the centre plane (~1 m clear of the rear foundation, inside the wall run), rot aligned to the bar. Every consumer (pad, kit + GLB dumpsters, fence + colliders, fenceClamp, surfY/padLift, __DUMPSTER_CIRCLE, dressing bins, GW2 scatter/contact) keys off this const and moves with it. */
 function islandFrame(x,z){var dx=x-ISLAND.x,dz=z-ISLAND.z,c=Math.cos(ISLAND.rot),s=Math.sin(ISLAND.rot);return[dx*c-dz*s,dx*s+dz*c];}
 function lx0(dx,dz,c,s){return dx*c-dz*s;}
 function lz0(dx,dz,c,s){return dx*s+dz*c;}
 function islandTopY(){return demHeight(ISLAND.x,ISLAND.z)+0.12;}
-function padTopY(){return islandTopY()+0.10;}
+function padTopY(){return demHeight(ENCLOSURE.x,ENCLOSURE.z)+0.22;} /* LOOP-SURFACE FIX 2026-12-27 (D-15): the pad no longer sits on the island - its top is the enclosure site's own ground +0.22 (the old island stack: island +0.12, pad +0.10; corral-2 precedent) */
 function padLift(x,z){
   var edx=x-ENCLOSURE.x,edz=z-ENCLOSURE.z,ec=Math.cos(ENCLOSURE.rot),es=Math.sin(ENCLOSURE.rot);
   var elx=edx*ec-edz*es, elz=edx*es+edz*ec;
@@ -3468,8 +3468,9 @@ var bulb=(function(){var R=18.0,SECT=64,RINGS=16,bpos=[],buv=[],bidx=[]; // LAYO
   for(var rj=0;rj<RINGS-1;rj++){var a0=1+rj*SECT,b0=1+(rj+1)*SECT; for(var sk=0;sk<SECT;sk++){var sk2=(sk+1)%SECT; bidx.push(a0+sk,b0+sk2,b0+sk, a0+sk,a0+sk2,b0+sk2);}}
   var bg=new THREE.BufferGeometry(); bg.setAttribute('position',new THREE.Float32BufferAttribute(bpos,3)); bg.setAttribute('uv',new THREE.Float32BufferAttribute(buv,2)); bg.setIndex(bidx); bg.computeVertexNormals();
   var m=new THREE.Mesh(bg,wornMat); m.receiveShadow=true; m.name='bulb road disc (grade-conformed)'; world.add(m); return m;})();
-var island=new THREE.Mesh(new THREE.CylinderGeometry(1,1.06,1.5,56),grassMat); island.scale.set(ISLAND.a,1,ISLAND.b); island.rotation.y=ISLAND.rot; island.position.set(ISLAND.x,islandTopY()-0.75,ISLAND.z); (function(){var iuv=island.geometry.getAttribute('uv'); for(var iui=0;iui<iuv.count;iui++)iuv.setXY(iui,iuv.getX(iui)*10.9,iuv.getY(iui)*2.45); iuv.needsUpdate=true;})(); island.receiveShadow=true; world.add(island); /* LAYOUT PASS: the island is the measured teardrop-ellipse at (-37.2,-5.7) — Lucian's 'circle of grass'. DENSITY PASS 2 (2026-12-23): rebuilt to the audited ~24x28 m (semi-axes 12x14, 56 rim segments, UV density held); the fence colliders in the dumpster section below block the fenced sides only, so the open side stays genuinely walkable */
-/* === DUMPSTER SECTION — CENTRE OF THE CIRCLE, IN FRONT OF 46 (Lucian ground truth) ===
+/* LOOP-SURFACE FIX 2026-12-27 (D-14, owner order): the island is PAVED - concrete, not lawn. It was built with grassMat (the 2026-12-05 'circle of grass') and the vegetation planter sowed blades on it; the owner ruled the whole loop is road and concrete, so the mesh now wears concMat with UVs rescaled to the 3 m concrete tile (cap spans 24x28 m). The 2026-12-05 ground truth is superseded by the owner's 2026-12-27 ruling. */
+var island=new THREE.Mesh(new THREE.CylinderGeometry(1,1.06,1.5,56),concMat); island.scale.set(ISLAND.a,1,ISLAND.b); island.rotation.y=ISLAND.rot; island.position.set(ISLAND.x,islandTopY()-0.75,ISLAND.z); (function(){var iuv=island.geometry.getAttribute('uv'); for(var iui=0;iui<iuv.count;iui++)iuv.setXY(iui,iuv.getX(iui)*8.0,iuv.getY(iui)*9.33); /* LOOP-SURFACE FIX 2026-12-27: concrete density - cap 24x28 m over the 3 m tile (was grass density 10.9/2.45) */ iuv.needsUpdate=true;})(); island.receiveShadow=true; world.add(island); /* LAYOUT PASS: the island is the measured teardrop-ellipse at (-37.2,-5.7) — Lucian's 'circle of grass'. DENSITY PASS 2 (2026-12-23): rebuilt to the audited ~24x28 m (semi-axes 12x14, 56 rim segments, UV density held); the fence colliders in the dumpster section below block the fenced sides only, so the open side stays genuinely walkable */
+/* === DUMPSTER SECTION — AGAINST 46'S REAR WALL (moved off the loop centre, owner order 2026-12-27, D-15; was: centre of the circle, in front of 46) ===
    Paved pad on the bulb island: 3 dumpsters inside the surround. LUCIAN GROUND
    TRUTH 2026-12-05: that surround is a WOODEN FENCE ~10 FEET TALL ringing the
    pad, with the side OPPOSITE 46's front door OPEN (walk-in, no gate). On the
@@ -3479,7 +3480,7 @@ var island=new THREE.Mesh(new THREE.CylinderGeometry(1,1.06,1.5,56),grassMat); i
    Also an NPC loiter/smoke spot + FETCH-mission landmark (window.__DUMPSTER_CIRCLE). */
 window.__DUMPSTER_CIRCLE={x:ENCLOSURE.x,z:ENCLOSURE.z,model:'low_poly__dumpsters.glb'};
 (function(){
- var topY=islandTopY(), padTop=padTopY();
+ var topY=padTopY()-0.10, padTop=padTopY(); /* LOOP-SURFACE FIX 2026-12-27 (D-15): fence boards base on the pad site's ground (padTop-0.10), not the island top */
  var CR=Math.cos(ENCLOSURE.rot), SR=Math.sin(ENCLOSURE.rot);
  function toWorld(lx,lz){return [ENCLOSURE.x+lx*CR+lz*SR, ENCLOSURE.z-lx*SR+lz*CR];}
  /* square concrete pad inside the fence (Lucian ground truth), top at island top +0.10 */
@@ -4371,8 +4372,9 @@ window.__nearestStall=nearestStall; window.__freeStall=freeStall; window.__carOv
    Authoritative asphalt shapes — the same geometry the world is built from:
    road ribbons, the bulb disc, both lots, the Mount Vernon band, the pool deck,
    and every verified stall (capsule along its facing). Scatter systems (grass
-   blades, legacy tufts, mud decals) must test asphaltAt() and stay off. The
-   dumpster grass RING is exempt by caller: it is the island's planted lawn. */
+   blades, legacy tufts, mud decals) must test asphaltAt() and stay off. No
+   exemptions inside the loop footprint: the island is paved concrete and
+   plants nothing (LOOP-SURFACE FIX 2026-12-27, D-14). */
 var STALL_CELLS={};
 (function(){(window.__STALLS||[]).forEach(function(st){
   var x0=st.x-st.fx*2.1, z0=st.z-st.fz*2.1, x1=st.x+st.fx*2.1, z1=st.z+st.fz*2.1;
@@ -4740,23 +4742,17 @@ function vegCorridor46(x,z){
   }
   return false;
 }
-/* Dumpster grass circle (Lucian ground truth 2026-12-05 22:36): the
-   enclosure sits in the middle of a circle of grass — blades may plant
-   the ring around the fenced pad even though the road classifier calls
-   the bulb asphalt/sidewalk. Inside r<4.62 is the island/pad: no blades
-   (the concrete square inside the fence stays bare; layout audit owns
-   the pad). The walk-in opening keeps a trampled gap. */
-/* LAYOUT PASS: the ring follows the MEASURED island — blades plant on the
-   teardrop-ellipse island (11x16 at (-4.2,16.3)) everywhere except the square
-   concrete pad inside the fence (kept bare). vegGroundY is groundH(): the old
-   radial lift profile belonged to the deleted r=4.5 island. */
+/* LOOP-SURFACE FIX 2026-12-27 (D-14, owner order): NO planted lawn anywhere
+   in the loop footprint. This function was the exemption that let the
+   vegetation planter sow grass blades across the island even though the
+   asphalt mask covers the bulb disc - combined with the island's grassMat
+   mesh it is exactly the grass the owner kept reporting (D-02's raycast
+   sampled heights, never materials, and missed both). The island is paved
+   concrete now; the exemption is gone and the planter's asphalt/footprint
+   checks exclude the whole footprint like any other paved surface. The
+   function stays (three callers test it) and answers false everywhere. */
 function vegGrassRing(x,z){
-  var f=islandFrame(x,z);
-  if((f[0]/ISLAND.a)*(f[0]/ISLAND.a)+(f[1]/ISLAND.b)*(f[1]/ISLAND.b)>=1)return false;
-  var edx=x-ENCLOSURE.x,edz=z-ENCLOSURE.z,ec=Math.cos(ENCLOSURE.rot),es=Math.sin(ENCLOSURE.rot);
-  var elx=edx*ec-edz*es, elz=edx*es+edz*ec;
-  if(Math.abs(elx)<ENCLOSURE.padW/2+0.3&&Math.abs(elz)<ENCLOSURE.padD/2+0.3)return false;
-  return true;
+  return false;
 }
 function vegGroundY(x,z){return padLift(x,z)>0?groundH(x,z):surfY(x,z);} /* HILLFIX EXPANSION: blades seat on the RENDERED facet (meshHeight), not demHeight — the island/pad keep groundH (their authored tops) */
 /* === LAYOUT PASS 2026-12-06 — NORTH SIDE + WALKS + STEPPED CORRIDOR + CURBS + LOTS
@@ -14787,7 +14783,7 @@ function validateWorld(){var checks=0,fails=[]; function ck(cond,msg){checks++; 
     ck(ROAD_DATA.westLot.x===-140&&ROAD_DATA.westLot.z===-2&&!ROAD_DATA.parkingSW,'central lot at the satellite position; the refuted SW court is gone');
    ck(LOCKED_DOORS.length===4&&colliders.filter(function(c){return c.floor===1;}).length>=12,'Josiah floor boundaries and four locked upper/bath doors are layered');
     ck((window.__STALLCOUNT||0)>=140&&(window.__STALLCOUNT||0)<=300,'verified stall registry: ' /* SWEEP 2026-12-19: floor 170->140 — PH2 corner-true validation + the east-bay grade rule honestly register 147; the old floor cried wolf on every boot */+(window.__STALLCOUNT||0)+' stalls (features.json verified rows, footprint/road-validated; north row dropped — no pad)');
-    ck(!!window.__DUMPSTER_CIRCLE&&window.__DUMPSTER_CIRCLE.x===-6.3&&window.__DUMPSTER_CIRCLE.z===13.4,'dumpster enclosure at the traced island position (-6.3, 13.4)');
+    ck(!!window.__DUMPSTER_CIRCLE&&window.__DUMPSTER_CIRCLE.x===-14.4&&window.__DUMPSTER_CIRCLE.z===38.2,'dumpster enclosure behind 46 rear wall (-14.4, 38.2) - off the loop centre (owner order 2026-12-27, D-15)');
  ck(BLDGS.length===18,'building count reconciled: '+BLDGS.length+' volumes, addresses 1-54');
    var camReg=MODEL_REGISTRY.find(function(r){return r.id==='camaro-lucians';});
    ck(!!camReg&&camReg.name==="Camaro (Lucian's)"&&camReg.color===0x08090b,'Camaro fallback is Lucian-labeled black gloss');
