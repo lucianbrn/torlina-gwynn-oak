@@ -13434,7 +13434,7 @@ function createModelLoader(label){
   var l=new THREE.GLTFLoader(); l.setDRACOLoader(DRACO_SHARED); if(typeof LOD!=='undefined'&&LOD)LOD.wire(l); /* ASSETS: KTX2 + meshopt + lod0 redirect */ return l;
 }
 function qualityModelTextures(root){if(TEXTURE_ANISOTROPY<=1||!root)return;root.traverse(function(o){if(!o.isMesh)return;var list=Array.isArray(o.material)?o.material:[o.material];list.forEach(function(m){if(!m)return;Object.keys(m).forEach(function(k){var t=m[k];if(t&&t.isTexture&&t.anisotropy<TEXTURE_ANISOTROPY){t.anisotropy=TEXTURE_ANISOTROPY;t.needsUpdate=true;}});});});}
-function modelLoadError(label,url,err){var msg=label+' failed to load '+url+': '+(err&&err.message||err||'unknown error'); window.__MODEL_ERRORS.push(msg); var box=document.getElementById('modelFailure'); if(box){box.style.display='block';box.textContent='MODEL LOAD FAILURE\n'+window.__MODEL_ERRORS.join('\n');} console.error('TORLINA MODEL ERROR: '+msg,err||'');}
+function modelLoadError(label,url,err){var msg=label+' failed to load '+url+': '+(err&&err.message||err||'unknown error'); window.__MODEL_ERRORS.push(msg); var box=document.getElementById('modelFailure'); if(box&&window.__DEV){box.style.display='block';box.textContent='MODEL LOAD FAILURE\n'+window.__MODEL_ERRORS.join('\n');} console.error('TORLINA MODEL ERROR: '+msg,err||'');} /* CLIPFIX 2026-12-27: the failure wall is a developer overlay — DEVCLEAN law (?dev=1 only, see window.__DEV). Errors are still recorded + logged in normal play; they just never splatter across the player's screen. */
 /* ===== LOAD DEPT — ESSENTIALS-FIRST MODEL QUEUE (the GTA IV rule: play starts when what you can SEE from 46's door is in; the rest streams behind the camera) =====
    Essentials = window.__ESSENTIAL_LABELS — an entry matches a job when it EQUALS the job label or is a SUBSTRING of the job url (so other
    departments can push either; CHARACTER pushes Josiah's body/clip labels). Also essential: the registry car named by SAVE.carId (evaluated at
@@ -13887,13 +13887,19 @@ function loadNpcClip(k,essential){
   var url=NPC_DIR+'clips/'+NPC_CLIP_FILES[k]+'.glb';
   if(essential){window.__ESSENTIAL_PENDING=(window.__ESSENTIAL_PENDING||0)+1; MODEL_PENDING++; modelQueueState('loading');}
   function clipDone(){ if(essential){window.__ESSENTIAL_PENDING=Math.max(0,(window.__ESSENTIAL_PENDING||0)-1); MODEL_PENDING=Math.max(0,MODEL_PENDING-1); modelQueueState('');} }
-  try{
-    createModelLoader('NPC clip '+k).load(url,function(gltf){
-      if(gltf.animations&&gltf.animations.length){ var hips=null; gltf.scene.traverse(function(o){ if(!hips&&o.name==='DEF-hips')hips=o; }); NPC_CLIP_REST[k]=(hips&&hips.position.y>0.3)?hips.position.y:1.0; NPC_CLIP_SRC[k]=gltf.animations[0]; }
-      else modelLoadError('NPC clip '+k,url,'no animation in clip file');
-      clipDone();
-    },undefined,function(e){ modelLoadError('NPC clip '+k,url,e); clipDone(); });
-  }catch(e){ modelLoadError('NPC clip '+k,url,e); clipDone(); }
+  /* CLIPFIX 2026-12-27: 32 of the 74 clip names have no base .glb in the repo — only a <Name>.lod0.glb twin
+     (the LOD pass's animation file; verified a valid animation-only GLB on the same DEF rig). On a load error
+     or an animation-less decode, retry ONCE against the lod0 twin before reporting a failure. */
+  function clipAttempt(u,isLod0){
+    try{
+      createModelLoader('NPC clip '+k).load(u,function(gltf){
+        if(gltf.animations&&gltf.animations.length){ var hips=null; gltf.scene.traverse(function(o){ if(!hips&&o.name==='DEF-hips')hips=o; }); NPC_CLIP_REST[k]=(hips&&hips.position.y>0.3)?hips.position.y:1.0; NPC_CLIP_SRC[k]=gltf.animations[0]; clipDone(); }
+        else if(!isLod0){ clipAttempt(NPC_DIR+'clips/'+NPC_CLIP_FILES[k]+'.lod0.glb',true); }
+        else { modelLoadError('NPC clip '+k,u,'no animation in clip file'); clipDone(); }
+      },undefined,function(e){ if(!isLod0){ clipAttempt(NPC_DIR+'clips/'+NPC_CLIP_FILES[k]+'.lod0.glb',true); } else { modelLoadError('NPC clip '+k,u,e); clipDone(); } });
+    }catch(e){ if(!isLod0){ clipAttempt(NPC_DIR+'clips/'+NPC_CLIP_FILES[k]+'.lod0.glb',true); } else { modelLoadError('NPC clip '+k,u,e); clipDone(); } }
+  }
+  clipAttempt(url,false);
 }
 NPC_CLIP_ESSENTIAL.forEach(function(k){loadNpcClip(k,true);});
 window.__NPC_BODIES.clipCount=function(){return Object.keys(NPC_CLIP_SRC).length;};
