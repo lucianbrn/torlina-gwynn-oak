@@ -10312,8 +10312,9 @@ addEventListener('keydown',function(e){
   if(introVideoOn){return;} // mandatory intro video (Lucian 2026-12-06): keys are swallowed while it plays — no key can skip it
   if(loadActive||zoomActive||vigActive||walkActive)return; // BOOT V2: input is locked for the whole load-in ceremony — no pause, no car entry, no camera cycle until the walk-in hands over control
   if(!started)return; // boot stages are click-driven; there is no menu to keyboard through
-  if(e.code==='KeyP'||e.code==='Escape'){if(started){paused=!paused; openPanel(paused?'pausePanel':null); if(paused)drawPauseMap();} return;}
+  if((e.code==='KeyP'||e.code==='Escape')&&!e.repeat){if(started){paused=!paused; openPanel(paused?'pausePanel':null); if(paused)drawPauseMap();} return;}
   if(paused){panelKeyNav(e); return;}
+  if(e.repeat)return; /* CONTROLS 2026-12-27: one physical press = one action. This handler had NO repeat guard, so every toggle below (engine J, lights H, locks O, trunk U, window R, indicators K/L, hazards G, smoke X, time T, weather Y) and car enter/exit (F) re-fired at the OS key-repeat rate for as long as the key was held — headlights strobing, the engine starting and killing itself, Jo climbing into a car and straight back out. Held movement keys are state-polled from keys[] (set at the top of this handler, above the guard) and panel navigation above keeps its repeats, so nothing that should repeat is eaten. */
   if(!started||paused)return;
   ensureAudio();
   if(e.code==='KeyF'){if(curCar)exitCar();else tryEnterCar(nearestCar());}
@@ -10342,7 +10343,8 @@ addEventListener('keydown',function(e){
     if(e.code==='KeyU'){curCar.trunkOpen=!curCar.trunkOpen;curCar.hood.rotation.x=curCar.trunkOpen?-0.55:0;toast(curCar.trunkOpen?'Hood / trunk open':'Hood / trunk closed');updateCarSys();}
     if(e.code==='KeyV'){ if(typeof CABIN!=='undefined'&&CABIN){ CABIN.keyV(e); /* CABIN: tap = third / first person (remembered), hold = near / far chase */ } else {camMode=(camMode+1)%4;toast('Camera: '+['Chase','Hood','Far chase','Interior — first person'][camMode]);} }
   } else if(e.code==='KeyV'){ if(inside){camMode=3;} else {camMode=(camMode+1)%4; if(camMode!==3)headG.visible=true; toast('Camera: '+['Follow','Close','Far','First person'][camMode]);} }
-  if(e.code==='KeyE'){if(curCar)horn();else interactKey();}
+  if(e.code==='Space'&&!curCar)intJumpStamp(); /* CONTROLS 2026-12-27: the jump is state-polled in the walk step, which eats any tap shorter than a frame — this event stamp is what the buffered/coyote jump reads */
+  if(e.code==='KeyE'){if(curCar)horn();else intPressE();}
 });
 addEventListener('keyup',function(e){keys[e.code]=false;});
 /* OWNER-VERDICT FIX 2026-12-21 (circle-walk): a key pressed, then released
@@ -10645,7 +10647,7 @@ function padDlgFocus(d){ var bs=padDlgButtons(); if(!bs.length)return; GP.dlgSel
 /* ---------- actions (the only place pad input touches the game) ---------- */
 var PAD_ACT={
   runToggle:function(){ GP.runLvl=Math.min(2,GP.runLvl+1); GP.runIdle=0; },
-  jump:function(){ if(!curCar&&P.onGround){P.vy=5.6;P.onGround=false;} }, /* PHYS-IV: jump vy 7.6 -> 5.6 (apex ~0.50 m in the game's real gravity: 22 m/s^2 with the x0.84 wrapper) */
+  jump:function(){ if(!curCar){ if(P.onGround){P.vy=5.6;P.onGround=false;} else intJumpStamp(); } }, /* PHYS-IV: jump vy 7.6 -> 5.6 (apex ~0.50 m in the game's real gravity: 22 m/s^2 with the x0.84 wrapper) · CONTROLS 2026-12-27: a pad jump pressed just before touchdown stamps the same buffer the keyboard uses, so it fires on landing instead of vanishing */
   footBack:function(){ if(dlg.open){ dlgClose(); return; } GP.runLvl=0; GP.runIdle=0; }, /* no crouch in this game: Circle/B drops a run / sprint to a walk */
   interact:function(){ ensureAudio(); if(dlg.open){dlgAdvance(); return;}
     if(breakdown&&breakdown.stage==='key'&&Math.hypot(P.x-breakdown.car.x,P.z-breakdown.car.z)<4){padKey('KeyJ'); return;}
@@ -11822,7 +11824,9 @@ function frame(){
           var rr=resolve(nx2,nz2,0.45); if(Math.abs(rr.x-nx2)>0.01||Math.abs(rr.z-nz2)>0.01){if(P.stagger<=0&&spdNow>4)padRumble(0.22,0.35,110); /* GTA VI PAD: running into a wall */ P.stagger=0.45; P.vx*=0.3; P.vz*=0.3;} if(typeof VEHCOL!=='undefined'&&VEHCOL)VEHCOL.walk(P.x,P.z,rr,dt); /* VEHCOL: cars + people are solid (swept) */ P.x=rr.x;P.z=rr.z; P.walkPhase+=dt*(4+spdNow*1.6)*(0.92+(P.runBlend||0)*0.25);
         } else {P.walkPhase*=0.85; P.leanTarget=0;}
         if(P.stagger>0)P.stagger-=dt; if(typeof VEHCOL!=='undefined'&&VEHCOL)VEHCOL.tick(dt); /* VEHCOL: moving cars + people push him out */
-        if((keys['Space'])&&P.onGround&&!RAG.on){P.vy=5.6;P.onGround=false;} /* PHYS-IV: jump vy 7.6 -> 5.6 */
+        if(P.onGround)intact().groundAt=performance.now();
+        var jBuf=intact().jumpAt&&(performance.now()-intact().jumpAt)<160&&(P.onGround||performance.now()-(intact().groundAt||0)<120);
+        if(((keys['Space']&&P.onGround)||jBuf)&&!RAG.on){P.vy=5.6;P.onGround=false; intact().jumpAt=0;} /* PHYS-IV: jump vy 7.6 -> 5.6 · CONTROLS 2026-12-27: + jump buffering (a press up to 160 ms before touchdown still jumps) and 120 ms coyote time — the bare state-poll ate any tap shorter than one frame, which at low fps is most quick taps */
         /* ground level: 0 everywhere except inside 46, where the STAIRS and the upstairs
            floor (Josiah's room level) carry him — the full walk up is real geometry */
         var gy=(inside==='46')?floor46(P.x,P.z):groundH(P.x,P.z,P.y); /* GEO PHASE 5: ride height threaded (stacked surfaces) */
@@ -11893,6 +11897,7 @@ function frame(){
         else if(Math.hypot(P.x-DOORS[0].out[0],P.z-DOORS[0].out[1])<2.3){pr.style.display='block';pr.innerHTML='★ <b>46 Torlina Ct — Home</b> &nbsp; <b>E</b> Enter · his room &amp; dresser are upstairs';} /* D-17: was homePos<3.4 — a ring around the stoop where the prompt promised E-Enter but the door trigger (2.3) never fired */
         else pr.style.display='none';
         promptOverride(pr);
+        intBufferTick(pr); /* CONTROLS 2026-12-27: an E pressed a step early (<=260 ms) fires on the first frame a NEW prompt shows — GTA buffers the press; the old code dropped it on the floor */
         if(window.__WARD&&__WARD.active){ /* WARDROBE (Job 05): SA-style dresser framing — fixed front camera, he models the fit live */
           headG.visible=true; var wy=__WARD.yaw; player.rotation.y=wy; P.angle=wy; camYaw=wy-Math.PI;
           camera.position.set(P.x+Math.sin(wy)*2.35,P.y+1.34,P.z+Math.cos(wy)*2.35); camera.lookAt(P.x,P.y+1.05,P.z);
@@ -13478,10 +13483,10 @@ function interactKey(){
   if(inside){
     var d0=DOORS.find(function(x){return x.id===inside;});
     if(d0&&pd(d0.inn[0],d0.inn[1])<2.4){exitInterior(); return;}
-    if(inside==='46'){for(var li2=0;li2<LOCKED_DOORS.length;li2++){var ld=LOCKED_DOORS[li2]; if(Math.abs(P.y-ld.y)<1.2&&pd(ld.x,ld.z)<1.7){if(!(window.AudioDept&&AudioDept.event('error'))){beep(210,0.07,'square',0.07); setTimeout(function(){beep(170,0.09,'square',0.07);},95);} toast(ld.label+' — locked. Handle jiggles, nothing gives.'); return;}}}
+    if(inside==='46'){for(var li2=0;li2<LOCKED_DOORS.length;li2++){var ld=LOCKED_DOORS[li2]; if(Math.abs(P.y-ld.y)<1.2&&pd(ld.x,ld.z)<2.1){if(!(window.AudioDept&&AudioDept.event('error'))){beep(210,0.07,'square',0.07); setTimeout(function(){beep(170,0.09,'square',0.07);},95);} toast(ld.label+' — locked. Handle jiggles, nothing gives.'); return;}}}
     if(inside==='46'&&P.y>2&&pd(WIC_POS.x,WIC_POS.z)<2.2){if(window.wardEnter)wardEnter(); return;}
     if(inside==='46'&&P.y>2&&pd(BED_POS.x,BED_POS.z)<2.3){sleepSave(); return;}
-    for(var pi=0;pi<PICKUPS.length;pi++){var pk=PICKUPS[pi]; if(pk.inside===inside&&!SAVE.found[pk.id]&&pd(pk.x,pk.z)<2){SAVE.found[pk.id]=true; pk.mesh.visible=false; refreshCloset(); if(!(window.AudioDept&&AudioDept.event('pickup'))){beep(880,0.1,'sine',0.09); setTimeout(function(){beep(1174,0.14,'sine',0.08);},100);} toast('Picked up: '+pk.name+' — it\'s in the dresser in Josiah\'s room at 46 now. Upstairs, down the hall, to wear it.'); return;}}
+    for(var pi=0;pi<PICKUPS.length;pi++){var pk=PICKUPS[pi]; if(pk.inside===inside&&!SAVE.found[pk.id]&&pd(pk.x,pk.z)<2.3){SAVE.found[pk.id]=true; pk.mesh.visible=false; refreshCloset(); if(!(window.AudioDept&&AudioDept.event('pickup'))){beep(880,0.1,'sine',0.09); setTimeout(function(){beep(1174,0.14,'sine',0.08);},100);} toast('Picked up: '+pk.name+' — it\'s in the dresser in Josiah\'s room at 46 now. Upstairs, down the hall, to wear it.'); return;}}
     if(inside==='pool'&&mission&&mission.tpl==='tools'&&pd(TOOLBOX.x,TOOLBOX.z)<2){mission.stage='return'; misBeamAt(LARRY_N.x,LARRY_N.z); objSet('OBJECTIVE','Got the toolbox. Back to Larry at 45 Torlina.'); toast('🧰 Toolbox in hand.'); return;}
     if(inside==='studio'&&pd(478,-1)<2.6){dlg.free=true; dlgShow(INT_SMOKER,composeExchange(INT_SMOKER)); return;}
     return;
@@ -13517,8 +13522,8 @@ function promptOverride(pr){
     else if(inside==='46'&&P.y<1&&pd(402.0,5.0)<2.6)txt='His room is <b>upstairs</b> — stairs on the east side, past the bathroom';
     else if(inside==='pool'&&mission&&mission.tpl==='tools'&&mission.stage==='go'&&pd(TOOLBOX.x,TOOLBOX.z)<2)txt='<b>E</b> — Take Larry\'s toolbox';
     else if(inside==='studio'&&pd(478,-1)<2.6)txt='<b>E</b> — Talk to Reggie';
-    if(!txt&&inside==='46'){for(var li3=0;li3<LOCKED_DOORS.length;li3++){var ld3=LOCKED_DOORS[li3]; if(Math.abs(P.y-ld3.y)<1.2&&pd(ld3.x,ld3.z)<1.7){txt='<b>'+ld3.label+'</b> — locked · <b>E</b> Jiggle the handle'; break;}}}
-    if(!txt){for(var pi2=0;pi2<PICKUPS.length;pi2++){var pk2=PICKUPS[pi2]; if(pk2.inside===inside&&!SAVE.found[pk2.id]&&pd(pk2.x,pk2.z)<2){txt='<b>E</b> — Take: '+pk2.name; break;}}}
+    if(!txt&&inside==='46'){for(var li3=0;li3<LOCKED_DOORS.length;li3++){var ld3=LOCKED_DOORS[li3]; if(Math.abs(P.y-ld3.y)<1.2&&pd(ld3.x,ld3.z)<2.1){txt='<b>'+ld3.label+'</b> — locked · <b>E</b> Jiggle the handle'; break;}}}
+    if(!txt){for(var pi2=0;pi2<PICKUPS.length;pi2++){var pk2=PICKUPS[pi2]; if(pk2.inside===inside&&!SAVE.found[pk2.id]&&pd(pk2.x,pk2.z)<2.3){txt='<b>E</b> — Take: '+pk2.name; break;}}}
   } else {
     if(breakdown&&breakdown.stage==='key'&&pd(breakdown.car.x,breakdown.car.z)<4)txt='🔑 <b>J</b> — Turn the key';
     else if(breakdown&&breakdown.stage==='dead'&&pd(LARRY_N.x,LARRY_N.z)<3)txt='<b>E</b> — Ask Larry for help';
@@ -13535,6 +13540,62 @@ function promptOverride(pr){
   }
   if(txt){pr.style.display='block'; pr.innerHTML=txt;}
 }
+/* ===== CONTROLS RELIABILITY (owner playtest 2026-12-27: "all the controls and
+   interactables are clunky and work half the time") =====
+   Audit of the full input pipeline (keyboard / gamepad / touch -> effect).
+   INTPRIO (D-17) decided WHICH action wins; this pass decides WHETHER the
+   press survives at all. Mechanisms found, each fixed at its cause:
+   M1 OS KEY-REPEAT STROBING — the master keydown handler had no e.repeat
+      guard: every toggle in it re-fired at the OS repeat rate while held
+      (engine, lights, locks, trunk, windows, indicators, hazards, smoke,
+      time, weather, pause) and F climbed Jo in and out of a car ~30x a
+      second. Fixed in the handler itself: fresh presses only below the
+      panel-nav branch (panel nav keeps its repeats; held movement keys are
+      state-polled from keys[], which is set above the guard).
+   M2 TRUNK STROBE — the COMBAT capture-phase E handler opened the trunk UI
+      on the press and closed it on the next repeat. Guarded at the site.
+   M3 NO INTERACT BUFFER — E is edge-fired from the keydown event; a press a
+      step (or a frame) before the target was in range was simply gone,
+      which is exactly what "works half the time" feels like. Fixed here:
+      a fresh press that changes nothing observable is kept for 260 ms and
+      fired on the first frame a NEW prompt appears (intBufferTick, called
+      from the walk step right after promptOverride). The prompt-key gate
+      (the press only fires for a prompt that was not already on screen when
+      it was pressed) keeps a consumed press from ever firing twice.
+   M4 JUMP TAP LOSS — jump was read from the keys[] state once per frame:
+      any Space tap shorter than a frame (fast tap, low fps, quick touch
+      JUMP) never existed, and a press just before landing did nothing.
+      Fixed: Space keydowns stamp intact().jumpAt; the walk step fires a
+      buffered jump on touchdown (160 ms window) or within 120 ms of
+      leaving the ground (coyote). PAD_ACT.jump and the touch JUMP button
+      stamp the same buffer when pressed mid-air.
+   M5 TIGHT TARGETS — the two tightest E radii in the game (interior
+      pickups 2.0 m, locked-door jiggle 1.7 m) sat well under the talk
+      (2.6 m) / door (2.3 m) standard; both prompt+action pairs were raised
+      together (2.3 / 2.1) so the prompt still never promises what the
+      press cannot do.
+   State lives on window.__INTACT behind intact() so handlers in any script
+   block (the master handler sits ~3,000 lines above this one) can use it
+   without load-order hazards. */
+function intact(){ var s=window.__INTACT; if(!s)s=window.__INTACT={bufAt:0,bufFn:null,bufKey:'',jumpAt:0,groundAt:0}; return s; }
+/* the observable fingerprint of "an interact just happened": if a press
+   leaves this unchanged, nothing consumed it and the press is worth keeping */
+function intSnap(){ try{ return [inside||'',curCar?1:0,(typeof dlg!=='undefined'&&dlg&&dlg.open)?1:0,(typeof dlg!=='undefined'&&dlg)?dlg.li:0,(typeof dlg!=='undefined'&&dlg)?dlg.shown:0,(typeof SAVE!=='undefined'&&SAVE)?SAVE.cash:0,(typeof SAVE!=='undefined'&&SAVE)?SAVE.smokeSupply:0,(typeof mission!=='undefined'&&mission)?mission.stage:''].join('|'); }catch(e){ return 'err'; } }
+function intPromptKey(){ try{ var pr=$('prompt'); return (pr&&pr.style.display==='block')?pr.innerHTML:''; }catch(e){ return ''; } }
+function intStampBuf(fn){ var s=intact(); s.bufAt=performance.now(); s.bufFn=fn||null; s.bufKey=intPromptKey(); }
+function intPressE(){ var before=intSnap(); interactKey(); if(intSnap()===before)intStampBuf(null); }
+function intBufferTick(pr){ var s=intact(); if(!s.bufAt)return; if(performance.now()-s.bufAt>260){ s.bufAt=0; s.bufFn=null; return; } if(!pr||pr.style.display!=='block')return; if(intPromptKey()===s.bufKey)return; /* the prompt that was already up when he pressed is not a new target — a consumed press must not fire again */ var fn=s.bufFn; s.bufAt=0; s.bufFn=null; if(fn)fn(); else interactKey(); }
+function intJumpStamp(){ intact().jumpAt=performance.now(); }
+/* gamepad / touch route through PAD_ACT.interact: give it the same buffer —
+   a press that changed nothing is retried the frame a new prompt appears */
+if(typeof PAD_ACT!=='undefined'&&PAD_ACT&&typeof PAD_ACT.interact==='function'){ var _iact=PAD_ACT.interact; PAD_ACT.interact=function(){ var before=intSnap(); var r=_iact.apply(this,arguments); if(intSnap()===before)intStampBuf(function(){ PAD_ACT.interact(); }); return r; }; }
+/* the touch JUMP button only fired while grounded — stamp the buffer mid-air */
+try{ var _tjEl=$('tJump'); if(_tjEl&&_tjEl.onclick){ var _tjFn=_tjEl.onclick; _tjEl.onclick=function(ev){ try{ if(!curCar&&!P.onGround)intJumpStamp(); }catch(e){} return _tjFn.call(this,ev); }; } }catch(e){}
+/* window blur already clears keys[] (2026-12-21 circle-walk fix); the buffers
+   must not outlive focus either — a stale stamp firing on return would read
+   as a ghost press */
+addEventListener('blur',function(){ try{ var s=intact(); s.bufAt=0; s.bufFn=null; s.jumpAt=0; }catch(e){} });
+
 /* ===== OPTIMIZED LS400 — REAL MODEL IN THE BUILD (2.1 MB glTF, DRACO) =====
    GLTF + Draco loader and decoder are hosted locally. Any asset failure is visible
    in the page and console; the selector marks that asset as failed, never as loaded. */
@@ -25144,6 +25205,7 @@ var _cbPrompt=promptOverride; promptOverride=function(pr){ var r=_cbPrompt.apply
 addEventListener('keydown',function(e){
   if(!started||paused)return;
   if(document.activeElement&&document.activeElement.id==='dlgInput')return;
+  if(e.code==='KeyE'&&e.repeat)return; /* CONTROLS 2026-12-27: holding E at a car rear opened the trunk UI on the press, then the next OS repeat hit the trunk-open branch below and closed it — the trunk strobed open/shut for as long as E was held */
   if(COMBAT.wheel.open&&(e.code==='Tab'||/^Digit[1-8]$/.test(e.code))){ e.preventDefault(); e.stopPropagation();
     if(/^Digit/.test(e.code)){ var n=+e.code.slice(5)-1; if(COMBAT.wheel.slots[n]){ COMBAT.wheel.sel=n; cbWheelRender(); } } return; }
   if(e.code==='Tab'){ if(dlg.open||COMBAT.trunk.open)return; e.preventDefault(); e.stopPropagation(); cbWheelOpen('kbd'); return; }
