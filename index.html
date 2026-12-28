@@ -6177,6 +6177,107 @@ try{
 
 
 
+/* ================= FREEWAY BILLBOARDS — G1 CORRIDOR (window.__FWBILL) =================
+   2026-12-28 (climb loop, board pair 6 Freeway 3.5 + Aliveness Gap 8). The
+   Aliveness audit's Gap 8, untouched until now: "Billboards: zero, game-wide"
+   — Rockstar dressing is advertising, and the G1 drive had none. This block
+   adds, in the FWVIS2/FWBRIDGE idiom (visual only, merged geometry):
+   SIX double-faced billboards along G1 at s 340/520/700/1080/1240/1420,
+   alternating sides at offset ~25 m (behind the FWVIS2 back tree row, clear
+   of the s 820 truss bridge and the s 960 gantry), each on twin poles with a
+   crossarm, panel centre ~9.5 m up so it reads over the tree line. Faces are
+   two planes back-to-back sharing one canvas texture per board, so the copy
+   reads correctly from BOTH directions of travel. Copy is the game's own
+   brands/places only: KING TUSK, OAK FUEL, SMOKE CARTEL, GWYNN OAK,
+   WOODLAWN, BALTIMORE. Draw cost +7 (6 panel draws + 1 merged pole draw).
+   No colliders, lanes, density tables, grades or traffic code touched.
+   Census at window.__FWBILL. */
+(function(){
+'use strict';
+var F={version:'2026-12-28-fwbill-1',err:[],boards:0,poles:0,panels:0,draws:0,brands:[]};
+window.__FWBILL=F;
+function err(t,e){ F.err.push(t+': '+((e&&e.message)||e)); }
+function gyAt(x,z,s){ var t=null; try{ t=G1TERRAIN(x,z); }catch(e){} if(t===null||t===undefined||!isFinite(t)){ try{ t=G1PROFH(s); }catch(e){ t=0; } } return t; }
+function mergeGeos(list){
+  var pos=[],nor=[],uv=[];
+  list.forEach(function(g0){
+    var g=g0.index?g0.toNonIndexed():g0;
+    var pa=g.getAttribute('position'),na=g.getAttribute('normal'),ua=g.getAttribute('uv');
+    for(var i=0;i<pa.count;i++){ pos.push(pa.getX(i),pa.getY(i),pa.getZ(i)); nor.push(na.getX(i),na.getY(i),na.getZ(i)); uv.push(ua?ua.getX(i):0,ua?ua.getY(i):0); }
+  });
+  var out=new THREE.BufferGeometry();
+  out.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  out.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+  out.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  return out;
+}
+function bx(list,w,h,d,x,y,z){
+  var g=new THREE.BoxGeometry(w,h,d); g.translate(x,y,z); list.push(g); return g;
+}
+var BOARDS=[
+  {s:340, side:1, bg:'#7a1f1f', fg:'#ffd9a0', line1:'KING TUSK', line2:'EAT LIKE A KING'},
+  {s:520, side:-1, bg:'#14401e', fg:'#eaffea', line1:'OAK FUEL', line2:'EXIT 1 - OPEN 24 HRS'},
+  {s:700, side:1, bg:'#1c1c22', fg:'#f2f2f2', line1:'SMOKE CARTEL', line2:'SMOKE SHOP - NEXT EXIT'},
+  {s:1080, side:-1, bg:'#173a5e', fg:'#ffffff', line1:'GWYNN OAK', line2:'NEXT EXIT'},
+  {s:1240, side:1, bg:'#5e3a17', fg:'#ffe9c4', line1:'WOODLAWN', line2:'2 MILES'},
+  {s:1420, side:-1, bg:'#232323', fg:'#ffd9a0', line1:'BALTIMORE', line2:'KEEP RIGHT'}
+];
+function boardTexture(b){
+  var cv=document.createElement('canvas'); cv.width=1024; cv.height=288;
+  var g=cv.getContext('2d');
+  g.fillStyle=b.bg; g.fillRect(0,0,1024,288);
+  g.strokeStyle=b.fg; g.lineWidth=10; g.strokeRect(14,14,996,260);
+  g.fillStyle=b.fg; g.textAlign='center'; g.textBaseline='middle';
+  g.font='900 118px Arial, sans-serif';
+  g.fillText(b.line1,512,118);
+  g.font='700 54px Arial, sans-serif';
+  g.fillText(b.line2,512,222);
+  var tex=new THREE.CanvasTexture(cv);
+  if(THREE.SRGBColorSpace!==undefined)tex.colorSpace=THREE.SRGBColorSpace;
+  if(typeof qualityTexture==='function')qualityTexture(tex);
+  return tex;
+}
+try{
+  var poleGeos=[];
+  BOARDS.forEach(function(b){
+    var p=G1POINT(b.s), off=b.side*25;
+    var x=p.x-p.tz*off, z=p.z+p.tx*off, gy=gyAt(x,z,b.s);
+    var theta=Math.atan2(-p.tx,-p.tz); /* local X -> across-road unit (-tz,0,tx); local Z -> along-road */
+    var topY=gy+11.4, botY=gy+7.6, midY=(topY+botY)/2;
+    /* twin poles + crossarm, built in world space via across/along unit vectors */
+    var ax=-p.tz, az=p.tx; /* across-road unit */
+    [-4.4,4.4].forEach(function(dx){
+      var px=x+ax*dx, pz=z+az*dx, pgy=gyAt(px,pz,b.s);
+      var pg=new THREE.CylinderGeometry(0.22,0.28,topY-pgy+0.4,8);
+      pg.translate(px,(pgy+topY+0.4)/2,pz); poleGeos.push(pg); F.poles++;
+    });
+    var cg=new THREE.BoxGeometry(10.6,0.35,0.35);
+    var cm=new THREE.Matrix4().makeRotationY(theta); cg.applyMatrix4(cm); cg.translate(x,topY-0.35,z); poleGeos.push(cg);
+    /* panel: two planes back-to-back, merged, one texture — copy reads correctly both ways */
+    var faces=[];
+    [0,Math.PI].forEach(function(rot){
+      var pg2=new THREE.PlaneGeometry(13,3.8);
+      var m=new THREE.Matrix4().makeRotationY(theta+rot); pg2.applyMatrix4(m);
+      var lift=(rot===0?0.06:-0.06);
+      pg2.translate(x+Math.sin(theta+rot)*0+ (p.tx)*lift*0, midY, z); /* centred on the pole line */
+      /* offset each face slightly along the road axis so the pair never z-fights */
+      pg2.translate(p.tx*lift,0,p.tz*lift);
+      faces.push(pg2); F.panels++;
+    });
+    var mesh=new THREE.Mesh(mergeGeos(faces),new THREE.MeshStandardMaterial({map:boardTexture(b),roughness:0.82,metalness:0.04}));
+    mesh.name='FWBILL billboard '+b.line1+' (merged faces)';
+    mesh.userData.noStaticBatch=true; mesh.frustumCulled=false; mesh.castShadow=false; mesh.receiveShadow=false;
+    world.add(mesh); F.draws++;
+    F.boards++; F.brands.push(b.line1);
+  });
+  var poleMesh=new THREE.Mesh(mergeGeos(poleGeos),new THREE.MeshStandardMaterial({color:0x555b60,roughness:0.55,metalness:0.6}));
+  poleMesh.name='FWBILL poles + crossarms (merged)';
+  poleMesh.userData.noStaticBatch=true; poleMesh.frustumCulled=false; poleMesh.castShadow=true; poleMesh.receiveShadow=true;
+  world.add(poleMesh); F.draws++;
+  console.log('FWBILL: G1 billboards '+F.boards+' ('+F.brands.join(' / ')+') / poles '+F.poles+' / panels '+F.panels+', +'+F.draws+' draws');
+}catch(e){ err('build',e); }
+})();
+
 /* === GEO PHASE 2 2026-12-15 — OAK LOCAL BUILD-OUT (SCALE-PLAN.md Phase 2 /
    PROJECT-SCOPE G2). Builds the meshes for the G2 math above: land strips,
    ASPHALT ribbons (roadMat, the shipped roads' own PBR asphalt), centre
