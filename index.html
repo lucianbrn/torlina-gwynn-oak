@@ -28961,6 +28961,63 @@ try{
 }catch(e){ S.err.push('tydepth: '+((e&&e.message)||e)); }
 })();
 /* ===================== end TYDEPTH ===================== */
+/* ===================== TYCLUTTER — TYSONS VA-7-SIDE WALK STREET CLUTTER (2026-12-28 climb loop) =====================
+   Board pair 3 (Commercial street, tied lowest at 3.5/10): TYDEPTH's INDEX
+   named the still-open gap on this pair verbatim — "street clutter at the
+   VA-7-side walk". Census of the shipped build (7bef16b): the Center south
+   pedestrian route (LOCAL z 1322, face z 1310) carries only the 5 TYSOUTH
+   planters at z 1319.5 plus a handful of NF barrel/trash-bag props at
+   z 1315-1317 — no benches, no bike racks, no litter bins, no newspaper
+   boxes, no bollards along the ~200 m frontage. GTA IV streets carry
+   exactly this small furniture at this scale; its absence is why the
+   frontage reads as a set, not a street.
+   This block adds, in the TYSOUTH/TYDEPTH idiom (LOCAL coords, parented
+   to J3G.tysons, merged per material, ground-seated via tysonsGround):
+   (1) BENCHES x5 on the road-side edge (z 1327.8, facing the storefronts):
+       wood seat + back slats on rail-metal legs.
+   (2) BIKE RACKS x2 groups of 3 hoops (posts + top bar) at z 1327.8.
+   (3) LITTER BINS x4 (dark cylinders with rim) on the face-side edge
+       (z 1315.8), clear of the NF barrels at z 1317.
+   (4) NEWSPAPER BOXES x2 (coloured body, lit front panel) at z 1315.8.
+   (5) BOLLARD ROW x14 along the curb line (z 1330.2, every 16 m) with a
+       lit band each — the curb rhythm that reads at board distance.
+   The pedestrian route centre (z 1322) is kept clear: every item sits on
+   one of the two walk edges. Visual only: no colliders, no placement or
+   count changes elsewhere, DOORS untouched. Census: window.__TYCLUTTER. */
+(function(){
+'use strict';
+var S={benches:0,hoops:0,bins:0,newsboxes:0,bollards:0,draws:0,err:[]};
+window.__TYCLUTTER=S;
+try{
+  var DW=[], DR=[], DC=[], DN=[], DL=[];
+  function bx(list,w,h,d,x,y,z){ var g=new THREE.BoxGeometry(w,h,d); g.translate(x,y,z); list.push(g); }
+  function cyl(list,r,h,x,y,z,seg){ var g=new THREE.CylinderGeometry(r,r,h,seg||10); g.translate(x,y,z); list.push(g); }
+  [1472,1540,1572,1636,1666].forEach(function(x){ var gy=tysonsGround(x,1327.8);
+    bx(DW,1.9,0.09,0.52,x,gy+0.46,1327.8);
+    bx(DW,1.9,0.5,0.07,x,gy+0.80,1328.04);
+    bx(DR,0.08,0.46,0.44,x-0.8,gy+0.23,1327.8); bx(DR,0.08,0.46,0.44,x+0.8,gy+0.23,1327.8);
+    S.benches++; });
+  [1502,1604].forEach(function(gx){ var gy=tysonsGround(gx,1327.8);
+    [-0.9,0,0.9].forEach(function(off){ var x=gx+off;
+      cyl(DR,0.035,0.75,x-0.3,gy+0.375,1327.8,6); cyl(DR,0.035,0.75,x+0.3,gy+0.375,1327.8,6);
+      bx(DR,0.68,0.07,0.07,x,gy+0.75,1327.8); S.hoops++; }); });
+  [1528,1562,1608,1652].forEach(function(x){ var gy=tysonsGround(x,1315.8);
+    cyl(DC,0.32,0.85,x,gy+0.425,1315.8,12); cyl(DR,0.34,0.07,x,gy+0.88,1315.8,12); S.bins++; });
+  [1458,1680].forEach(function(x){ var gy=tysonsGround(x,1315.8);
+    bx(DN,0.62,0.95,0.5,x,gy+0.48,1315.8); bx(DL,0.5,0.35,0.03,x,gy+0.58,1315.54); S.newsboxes++; });
+  for(var bxX=1466; bxX<=1674; bxX+=16){ var gyB=tysonsGround(bxX,1330.2);
+    cyl(DR,0.09,0.85,bxX,gyB+0.425,1330.2,8); bx(DL,0.19,0.08,0.19,bxX,gyB+0.68,1330.2); S.bollards++; }
+  function mergeAdd(list,mat,shadow){ if(!list.length)return; var g=j3Merge(list); if(!g)return;
+    var m=j3Mesh(g,mat,J3G.tysons); m.castShadow=!!shadow; m.receiveShadow=true; S.draws++; }
+  mergeAdd(DW,new THREE.MeshStandardMaterial({color:0x6b4a2f,roughness:0.85,metalness:0.05}),true);
+  mergeAdd(DR,J3RAILMAT,false);
+  mergeAdd(DC,new THREE.MeshStandardMaterial({color:0x2f3338,roughness:0.55,metalness:0.4}),false);
+  mergeAdd(DN,new THREE.MeshStandardMaterial({color:0x7a2e22,roughness:0.6,metalness:0.2}),false);
+  mergeAdd(DL,new THREE.MeshBasicMaterial({color:0xffd9a0}),false);
+}catch(e){ S.err.push('tyclutter: '+((e&&e.message)||e)); }
+})();
+/* ===================== end TYCLUTTER ===================== */
+
 
 
 /* ===================== GEO PHASE 4 — VIENNA (SCALE-PLAN.md Phase 4 / G4) =====================
