@@ -28727,6 +28727,67 @@ try{
 })();
 /* ===================== end TYSONS FRONTAGE PASS ===================== */
 
+/* ===================== TYSOUTH — TYSONS BLANK-FACE FRONTAGE (2026-12-27 climb loop) =====================
+   Board pair 3 (Commercial street, tied lowest at 3.5/10) named gaps: signage
+   variety, storefront depth, street clutter — and frontage detail that does
+   not read. Census of the shipped build (895b2fb): the Center's SOUTH face
+   (z=1310, facing the VA-7-side walk at z 1322) carried exactly ONE sign
+   ('FOOD COURT · PARKING'), no glass bays, no fascia band, no pilasters —
+   while its north face carries six tenant signs over a fascia rhythm
+   (TYNF + TYFRONT). The Galleria's NORTH face (z=1015) was fully blank.
+   This block dresses both blank faces in the TYNF/TYFRONT idiom — LOCAL
+   coords, parented to J3G.tysons, merged per material (+4 draws) — with NEW
+   tenant names (variety, not a copy of the north row), and adds a tenant
+   row to the Galleria south face above its glass bays. No geometry,
+   placement or count changes anywhere else; DOORS untouched.
+   Census: window.__TYSOUTH. */
+(function(){
+'use strict';
+var S={signs:0,glass:0,fascia:0,pilasters:0,wallpacks:0,planters:0,draws:0,err:[]};
+window.__TYSOUTH=S;
+try{
+  function signTex(lines,cw,ch){ var cv=document.createElement('canvas'); cv.width=cw; cv.height=ch; var g=cv.getContext('2d');
+    g.fillStyle='#14161a'; g.fillRect(0,0,cw,ch); g.strokeStyle='#c8ccd2'; g.lineWidth=4; g.strokeRect(4,4,cw-8,ch-8);
+    g.fillStyle='#f2f2ee'; g.textAlign='center'; g.textBaseline='middle';
+    lines.forEach(function(t,i){ var fs=Math.min(ch*0.52,Math.floor(cw*0.92/Math.max(1,t.length)*1.55)); g.font='bold '+fs+'px Arial, sans-serif'; g.fillText(t,cw/2,ch*(i+0.5)/lines.length); });
+    var tx=new THREE.CanvasTexture(cv); tx.anisotropy=4; return tx; }
+  function signPlane(lines,w,h,x,y,z,ry){ var tx=signTex(lines,512,Math.max(32,Math.round(512*h/w)));
+    var m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:tx,roughness:0.6,emissive:0xffffff,emissiveIntensity:0.30,emissiveMap:tx}));
+    m.position.set(x,y,z); m.rotation.y=ry; m.userData.noStaticBatch=true; if(J3G.tysons.scale.x<0)m.scale.x=-1; /* FLIP: counter-flip so storefront text reads under the mirrored group (TYNF precedent) */
+    J3G.tysons.add(m); S.signs++; return m; }
+  var SC=[], SR=[], SG=[], SL=[];
+  function bx(list,w,h,d,x,y,z){ var g=new THREE.BoxGeometry(w,h,d); g.translate(x,y,z); list.push(g); }
+  /* ---- Center south face (centre 1560,1255; S face z=1310, outward +z) ---- */
+  var gyC=tysonsGround(1560,1255);
+  bx(SC,176,2.6,0.12,1560,gyC+7.4,1310.04); S.fascia++;        /* fascia sign band behind the tenant signs (signs at z 1310.1) */
+  bx(SC,176,0.35,0.3,1560,gyC+3.35,1310.18); S.fascia++;       /* storefront cornice strip over the glass bays */
+  bx(SC,200.5,0.45,0.55,1560,gyC+13.08,1309.72); S.fascia++;   /* parapet cap along the south roofline (mirrors the north cap) */
+  [1474,1506,1538,1570,1602,1634,1666].forEach(function(x){ bx(SC,1.1,10.6,0.35,x,gyC+5.3,1310.16); S.pilasters++; }); /* bay-boundary pilasters, clear of every sign span */
+  [['SHOE PALACE',1490],['JEWELRY & TIME',1522],['HOME GOODS',1554],['TOYS & GAMES',1586],['PET SUPPLY',1618],['MUSIC WORLD',1650]].forEach(function(s){
+    signPlane([s[0]],15,2.0,s[1],gyC+7.4,1310.1,0);
+    bx(SG,17,3.0,0.18,s[1],gyC+1.7,1310.08); S.glass++;
+    bx(SR,0.55,0.25,0.3,s[1],gyC+3.72,1310.2); S.wallpacks++; });
+  /* planters along the south front walk (pedestrian route z 1322; planters 2.5 m clear of it) */
+  [1485,1515,1590,1620,1645].forEach(function(x){ var gy=tysonsGround(x,1319.5);
+    bx(SC,3.2,0.55,0.9,x,gy+0.28,1319.5); bx(SL,2.9,0.65,0.7,x,gy+0.85,1319.5); S.planters++; });
+  /* ---- Galleria south face tenant row (S face z=1095; signs above the glass bays, clear of the FINE DINING strip at x 1523-1537) ---- */
+  var gyG=tysonsGround(1530,1055);
+  [['LUXURY WATCHES',1468],['DESIGNER SHOES',1499],['PERFUME & CO.',1561],['FINE CHOCOLATES',1592]].forEach(function(s){
+    signPlane([s[0]],13,1.3,s[1],gyG+5.6,1095.15,0); });
+  /* ---- Galleria north face (z=1015, outward -z) — was fully blank ---- */
+  bx(SC,150,2.6,0.12,1530,gyG+7.4,1014.96); S.fascia++;
+  bx(SC,150,0.35,0.3,1530,gyG+3.35,1014.82); S.fascia++;
+  [1458,1495,1565,1602].forEach(function(x){ bx(SC,1.1,10.6,0.35,x,gyG+5.3,1014.84); S.pilasters++; }); /* bay boundaries / ends */
+  signPlane(['TYSONS GALLERIA'],22,2.6,1530,gyG+8.8,1014.85,Math.PI);
+  signPlane(['FINE DINING · LUXURY'],14,1.4,1530,gyG+6.4,1014.85,Math.PI);
+  [1475,1530,1585].forEach(function(x){ bx(SG,20,2.8,0.18,x,gyG+1.6,1014.92); S.glass++; });
+  function mergeAdd(list,mat,shadow){ if(!list.length)return; var g=j3Merge(list); if(!g)return;
+    var m=j3Mesh(g,mat,J3G.tysons); m.castShadow=!!shadow; m.receiveShadow=true; S.draws++; }
+  mergeAdd(SC,J3CONC,true); mergeAdd(SR,J3RAILMAT,false); mergeAdd(SG,glassMat,false); mergeAdd(SL,J3LEAFMAT,false);
+}catch(e){ S.err.push('tysouth: '+((e&&e.message)||e)); }
+})();
+/* ===================== end TYSOUTH ===================== */
+
 /* ===================== GEO PHASE 4 — VIENNA (SCALE-PLAN.md Phase 4 / G4) =====================
    Vienna was Job 03's Exit 2 data stub ("under construction", barriered). This module builds
    it out as the plan orders: Tysons and Vienna are one town pair (real anchor: 4.6 km /
