@@ -296,7 +296,8 @@ function freshWorld(broker, withPeer) {
 }
 function enterOnline(W, name) {
   W.el('saList').children = [W.menuItem('Resume', () => W.setStarted(true)), W.menuItem('New Game')];
-  W.sandbox.__ONLINE.createCharacter('hustler', 1);
+  W.sandbox.__ONLINE.createCharacter({ outfit: 1 });
+  W.SAVE.online.cash = 10000; /* fixture funding for the $500 race wagers (was the removed hustler lane stake) */
   if (name) W.SAVE.online.character.name = name;
   W.sandbox.__ONLINE.open(); W.tick(400); W.tick(400);
   W.sandbox.__ONLINE.skipIntro();

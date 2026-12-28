@@ -111,7 +111,7 @@ function freshWorld() {
 }
 function enterOnline(W) {
   W.el('saList').children = [W.menuItem('Resume', () => W.setStarted(true)), W.menuItem('New Game')];
-  const ch = W.sandbox.__ONLINE.createCharacter('hustler', 1);
+  const ch = W.sandbox.__ONLINE.createCharacter({ outfit: 1 });
   W.sandbox.__ONLINE.open(); W.tick(400); W.tick(400);
   return ch;
 }
@@ -129,7 +129,7 @@ ok(W.SAVE.cash === 777, 'story purse sentinel intact before Online entry (777)')
 enterOnline(W);
 W.tick(400); W.tick(500);
 ok(ON.state().active === true, 'Online active after entry');
-ok(W.SAVE.cash === 777 && (W.SAVE.online.cash | 0) === 10000, 'sealed lanes: story purse untouched (777), Online purse in its namespace (10,000)');
+ok(W.SAVE.cash === 777 && (W.SAVE.online.cash | 0) === 0, 'sealed purses: story purse untouched (777), Online purse in its namespace ($0 - no creator stake)');
 
 /* catalog shape: 9 listings, 7 of them Phase 3 */
 const cat = X1.listings();

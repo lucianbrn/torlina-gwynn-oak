@@ -18517,6 +18517,15 @@ console.log('TORLINA WORLD DETAIL: '+JSON.stringify({materials:WD.materials,deca
     FIT.top=cl(f.top,TOPS); FIT.bottom=cl(f.bottom,BOTTOMS); FIT.shoes=cl(f.shoes,SHOES); FIT.hat=cl(f.hat,HATS); FIT.acc=cl(f.acc,ACCS);
     try{applyFit();}catch(e){console.warn('WARDROBE: saved fit restore failed',e);} };
   window.__fitReset=function(){ FIT.top=0; FIT.bottom=0; FIT.shoes=0; FIT.hat=0; FIT.acc=4; outfitIdx=0; try{applyFit();}catch(e){} };
+  /* ONLINE CREATOR REBUILD (2026-12-27): read-only catalog for the Online
+     character creator — the slot item names/colours/locks and the preset
+     combos live in this closure, so the creator reads them through this
+     one sanctioned surface instead of inventing its own list. */
+  window.__FIT_CATALOG=function(){ try{
+    return { cats:FIT_CATS.map(function(c){ return {key:c[0], label:c[1], items:c[2].map(function(it){ return {name:it.name, hex:(it.hex==null?null:it.hex), locked:!fitItemUnlocked(it)}; })}; }),
+      presets:PRESET_FIT.map(function(p){ return {top:p.top, bottom:p.bottom, shoes:p.shoes, hat:p.hat, acc:p.acc}; }),
+      current:{top:FIT.top, bottom:FIT.bottom, shoes:FIT.shoes, hat:FIT.hat, acc:FIT.acc} };
+  }catch(e){ return null; } };
   setInterval(function(){ if(MIXM.pending)paintMix();
     if(!MIXM.didInit&&typeof HERO!=='undefined'&&HERO.ready){ MIXM.didInit=true; try{applyFit();}catch(e){} } },700);
 
@@ -35263,11 +35272,16 @@ function navReady(){ try{ var W=window.__WORLDLIFE; return !!(W&&W.nav&&W.nav().
 function gameSave(){ try{ if(window.__LOOP&&window.__LOOP.save)return window.__LOOP.save(); }catch(e){} return false; }
 
 /* ---------------- SAVE.online ---------------- */
-var ONL_LANES={ /* Online Phase 1 retune (PROPOSED, design scale): cash was 250 / 500 / 250 in v1 */
-  wheelman:{label:'Wheelman', cash:5000, blurb:'You came up driving. Nothing fancy, just fast hands and a clean record — so far.'},
-  hustler:{label:'Hustler', cash:10000, blurb:'You came up moving product. Heavier pockets, heavier attention.'},
-  ghost:{label:'Ghost', cash:5000, blurb:'Nobody in the DMV knows your face yet. Keep it that way.'}
-};
+/* ONLINE CREATOR REBUILD (owner rejection, 2026-12-27): the v1 creator's
+   Wheelman / Hustler / Ghost archetype picks with cash stakes ($5,000 /
+   $10,000 / $5,000) came from research/ONLINE-STRUCTURE.md §2.1 — an
+   invention. No GTA Online creator offers an archetype or a starting-cash
+   pick (the Career Builder's career + budget screen is a PS5 / Series /
+   Enhanced-only flow, and it is not the creator the owner means). The
+   lanes are GONE: new character records carry lane:'' (the P7 protocol
+   tolerates it; its LANE_COLORS map falls back to the default shirt
+   colour), and a new character starts with $0, like a Legacy GTA Online
+   character — money is earned in the world from the Gas Run on. */
 function onlDefault(){ return {v:1, devUnlock:false, character:null, cash:0,
   missions:{gasrun:{done:false, completions:0}}, lastPos:null, sessions:0,
   introSeen:false, lastLogout:null}; }
@@ -35351,7 +35365,7 @@ function seatPoint(c){ var s=seatLocal('pass'); return localToWorld(c, s.x, s.z)
 function injectDOM(){
   if($('onlStyle'))return;
   var st=document.createElement('style'); st.id='onlStyle';
-  st.textContent='.onlOv{position:fixed;inset:0;z-index:200;background:rgba(3,5,9,.9);display:none;align-items:center;justify-content:center;font-family:var(--f-ui);color:#e8e6df}.onlOv.on{display:flex}.onlCard{width:min(560px,92vw);max-height:88vh;overflow:auto;background:rgba(9,12,17,.97);border:1px solid rgba(255,255,255,.18);border-radius:0;padding:26px 28px;box-shadow:0 24px 60px rgba(0,0,0,.65)}.onlCard h2{margin:-26px -28px 14px;padding:11px 16px;font-size:23px;background:linear-gradient(180deg,#2f93e8,#0f7bd9);font-family:var(--f-cond);font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:#fff}.onlCard h2 b{color:#fff}.onlSub{color:#a7b0b9;font-size:13px;margin:0 0 16px;line-height:1.5}.onlLane{display:block;width:100%;text-align:left;margin:0;padding:11px 14px;border-radius:0;border:none;border-bottom:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#e8e6df;cursor:pointer;font-family:var(--f-ui)}.onlLane.sel{background:#0f7bd9;color:#fff}.onlLane b{font-size:16px;color:#fff}.onlLane span{display:block;font-size:12.5px;color:#a7b0b9;margin-top:3px;line-height:1.45}.onlLane.sel span{color:rgba(255,255,255,.85)}.onlRow{display:flex;align-items:center;gap:10px;margin:14px 0}.onlRow button,.onlBtn{padding:9px 16px;border-radius:0;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.06);color:#eee;cursor:pointer;font-size:14px;font-family:var(--f-ui)}.onlBtn.primary{background:#0f7bd9;color:#fff;border-color:#0f7bd9;font-weight:700}#onlChip{position:fixed;top:10px;left:10px;z-index:120;display:none;padding:7px 12px;border-radius:0;background:rgba(0,0,0,.78);border:none;border-left:3px solid #0f7bd9;color:#fff;font:700 11.5px var(--f-ui);letter-spacing:.06em;cursor:pointer}body.onl-live #onlChip{display:block}#onlPrompt{bottom:19%;position:fixed;left:50%;transform:translateX(-50%);z-index:130;display:none;color:#fff;background:rgba(0,0,0,.78);border:none;border-left:3px solid #0f7bd9;border-radius:0;padding:10px 14px;font:600 14px var(--f-ui)}#onlPrompt b{display:inline-block;min-width:20px;height:20px;padding:0 5px;border-radius:4px;background:#fff;color:#000;font:700 11px/20px var(--f-cond);text-align:center;box-sizing:border-box;margin-right:8px}#onlHud{position:fixed;top:calc(96px + env(safe-area-inset-top));right:14px;z-index:65;display:none;text-align:right;font-family:var(--f-ui);color:#fff;text-shadow:0 1px 3px #000}body.onl-live #onlHud{display:block}.onlHudRp{display:flex;align-items:center;gap:6px;justify-content:flex-end}.onlHudLvl{display:inline-flex;align-items:center;justify-content:center;min-width:23px;height:23px;padding:0 4px;border:2px solid #fff;border-radius:50%;background:rgba(0,0,0,.45);font:700 12px var(--f-ui);color:#fff;box-sizing:border-box}.onlHudLvl.dim{border-color:rgba(255,255,255,.45);color:rgba(255,255,255,.8)}.onlHudBar{position:relative;width:112px;height:7px;background:rgba(255,255,255,.28)}.onlHudBar i{position:absolute;left:0;top:0;bottom:0;background:#fff;display:block}.onlHudBank{margin-top:6px;font-size:15px;font-weight:600;color:#fff}.onlHudBank span{color:#8fc1f2;font-size:10px;font-weight:700;letter-spacing:.1em;margin-right:6px}body.onl-live #stars span{color:#fff}body.onl-live #stars .off{color:rgba(255,255,255,.30)}body.onl-live #pausePanel{background:linear-gradient(180deg,rgba(5,9,15,.90),rgba(5,9,15,.96))!important}body.onl-live #pausePanel::before{text-shadow:calc(var(--u)*1.2) calc(var(--u)*1.2) 0 #0f7bd9}body.onl-live #pausePanel .tabs span{text-shadow:calc(var(--u)*1.1) calc(var(--u)*1.1) 0 rgba(0,0,0,.55)}body.onl-live #pausePanel .tabs span::before{box-shadow:inset 0 calc(var(--u)*-.8) 0 rgba(15,123,217,.55)}body.onl-live #pausePanel .tabs span.on{color:#fff!important;text-shadow:none}body.onl-live #pausePanel .tabs span.on::before{background:#0f7bd9!important;box-shadow:inset 0 calc(var(--u)*-1.3) 0 #0b5cad,calc(var(--u)*1.4) calc(var(--u)*1.4) 0 rgba(0,0,0,.35)}body.onl-live #pausePanel .ptab.on{box-shadow:inset 0 calc(var(--u)*1.1) 0 #0f7bd9,0 calc(var(--u)*3) calc(var(--u)*12) rgba(0,0,0,.35)}body.onl-live #pauseStatus{background:#0f7bd9}body.onl-live .gj-ptitle h2{text-shadow:calc(var(--u)*1) calc(var(--u)*1) 0 #0f7bd9}body.onl-live #pausePanel button:hover{border-color:#0f7bd9}body.onl-live .phTitle{background:#0f7bd9;border-bottom:1px solid rgba(255,255,255,.25)}body.onl-live .phRow.sel{background:#0f7bd9;color:#fff}body.onl-live .phIc.sel{border-color:#0f7bd9;background:rgba(15,123,217,.32);box-shadow:0 0 .4em rgba(15,123,217,.55)}body.onl-live #phBar{background:rgba(6,17,30,.6)}';
+  st.textContent='.onlOv{position:fixed;inset:0;z-index:200;background:rgba(3,5,9,.9);display:none;align-items:center;justify-content:center;font-family:var(--f-ui);color:#e8e6df}.onlOv.on{display:flex}.onlCard{width:min(560px,92vw);max-height:88vh;overflow:auto;background:rgba(9,12,17,.97);border:1px solid rgba(255,255,255,.18);border-radius:0;padding:26px 28px;box-shadow:0 24px 60px rgba(0,0,0,.65)}.onlCard h2{margin:-26px -28px 14px;padding:11px 16px;font-size:23px;background:linear-gradient(180deg,#2f93e8,#0f7bd9);font-family:var(--f-cond);font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:#fff}.onlCard h2 b{color:#fff}.onlSub{color:#a7b0b9;font-size:13px;margin:0 0 16px;line-height:1.5}.onlLane{display:block;width:100%;text-align:left;margin:0;padding:11px 14px;border-radius:0;border:none;border-bottom:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#e8e6df;cursor:pointer;font-family:var(--f-ui)}.onlLane.sel{background:#0f7bd9;color:#fff}.onlLane b{font-size:16px;color:#fff}.onlLane span{display:block;font-size:12.5px;color:#a7b0b9;margin-top:3px;line-height:1.45}.onlLane.sel span{color:rgba(255,255,255,.85)}.onlRow{display:flex;align-items:center;gap:10px;margin:14px 0}.onlRow button,.onlBtn{padding:9px 16px;border-radius:0;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.06);color:#eee;cursor:pointer;font-size:14px;font-family:var(--f-ui)}.onlBtn.primary{background:#0f7bd9;color:#fff;border-color:#0f7bd9;font-weight:700}#onlChip{position:fixed;top:10px;left:10px;z-index:120;display:none;padding:7px 12px;border-radius:0;background:rgba(0,0,0,.78);border:none;border-left:3px solid #0f7bd9;color:#fff;font:700 11.5px var(--f-ui);letter-spacing:.06em;cursor:pointer}body.onl-live #onlChip{display:block}#onlPrompt{bottom:19%;position:fixed;left:50%;transform:translateX(-50%);z-index:130;display:none;color:#fff;background:rgba(0,0,0,.78);border:none;border-left:3px solid #0f7bd9;border-radius:0;padding:10px 14px;font:600 14px var(--f-ui)}#onlPrompt b{display:inline-block;min-width:20px;height:20px;padding:0 5px;border-radius:4px;background:#fff;color:#000;font:700 11px/20px var(--f-cond);text-align:center;box-sizing:border-box;margin-right:8px}#onlHud{position:fixed;top:calc(96px + env(safe-area-inset-top));right:14px;z-index:65;display:none;text-align:right;font-family:var(--f-ui);color:#fff;text-shadow:0 1px 3px #000}body.onl-live #onlHud{display:block}.onlHudRp{display:flex;align-items:center;gap:6px;justify-content:flex-end}.onlHudLvl{display:inline-flex;align-items:center;justify-content:center;min-width:23px;height:23px;padding:0 4px;border:2px solid #fff;border-radius:50%;background:rgba(0,0,0,.45);font:700 12px var(--f-ui);color:#fff;box-sizing:border-box}.onlHudLvl.dim{border-color:rgba(255,255,255,.45);color:rgba(255,255,255,.8)}.onlHudBar{position:relative;width:112px;height:7px;background:rgba(255,255,255,.28)}.onlHudBar i{position:absolute;left:0;top:0;bottom:0;background:#fff;display:block}.onlHudBank{margin-top:6px;font-size:15px;font-weight:600;color:#fff}.onlHudBank span{color:#8fc1f2;font-size:10px;font-weight:700;letter-spacing:.1em;margin-right:6px}body.onl-live #stars span{color:#fff}body.onl-live #stars .off{color:rgba(255,255,255,.30)}body.onl-live #pausePanel{background:linear-gradient(180deg,rgba(5,9,15,.90),rgba(5,9,15,.96))!important}body.onl-live #pausePanel::before{text-shadow:calc(var(--u)*1.2) calc(var(--u)*1.2) 0 #0f7bd9}body.onl-live #pausePanel .tabs span{text-shadow:calc(var(--u)*1.1) calc(var(--u)*1.1) 0 rgba(0,0,0,.55)}body.onl-live #pausePanel .tabs span::before{box-shadow:inset 0 calc(var(--u)*-.8) 0 rgba(15,123,217,.55)}body.onl-live #pausePanel .tabs span.on{color:#fff!important;text-shadow:none}body.onl-live #pausePanel .tabs span.on::before{background:#0f7bd9!important;box-shadow:inset 0 calc(var(--u)*-1.3) 0 #0b5cad,calc(var(--u)*1.4) calc(var(--u)*1.4) 0 rgba(0,0,0,.35)}body.onl-live #pausePanel .ptab.on{box-shadow:inset 0 calc(var(--u)*1.1) 0 #0f7bd9,0 calc(var(--u)*3) calc(var(--u)*12) rgba(0,0,0,.35)}body.onl-live #pauseStatus{background:#0f7bd9}body.onl-live .gj-ptitle h2{text-shadow:calc(var(--u)*1) calc(var(--u)*1) 0 #0f7bd9}body.onl-live #pausePanel button:hover{border-color:#0f7bd9}body.onl-live .phTitle{background:#0f7bd9;border-bottom:1px solid rgba(255,255,255,.25)}body.onl-live .phRow.sel{background:#0f7bd9;color:#fff}body.onl-live .phIc.sel{border-color:#0f7bd9;background:rgba(15,123,217,.32);box-shadow:0 0 .4em rgba(15,123,217,.55)}body.onl-live #phBar{background:rgba(6,17,30,.6)}#onlCreator{padding:0}.onlCrWrap{display:none;width:100%;height:100%}.onlCrWrap.on{display:flex}.onlCrStage{flex:1;position:relative;overflow:hidden;background:linear-gradient(180deg,#43484f 0%,#33373d 60%,#23262b 60.2%,#191b1f 100%)}.onlCrChart{position:absolute;top:0;bottom:0;right:5%;width:86px;border-left:2px solid rgba(255,255,255,.38)}.onlCrChart i{position:absolute;left:0;width:16px;height:2px;background:rgba(255,255,255,.38)}.onlCrChart span{position:absolute;left:22px;transform:translateY(-50%);font:700 11px var(--f-ui);letter-spacing:.08em;color:rgba(255,255,255,.55)}.onlCrFig{position:absolute;left:50%;bottom:12%;transform:translateX(-50%);height:76%}.onlCrBoard{position:absolute;left:50%;top:35%;transform:translateX(-50%) rotate(-1.2deg);background:#e9e6de;color:#141414;padding:10px 20px 8px;text-align:center;box-shadow:0 12px 32px rgba(0,0,0,.55);min-width:240px}.onlCrBoardName{font:700 23px var(--f-cond);letter-spacing:.05em;text-transform:uppercase}.onlCrBoardNum{font:600 12.5px var(--f-ui);letter-spacing:.22em;margin-top:2px}.onlCrBoardDept{font:700 10px var(--f-ui);letter-spacing:.2em;margin-top:3px;color:#3c3c3c}.onlCrStageCap{position:absolute;left:22px;bottom:18px;font:700 12px var(--f-ui);letter-spacing:.14em;color:rgba(255,255,255,.88)}.onlCrStageNote{position:absolute;left:22px;top:18px;font:600 11px var(--f-ui);letter-spacing:.12em;color:rgba(255,255,255,.5)}.onlCrMenu{width:min(370px,46vw);background:rgba(8,10,14,.94);display:flex;flex-direction:column;border-left:1px solid rgba(255,255,255,.14);overflow:auto}.onlCrHead{padding:13px 18px;background:linear-gradient(180deg,#2f93e8,#0f7bd9);font:700 21px var(--f-cond);letter-spacing:.04em;color:#fff;text-transform:uppercase}.onlCrSub{padding:12px 18px 6px;color:#9aa3ad;font-size:12.5px;line-height:1.55;margin:0}.onlCrRow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 18px;border-bottom:1px solid rgba(255,255,255,.09);cursor:pointer}.onlCrRow.sel{background:rgba(47,147,232,.22)}.onlCrLab{font:700 12.5px var(--f-ui);letter-spacing:.09em;color:#cfd6dd;text-transform:uppercase}.onlCrVal{display:flex;align-items:center;gap:6px}.onlCrVal b{font-size:13.5px;color:#fff;min-width:118px;text-align:center}.onlCrStep{background:none;border:none;color:#8fc1f2;font-size:13px;cursor:pointer;padding:4px 5px;font-family:var(--f-ui)}.onlCrFoot{margin-top:auto;padding:14px 18px;display:flex;flex-direction:column;gap:8px}.onlCrHint{font-size:11px;color:#7d868f;letter-spacing:.06em;text-align:center}.onlCrSave{display:none;width:100%;height:100%;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#101216}.onlCrSave.on{display:flex}.onlCrSave .onlCrBoard{position:static;transform:rotate(-1.2deg);min-width:300px;padding:16px 30px 13px}.onlCrSave .onlCrBoardName{font-size:30px}.onlCrSaveNote{color:#a7b0b9;font-size:13.5px;line-height:1.6;text-align:center;margin:0}.onlCrSaveNote b{color:#fff}.onlCrSaveBtns{display:flex;gap:10px}@media(max-width:760px){.onlCrWrap.on{flex-direction:column}.onlCrStage{min-height:36vh}.onlCrMenu{width:100%;flex:1;border-left:none;border-top:1px solid rgba(255,255,255,.14)}}';
   document.head.appendChild(st);
   var lock=document.createElement('div'); lock.className='onlOv'; lock.id='onlLock';
   lock.innerHTML='<div class="onlCard"><h2>GTA DMV <b>ONLINE</b></h2>'+
@@ -35361,29 +35375,83 @@ function injectDOM(){
     '<div class="onlRow"><button class="onlBtn primary" id="onlLockBack">Back</button></div></div>';
   document.body.appendChild(lock);
   var cr=document.createElement('div'); cr.className='onlOv'; cr.id='onlCreator';
-  cr.innerHTML='<div class="onlCard"><h2>GTA DMV <b>ONLINE</b></h2>'+
-    '<p class="onlSub">Create your character. This is <b style="color:#e8e4da">not</b> Josiah — he lives in this world as a contact. You arrive as yourself.</p>'+
-    '<div class="onlRow"><span style="color:#9aa0a8;font-size:13px">Name</span><b id="onlCrName" style="font-size:16px"></b><span style="color:#666e77;font-size:12px">(your account name — locked)</span></div>'+
-    '<div id="onlLanes"></div>'+
-    '<div class="onlRow"><span style="color:#9aa0a8;font-size:13px">Starter fit</span><button id="onlFitPrev">&#9664;</button><b id="onlFitName" style="min-width:150px;text-align:center"></b><button id="onlFitNext">&#9654;</button></div>'+
-    '<div class="onlRow"><button class="onlBtn primary" id="onlCrGo">Arrive in Gwynn Oak</button><button class="onlBtn" id="onlCrBack">Back</button></div></div>';
+  cr.innerHTML='<div class="onlCrWrap" id="onlCrMain">'+
+    '<div class="onlCrStage">'+
+      '<div class="onlCrStageNote">CHARACTER 1 — NEW</div>'+
+      '<div class="onlCrChart"><i style="top:14%"></i><span style="top:14%">6 FT 6</span><i style="top:30%"></i><span style="top:30%">6 FT 0</span><i style="top:46%"></i><span style="top:46%">5 FT 6</span><i style="top:62%"></i><span style="top:62%">5 FT 0</span><i style="top:78%"></i><span style="top:78%">4 FT 6</span></div>'+
+      '<svg class="onlCrFig" viewBox="0 0 200 470" aria-hidden="true"><circle cx="100" cy="42" r="31" fill="#14161a" stroke="rgba(255,255,255,.16)"/><rect x="91" y="66" width="18" height="18" fill="#14161a"/><path d="M58 88 L142 88 L150 214 L52 214 Z" fill="#14161a" stroke="rgba(255,255,255,.16)"/><path d="M60 92 L34 206 L52 212 L70 128 Z" fill="#14161a" stroke="rgba(255,255,255,.16)"/><path d="M140 92 L166 206 L148 212 L130 128 Z" fill="#14161a" stroke="rgba(255,255,255,.16)"/><path d="M56 218 L95 218 L93 424 L62 424 Z" fill="#121317" stroke="rgba(255,255,255,.13)"/><path d="M105 218 L144 218 L138 424 L107 424 Z" fill="#121317" stroke="rgba(255,255,255,.13)"/><rect x="58" y="424" width="40" height="13" fill="#0d0e11"/><rect x="102" y="424" width="40" height="13" fill="#0d0e11"/></svg>'+
+      '<div class="onlCrBoard"><div class="onlCrBoardName" id="onlCrBoardName">GUEST</div><div class="onlCrBoardNum">0000000001</div><div class="onlCrBoardDept">GWYNN OAK POLICE DEPT</div></div>'+
+      '<div class="onlCrStageCap" id="onlCrStageCap"></div>'+
+    '</div>'+
+    '<div class="onlCrMenu">'+
+      '<div class="onlCrHead">Character Creator</div>'+
+      '<p class="onlCrSub">This is <b style="color:#e8e4da">not</b> Josiah — he lives in this world as a contact. You arrive as yourself, and every pick below applies to your character for real.</p>'+
+      '<div id="onlCrRows"></div>'+
+      '<div class="onlCrFoot">'+
+        '<button class="onlBtn" id="onlCrRandom" type="button">Randomize</button>'+
+        '<button class="onlBtn primary" id="onlCrGo" type="button">Save &amp; Continue</button>'+
+        '<button class="onlBtn" id="onlCrBack" type="button">Back</button>'+
+        '<div class="onlCrHint">&#9650; &#9660; select &middot; &#9664; &#9654; change &middot; Enter — Save &amp; Continue</div>'+
+      '</div>'+
+    '</div>'+
+  '</div>'+
+  '<div class="onlCrSave" id="onlCrSave">'+
+    '<div class="onlCrBoard"><div class="onlCrBoardName" id="onlCrSaveName">GUEST</div><div class="onlCrBoardNum">RANK 1 &middot; 0000000001</div><div class="onlCrBoardDept">GWYNN OAK POLICE DEPT</div></div>'+
+    '<p class="onlCrSaveNote">That name is your account name — it is the name other players see.<br>Outfit: <b id="onlCrSaveFit"></b> &middot; You start with $0. Money is earned in the world.</p>'+
+    '<div class="onlCrSaveBtns"><button class="onlBtn primary" id="onlCrConfirm" type="button">Confirm</button><button class="onlBtn" id="onlCrSaveBack" type="button">Back</button></div>'+
+  '</div>';
   document.body.appendChild(cr);
   var chip=document.createElement('button'); chip.id='onlChip'; chip.type='button';
   chip.textContent='GTA DMV ONLINE \u00B7 EXIT TO TITLE'; document.body.appendChild(chip);
   var pr=document.createElement('div'); pr.id='onlPrompt'; document.body.appendChild(pr);
   $('onlLockBack').addEventListener('click',function(){ hideOverlays(); try{ if(window.__MODE&&!ONL.active)window.__MODE.pending=null; }catch(e){} });
-  $('onlCrBack').addEventListener('click',function(){ hideOverlays(); try{ if(window.__MODE&&!ONL.active)window.__MODE.pending=null; }catch(e){} });
-  $('onlCrGo').addEventListener('click',function(){ var f=discoverFits(); var oi=f?f[CR.fit].i:0;
-    var c=createCharacter(CR.lane,oi); if(c)beginEntry(); });
-  $('onlFitPrev').addEventListener('click',function(){ fitStep(-1); });
-  $('onlFitNext').addEventListener('click',function(){ fitStep(1); });
+  $('onlCrBack').addEventListener('click',function(){ crBack(); });
+  $('onlCrGo').addEventListener('click',function(){ crShowSave(); });
+  $('onlCrSaveBack').addEventListener('click',function(){ crShowMain(); });
+  $('onlCrConfirm').addEventListener('click',function(){ crConfirm(); });
+  $('onlCrRandom').addEventListener('click',function(){ crRandomize(); });
+  $('onlCrRows').addEventListener('click',function(e){
+    var t=e&&e.target; if(!t||!t.getAttribute)return;
+    var ri=t.getAttribute('data-r');
+    if(ri!==null&&ri!==undefined){ CR.sel=+ri; var r=CR.rows[CR.sel]; if(r)r.step(+(t.getAttribute('data-d')||1)); }
+    else { var rw=t.getAttribute('data-row'); if(rw!==null&&rw!==undefined)CR.sel=+rw; }
+    crRenderRows();
+  });
+  document.addEventListener('keydown',function(e){
+    var ov=$('onlCreator'); if(!ov||!ov.classList.contains('on'))return;
+    var sv=$('onlCrSave');
+    if(sv&&sv.classList.contains('on')){
+      if(e.code==='Enter'){ e.preventDefault(); crConfirm(); }
+      else if(e.code==='Escape'){ e.preventDefault(); crShowMain(); }
+      return; }
+    if(e.code==='ArrowDown'||e.code==='ArrowUp'){ e.preventDefault();
+      if(CR.rows.length){ CR.sel=((CR.sel+(e.code==='ArrowDown'?1:-1))%CR.rows.length+CR.rows.length)%CR.rows.length; crRenderRows(); } }
+    else if(e.code==='ArrowLeft'||e.code==='ArrowRight'){ e.preventDefault();
+      var r=CR.rows[CR.sel]; if(r){ r.step(e.code==='ArrowRight'?1:-1); crRenderRows(); } }
+    else if(e.code==='Enter'){ e.preventDefault(); crShowSave(); }
+    else if(e.code==='Escape'){ e.preventDefault(); crBack(); }
+  });
   chip.addEventListener('click',function(){ exitOnline(); });
 }
-function hideOverlays(){ var a=$('onlLock'),b=$('onlCreator'); if(a)a.classList.remove('on'); if(b)b.classList.remove('on'); }
+function hideOverlays(){ var a=$('onlLock'),b=$('onlCreator'); if(a)a.classList.remove('on'); if(b)b.classList.remove('on');
+  var sv=$('onlCrSave'); if(sv)sv.classList.remove('on'); }
 function showLock(){ injectDOM(); hideOverlays(); $('onlLock').classList.add('on'); }
 /* Starter-fit discovery: OUTFITS is closure-private; probe the sanctioned
    __TORLINA__.outfit(i)/state().outfit pair to learn the real list. */
-var CR={lane:'hustler', fit:0, fits:null};
+/* ---------------- the creator (GTA Online Legacy shape) ----------------
+   Stage: a police lineup wall with a height chart, the character holding
+   the booking board (account name / 0000000001 / GWYNN OAK POLICE DEPT) —
+   the framing GTA Online's creator uses. Menu: GTA's own section order,
+   but ONLY the sections this build can really apply. Sex / Heritage /
+   Features / parametric Appearance do not exist for the shipped hero
+   model, so they are not offered as dead controls; what IS offered —
+   Apparel: the outfit presets plus the fit slots behind
+   window.__FIT_CATALOG — applies to the model the moment it is picked,
+   through the same __applyFitSlots the wardrobe uses. Save & Continue
+   leads to the booking-board confirm, where the name is settled: GTA
+   puts the name at save time, never in a mid-form "locked" row. */
+var CR={outfit:0, fit:null, cat:null, rows:[], sel:0, entryOutfit:null, entryFit:null, fits:null};
+var CR_SLOT_LABELS={top:'Top', bottom:'Bottom', shoes:'Shoes', hat:'Hat', acc:'Accessories'};
 function discoverFits(){
   if(CR.fits)return CR.fits;
   var t=T(); if(!t)return null;
@@ -35398,31 +35466,121 @@ function discoverFits(){
   CR.fits=names.length?names:[{i:0,name:'Fit 1'}];
   return CR.fits;
 }
-function fitStep(d){ var f=discoverFits(); if(!f)return;
-  CR.fit=((CR.fit+d)%f.length+f.length)%f.length; crFitShow(); }
-function crFitShow(){ var f=discoverFits(); var el=$('onlFitName');
-  if(el)el.textContent=f?f[CR.fit].name:'—'; }
+function crCatalog(){ try{ return (typeof window!=='undefined'&&window.__FIT_CATALOG)?window.__FIT_CATALOG():null; }catch(e){ return null; } }
+function crFitNow(){ return CR.fit?{top:CR.fit.top, bottom:CR.fit.bottom, shoes:CR.fit.shoes, hat:CR.fit.hat, acc:CR.fit.acc}:null; }
+function crPresetOf(fit,cat){ if(!fit||!cat||!cat.presets)return -1;
+  for(var i=0;i<cat.presets.length;i++){ var p=cat.presets[i];
+    if(p.top===fit.top&&p.bottom===fit.bottom&&p.shoes===fit.shoes&&p.hat===fit.hat&&p.acc===fit.acc)return i; }
+  return -1; }
+function crOutfitName(){ if(CR.outfit===10)return 'Custom Mix';
+  var f=discoverFits(); if(f)for(var i=0;i<f.length;i++)if(f[i].i===CR.outfit)return f[i].name;
+  return 'Fit '+((CR.outfit|0)+1); }
+function crApply(){
+  try{
+    if(CR.fit&&typeof window!=='undefined'&&window.__applyFitSlots)window.__applyFitSlots(crFitNow());
+    else { var t=T(); if(t)t.outfit(CR.outfit|0); }
+  }catch(e){}
+  if(CR.fit&&CR.cat){ var p=crPresetOf(CR.fit,CR.cat); CR.outfit=(p>=0?p:10); }
+}
+function crBuildRows(){
+  var rows=[];
+  rows.push({id:'outfit', label:'Outfit',
+    val:function(){ return crOutfitName(); },
+    step:function(d){ var f=discoverFits()||[], list=[], i;
+      for(i=0;i<f.length;i++)if(f[i].i<10)list.push(f[i].i);
+      if(!list.length)list=[0];
+      var at=list.indexOf(CR.outfit); if(at<0)at=0;
+      at=((at+d)%list.length+list.length)%list.length;
+      CR.outfit=list[at];
+      if(CR.cat&&CR.cat.presets&&CR.cat.presets[CR.outfit]){ var p=CR.cat.presets[CR.outfit];
+        CR.fit={top:p.top, bottom:p.bottom, shoes:p.shoes, hat:p.hat, acc:p.acc}; }
+      crApply(); }});
+  if(CR.cat&&CR.cat.cats){ CR.cat.cats.forEach(function(c){
+    rows.push({id:c.key, label:(CR_SLOT_LABELS[c.key]||c.key),
+      val:function(){ var it=(CR.fit&&c.items)?c.items[CR.fit[c.key]]:null;
+        return it?(it.name+(it.locked?' (Locked)':'')):'-'; },
+      step:function(d){ if(!CR.fit||!c.items||!c.items.length)return;
+        var n=c.items.length, at=CR.fit[c.key]|0;
+        for(var k=0;k<n;k++){ at=((at+d)%n+n)%n; if(!c.items[at].locked)break; }
+        CR.fit[c.key]=at; crApply(); }});
+  }); }
+  return rows;
+}
+function crRenderRows(){
+  var box=$('onlCrRows'); if(!box)return;
+  var html='';
+  for(var i=0;i<CR.rows.length;i++){ var r=CR.rows[i];
+    html+='<div class="onlCrRow'+(i===CR.sel?' sel':'')+'" data-row="'+i+'"><span class="onlCrLab">'+r.label+'</span><span class="onlCrVal"><button type="button" class="onlCrStep" data-r="'+i+'" data-d="-1">&#9664;</button><b>'+r.val()+'</b><button type="button" class="onlCrStep" data-r="'+i+'" data-d="1">&#9654;</button></span></div>'; }
+  box.innerHTML=html;
+  var cap=$('onlCrStageCap'); if(cap)cap.textContent='APPAREL — '+crOutfitName();
+  var bn=$('onlCrBoardName'); if(bn)bn.textContent=accountName().toUpperCase();
+}
+function crShowMain(){ var m=$('onlCrMain'), sv=$('onlCrSave');
+  if(sv)sv.classList.remove('on'); if(m)m.classList.add('on'); }
+function crShowSave(){
+  var nm=$('onlCrSaveName'); if(nm)nm.textContent=accountName().toUpperCase();
+  var ft=$('onlCrSaveFit'); if(ft)ft.textContent=crOutfitName();
+  var m=$('onlCrMain'), sv=$('onlCrSave');
+  if(m)m.classList.remove('on'); if(sv)sv.classList.add('on');
+}
+function crConfirm(){ var c=createCharacter({outfit:CR.outfit, fit:crFitNow()});
+  if(c){ hideOverlays(); beginEntry(); } }
+function crBack(){
+  try{
+    if(CR.entryFit&&typeof window!=='undefined'&&window.__applyFitSlots)window.__applyFitSlots({top:CR.entryFit.top, bottom:CR.entryFit.bottom, shoes:CR.entryFit.shoes, hat:CR.entryFit.hat, acc:CR.entryFit.acc});
+    else if(CR.entryOutfit!=null){ var t=T(); if(t)t.outfit(CR.entryOutfit); }
+  }catch(e){}
+  hideOverlays();
+  try{ if(window.__MODE&&!ONL.active)window.__MODE.pending=null; }catch(e){}
+}
+function crRandomize(){
+  if(CR.cat&&CR.fit){
+    CR.cat.cats.forEach(function(c){ var open=[], i;
+      for(i=0;i<c.items.length;i++)if(!c.items[i].locked)open.push(i);
+      if(open.length)CR.fit[c.key]=open[Math.floor(Math.random()*open.length)]; });
+  } else {
+    var f=discoverFits()||[], presets=[], i;
+    for(i=0;i<f.length;i++)if(f[i].i<10)presets.push(f[i].i);
+    if(presets.length)CR.outfit=presets[Math.floor(Math.random()*presets.length)];
+  }
+  crApply(); crRenderRows();
+}
 function showCreator(){
   injectDOM(); hideOverlays();
-  CR.fit=0; CR.lane='hustler';
-  $('onlCrName').textContent=accountName();
-  var L=$('onlLanes'); L.innerHTML='';
-  Object.keys(ONL_LANES).forEach(function(k){
-    var b=document.createElement('button'); b.className='onlLane'+(k===CR.lane?' sel':''); b.type='button';
-    b.innerHTML='<b>'+ONL_LANES[k].label+' — $'+ONL_LANES[k].cash+'</b><span>'+ONL_LANES[k].blurb+'</span>';
-    b.addEventListener('click',function(){ CR.lane=k; var cs=L.children; for(var i=0;i<cs.length;i++)cs[i].classList.toggle('sel',cs[i]===b); });
-    L.appendChild(b);
-  });
-  crFitShow();
-  $('onlCreator').classList.add('on');
+  CR.cat=crCatalog();
+  var fits=discoverFits();
+  CR.entryOutfit=null; CR.entryFit=null;
+  try{ var t=T(); if(t&&fits){ var cur=t.state().outfit;
+    for(var i=0;i<fits.length;i++)if(fits[i].name===cur)CR.entryOutfit=fits[i].i; } }catch(e){}
+  if(CR.cat&&CR.cat.current)CR.entryFit={top:CR.cat.current.top, bottom:CR.cat.current.bottom, shoes:CR.cat.current.shoes, hat:CR.cat.current.hat, acc:CR.cat.current.acc};
+  CR.fit=CR.entryFit?{top:CR.entryFit.top, bottom:CR.entryFit.bottom, shoes:CR.entryFit.shoes, hat:CR.entryFit.hat, acc:CR.entryFit.acc}:null;
+  CR.outfit=(CR.entryOutfit!=null?CR.entryOutfit:0);
+  if(CR.fit&&CR.cat){ var p=crPresetOf(CR.fit,CR.cat); CR.outfit=(p>=0?p:10); }
+  CR.sel=0;
+  CR.rows=crBuildRows();
+  crShowMain();
+  crRenderRows();
+  var ov=$('onlCreator'); if(ov)ov.classList.add('on');
 }
 
-/* ---------------- character creation (structure spec §2, shrunk to v1) ---------------- */
-function createCharacter(lane,fitIdx){
+/* ---------------- character creation (GTA Online Legacy contract) ----------------
+   The record carries ONLY what the creator really chose: the account name
+   (the name other players see — GTA shows the gamertag in game), the
+   starting outfit preset, and the apparel slot picks when the player
+   customised past a preset. lane stays '' on purpose: the P7 protocol
+   reads it, tolerates empty, and colours remote avatars with its
+   default. No archetype, no cash pick: a new character starts at $0 and
+   earns from the Gas Run on. The first argument may still be a legacy
+   lane string from an older caller — it is ignored, never stored. */
+function createCharacter(spec,legacyOutfit){
   var o=onlSave(); if(!o)return null;
-  if(!ONL_LANES[lane])lane='hustler';
-  o.character={name:accountName(), lane:lane, outfit:(fitIdx|0), createdAt:Date.now()};
-  o.cash=ONL_LANES[lane].cash;
+  var outfit=0, fit=null;
+  if(typeof spec==='number')outfit=spec|0;
+  else if(spec&&typeof spec==='object'){ outfit=spec.outfit|0; if(spec.fit)fit=spec.fit; }
+  else if(typeof legacyOutfit==='number')outfit=legacyOutfit|0;
+  if(fit)fit={top:fit.top|0, bottom:fit.bottom|0, shoes:fit.shoes|0, hat:fit.hat|0, acc:fit.acc|0};
+  o.character={name:accountName(), lane:'', outfit:outfit, fit:fit, createdAt:Date.now()};
+  o.cash=0;
   gameSave();
   return o.character;
 }
@@ -35507,7 +35665,7 @@ function enterWorld(){
   ONL.session={id:'onl-'+Date.now(), t0:Date.now(), mode:'online', transport:'local-single-session'};
   document.body.classList.add('onl-live');
   try{ var t=T(); if(t&&t.state().inCar)t.exit(); }catch(e){}
-  try{ T().outfit(o.character.outfit|0); }catch(e){}
+  try{ T().outfit(o.character.outfit|0); if(o.character.fit&&typeof window.__applyFitSlots==='function')window.__applyFitSlots(o.character.fit); }catch(e){}
   var sp=firstLoad?null:pickReturnSpawn(o);
   /* x1 hook (Online Expansion Phase 1): an owned apartment chosen as the
      spawn preference replaces the return-spawn point. Inert unless the

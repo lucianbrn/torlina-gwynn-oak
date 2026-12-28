@@ -117,7 +117,7 @@ function freshWorld() {
 }
 function enterOnline(W) {
   W.el('saList').children = [W.menuItem('Resume', () => W.setStarted(true)), W.menuItem('New Game')];
-  const ch = W.sandbox.__ONLINE.createCharacter('hustler', 1);
+  const ch = W.sandbox.__ONLINE.createCharacter({ outfit: 1 });
   W.sandbox.__ONLINE.open(); W.tick(400); W.tick(400);
   return ch;
 }

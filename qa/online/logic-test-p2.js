@@ -109,7 +109,7 @@ function freshWorld() {
 }
 function enterOnline(W) {
   W.el('saList').children = [W.menuItem('Resume', () => W.setStarted(true)), W.menuItem('New Game')];
-  const ch = W.sandbox.__ONLINE.createCharacter('hustler', 1);
+  const ch = W.sandbox.__ONLINE.createCharacter({ outfit: 1 });
   W.sandbox.__ONLINE.open(); W.tick(400); W.tick(400);
   return ch;
 }
@@ -124,7 +124,7 @@ const mlist = ON.missions();
 ok(mlist.length === 6 && mlist.some(m => m.id === 'm4'), '__ONLINE.missions() lists Gas Run + 5 chain missions');
 enterOnline(W);
 ok(ON.state().active === true, 'Online active after entry');
-ok(W.SAVE.cash === 777 && (W.SAVE.online.cash | 0) === 10000, 'sealed lanes: story purse untouched (777), Online purse holds the lane stake (Phase 1 retune scale)');
+ok(W.SAVE.cash === 777 && (W.SAVE.online.cash | 0) === 0, 'sealed purses: story untouched (777), Online purse starts at $0 - GTA Legacy creator, no archetype stake');
 W.tick(450);
 let st2 = P2.state();
 ok(st2 && st2.next === 'meet' && !st2.complete, 'chain starts at the First Meeting');

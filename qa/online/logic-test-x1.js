@@ -94,13 +94,14 @@ ok(!!ON, 'onlinejs API present');
 ok(!!X1, 'onlinex1 API present');
 ok(!!els.get('onlxChip'), 'services chip injected');
 
-/* ---------- enter Online (hustler lane: $10,000 Online purse, sealed namespaces) ---------- */
+/* ---------- enter Online (new character starts at $0; suite funds the purse directly below) ---------- */
 saList.children = [menuItem('Resume', () => { startedFlag = true; }), menuItem('New Game')];
-const ch = ON.createCharacter('hustler', 1);
+const ch = ON.createCharacter({ outfit: 1 });
 ok(!!ch, 'character created');
+SAVE.online.cash = 10000; /* fixture funding (this was the removed hustler lane stake) */
 ON.open(); tick(400); tick(400); /* tick 1 clicks Resume, tick 2 runs enterWorld */
 ok(ON.state().active === true, 'Online active after entry');
-ok(SAVE.online.cash === 10000, 'Online purse holds the hustler lane stake ($10,000) in its own namespace');
+ok(SAVE.online.cash === 10000, 'Online purse holds the fixture-funded $10,000 in its own namespace');
 ok(SAVE.cash === 777, 'story purse untouched by Online entry (sealed — no swap)');
 let st = X1.state();
 ok(st && st.active === true, 'x1 sees the active session');

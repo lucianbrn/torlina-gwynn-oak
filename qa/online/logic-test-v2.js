@@ -129,7 +129,7 @@ P.x = 3; P.z = 4; slowTick(); fastTick(5); v2Tick();
 ok(P.x === 3 && P.z === 4 && ON.cine().on === false, 'no spawn/camera/logout writes before entry');
 
 console.log('== first-ever entry arms the cinematic ==');
-const ch = ON.createCharacter('hustler', 1);
+const ch = ON.createCharacter({ outfit: 1 });
 ok(!!ch, 'character created');
 ON.open(); driveMenuToStart();
 let st = ON.state();
