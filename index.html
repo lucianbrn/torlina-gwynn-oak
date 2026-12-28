@@ -7679,8 +7679,10 @@ function driveStep(c,inp,dt0){
   var u=c.pvx*sa+c.pvz*ca, w=c.pvx*ca-c.pvz*sa, r=c.yawR, au=Math.abs(u);
   /* steering: per-car lock, speed-sensitive fade, return-to-centre at the same rate as turn-in */
   var dMax=spec.d0/(1+Math.pow(au/spec.vRef,2.1)); if(inp.brake>0&&au>3)dMax*=1.12; /* PHYS-IV: fade exponent 1.65 -> 2.1 (lock falls off harder with speed); braking loads the front = sharper turn-in */
-  var dTgt=inp.steer*dMax;
-  c.steer+=(dTgt-c.steer)*Math.min(1,h*spec.steerRate); /* PHYS-IV: centre return was 1.7x turn-in — the rack is lazy BOTH ways now */
+  var dCap=(L*muLat*G)/Math.max(au*au,4)+spec.aP*1.05; if(dCap<dMax)dMax=dCap; /* PF CORE 2026-12-27: lock also capped near what the tyres can use at speed (limit-corner angle L*mu*g/v^2 + peak slip angle; NEONBAY maxA form) — lock past this only scrubs the front tyres and starts the freeway drift */
+  var dTgt=inp.steer*dMax, castOn=false;
+  if(Math.abs(inp.steer)<0.05&&au>4&&!inp.hand&&Math.abs(c.slip||0)<0.35){ var dAl=Math.atan((w+aA*r)/Math.max(au,1))*(u<0?-1:1); dTgt=drvClamp(dAl,-0.30,0.30); castOn=true; } /* PF CASTER: hands off, the front wheels align with the front axle's direction of travel — the self-centring that catches a slide in a real car (NEONBAY adoption). The shipped model had NO caster: with the wheel centred, the slipped body kept the front tyres cornering, the rear saturated past its peak, and yaw sustained itself (harness Phase B on c1b80dc: +0.89 rad/s^2 of yaw with steer = 0, 98 deg of rotation from one 0.45 s tap). The caster disengages past 0.35 rad of body slip: beyond that the car is in a spin, not a slide, and aligning the wheels with travel would chase a rotating target) */
+  c.steer+=(dTgt-c.steer)*Math.min(1,h*spec.steerRate*(castOn?1.35:1)); /* PHYS-IV: centre return was 1.7x turn-in — the rack is lazy BOTH ways now */
   var d=c.steer;
   /* longitudinal load transfer from the smoothed accel (liftK amplifies the forward
      shift on lift/brake for cars whose character is lift-off adjustability) */
@@ -7723,14 +7725,66 @@ function driveStep(c,inp,dt0){
   var aFt=Math.atan((w+aA*r)/den)-d*sgnU, aRt=Math.atan((w-bB*r)/den);
   if(au<0.5){ c.aF*=Math.max(0,1-h*6); c.aR*=Math.max(0,1-h*6); }
   else{ var rel=Math.min(1,h*(1.6+au/0.8)); c.aF+=(aFt-c.aF)*rel; c.aR+=(aRt-c.aR)*rel; } /* PHYS-IV: slower relaxation (2.2+u/0.55 -> 1.6+u/0.8) — tyres build force over distance: delay, then bite */
-  var latLoss=1-0.25*Math.pow(drvClamp(Math.abs(r*u)/G,0,1.1)*spec.wt,2); /* PHYS-IV: load sensitivity -16% -> -25% x wt^2 — a leaned-on axle gives back more */
-  var muF=muLat*(1-0.75*lockF)*latLoss, muR=muLat*(1-0.75*lockR)*latLoss*(inp.hand?0.10:1); /* PHYS-IV: a locked wheel loses 75% of its lateral force (was 45%) — a locked front cannot steer; handbrake: rear lateral force is gone — that IS the drift */
+  /* ===== PF CORE 2026-12-27 (DRIVING-OUTSOURCE — owner: "driving is still
+     ass... steal open source driving gta style or forza driving physics...
+     frankenstein this game") =====
+     Design adopted from the open-source NEONBAY vehicle model
+     (github.com/L1vsun/NEONBAY, MIT License — surveyed in
+     progress-reports/2026-12-27-driving-outsource/INDEX.md; this is an
+     original implementation written for this build, no NEONBAY code is
+     copied). What was adopted: (1) Pacejka magic-formula tyre curves
+     (dry-asphalt shape: lateral peak at the car's spec.aP, longitudinal
+     peak ~12% slip, full-slide floor from spec.slideK); (2) combined
+     slip through a friction ellipse per wheel, so a locked or spinning
+     wheel really loses its side grip; (3) load-sensitive mu per wheel;
+     (4) caster self-alignment of the front wheels when the driver's
+     hands come off (steering block above); (5) steering lock capped at
+     the angle the tyres can use at speed. What it replaces: the
+     per-axle bicycle force evaluation. Four corners now carry their own
+     slip angle (0.45 m relaxation length), their own load (static share
+     +- longitudinal transfer +- lateral transfer with a strut lag, so
+     transfer is emergent per corner instead of an axle abstraction),
+     and yaw is the sum of the four contact-patch moments about the CG.
+     deriveSpec / IVREF stay the tuning targets (mass, TcMax/TcMin/
+     TcLat, brake force, lock) — the IV numbers now drive a per-wheel
+     Pacejka core instead of a bicycle approximation. */
+  var muF=muLat*(1-0.75*lockF), muR=muLat*(1-0.75*lockR)*(inp.hand?0.10:1); /* PHYS-IV: a locked wheel loses 75% of its lateral force — a locked front cannot steer; handbrake: rear lateral force is gone — that IS the drift. (The old global latLoss term is gone: load sensitivity is now per wheel, below.) */
   if(c.spin>0.05){ var sk=1-0.35*Math.min(c.spin,1); if(spec.drive==='FWD')muF*=sk; else if(spec.drive==='RWD')muR*=sk; else { muF*=sk; muR*=sk; } } /* combined slip: a spinning driven axle can't corner either */
-  var trLat=drvClamp((r*u)/G,-1,1)*spec.wt*0.30; /* PHYS-IV: lateral load transfer from the cornering load (before this pass, roll was visual only and cornering never unloaded the inside tyres) */
-  var ayF=axleLat(Fzf,muF,c.aF,spec.aP,spec.slideK,trLat);
-  var ayR=axleLat(Fzr,muR,c.aR,spec.aP,spec.slideK,trLat);
+  var ht=Math.max(0.55,((c.cfg&&c.cfg.w)||1.8)/2-0.12);
+  var trL=drvClamp((r*u)/G,-1,1)*spec.wt*0.30; /* lateral transfer demand from the cornering load */
+  c.__trL=(c.__trL||0)+(trL-(c.__trL||0))*Math.min(1,h*7); trL=c.__trL; /* strut lag: load takes time to cross the car */
+  if(!c.__pfA)c.__pfA=[c.aF,c.aF,c.aR,c.aR];
+  var pfFx=0, ayF=0, ayR=0, yawAcc=0;
+  var WLX=[-ht,ht,-ht,ht], WLZ=[aA,aA,-bB,-bB];
+  for(var wi=0;wi<4;wi++){
+   var frnt=wi<2, lx=WLX[wi], lz=WLZ[wi];
+   var axShare=frnt?Fzf:Fzr, axMu=frnt?muF:muR, Fz0=(frnt?0.55:0.45)/2;
+   var Fzi=axShare/2-(lx>0?1:-1)*trL/2; if(Fzi<0.015)Fzi=0.015; /* a corner can nearly lift, never pull down */
+   var mui=axMu*drvClamp(1-0.35*(Fzi/Fz0-1),0.72,1.10); /* load sensitivity: a loaded tyre gives back per-unit grip */
+   var vF=u-lx*r, vS=w+lz*r;
+   var denW=Math.abs(vF); if(denW<0.8)denW=0.8;
+   var aT=Math.atan(vS/denW)-(frnt?d*sgnU:0);
+   if(au<0.5)c.__pfA[wi]*=Math.max(0,1-h*6);
+   else c.__pfA[wi]+=(aT-c.__pfA[wi])*Math.min(1,h*(Math.hypot(vF,vS)/0.45+3)); /* relaxation length 0.45 m: force builds over distance rolled */
+   var ai=c.__pfA[wi];
+   var ah=ai*(0.141/spec.aP), bx=13*ah;
+   var mf=Math.sin(1.48*Math.atan(bx-0.05*(bx-Math.atan(bx)))); /* Pacejka MF lateral, NEONBAY dry-asphalt coefficients; peak 1.0 at spec.aP */
+   var xr=Math.abs(ai)/spec.aP;
+   if(xr>2){ var ss=(xr-2)/2; if(ss>1)ss=1; ss=ss*ss*(3-2*ss); mf=mf+(spec.slideK*(mf<0?-1:1)-mf)*ss; } /* far-slide floor -> this car's slideK */
+   var Fy=-G*mui*Fzi*mf;
+   var Fx=0;
+   if(aEng!==0){ if(spec.drive==='AWD')Fx+=aEng*Fzi; else if(frnt===(spec.drive==='FWD'))Fx+=aEng*(Fzi/(frnt?Fzf:Fzr)); }
+   if(aBrk!==0)Fx+=aBrk*Fzi;
+   if(aHb!==0&&!frnt)Fx+=aHb*(Fzi/Fzr);
+   var capW=G*mui*Fzi*1.02;
+   if(Fx>capW)Fx=capW; else if(Fx<-capW)Fx=-capW;
+   var ux=capW>0?Math.abs(Fx)/capW:0;
+   if(ux>0)Fy*=Math.sqrt(Math.max(0.10,1-ux*ux)); /* friction ellipse */
+   pfFx+=Fx; if(frnt)ayF+=Fy; else ayR+=Fy;
+   yawAcc+=(lz*Fy-lx*Fx)/(aA*bB);
+  }
   /* yaw: axle moments about the CG (Iz ~ m*a*b) + FWD torque steer under power */
-  var yawAcc=(aA*ayF-bB*ayR)/(aA*bB);
+  /* PF CORE: yawAcc is the per-wheel moment sum computed above (was (aA*ayF-bB*ayR)/(aA*bB) in the bicycle model) */
   if(spec.ts&&inp.throttle>0&&u>0.5&&inp.engine){ var tsp=spec.ts*inp.throttle*drvClamp(aEng/6,0,1)*drvClamp(1-u/(spec.topMS*1.4),0.35,1); c.tsPull+=(tsp-c.tsPull)*Math.min(1,h*5); yawAcc+=c.tsPull*0.30; } /* EXPLORER TUNE: torque-steer pull fades with speed (full off the line, ~0.64x at 12 m/s, 0.35 floor at top speed) */
   else c.tsPull*=Math.max(0,1-h*5);
   r+=yawAcc*h;
@@ -7738,11 +7792,11 @@ function driveStep(c,inp,dt0){
   var rKin=au>0.3?(u/L)*Math.tan(d):0;
   var kBl=(1-kb); var kbF=au<3?0.30:(au<6?0.30*(6-au)/3:0); if(!inp.hand&&Math.abs(c.slip||0)<0.18&&kBl<kbF)kBl=kbF; /* PHYS-IV (was FIX02 YAW ASSIST): the kinematic floor now phases out with speed — full at crawl, gone above 6 m/s. At speed the front axle is allowed to saturate, which is what makes understeer, IV's signature failure mode, exist at all. The gate still closes in a real drift (slip > 0.18) and on the handbrake */
   r+=(rKin-r)*kBl*Math.min(1,h*7); /* kinematic bicycle takes over at crawl (parking, reversing, launches) */
-  r*=Math.exp(-h*(0.06+spec.muLat*0.14)); /* PHYS-IV: yaw damping eased again (sedan ~0.26 -> ~0.17 /s) — the car keeps rotating a beat after the input stops */
+  r*=Math.exp(-h*(0.06+spec.muLat*0.14+drvClamp(au/30,0,1)*0.22+(castOn?0.55:0))); /* PF CORE: yaw damping the planar model omits (tyre aligning torque + aero weathervane; NEONBAY gets this from its 3D geometry). The castOn term is the stability-control half of the adoption: while the no steering is commanded, yaw is damped hard (~0.9/s total at speed) so a disturbance dies in about a second instead of oscillating or sustaining itself; while the driver is steering, damping stays at the loose PHYS-IV level and the car answers. */ /* PHYS-IV: yaw damping eased again (sedan ~0.26 -> ~0.17 /s) — the car keeps rotating a beat after the input stops */
   r=drvClamp(r,-2.6,2.6); c.yawR=r;
   /* velocities in the rotating frame; drag keeps the old long IV coast character */
   var dragA=(0.16+0.005*au+0.0009*u*u)*(au>0.001?Math.sign(u):0); /* PHYS-IV: coast decel at 30 mph ~0.50 -> ~0.39 m/s^2 — IV's long coast, momentum you can feel */
-  var aLong=aEng+aBrk+aHb-dragA;
+  var aLong=pfFx-dragA; /* PF CORE: longitudinal force is the per-wheel friction-ellipse sum, not the raw demand sum */
   var uN=u+(aLong+r*w)*h, wN=w+(ayF+ayR-r*u)*h;
   wN*=Math.exp(-h*(1-kb)*7); /* no lateral slide at crawl */
   if(!inp.throttle&&!inp.brake&&au<0.25&&Math.abs(aLong)<0.45)uN*=Math.max(0,1-h*10); /* static friction settles the car */ if(inp.hand&&au<0.6){ uN*=Math.max(0,1-h*14); wN*=Math.max(0,1-h*10); } /* SWEEP 2026-12-24 #5: handbrake slope hold — with the rears locked at a crawl the car holds on a grade instead of creeping/rolling back between substeps; above 0.6 m/s the locked-tyre scrub above still owns it */
