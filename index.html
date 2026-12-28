@@ -1383,6 +1383,18 @@ body #gtjCard{top:calc(var(--u)*82);right:calc(var(--u)*var(--gj-safe-x))}   /* 
 #pausePanel #pauseHints kbd,#pausePanel .gj-hintbar kbd{font-size:max(10px,.86em)}   /* LEFTOVERS 12-10: >= 10 px letters at 1366 x 768 */
 #pausePanel #tab-map .gj-place:empty{display:none}
 /* wardrobe / outfit rows inside the DE panel */
+/* PLAYTEST-TRIO 2026-12-27: the wardrobe is a compact TOP-LEFT box (owner's spec from his
+   photo: full character view fills the screen, the clothes box top-left is the ONLY UI) --
+   not the big centred panel. */
+#wardrobePanel{left:14px!important;top:14px!important;transform:none!important;width:312px!important;max-height:calc(100vh - 28px)!important;padding:12px 12px 10px!important}
+#wardrobePanel h3{font-size:19px!important;margin:0 0 6px!important}
+#wardrobePanel .wardCats{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 8px}
+#wardrobePanel .wardCats .wardCat{flex:1 1 30%;text-align:center!important;padding:6px 2px!important;font-size:11px;letter-spacing:.04em}
+#wardrobePanel .wardItems{display:flex;flex-direction:column;gap:4px;max-height:46vh;overflow:auto;padding-right:2px}
+#wardrobePanel .wardItems .wardItem{padding:6px 8px!important;font-size:12.5px}
+#wardrobePanel .wardBtns{display:flex;gap:6px;margin-top:10px}
+#wardrobePanel .wardBtns button{flex:1;padding:9px 4px;font-size:12.5px}
+#wardrobePanel .wardNow{margin:8px 0 0;font-size:12px!important;opacity:.85}
 .panel:not(#pausePanel) .outfit{background:rgba(255,255,255,.04)!important;border:0!important;border-bottom:1px solid var(--gj-rule)!important;border-radius:0!important;font-family:var(--f-de)}
 .panel:not(#pausePanel) .outfit:hover{background:rgba(255,255,255,.1)!important}
 .panel:not(#pausePanel) .chipRow button{border-radius:0!important;border:0!important;background:rgba(255,255,255,.08)!important;color:#fff!important;font:700 calc(var(--u)*6)/1 var(--f-de)!important;padding:calc(var(--u)*2.6) calc(var(--u)*5)!important}
@@ -8274,7 +8286,7 @@ WEATHERS.forEach(function(w,i){var b=document.createElement('button');b.textCont
 /* ============ UI ============ */
 var toastT=null;
 function toast(msg){var el=$('toast');el.textContent=msg;el.style.display='block';clearTimeout(toastT);toastT=setTimeout(function(){el.style.display='none';},2600);}
-function openPanel(id){document.querySelectorAll('.panel').forEach(function(p){p.classList.remove('on');}); if(id)$(id).classList.add('on');}
+function openPanel(id){ if(id!=='wardrobePanel'&&window.__WARD&&__WARD.active&&window.wardExit){try{window.wardExit(false);}catch(e){}} document.querySelectorAll('.panel').forEach(function(p){p.classList.remove('on');}); if(id)$(id).classList.add('on');} /* PLAYTEST-TRIO 2026-12-27: any other panel (pause/phone/weather) opening over the wardrobe force-exits it first -- a panel swap used to close the wardrobe UI while WARD.active kept movement + camera locked, stranding the player in the room with no way out. */
 document.querySelectorAll('[data-close]').forEach(function(b){b.onclick=function(){openPanel(null);};});
 function renderOutfits(){var list=$('outfitList');list.innerHTML='';OUTFITS.forEach(function(o,i){if(!outfitUnlocked(i))return; var b=document.createElement('button');b.className='outfit';b.innerHTML='<span class="garment" style="background:#'+o.top.toString(16).padStart(6,'0')+'"></span><span><b>'+o.name+(i===outfitIdx?' ✓ on him':'')+'</b><br/><small style="color:#aaa">'+o.desc+'</small></span>';b.onclick=function(){applyOutfit(i);};list.appendChild(b);});}
 renderOutfits(); refreshUseLabel();
@@ -10119,7 +10131,7 @@ var PHB=(function(){
 function toggleSmoke(){
   var inCar=!!curCar;
   if(OUTFITS[outfitIdx].use==='smoke'){
-    if(!smoking&&SAVE.smokeSupply<=0){toast(SAVE.supplyUnlocked?'You are dry. The stash behind 13–15 still holds — $20 a pack.':'You are dry. Unc knows where to find more — he talks business on his stoop after dark (21:00–03:00).'); /* OWNER-VERDICT FIX item 12: name the NPC + the hours */ return;}
+    if(!smoking&&SAVE.smokeSupply<=0){toast(SAVE.supplyUnlocked?'You are dry. The stash behind 13–15 still holds — $20 a pack.':'You are dry. Unc knows where to find more — he holds court on his stoop, day and night.'); /* OWNER-VERDICT FIX item 12: name the NPC + the hours */ return;}
     smoking=!smoking; if(smoking)SAVE.smokeSupply--; drinking=false; bottle.visible=false; if(curCar)curCar.carBottle.visible=false;
     blunt.visible=smoking; emberTip.visible=smoking; ember.intensity=smoking?1.5:0;
     if(smoking){lighterSnd(); toast(inCar?'🔥 Lit in the driver seat — hand cycles wheel → mouth. R = window down, haze builds in the cabin.':'🔥 Lit. Smoke rises — X again to put it out.');}
@@ -11955,7 +11967,7 @@ function frame(){
         intBufferTick(pr); /* CONTROLS 2026-12-27: an E pressed a step early (<=260 ms) fires on the first frame a NEW prompt shows — GTA buffers the press; the old code dropped it on the floor */
         if(window.__WARD&&__WARD.active){ /* WARDROBE (Job 05): SA-style dresser framing — fixed front camera, he models the fit live */
           headG.visible=true; var wy=__WARD.yaw; player.rotation.y=wy; P.angle=wy; camYaw=wy-Math.PI;
-          camera.position.set(P.x+Math.sin(wy)*2.35,P.y+1.34,P.z+Math.cos(wy)*2.35); camera.lookAt(P.x,P.y+1.05,P.z);
+          camera.position.set(P.x+Math.sin(wy)*3.05,P.y+1.28,P.z+Math.cos(wy)*3.05); camera.lookAt(P.x,P.y+0.94,P.z); /* PLAYTEST-TRIO 2026-12-27: owner's framing (his photo of Josiah in the room): the whole man head-to-toe with the room around him -- the old 2.35 m chest-high framing cropped him. */
         } else if(camMode===3){ /* FIRST PERSON ON FOOT — eye height, head hidden, arms/body stay visible looking down,
                             gait head-bob + blackboard sway (drunk heavy, high gentle), lean shows in turns */
           headG.visible=false;
@@ -12389,7 +12401,7 @@ var NPC_DEFS=[
 ];
 var npcs=NPC_DEFS.map(function(d,i){var r=buildNPC(d); var n=Object.assign({},d,r); n.idx=i; n.seed=1000+i*137; n.talkCount=0; n.lastKey=''; n.phase=wrnd()*6; n.homeX=d.x; n.homeZ=d.z; n.curX=d.x; n.curZ=d.z; n.startleT=0; n.talkTurn=(i%2===0); n.passenger=false; n.g.position.set(d.x,groundH(d.x,d.z),d.z); n.g.rotation.y=d.face; return n;});
 var UNC=npcs[14], LARRY_N=npcs[15];
-function uncOut(){return clockMin>=1260||clockMin<180;}
+function uncOut(){return true;} /* PLAYTEST-TRIO 2026-12-27 (owner ruling: 'He should always be there not at certain times'): Unc holds court on his stoop at every hour -- the 21:00-03:00 gate is gone. This one function fed his visibility branch, his job-offer marker and all three map blips, so they all follow. */
 function uncObjectiveActive(){ /* MICRO-DETAIL AUDIT 2026-12-21: is an objective currently sending the player to Unc?
    (Online FIRST MEETING step). Story missions use storyPin/__storyPin instead. */
   try{ if(window.__ONLINE_P2&&__ONLINE_P2.state){ var st=__ONLINE_P2.state(); if(st&&st.cur==='meet')return true; } }catch(e){} return false; }
@@ -12399,6 +12411,7 @@ function npcVisible(n){
      target — presence beats every time gate. storyPin() already re-pins M2's lap (Pearl/Rob/Dee/Freeman)
      and Unc, but npcVisible never honoured the pin, so Freeman vanished after 17:00, Dee/Pearl at
      night, and the objective beamed at an empty post. */
+  if(n.unc&&uncObjectiveActive())return true; /* PLAYTEST-TRIO 2026-12-27: the FIRST MEETING override sat BELOW the life-managed return, unreachable for a CAST_LIFE-managed Unc -- the Online first mission beamed at an empty stoop all morning. Mission presence beats the life schedule. */
   if(n.lifeManaged)return !n.away; /* WORLDLIFE: the CAST_LIFE scheduler owns in/out for the managed residents */
   if(n.away)return false; /* CAST routines: left the court (Andre at work) */
   if(n.josiah)return (mission&&mission.tpl==='pullup'&&(mission.stage==='meet'||mission.stage==='talk'))||SAVE.pullupDone;
@@ -18653,7 +18666,7 @@ console.log('TORLINA WORLD DETAIL: '+JSON.stringify({materials:WD.materials,deca
     if(!s1)return null;
     [s1,s2].forEach(function(m){ if(m&&!m.userData.__baseImg)m.userData.__baseImg=m.map.image; });
     MIXM.mats={s1:s1,s2:s2}; return MIXM.mats; }
-  function mixSetTex(mat,canvas){ if(!mat.userData.__fitTex){ mat.userData.__fitTex=makeTex(canvas,mat.map); mat.map=mat.userData.__fitTex; mat.needsUpdate=true; } else mat.userData.__fitTex.needsUpdate=true; }
+  function mixSetTex(mat,canvas){ if(!mat.userData.__fitTex){ mat.userData.__fitTex=makeTex(canvas,mat.map); mat.map=mat.userData.__fitTex; mat.needsUpdate=true; } else { mat.userData.__fitTex.image=canvas; mat.userData.__fitTex.needsUpdate=true; } } /* PLAYTEST-TRIO 2026-12-27: was needsUpdate-only on repeat paints -- fitPaintSheet builds a NEW canvas per selection, so the texture kept re-uploading the FIRST painted canvas and every later wardrobe pick silently changed nothing (owner: 'when I actually try to do the clothes it doesn't actually apply'). The fresh canvas is now bound before the re-upload. */
   function paintMix(){ var mats=mixMats(), al=mixAlpha(); if(!mats||!al){ MIXM.pending=true; return false; }
     var t=TOPS[FIT.top], b=BOTTOMS[FIT.bottom], s=SHOES[FIT.shoes], spec=fitSheetSpecs(t,b,s);
     try{
@@ -18735,25 +18748,27 @@ console.log('TORLINA WORLD DETAIL: '+JSON.stringify({materials:WD.materials,deca
       if(f)setTimeout(function(){ f.style.opacity=0; },60);
     },380); }
   function wardExit(keep){ if(!WARD.active)return;
-    var f=$('fadeBlack'); if(f)f.style.opacity=1;
-    setTimeout(function(){
-      if(!keep&&WARD.entry){ FIT.top=WARD.entry.top; FIT.bottom=WARD.entry.bottom; FIT.shoes=WARD.entry.shoes; FIT.hat=WARD.entry.hat; FIT.acc=WARD.entry.acc; applyFit(); }
-      else { try{ persistSave('wardrobe'); }catch(e){} }
-      WARD.active=false; WARD.entry=null;
-      camMode=(WARD.savedCamMode!=null?WARD.savedCamMode:3); WARD.savedCamMode=null;
-      openPanel(null);
-      if(f)setTimeout(function(){ f.style.opacity=0; },60);
-    },380); }
+    /* PLAYTEST-TRIO 2026-12-27 (owner: 'I'm actually stuck in the wardrobe mode I can't
+       actually exit'): the old body cleared WARD.active inside a 380 ms timeout AFTER an
+       uncaught applyFit() revert -- any throw, or a pause/panel swap landing in between,
+       stranded the mode with the panel gone and movement + camera still locked. State now
+       clears FIRST, synchronously; the revert is try-wrapped; exit can never brick. */
+    var entry=WARD.entry, cm=(WARD.savedCamMode!=null?WARD.savedCamMode:3);
+    WARD.active=false; WARD.entry=null; WARD.savedCamMode=null;
+    if(!keep&&entry){ FIT.top=entry.top; FIT.bottom=entry.bottom; FIT.shoes=entry.shoes; FIT.hat=entry.hat; FIT.acc=entry.acc; try{applyFit();}catch(e){console.warn('WARDROBE: exit revert failed',e);} }
+    else { try{ persistSave('wardrobe'); }catch(e){} }
+    camMode=cm; openPanel(null);
+    var f=$('fadeBlack'); if(f){ f.style.opacity=1; setTimeout(function(){ f.style.opacity=0; },140); } }
   window.wardEnter=wardEnter; window.wardExit=wardExit;
   function wardNowText(){ var t=TOPS[FIT.top],b=BOTTOMS[FIT.bottom],s=SHOES[FIT.shoes];
     return 'Now wearing: <b>'+OUTFITS[outfitIdx].name+'</b> — '+t.name+' · '+b.name+' · '+s.name+' · '+HATS[FIT.hat].name+' · '+ACCS[FIT.acc].name; }
   function wardRender(){ var p=$('wardrobePanel'); if(!p)return;
-    var html='<h3>Wardrobe — the dresser at 46</h3>'+
-      '<p style="margin:4px 0 10px">Pick a category, tap a piece — he models it live, right here in front of the dresser. <b>CONFIRM</b> keeps the fit; <b>EXIT</b> puts back what he walked in with. <kbd>Q</kbd> / <kbd>E</kbd> turn him around. What he wears decides what <kbd>X</kbd> does: smoke fits light up, drink fits pour.</p>'+
-      '<div style="display:flex;gap:14px;align-items:flex-start"><div style="display:flex;flex-direction:column;gap:6px;min-width:132px">';
-    FIT_CATS.forEach(function(c){ html+='<button class="wardCat" data-cat="'+c[0]+'" style="text-align:left;padding:8px 10px;border-radius:8px;border:1px solid '+(WARD.cat===c[0]?'#f0c850':'#3a3f4a')+';background:'+(WARD.cat===c[0]?'#2c2f38':'#1d1f26')+';color:#eee;cursor:pointer">'+c[1]+'</button>'; });
-    html+='<button class="wardCat" data-cat="outfits" style="text-align:left;padding:8px 10px;border-radius:8px;border:1px solid '+(WARD.cat==='outfits'?'#f0c850':'#3a3f4a')+';background:'+(WARD.cat==='outfits'?'#2c2f38':'#1d1f26')+';color:#eee;cursor:pointer">OUTFITS</button></div>';
-    html+='<div style="flex:1;display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow:auto;padding-right:2px">';
+    var html='<h3>Wardrobe</h3>'+
+      '<p style="margin:0 0 8px;font-size:12px">Tap a piece — he models it live. <b>CONFIRM</b> keeps it; <b>EXIT</b> reverts. <kbd>Q</kbd>/<kbd>E</kbd> turn him. Fit decides what <kbd>X</kbd> does.</p>'+
+      '<div class="wardCats">';
+    FIT_CATS.forEach(function(c){ html+='<button class="wardCat" data-cat="'+c[0]+'" style="border-radius:6px;border:1px solid '+(WARD.cat===c[0]?'#f0c850':'#3a3f4a')+';background:'+(WARD.cat===c[0]?'#2c2f38':'#1d1f26')+';color:#eee;cursor:pointer">'+c[1]+'</button>'; });
+    html+='<button class="wardCat" data-cat="outfits" style="border-radius:6px;border:1px solid '+(WARD.cat==='outfits'?'#f0c850':'#3a3f4a')+';background:'+(WARD.cat==='outfits'?'#2c2f38':'#1d1f26')+';color:#eee;cursor:pointer">OUTFITS</button></div>';
+    html+='<div class="wardItems">';
     if(WARD.cat==='outfits'){
       OUTFITS.forEach(function(o,i){ if(i>=10)return; var un=outfitUnlocked(i);
         html+='<button class="wardItem" data-preset="'+i+'" '+(un?'':'disabled')+' style="text-align:left;padding:8px 10px;border-radius:8px;border:1px solid '+(outfitIdx===i?'#f0c850':'#3a3f4a')+';background:#1d1f26;color:'+(un?'#eee':'#777')+';cursor:'+(un?'pointer':'not-allowed')+'"><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:'+hex6(o.top)+';margin-right:8px;vertical-align:-1px"></span><b>'+o.name+'</b>'+(un?'':' — 🔒 not found yet')+'<br><span style="opacity:.75;font-size:12px">'+o.desc+'</span></button>'; });
@@ -18764,10 +18779,10 @@ console.log('TORLINA WORLD DETAIL: '+JSON.stringify({materials:WD.materials,deca
         var sw=(WARD.cat==='hat'&&!it.hex)?'#888':(it.hex!=null?hex6(it.hex):'#888');
         html+='<button class="wardItem" data-slot="'+WARD.cat+'" data-idx="'+i+'" '+(un?'':'disabled')+' style="text-align:left;padding:8px 10px;border-radius:8px;border:1px solid '+(sel?'#f0c850':'#3a3f4a')+';background:#1d1f26;color:'+(un?'#eee':'#777')+';cursor:'+(un?'pointer':'not-allowed')+'"><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:'+sw+';margin-right:8px;vertical-align:-1px"></span><b>'+it.name+'</b>'+(sel?' — on him now':'')+(un?'':' — 🔒 find it in the world first')+'</button>'; });
     }
-    html+='</div></div>'+
-      '<div style="display:flex;gap:8px;margin-top:12px"><button id="wardConfirm" style="flex:1;padding:10px;border-radius:8px;border:1px solid #f0c850;background:#3a3520;color:#fff;cursor:pointer;font-weight:700">CONFIRM — keep this fit</button>'+
-      '<button id="wardExitBtn" style="flex:1;padding:10px;border-radius:8px;border:1px solid #3a3f4a;background:#1d1f26;color:#eee;cursor:pointer">EXIT — back to what he had</button></div>'+
-      '<p style="margin:10px 0 0;opacity:.85;font-size:13px">'+wardNowText()+'</p>';
+    html+='</div>'+
+      '<div class="wardBtns"><button id="wardConfirm" style="border-radius:8px;border:1px solid #f0c850;background:#3a3520;color:#fff;cursor:pointer;font-weight:700">CONFIRM — keep this fit</button>'+
+      '<button id="wardExitBtn" style="border-radius:8px;border:1px solid #3a3f4a;background:#1d1f26;color:#eee;cursor:pointer">EXIT — back to what he had</button></div>'+
+      '<p class="wardNow">'+wardNowText()+'</p>';
     p.innerHTML=html;
     p.querySelectorAll('.wardCat').forEach(function(b){ b.onclick=function(){ WARD.cat=b.getAttribute('data-cat'); wardRender(); }; });
     p.querySelectorAll('.wardItem').forEach(function(b){ b.onclick=function(){
@@ -19609,7 +19624,7 @@ var CL_DEFS={
    barks:{greet:['Hey, Josiah. Quick, what\'s the femur?'],close:['If I look like I\'m listening, I\'m revising in my head.'],runPast:['Hamstrings! Stretch first!'],honk:['Startle reflex: confirmed.'],late:['One more chapter.'],inCar:['Seatbelt saves lives. That\'s on the test.'],nearMiss:['I am NOT practicing my first aid on you!'],followUp:['Back for the quiz? Good.'],smoke:['Your lungs are on my exam, you know.'],weather:['Hypothermia is chapter nine. Wear a hat.']},
    arc:{name:'Midterms',gate:'talk',stages:['Anatomy midterm. Twenty-seven bones in the hand. Don\'t check, it\'s right.','Quiz me. Go on. Ask me anything with a Latin name.','Exam day. If I don\'t come back, tell Unc he still owes me ten dollars.','B-plus! B-PLUS! Tell everybody. I already did.','Nursing school by fifty-five. Saturday we celebrate. Unc\'s even coming off his chair.']}},
  'Unc':{unit:'25',aff:0.3,
-   wk:'03:00 in|13:30 out door|13:40 errand busstop|14:40 in|18:30 out door smoke|19:00 sit unc_chair|23:00 go unc_loiter smoke|23:45 sit unc_chair',
+   wk:'00:00 sit unc_chair|06:30 go unc_loiter smoke|08:00 sit unc_chair|12:00 go unc_loiter smoke|13:30 sit unc_chair|17:30 go unc_loiter smoke|19:00 sit unc_chair|23:00 go unc_loiter smoke|23:45 sit unc_chair', /* PLAYTEST-TRIO 2026-12-27 (owner ruling: Unc is ALWAYS at his stoop): the old plan kept him 'in' 03:00-13:30 and 14:40-18:30 plus a bus errand 13:40-14:40, so a morning player found the first mission's stoop empty. No 'in', no errands now -- chair and loiter at the stoop around the clock. */
    barks:{greet:['Young blood.'],close:['Sit down a minute. Steps don\'t charge rent.','How\'s your little brother? Caesar keeping his grades up?'],runPast:['Ain\'t nothing out here faster than trouble.'],honk:['Horn\'s for emergencies. Was that an emergency?'],late:['Now you\'re on my time.'],inCar:['Ride slow past the stoop. Respect.'],nearMiss:['Boy, I\'ve seen men walk away from worse. Not many.'],followUp:['You came back. Good. I was getting to the point.'],smoke:['Pass that this way when you\'re done thinking.'],weather:['Cold night. Good for thinking. Bad for knees.']},
    arc:{name:'Unc\'s Doctor',gate:'auto',stages:['*cough* ...That\'s just the night air talking.','Grace been on me about a doctor. A DOCTOR. I been fine since 1971.','Went to the doctor. Denise drove. Don\'t make it a thing.','Doc says cut the salt. I said cut the doctor.','Water bottle. Look at me. Health nut. Don\'t tell nobody.']}},
  'Larry':{unit:'45',aff:0.2,
@@ -35300,7 +35315,7 @@ window.__FT={incoming:ftIncoming,end:ftEnd,seen:ftSeen,active:function(){return 
 applyEnv(); frame();
 },30);
 </script>
-<script src="assets/int46/int46.js?v=ef443411d8"></script>
+<script src="assets/int46/int46.js?v=631c3d68c1"></script>
 
 <style id="tc3css">
 @media(pointer:coarse){

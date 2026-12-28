@@ -46,28 +46,37 @@ window.__INT46.build=function(ctx){
   M.plate=new THREE.MeshStandardMaterial({color:0xf4f2ec,roughness:0.5,metalness:0,name:'plate'});
   /* canvases: window view + venetian blind */
   function viewCanvas(){var cv=document.createElement('canvas'); cv.width=512; cv.height=256; var c=cv.getContext('2d');
-    var sky=c.createLinearGradient(0,0,0,150); sky.addColorStop(0,'#86b2d8'); sky.addColorStop(1,'#dce8ee'); c.fillStyle=sky; c.fillRect(0,0,512,150);
-    c.fillStyle='#d9cdb4'; c.fillRect(300,86,212,80); c.fillStyle='#6b5a44'; c.fillRect(300,80,212,10); c.fillStyle='#8aa9c0'; for(var i=0;i<5;i++)c.fillRect(312+i*42,100,20,26);
-    c.fillStyle='#3f6a35'; for(var k=0;k<14;k++){c.beginPath(); c.ellipse(20+k*38,142,26+(k%3)*6,30+(k%2)*10,0,0,7); c.fill();}
-    c.fillStyle='#4f7a3a'; for(var k2=0;k2<14;k2++){c.beginPath(); c.ellipse(38+k2*38,150,22,18,0,0,7); c.fill();}
-    var lawn=c.createLinearGradient(0,160,0,256); lawn.addColorStop(0,'#6f944a'); lawn.addColorStop(1,'#587a3a'); c.fillStyle=lawn; c.fillRect(0,158,512,98);
-    c.fillStyle='#a79d8a'; c.fillRect(0,196,512,6);
+    /* PLAYTEST-TRIO 2026-12-27 repaint: the old painting was ~60% flat cartoon green (tree row + two lawn
+       bands) -- through every downstairs window it read as a giant green texture with a hard horizontal
+       tree-line. Now: sky + neighbour house dominant, trees a thin dark line on the horizon, courtyard
+       ground mid-frame, lawn only as a muted strip at the bottom. */
+    var sky=c.createLinearGradient(0,0,0,140); sky.addColorStop(0,'#7e97ad'); sky.addColorStop(1,'#d3dde2'); c.fillStyle=sky; c.fillRect(0,0,512,150);
+    c.fillStyle='#c9bda6'; c.fillRect(300,86,212,80); c.fillStyle='#5d5040'; c.fillRect(300,80,212,10); c.fillStyle='#7d99ad'; for(var i=0;i<5;i++)c.fillRect(312+i*42,100,20,26);
+    c.fillStyle='#8f8a76'; c.fillRect(0,142,512,74);
+    c.fillStyle='rgba(60,58,44,0.12)'; for(var p=0;p<9;p++){c.beginPath(); c.ellipse(30+p*58,168+(p%3)*16,26,7,0,0,7); c.fill();}
+    c.fillStyle='#3a453a'; for(var k=0;k<14;k++){c.beginPath(); c.ellipse(20+k*38,130,24+(k%3)*5,13+(k%2)*4,0,0,7); c.fill();}
+    c.fillStyle='rgba(58,69,58,0.55)'; for(var k2=0;k2<14;k2++){c.beginPath(); c.ellipse(38+k2*38,140,20,9,0,0,7); c.fill();}
+    var lawn=c.createLinearGradient(0,216,0,256); lawn.addColorStop(0,'#5f7042'); lawn.addColorStop(1,'#4c5c36'); c.fillStyle=lawn; c.fillRect(0,216,512,40);
+    c.fillStyle='#a79d8a'; c.fillRect(0,222,512,4);
     var t=new THREE.CanvasTexture(cv); if(THREE.SRGBColorSpace!==undefined)t.colorSpace=THREE.SRGBColorSpace; return t;}
   function blindCanvas(){var cv=document.createElement('canvas'); cv.width=64; cv.height=256; var c=cv.getContext('2d'); c.fillStyle='#ececea'; c.fillRect(0,0,64,256);
     for(var y=0;y<256;y+=12){c.fillStyle='#f6f6f4'; c.fillRect(0,y,64,8); c.fillStyle='#b9b7b2'; c.fillRect(0,y+8,64,2); c.fillStyle='#d8d6d1'; c.fillRect(0,y+10,64,2);}
     c.fillStyle='#c9c7c2'; c.fillRect(14,0,2,256); c.fillRect(48,0,2,256);
     var t=new THREE.CanvasTexture(cv); t.wrapS=t.wrapT=THREE.RepeatWrapping; if(THREE.SRGBColorSpace!==undefined)t.colorSpace=THREE.SRGBColorSpace; return t;}
-  /* backyard panorama behind the slider (replaces the game's painted dawn backdrop at z=-13.5): sky, tree line, neighbour fence, lawn */
   function yardCanvas(){var cv=document.createElement('canvas'); cv.width=1024; cv.height=288; var c=cv.getContext('2d');
-    var sky=c.createLinearGradient(0,0,0,120); sky.addColorStop(0,'#8fb0cf'); sky.addColorStop(1,'#d6dfe3'); c.fillStyle=sky; c.fillRect(0,0,1024,130);
-    c.fillStyle='rgba(255,255,255,0.5)'; [[150,30,110,12],[480,22,140,14],[820,40,90,11]].forEach(function(k){c.beginPath(); c.ellipse(k[0],k[1],k[2],k[3],0,0,7); c.fill();});
+    /* PLAYTEST-TRIO 2026-12-27 repaint: the old painting stacked two cartoon tree rows into a thick
+       green band across the middle of the 22 m panorama -- at eye height from the living room / deck it
+       was a giant green texture wall. Now: sky dominant, ONE thin dark canopy line just above the fence,
+       the weathered fence owns eye level, lawn is a thin muted strip at the ground. */
+    var sky=c.createLinearGradient(0,0,0,150); sky.addColorStop(0,'#7e97ad'); sky.addColorStop(1,'#c3ced2'); c.fillStyle=sky; c.fillRect(0,0,1024,156);
+    c.fillStyle='rgba(255,255,255,0.42)'; [[150,30,110,12],[480,22,140,14],[820,40,90,11]].forEach(function(k){c.beginPath(); c.ellipse(k[0],k[1],k[2],k[3],0,0,7); c.fill();});
     function tree(x,y,r,h,col){c.fillStyle=col; c.beginPath(); c.ellipse(x,y,r,h,0,0,7); c.fill();}
-    for(var i=0;i<16;i++){var x=i*68-10; tree(x,118,52+(i%3)*10,54+(i%4)*10,'#44593a');}
-    for(var j=0;j<16;j++){var x2=j*68+24; tree(x2,140,44+(j%2)*10,40+(j%3)*8,'#55704a');}
-    c.fillStyle='#5a4b3a'; for(var t=0;t<16;t++)c.fillRect(t*68+20,160,6,24);
-    /* neighbour fence 1.8 m tall: y 164..268 */
-    c.fillStyle='#9c8f79'; c.fillRect(0,164,1024,104); c.fillStyle='#857863'; for(var f=0;f<128;f++)c.fillRect(f*8+6,164,2,104); c.fillStyle='#76695a'; c.fillRect(0,178,1024,5); c.fillRect(0,248,1024,5); c.fillStyle='#6b5f4f'; for(var pz=0;pz<9;pz++)c.fillRect(pz*120+30,160,8,108);
-    var lawn=c.createLinearGradient(0,268,0,288); lawn.addColorStop(0,'#6f8c50'); lawn.addColorStop(1,'#5f7a44'); c.fillStyle=lawn; c.fillRect(0,268,1024,20);
+    for(var i=0;i<16;i++){var x=i*68-10; tree(x,140,50+(i%3)*9,21+(i%4)*4,'#3a453a');}
+    c.fillStyle='rgba(70,82,63,0.55)'; for(var j=0;j<16;j++){var x2=j*68+24; tree(x2,152,42+(j%2)*9,13+(j%3)*3,'#46523f');}
+    c.fillStyle='#4c4234'; for(var t=0;t<16;t++)c.fillRect(t*68+20,152,5,10);
+    /* neighbour fence 1.8 m tall: y 158..258 */
+    c.fillStyle='#8d7f68'; c.fillRect(0,158,1024,100); c.fillStyle='#7a6c58'; for(var f=0;f<128;f++)c.fillRect(f*8+6,158,2,100); c.fillStyle='#6e6152'; c.fillRect(0,172,1024,5); c.fillRect(0,240,1024,5); c.fillStyle='#615646'; for(var pz=0;pz<9;pz++)c.fillRect(pz*120+30,154,8,104);
+    var lawn=c.createLinearGradient(0,258,0,288); lawn.addColorStop(0,'#5a6a40'); lawn.addColorStop(1,'#49582f'); c.fillStyle=lawn; c.fillRect(0,258,1024,30);
     var t2=new THREE.CanvasTexture(cv); if(THREE.SRGBColorSpace!==undefined)t2.colorSpace=THREE.SRGBColorSpace; return t2;}
   M.view=new THREE.MeshBasicMaterial({map:viewCanvas(),color:0xd8d8d8,name:'view'});
   M.yard=new THREE.MeshBasicMaterial({map:yardCanvas(),color:0xdedede,name:'yard'});
