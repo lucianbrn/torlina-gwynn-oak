@@ -29221,6 +29221,73 @@ try{
 })();
 /* ===================== end TYCLUTTER ===================== */
 
+/* ===================== TYPYLON — TYSONS LARGE-SCALE SIGNAGE (2026-12-28 climb loop) =====================
+   Board pair 3 (Commercial street, tied lowest at 3.5/10) named gap, verbatim:
+   "The finer detail (pilasters, entrance portal, cart corrals, crosswalk) is
+   in the game but doesn't read from this distance" and GTA IV's frontage
+   carries "far more signage variety … at this range". TYSOUTH / TYDEPTH /
+   TYCLUTTER closed signage variety, storefront depth and street clutter in
+   code — but every element is at most ~3.4 m at the face, so at board
+   distance the mall still has no identifier that survives the range. GTA IV
+   commercial frontages read because their signs are BUILDING-scale.
+   This block adds the large scale, in the TYSOUTH idiom (LOCAL coords,
+   parented to J3G.tysons, merged structure, canvas sign planes with the
+   mirrored-group flip):
+   (1) ROOFTOP SIGN — a 38 m backing panel on posts over the Center south
+       parapet (roofline gyC+13.3), carrying a 36 m "TYSONS CENTER" plane
+       facing the VA-7 side. The one element sized to read from the board
+       vantage.
+   (2) PYLON SIGNS x2 — freestanding mall pylons (~13.5 m overall): concrete
+       base, twin poles, an 11 m double-faced panel (name + tenant line in
+       one canvas, both directions of travel). One at the Center south walk
+       west end (x 1440, z 1316 — clear of the 1458 newsbox and the 1485
+       planter), one at the Galleria south lot west edge (x 1440, z 1108 —
+       west of the D-08 lot pad, clear of the parking rows).
+   Visual only: no colliders, no placement/count changes elsewhere, DOORS
+   untouched. Census: window.__TYPYLON. */
+(function(){
+'use strict';
+var S={pylons:0,panels:0,roofSigns:0,draws:0,err:[]};
+window.__TYPYLON=S;
+try{
+  function signTex(lines,cw,ch){ var cv=document.createElement('canvas'); cv.width=cw; cv.height=ch; var g=cv.getContext('2d');
+    g.fillStyle='#14161a'; g.fillRect(0,0,cw,ch); g.strokeStyle='#c8ccd2'; g.lineWidth=4; g.strokeRect(4,4,cw-8,ch-8);
+    g.fillStyle='#f2f2ee'; g.textAlign='center'; g.textBaseline='middle';
+    lines.forEach(function(t,i){ var fs=Math.min(ch*0.52,Math.floor(cw*0.92/Math.max(1,t.length)*1.55)); g.font='bold '+fs+'px Arial, sans-serif'; g.fillText(t,cw/2,ch*(i+0.5)/lines.length); });
+    var tx=new THREE.CanvasTexture(cv); tx.anisotropy=4; return tx; }
+  function signPlane(lines,w,h,x,y,z,ry){ var tx=signTex(lines,1024,Math.max(32,Math.round(1024*h/w)));
+    var m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:tx,roughness:0.6,emissive:0xffffff,emissiveIntensity:0.30,emissiveMap:tx}));
+    m.position.set(x,y,z); m.rotation.y=ry; m.userData.noStaticBatch=true; if(J3G.tysons.scale.x<0)m.scale.x=-1; /* FLIP: counter-flip so storefront text reads under the mirrored group (TYNF precedent) */
+    J3G.tysons.add(m); S.panels++; return m; }
+  var MC=[], MR=[];
+  function bx(list,w,h,d,x,y,z){ var g=new THREE.BoxGeometry(w,h,d); g.translate(x,y,z); list.push(g); }
+  function pole(list,x,yBase,z,h,r){ var g=new THREE.CylinderGeometry(r,r,h,8); g.translate(x,yBase+h/2,z); list.push(g); }
+  var gyC=tysonsGround(1560,1255), gyG=tysonsGround(1530,1055);
+  /* ---- (1) rooftop sign over the Center south parapet ---- */
+  bx(MR,38,3.4,0.35,1560,gyC+14.9,1310.1);                       /* backing panel */
+  [1545,1560,1575].forEach(function(x){ bx(MR,0.28,1.7,0.28,x,gyC+14.05,1310.1); }); /* posts roofline -> panel */
+  signPlane(['TYSONS CENTER'],36,3.0,1560,gyC+14.9,1310.34,0); S.roofSigns++;
+  /* ---- (2) pylon signs ---- */
+  function pylon(x,z,name,tenant){
+    var gy=tysonsGround(x,z);
+    bx(MC,3.6,0.5,1.4,x,gy+0.25,z);                              /* concrete base */
+    pole(MR,x-1.7,gy+0.5,z,9.3,0.15); pole(MR,x+1.7,gy+0.5,z,9.3,0.15); /* twin poles */
+    bx(MR,11,4.4,0.32,x,gy+11.6,z);                              /* panel backing */
+    bx(MR,11.4,0.3,0.4,x,gy+13.9,z);                             /* panel cap */
+    signPlane([name,tenant],10.6,4.0,x,gy+11.6,z+0.19,0);
+    signPlane([name,tenant],10.6,4.0,x,gy+11.6,z-0.19,Math.PI);
+    S.pylons++;
+  }
+  pylon(1440,1316,'TYSONS CENTER','SHOE PALACE · HOME GOODS · FOOD COURT');
+  pylon(1440,1108,'TYSONS GALLERIA','FINE DINING · LUXURY');
+  function mergeAdd(list,mat,shadow){ if(!list.length)return; var g=j3Merge(list); if(!g)return;
+    var m=j3Mesh(g,mat,J3G.tysons); m.castShadow=!!shadow; m.receiveShadow=true; S.draws++; }
+  mergeAdd(MR,J3RAILMAT,true);
+  mergeAdd(MC,J3CONC,false);
+}catch(e){ S.err.push('typylon: '+((e&&e.message)||e)); }
+})();
+/* ===================== end TYPYLON ===================== */
+
 
 
 /* ===================== GEO PHASE 4 — VIENNA (SCALE-PLAN.md Phase 4 / G4) =====================
