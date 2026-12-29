@@ -29407,6 +29407,88 @@ try{
 })();
 /* ===================== end OAKFIRE ===================== */
 
+/* ===================== OAKBEDS — DEFINED PLANTING BEDS AT OAK FACADES (2026-12-29 climb loop) =====================
+   Board pair 1 (Apartment street, 4.0/10) named gap, verbatim: "The lawn
+   planting reads as scattered dark patches at this range rather than
+   planted beds — the shrubs that read well at the entries dissolve into
+   splats across the grass." Root cause in shipped code: foundation shrubs
+   are lone spheres seated directly on the lawn (shrubAt) with no bed,
+   mulch or edge under them, so from board distance each one is an isolated
+   dark splat. This block gives every slab bar (14) a DEFINED bed along its
+   full front facade, using the same __WORLD_DATA / __BLDG_SEAT transform
+   as OAKFIRE (front face = local +W/2):
+   (1) a dark mulch strip (L*0.94 x 1.15 m, 0.14 thick) tight to the facade,
+   (2) a pale concrete edging curb along the bed's lawn edge + both ends,
+   (3) a dense, even row of shrubs planted IN the bed (spacing 1.7 m,
+       alternating two greens, deterministic sizes) — at distance the row
+       plus bed reads as one continuous planted line per facade.
+   Mulch+curb merged boxes (2 draws), shrubs merged spheres per green
+   (2 draws). Visual only: no colliders, doors or counts elsewhere.
+   Census: window.__OAKBEDS. */
+(function(){
+'use strict';
+var S={buildings:0,beds:0,shrubs:0,curbs:0,draws:0,err:[]};
+window.__OAKBEDS=S;
+try{
+  function h2(n){ var x=Math.sin(n*91.7+17.3)*43758.5453; return x-Math.floor(x); }
+  var mulch=[], curb=[], greens=[[],[]];
+  function collect(list,b,seat,c,s,w,h,d,lx,ly,lz,r){
+    list.push({w:w,h:h,d:d,r:r||0,x:b.x+lx*c+lz*s,y:seat+ly,z:b.z-lx*s+lz*c,ry:b.rotY});
+  }
+  var bs=window.__WORLD_DATA.buildings;
+  for(var bi=0;bi<bs.length;bi++){
+    var b=bs[bi];
+    if(!b||b.kind!=='slab') continue;
+    var seat=(window.__BLDG_SEAT&&window.__BLDG_SEAT[b.i]!==undefined)?window.__BLDG_SEAT[b.i]:(typeof demHeight==='function'?demHeight(b.x,b.z):0);
+    var c=Math.cos(b.rotY), s=Math.sin(b.rotY);
+    var fz=b.W/2;
+    S.buildings++;
+    var bedL=b.L*0.94, bedC=fz+0.62;
+    collect(mulch,b,seat,c,s,bedL,0.14,1.15,0,0.07,bedC,0); S.beds++;
+    collect(curb,b,seat,c,s,bedL,0.20,0.09,0,0.10,fz+1.22,0); S.curbs++;
+    collect(curb,b,seat,c,s,0.09,0.20,1.15,-bedL/2,0.10,bedC,0); S.curbs++;
+    collect(curb,b,seat,c,s,0.09,0.20,1.15,bedL/2,0.10,bedC,0); S.curbs++;
+    var n=Math.max(3,Math.floor(bedL/1.7));
+    for(var k=0;k<n;k++){
+      var lx=-bedL/2+0.9+(k+0.5)*((bedL-1.8)/Math.max(1,n-1||1));
+      if(n===1) lx=0;
+      var r=0.36+h2(b.i*57+k*13)*0.18;
+      var g=h2(b.i*31+k*7)<0.5?0:1;
+      collect(greens[g],b,seat,c,s,0,0,0,lx,0.10+r*0.72,bedC,r);
+      S.shrubs++;
+    }
+  }
+  function mergeParts(parts,sphere){
+    var pos=[],nor=[],uv=[];
+    var M=new THREE.Matrix4(),Q=new THREE.Quaternion(),EU=new THREE.Euler(),V=new THREE.Vector3(),SC=new THREE.Vector3(1,1,1);
+    parts.forEach(function(pt){
+      EU.set(0,pt.ry||0,0,'YXZ'); Q.setFromEuler(EU); V.set(pt.x,pt.y,pt.z);
+      M.compose(V,Q,SC);
+      var g=sphere?new THREE.SphereGeometry(pt.r,12,10):new THREE.BoxGeometry(pt.w,pt.h,pt.d);
+      g.applyMatrix4(M); if(g.index)g=g.toNonIndexed();
+      var pa=g.getAttribute('position'),na=g.getAttribute('normal'),ua=g.getAttribute('uv');
+      for(var i=0;i<pa.count;i++){ pos.push(pa.getX(i),pa.getY(i),pa.getZ(i)); nor.push(na.getX(i),na.getY(i),na.getZ(i)); uv.push(ua?ua.getX(i):0,ua?ua.getY(i):0); }
+    });
+    var out=new THREE.BufferGeometry();
+    out.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    out.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+    out.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    return out;
+  }
+  function addMerged(parts,mat,name,sphere){
+    if(!parts.length)return;
+    var m=new THREE.Mesh(mergeParts(parts,sphere),mat); m.name=name; m.userData.noStaticBatch=true; m.frustumCulled=false;
+    m.castShadow=true; m.receiveShadow=true; world.add(m); S.draws++;
+  }
+  addMerged(mulch,new THREE.MeshStandardMaterial({color:0x2e2118,roughness:1,metalness:0}),'OAKBEDS mulch beds (merged)',false);
+  addMerged(curb,new THREE.MeshStandardMaterial({color:0x9a9a94,roughness:0.9,metalness:0}),'OAKBEDS concrete edging (merged)',false);
+  addMerged(greens[0],new THREE.MeshStandardMaterial({color:0x3d5a2a,roughness:1,metalness:0}),'OAKBEDS shrubs green A (merged)',true);
+  addMerged(greens[1],new THREE.MeshStandardMaterial({color:0x2e4a21,roughness:1,metalness:0}),'OAKBEDS shrubs green B (merged)',true);
+}catch(e){ S.err.push('oakbeds: '+((e&&e.message)||e)); }
+})();
+/* ===================== end OAKBEDS ===================== */
+
+
 
 
 /* ===================== GEO PHASE 4 — VIENNA (SCALE-PLAN.md Phase 4 / G4) =====================
