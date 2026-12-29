@@ -7759,7 +7759,7 @@ var MOVE={
     var dt=inp.dt; if(!(dt>0))return st;
     /* sprint staging: the run TARGET ramps in over ~1.1 s of held sprint (smoothstep) */
     if(inp.run&&inp.mag>0.05&&inp.onGround)st.sprintT=Math.min(1,(st.sprintT||0)+dt/MOVE.sprintRamp);
-    else st.sprintT=Math.max(0,(st.sprintT||0)-dt/0.35);
+    else st.sprintT=Math.max(0,(st.sprintT||0)-dt/0.42); /* SWEEP 2026-12-29 #8: sprint momentum bleeds over 0.42 s instead of 0.35 s -- top speed carries a beat longer when he stops pushing (IV body feel) */
     var se=st.sprintT*st.sprintT*(3-2*st.sprintT);
     var top=inp.walkTop+(inp.runTop-inp.walkTop)*se;
     /* desired velocity, decomposed against facing: backpedal and strafe are capped, so a
@@ -7862,7 +7862,7 @@ function updateBlackboard(dt){
  var T=MOTION_TYPES[mt], k=frc(2.6,dt); // transition-table blend rate (FLUIDITY: frame-rate-correct form)
  for(var key in T){P.mp[key]+=(T[key]-P.mp[key])*k;}
  // drunk balance corrections: random spring impulses (patent: stagger + recovery)
- if(mt==='drunk'&&wrnd()<dt*0.55){P.leanVel+=(wrnd()-0.5)*2.8; P.pitchVel+=(wrnd()-0.3)*0.9;}
+ if(mt==='drunk'&&wrnd()<dt*0.55){P.leanVel+=(wrnd()-0.5)*2.8; P.pitchVel+=(wrnd()-0.3)*(0.7+wrnd()*0.5); /* SWEEP 2026-12-29 #4: the drunk pitch impulse varies 0.7-1.2x hit to hit instead of one fixed 0.9 shove */}
  if(window.AudioDept)AudioDept.frame(dt);
 }
 /* Two-bone IK (analytic, sagittal + slight lateral): hip pitch + knee from foot target.
@@ -9591,7 +9591,7 @@ var PH=(function(){
       b.innerHTML='<div class="phWx">'+(WXSVG[W.id]||WXSVG.overcast)+'<div class="big">'+tempF(W)+'°</div><div class="lab">'+W.label.split(' · ')[0]+'</div><div class="lab" style="opacity:.7;margin-top:.3em">Gwynn Oak · '+DAYS[dayIdx]+' '+fmtClock(clockMin)+'</div>'+
         '<div class="nx"><b>NEXT</b> · '+nxt.label.split(' · ')[0]+' in about '+eta+' min<br><b>ROAD</b> · '+(W.wet>0.8?'Wet':W.wet>0.4?'Damp':'Dry')+' &nbsp; <b>WIND</b> · '+Math.round(5+(typeof windS==='number'?windS:0.6)*8)+' mph<br><b>LIGHT</b> · '+T.label+' &nbsp; <b>SUNRISE</b> · 06:35</div></div>'; }};
   /* ---------- notifications / badges ---------- */
-  function notify(text,ms,contact){ try{toast(text);}catch(e){} if(notifEl){ notifEl.textContent=text; notifEl.classList.add('on'); clearTimeout(notifT); notifT=setTimeout(function(){notifEl.classList.remove('on');},ms||3200); } textTone(); battUse(); if(contact){ vibrate(110); setTimeout(function(){vibrate(110);},190); } else vibrate(350); } /* MICRO-DETAIL #33: texts from contacts buzz twice; system notices buzz once */
+  function notify(text,ms,contact){ try{toast(text);}catch(e){} if(notifEl){ notifEl.textContent=text; notifEl.classList.add('on'); clearTimeout(notifT); notifT=setTimeout(function(){notifEl.classList.remove('on');},ms||(contact?3600:2900) /* SWEEP 2026-12-29 #23: contact notifications hold 3.6 s on screen, system notices 2.9 s, instead of every notice holding exactly 3.2 s */); } textTone(); battUse(); if(contact){ vibrate(110); setTimeout(function(){vibrate(110);},190); } else vibrate(350); } /* MICRO-DETAIL #33: texts from contacts buzz twice; system notices buzz once */
   function badge(app,n){ app=String(app||'').toUpperCase(); badges[app]=Math.max(0,n|0); if(open&&!cur)renderHome(); return badges[app]; }
   /* ---------- wiring ---------- */
   applyWall(); bar(); setInterval(function(){ if(open)bar(); },1000);
@@ -10543,7 +10543,7 @@ function ownerComment(c,locked){
 function exitCar(silent,sys){if(!curCar)return; if(!sys&&typeof FW!=='undefined'&&FW&&!FW.canExit()){FW.refuseExit(); return;} /* F1 FREEWAY LAW (§2.1): no exit on freeway pavement — player paths are gated here; system paths (bust, respawn, save, missions) pass sys=true */ var c=curCar; npcs.forEach(function(n){if(n.passenger)setPassenger(n,false);}); if(c.carBottle)c.carBottle.visible=false; P.x=c.x+Math.cos(c.ang)*2.4; P.z=c.z-Math.sin(c.ang)*2.4; var r=resolve(P.x,P.z,0.45); P.x=r.x;P.z=r.z; c.doorOpen=1; setTimeout(function(){c.doorOpen=0;},650); curCar=null; setStandingPose(); player.position.set(P.x,0,P.z); player.rotation.set(0,P.angle,0); $('speedo').style.display='none'; if(!headphones)$('phone').classList.remove('on'); locPopup('Torlina Ct, Gwynn Oak'); if(!silent)toast('On foot — Torlina Ct');}
 function updateCarSys(){if(!curCar)return; var c=curCar; $('gearLine').textContent=(!c.engine&&Math.abs(c.speed)<0.5?'P':c.speed>0.5?'D':c.speed<-0.5?'R':'N')+' · Fuel '+Math.round(c.fuel)+'%'; /* SWEEP 2026-12-24 #14: the gear line finally shows P — engine off and stopped read N before, as if the box sat in neutral with the motor dead */ $('carSys').textContent='Engine '+(c.engine?'ON':'OFF')+' · Lights '+(c.lights?'ON':'OFF')+' · '+(c.locked?'Locked':'Unlocked')+(c.haz?' · HAZARDS':'')+(c.indL?' · ◀ IND':'')+(c.indR?' · IND ▶':'')+(c.trunkOpen?' · Trunk/Hood open':'')+(c.windowDown?' · Window DOWN':'')+(c.doorOpen?' · Door open':'')+' · '+(c.__coldT>0?'Cold · ':'')+c.name;} /* SWEEP 2026-12-25 #9: the car status line names a cold engine while __coldT runs, the dash's blue cold lamp */ /* SWEEP 2026-12-24 #15: door-ajar tell in the car status line — while the door swing is open the status names it, the way a dash door-ajar lamp would */
 function damageCar(c,amt){c.damage=Math.min(96,c.damage+amt);
-  if(c===curCar&&amt>=7)health=Math.max(0,health-amt*0.55); // hard hits reach the driver — IV: no regen, sleep/food restore
+  if(c===curCar&&amt>=7)health=Math.max(0,health-amt*(0.48+Math.min(0.18,amt*0.006))); /* SWEEP 2026-12-29 #11: driver damage from a hard hit scales with impact size (0.48x small, up to 0.66x huge) instead of one flat 0.55x */ // hard hits reach the driver — IV: no regen, sleep/food restore
   /* GEOMETRIC DEFORMATION (Council #8): panels actually crush — body squashes, cab twists, hood crumples */
   if(c.bodyMesh){c.bodyMesh.scale.y=1-Math.min(0.22,c.damage*0.0022); c.bodyMesh.position.y=0.55-Math.min(0.1,c.damage*0.001);}
   if(c.cabMesh){if(c.deformDir===undefined)c.deformDir=(wrnd()<0.5?-1:1); c.cabMesh.rotation.z=c.deformDir*Math.min(0.09,c.damage*0.0011); c.cabMesh.position.x=c.deformDir*Math.min(0.06,c.damage*0.0006);}
@@ -10598,8 +10598,8 @@ var IVPARITY=(function(){
     if(!c||c.__burnt)return;
     if(c.engine&&!c.__burning){
       var spin=Math.abs(c.spin||0), sl=Math.abs(c.slip||0), av=Math.abs(c.speed||0), w=0;
-      if(spin>0.4&&av<6)w+=dt*0.012;            /* burnout / dig-in: ~80 s of it eats a set */
-      else if(sl>0.20&&av>5)w+=dt*0.004;        /* sustained drift / handbrake sliding */
+      if(spin>0.4&&av<6)w+=dt*(0.010+Math.min(0.005,spin*0.002)); /* SWEEP 2026-12-29 #19: burnout tyre wear scales with how hard the tyres are actually spinning (0.010-0.015/s) instead of one flat 0.012 rate */            /* burnout / dig-in: ~80 s of it eats a set */
+      else if(sl>0.20&&av>5)w+=dt*(0.003+sl*0.004); /* SWEEP 2026-12-29 #20: drift tyre wear scales with slide angle (about 0.004-0.007/s) instead of one flat 0.004 rate at any slide */        /* sustained drift / handbrake sliding */
       if(w>0){ c.__tyreWear=Math.min(1,(c.__tyreWear||0)+w);
         var k=c.__tyreWear>=0.8?0.86:(c.__tyreWear>=0.5?0.94:1);
         if(k!==(c.__wearK||1)){ var spec=c.__spec||(c.__spec=handlingFor(c)), prev=c.__wearK||1; spec.muLat=spec.muLat/prev*k; spec.muLong=spec.muLong/prev*k; c.__wearK=k; if(c===curCar)toast(k<=0.86?'🛞 Tyres are cooked — grip is going off. One more push could blow one.':'🛞 Tyres wearing thin — she grips a little less than she did.'); }
@@ -11922,14 +11922,14 @@ function frame(){
       /* game clock: 48 real minutes = 1 game day (bible §10) */
       var prevClock=clockMin; clockMin=(clockMin+dt*0.5)%1440; if(clockMin<prevClock)dayIdx=(dayIdx+1)%7;
       SAVE.playSec=(SAVE.playSec||0)+dt;
-      if(wantedSeen>0)wantedSeen-=dt*(wanted>=3?0.85:1); /* SWEEP 2026-12-28 #22: at 3+ stars the cops' last-seen memory fades 15% slower -- high heat is remembered longer than a single star */ if(wanted>0&&wantedSeen<=0){searchR-=dt*Math.max(wanted>=3?1.3:0.95,2.2-wanted*0.22); /* SWEEP 2026-12-27 #15: the search-decay floor now splits by heat -- 3+ stars hold the search a shade longer (floor 1.3), a single star bleeds off a shade faster (floor 0.95) */ if(searchR<8){wanted=0;searchR=60;toast('You lost them.');}} /* SWEEP 2026-12-26 #15: a hotter wanted level holds its search area longer -- losing the cops at 4 stars is slower than at 1 */
+      if(wantedSeen>0)wantedSeen-=dt*(wanted>=3?0.85:1); /* SWEEP 2026-12-28 #22: at 3+ stars the cops' last-seen memory fades 15% slower -- high heat is remembered longer than a single star */ if(wanted>0&&wantedSeen<=0){searchR-=dt*Math.max(wanted>=3?1.3:0.95,2.3-wanted*0.24 /* SWEEP 2026-12-29 #7: search-area decay slope reshaped (2.3-0.24/stars) -- a 1-star search bleeds a shade faster, a 5-star search holds a shade longer */); /* SWEEP 2026-12-27 #15: the search-decay floor now splits by heat -- 3+ stars hold the search a shade longer (floor 1.3), a single star bleeds off a shade faster (floor 0.95) */ if(searchR<(7+wanted*0.5)){wanted=0; /* SWEEP 2026-12-29 #24: the search clears at a radius that grows with heat (7.5 at 1 star to 9.5 at 5) instead of one flat 8 at every level */searchR=60;toast('You lost them.');}} /* SWEEP 2026-12-26 #15: a hotter wanted level holds its search area longer -- losing the cops at 4 stars is slower than at 1 */
       updatePeds(dt,t);
       envTick(dt); mothTick(dt); wxTick(dt); vegTick(dt,t); npcTick(dt,t); catTick(dt); lifeTick(dt); misTick(dt); intTick(dt);
       $('minimapWrap').style.opacity=(SETTINGS.minimap==='dynamic'&&!mission&&wanted===0&&!curCar)?0.32:1;
       /* IV death (bible §14): NO "WASTED" text — time slows, the picture drains to grey,
          then you wake at home minus a medical fee (10% of cash, capped $100). */
       if(health<=0&&deadT<=0)deadT=3.4;
-      if(deadT>0){deadT-=dt; dt*=0.24;
+      if(deadT>0){deadT-=dt; dt*=(0.20+Math.min(0.07,deadT*0.02)); /* SWEEP 2026-12-29 #10: the death slow-mo eases (about 0.27x early, 0.20x late) instead of one flat 0.24x for the whole fall */
         if(deadT<=0){exitCar(true,true); if(window.__intCamSave!=null){camMode=window.__intCamSave; window.__intCamSave=null; if(camMode!==3)headG.visible=true;} inside=null; P.x=7.82; P.z=11.09; P.y=0; P.vx=0; P.vz=0; health=55; var fee=Math.min(100,Math.round(purseNow()*0.1)); purseAddNow(-fee); syncMoney(); toast('You wake up outside 46 Torlina — the hospital kept $'+fee+' of it. Weapons kept, dignity dented.');}}
       if(csActive){
         csT+=dt; var cp=csT/9;
@@ -11954,7 +11954,7 @@ function frame(){
       }
       if(walkActive)walkPre(dt); /* BOOT V2: walk-in director — locks input, injects the synthetic walk input; the WALK branch below runs the locomotion */
       /* --- SMOKE --- */
-      if(smoking){smokeMeter=Math.min(100,smokeMeter+dt*3.2); puffT-=dt; if(puffT<=0){puffT=0.14; var hx,hy,hz; if(curCar){hx=player.position.x+Math.sin(curCar.ang)*0.22;hy=1.5;hz=player.position.z+Math.cos(curCar.ang)*0.22; if(curCar.windowDown){hx+=-Math.cos(curCar.ang)*0.3; hz+=Math.sin(curCar.ang)*0.3;}}else{hx=P.x+Math.sin(P.angle)*0.25;hy=P.y+1.62;hz=P.z+Math.cos(P.angle)*0.25;} puff(hx,hy,hz,false);} }
+      if(smoking){smokeMeter=Math.min(100,smokeMeter+dt*3.2); puffT-=dt; if(puffT<=0){puffT=0.11+wrnd()*0.06; /* SWEEP 2026-12-29 #3: smoke puffs come every 0.11-0.17 s, not on a fixed 0.14 s metronome */ var hx,hy,hz; if(curCar){hx=player.position.x+Math.sin(curCar.ang)*0.22;hy=1.5;hz=player.position.z+Math.cos(curCar.ang)*0.22; if(curCar.windowDown){hx+=-Math.cos(curCar.ang)*0.3; hz+=Math.sin(curCar.ang)*0.3;}}else{hx=P.x+Math.sin(P.angle)*0.25;hy=P.y+1.62;hz=P.z+Math.cos(P.angle)*0.25;} puff(hx,hy,hz,false);} }
       else smokeMeter=Math.max(0,smokeMeter-dt*0.8);
       if(drinking)drinkMeter=Math.min(100,drinkMeter+dt*2.6); else drinkMeter=Math.max(0,drinkMeter-dt*0.45);
       /* CABIN HAZE — builds while smoking in the driver seat; window-down (R) and speed clear it */
@@ -11978,7 +11978,7 @@ function frame(){
       try{IVPARITY.tick(dt);}catch(e){} /* IVPARITY (2026-12-26): staged engine smoke / fire / tyre wear / dirt tick — replaces the old single >55 white puff */
       /* --- RAIN / STORM --- */
       if(W.rain){var pos=rainGeo.attributes.position.array; var _w1rv=window.__W1?__W1.rainVec(windA):null; for(var i=0;i<rainCount;i++){pos[i*3+1]-=dt*(_w1rv?_w1rv.fall:26); if(_w1rv){pos[i*3]+=_w1rv.dx*dt; pos[i*3+2]+=_w1rv.dz*dt;} if(pos[i*3+1]<0){pos[i*3+1]=28; pos[i*3]=(curCar?curCar.x:P.x)+(wrnd()-0.5)*120; pos[i*3+2]=(curCar?curCar.z:P.z)+(wrnd()-0.5)*120;}} rainGeo.attributes.position.needsUpdate=true;
-        var _w1fl=window.__W1?__W1.strikeTick(dt):0; if(_w1fl>0)lightning=_w1fl; else if(!window.__W1&&W.thunder&&wrnd()<0.006){lightning=0.14; if(!(window.AudioDept&&AudioDept.event('thunder')))beep(55,0.7,'sawtooth',0.2);}}
+        var _w1fl=window.__W1?__W1.strikeTick(dt):0; if(_w1fl>0)lightning=_w1fl; else if(!window.__W1&&W.thunder&&wrnd()<0.005){lightning=0.11+wrnd()*0.06; /* SWEEP 2026-12-29 #12: fallback lightning flashes last 0.11-0.17 s and strike a shade rarer, not one identical 0.14 s flash */ if(!(window.AudioDept&&AudioDept.event('thunder')))beep(55,0.7,'sawtooth',0.2);}}
        if(lightning>0){lightning-=dt; amb.intensity=1.4;} // otherwise envTick owns the weather-graded ambient level
       marker.material.opacity=0.4+Math.sin(t*3)*0.2; beam.rotation.y=t*0.6;
       /* --- DRIVING --- */
@@ -12019,7 +12019,7 @@ function frame(){
         if(window.__W1){ var _w1h=__W1.hydroF(c,dt); if(_w1h<1){ effSteer*=_w1h; throttle*=(0.5+0.5*_w1h); } } /* W1 (S10.3): a deep puddle at speed floats the car — authority dips before the step prices it */
         var dInfo=driveStep(c,{throttle:throttle,brake:brake,steer:Math.max(-1,Math.min(1,effSteer)),hand:!!handbrake,engine:!!(c.engine&&c.fuel>0),surfMu:surfMu,dmgK:(c.damage>75?Math.max(0.15,1-c.damage/130):(1-c.damage/160))*(c.fuel<4?(0.40+0.60*Math.max(0,c.fuel)/4 /* SWEEP 2026-12-28 #9: running on fumes fades to 40% power at empty instead of 45% -- the last gallon feels thinner */):1)},dt); if(brake>0.6&&Math.abs(c.speed)>8)c.__brkHeat=Math.min(1,(c.__brkHeat||0)+dt*0.22); else c.__brkHeat=Math.max(0,(c.__brkHeat||0)-dt*(WEATHERS[wxIdx].rain?0.13:0.08)); /* SWEEP 2026-12-27 #3: cooked brakes cool faster in the rain -- water on the discs is a real cool-down, dry air is slower */ if(c.__brkHeat>0.75&&brake>0.3){var __bf=(c.__brkHeat-0.75)*0.35; c.pvx*=Math.max(0,1-__bf*dt); c.pvz*=Math.max(0,1-__bf*dt);} /* SWEEP 2026-12-26 #3: brake heat -- repeated hard stops cook the pads and the stop fades a little until they cool; one stop never fades */ /* SWEEP 2026-12-23 #7: running on fumes — under 4% the engine fades smoothly toward 45% power instead of running perfectly to a dead stop at 0 */ if(window.__W1)__W1.windPush(c,dt,windA); /* W1 (S10.2): gust pressure at freeway speed, applied post-step */ /* PHYS-IV damage band: past 75 the engine factor floor drops (1-dmg/130) — a wrecked engine fades harder */
         try{ if(window.__FW)window.__FW.floorStep(c); }catch(e){} /* F1 FREEWAY LAW (§2.1): the 12 mph rolling floor is applied to the physics state before position integration, so braking/handbrake can never take the car through it on freeway deck */
-        if(surfMu<0.7&&av>1){ var bogK=Math.max(0,1-0.38*dt); c.pvx*=bogK; c.pvz*=bogK; } /* SWEEP 2026-12-23 #11: soft-surface bog — grass/gravel already cut grip to 0.55 but the car coasted across a lawn at tarmac drag; the velocity now bleeds ~0.38/s off-road so cutting the grass costs momentum like it should */ if(surfMu<0.7&&throttle>0.8&&av<4&&(c.spin||0)>0.4){ c.pvx*=Math.max(0,1-0.5*dt); c.pvz*=Math.max(0,1-0.5*dt); if(wrnd()<dt*9)puff(c.x-Math.sin(c.ang)*1.6,c.g.position.y+0.18,c.z-Math.cos(c.ang)*1.6,false); } /* SWEEP 2026-12-24 #7: wheelspin dig-in on grass/gravel — a hard launch with the driven axle already spinning digs in (extra bleed) and throws dirt puffs; on tarmac or at speed nothing changes */
+        if(surfMu<0.7&&av>1){ var bogK=Math.max(0,1-0.38*dt); c.pvx*=bogK; c.pvz*=bogK; } /* SWEEP 2026-12-23 #11: soft-surface bog — grass/gravel already cut grip to 0.55 but the car coasted across a lawn at tarmac drag; the velocity now bleeds ~0.38/s off-road so cutting the grass costs momentum like it should */ if(surfMu<0.7&&throttle>0.8&&av<4&&(c.spin||0)>0.4){ c.pvx*=Math.max(0,1-(0.42+Math.max(0,0.7-surfMu)*0.25)*dt); /* SWEEP 2026-12-29 #5: off-road dig-in drag scales with surface softness (surfMu) instead of one flat 0.5 decay on every loose surface */ c.pvz*=Math.max(0,1-0.5*dt); if(wrnd()<dt*(7+Math.min(4,av)))puff(c.x-Math.sin(c.ang)*1.6 /* SWEEP 2026-12-29 #6: grass dig-in dust thickens with speed (rate 7-11) instead of one flat rate 9 */,c.g.position.y+0.18,c.z-Math.cos(c.ang)*1.6,false); } /* SWEEP 2026-12-24 #7: wheelspin dig-in on grass/gravel — a hard launch with the driven axle already spinning digs in (extra bleed) and throws dirt puffs; on tarmac or at speed nothing changes */
         var av=Math.abs(c.speed), wheelSpin=(c.spin||0)*9;
         if(c.engine&&!c.lights&&nightFactor(clockMin)>0.55){ c.lights=true; c.beamL.visible=c.beamR.visible=true; c.beamL.intensity=c.beamR.intensity=BEAM_I; c.hlMat.color.setHex(0xfff2c0); updateCarSys(); } /* SWEEP 2026-12-24 #9: auto headlights at dusk while driving — entry already lit the car at night, but a drive that crossed dusk rolled on dark; past nf 0.55 the lamps come on by themselves, like a real auto setting */ if(c.engine&&c.fuel>0)c.fuel=Math.max(0,c.fuel-dt*(0.0016+av*0.012+(throttle>0.05?0.0035:0)+Math.abs(dInfo.latAcc||0)*0.00035+Math.abs(dInfo.aLong||0)*0.00012)); /* SWEEP 2026-12-27 #5: longitudinal load (hard launch / hard stop) also burns a whisper more fuel, not just cornering slosh */ /* SWEEP 2026-12-26 #5: hard cornering burns a whisper more fuel (slosh + load) -- cruise rate untouched */ if(c.engine&&c.fuel>0&&c.fuel<7&&!(c.__fuelT>0)){ c.__fuelT=60; toast('\u26fd Low fuel \u2014 under 7% in the tank.'); } if(c.__fuelT>0)c.__fuelT-=dt; /* SWEEP 2026-12-25 #1: low-fuel warning \u2014 the tank crossing 7% now speaks once a minute instead of the first notice being the engine dying */ /* SWEEP 2026-12-23 #6: fuel burn was speed-only — an idling engine drank nothing and a floored one drank no more than a coasting one. Idle term + throttle-load term added; the cruise rate is unchanged */
         var latAcc=dInfo.latAcc; /* what the body feels — feeds the roll spring below */
@@ -12171,7 +12171,7 @@ function frame(){
         var mvWalkTop=3.4*(P.mp?P.mp.spd:1), mvRunTop=6.4*(P.mp?P.mp.spd:1); // Motion Type scales gait speed (blackboard-selected) — MOVEMENT VI PASS: tops feed MOVE.step, velocity is integrated
         if(PAD.active&&PAD.mag>0.05){run=PAD.run; mvWalkTop=3.4*Math.max(0.3,PAD.mag)*(P.mp?P.mp.spd:1); mvRunTop=(PAD.sprint?7.6:6.4)*(P.mp?P.mp.spd:1);} // gamepad: stick magnitude = pace; GTA VI L3 tap = run, tap again = sprint
         if(fallT>0){fallT-=dt; P.vx*=0.75; P.vz*=0.75;}
-        else if(!RAG.on&&drinkMeter>85&&wrnd()<dt*0.22){fallT=1.25; toast('You stumbled — too much.'); padRumble(0.45,0.3,260);}
+        else if(!RAG.on&&drinkMeter>85&&wrnd()<dt*(0.16+Math.min(0.14,drinkMeter*0.0012))){fallT= /* SWEEP 2026-12-29 #2: stumble chance scales with drinkMeter (about 0.26/s past the 85 threshold) instead of one flat 0.22 rate */1.0+wrnd()*0.5; /* SWEEP 2026-12-29 #1: a drunk stumble lasts 1.0-1.5 s, not the same 1.25 s fall every time */ toast('You stumbled — too much.'); padRumble(0.45,0.3,260);}
         var mx=0,mz=0;
         var sin=Math.sin(camYaw),cos=Math.cos(camYaw);
         if(keys['KeyW']||keys['ArrowUp']){mx-=sin;mz-=cos;}
@@ -19455,7 +19455,7 @@ console.log('TORLINA WORLD DETAIL: '+JSON.stringify({materials:WD.materials,deca
       if(Math.abs(HERO.mvLean)>0.002){ addWorldRot(b['DEF-spine.001'],R,HERO.mvLean*0.6); addWorldRot(b['DEF-spine.003'],R,HERO.mvLean*0.4); }
       if(Math.abs(HERO.mvRoll)>0.002){ _fwd.set(fAx,0,fAz); addWorldRot(b['DEF-spine.003'],_fwd,HERO.mvRoll); }
       var crT=0; if(fA<-11)crT=Math.min(0.45,0.18+(-fA-11)*0.03); /* hard stop: braking past ~11 m/s^2 */
-      if(P.landImpact){ crT=Math.max(crT,Math.min(0.5,0.16+P.landImpact*0.035)); P.landImpact=0; }
+      if(P.landImpact){ crT=Math.max(crT,Math.min(0.5,0.15+P.landImpact*0.038 /* SWEEP 2026-12-29 #21: the landing crouch deepens a shade faster per unit of impact (0.038/unit, base 0.15) -- hard landings read harder in the knees */)); P.landImpact=0; }
       HERO.mvCrouch=(HERO.mvCrouch||0)+(crT-(HERO.mvCrouch||0))*Math.min(1,dt*(crT>(HERO.mvCrouch||0)?16:5.5));
       if(HERO.mvCrouch>0.01)addWorldRot(b['DEF-spine.001'],R,HERO.mvCrouch*0.30);
       if(gb>0.02){ var kSpd=1+0.35*clamp(spd/6.4,0,1)*gb; amplify(b['DEF-upper_arm.L'],kSpd); amplify(b['DEF-upper_arm.R'],kSpd); }
@@ -20364,8 +20364,8 @@ CAST_LIFE=(function(){
         return;
       }
       /* ---- on foot ---- */
-      if(pspd>4&&d<3.2&&now-(L.runT||0)>20){ L.runT=now; if(Math.random()<0.45)C.bark(n,'runPast'); L.lookAt={x:P.x,z:P.z,t:now+2}; return; }
-      if(typeof smoking!=='undefined'&&smoking&&d<4&&now-(L.smokeT||0)>60){ L.smokeT=now; if(C.bark(n,'smoke')){ if(/Rob|Unc|Marquis|Tee/.test(n.name))npcMem(n).affinity=Math.min(1,npcMem(n).affinity+0.03); } return; }
+      if(pspd>4&&d<3.2&&now-(L.runT||0)>(16+Math.abs(Math.sin(n.x*0.9+n.z*1.7))*10) /* SWEEP 2026-12-29 #17: the run-past bark cooldown varies 16-26 s per person (seeded) instead of exactly 20 s */){ L.runT=now; if(Math.random()<(0.30+Math.min(0.30,pspd*0.03)))C.bark(n,'runPast'); /* SWEEP 2026-12-29 #13: an NPC comments on a run-past more often the faster he actually blows past them (0.30-0.60) instead of one flat 0.45 */ L.lookAt={x:P.x,z:P.z,t:now+1.4+Math.random()*1.2}; /* SWEEP 2026-12-29 #14: after a run-past an NPC watches for 1.4-2.6 s, not exactly 2 s for everyone */ return; }
+      if(typeof smoking!=='undefined'&&smoking&&d<4&&now-(L.smokeT||0)>(48+Math.abs(Math.sin(n.x*1.3+n.z*0.7))*24) /* SWEEP 2026-12-29 #16: the smoke-bark cooldown varies 48-72 s per person (seeded by where they stand) instead of exactly 60 s for everyone */){ L.smokeT=now; if(C.bark(n,'smoke')){ if(/Rob|Unc|Marquis|Tee/.test(n.name))npcMem(n).affinity=Math.min(1,npcMem(n).affinity+0.02+Math.random()*0.02) /* SWEEP 2026-12-29 #15: the smoke-bark affinity gain varies 0.02-0.04 per encounter instead of exactly 0.03 every time */; } return; }
       var r=C.rec(n), dn=C.S().dayN;
       /* call-out: once per day, an NPC whose arc has news and who likes Josiah calls him over */
       if(d<12&&d>4&&r.callDay!==dn&&r.storyDay!==dn&&affinityEff(n)>=0&&(r.stage||0)>0&&!L.wants&&n.beh!=='go'&&clockMin>420&&clockMin<1320){
@@ -20926,7 +20926,7 @@ TRAFFIC=(function(){
             if(A.nostart){ A.nsT=(A.nsT||0)+dt; if(!A.cranked){A.cranked=true; WL.sfx('crank',c.x,c.z); T.stats.nostart++;} if(A.nsT>(2.2+Math.abs(Math.sin(c.x*2.7+c.z))*1.2)&&!A.cranked2) /* SWEEP 2026-12-28 #15: a no-start car's second crank attempt comes at 2.2-3.4 s (seeded per car) instead of exactly 2.6 s for every dead battery */{A.cranked2=true; WL.sfx('crank',c.x,c.z);} if(A.nsT>(4.4+Math.abs(Math.sin(c.x*0.6+c.z*2.2))*1.6)){ A. /* SWEEP 2026-12-28 #16: a no-start driver gives up at 4.4-6.0 s (seeded per car) instead of exactly 5 s -- some people crank longer than others */nostart=false; A.t=0; if(A.onNoStart)A.onNoStart(); A.phase='nostartWait'; } continue; }
             A.puffT=(A.puffT||0)-dt; if(A.puffT<=0){A.puffT=0.4; if(clockMin<600||clockMin>1140)puffAt(c);}
             if(A.t>=A.warm&&A.dirty){ if(!seen(c.x,c.z,3)){ T.stats.vDirty=(T.stats.vDirty||0)+1; finishNow(c); continue; } continue; } /* LIFE-FIX: boxed in (no maneuver clears the neighbours): idles in the stall while seen, leaves unseen */
-            if(A.t>=A.warm){ if(!backClear(c,A)&&(A.waitB=(A.waitB||0)+dt)<45){ A.ind=null; continue; } /* LIFE-FIX: look before backing out */ A.phase='rev'; A.rail=A.pl.rev; A.s=0; A.v=0; A.ind=null; WL.sfx('beepback',c.x,c.z,{range:12}); }
+            if(A.t>=A.warm){ if(!backClear(c,A)&&(A.waitB=(A.waitB||0)+dt)<(35+Math.abs(Math.sin(c.x*1.2+c.z*0.5))*20) /* SWEEP 2026-12-29 #18: a blocked NPC driver waits 35-55 s before giving up the back-out (seeded per car) instead of every driver quitting at exactly 45 s */){ A.ind=null; continue; } /* LIFE-FIX: look before backing out */ A.phase='rev'; A.rail=A.pl.rev; A.s=0; A.v=0; A.ind=null; WL.sfx('beepback',c.x,c.z,{range:12}); }
           }
           else if(A.phase==='nostartWait'){ lightsSet(c,null); continue; }
           else if(A.phase==='rev'){ if(drive(c,dt)){ A.phase='go'; A.rail=A.pl.drive; A.s=0; A.v=0; A.ind=null; } }
@@ -25121,7 +25121,7 @@ function ragHit(nx,nz,bvx,bvz,impact,src){
   var cosRel=dx*sA+dz*cA, sinRel=dx*cA-dz*sA;
   RAG.pitchT=-1.5*cosRel; RAG.rollT=0.95*sinRel; RAG.spin=Math.max(-1.3,Math.min(1.3,sinRel*1.3));
   RAG.pitch=0; RAG.roll=0; RAG.limp=0;
-  if(P.onGround){ P.vy=Math.min(3.6,2.2+impact*0.09); P.onGround=false; } /* the hop: the walk branch's gravity owns the arc */
+  if(P.onGround){ P.vy=Math.min(3.8,2.0+impact*0.11); /* SWEEP 2026-12-29 #22: the ragdoll hop scales a shade harder with impact (2.0+0.11/unit, cap 3.8) instead of 2.2+0.09 capped at 3.6 */ P.onGround=false; } /* the hop: the walk branch's gravity owns the arc */
   var dmg=Math.round(Math.min(60,6+(impact-RAG_HIT_MIN)*5.5)); RAG.lastDmg=dmg;
   health=Math.max(0,health-dmg);
   try{ padRumble(0.9,1,340); }catch(e){}
@@ -46143,7 +46143,7 @@ window.__W1={
  clothF:function(){ return W1.cloth; },
  breathDue:function(){ if(W1.breathT>0){ W1.breathT-=0.016; return false; }
   var tod=W1.clockCache, ok=(W1.live.state==='clear'||W1.live.state==='mostlyclear')&&tod>=285&&tod<=510&&!W1.inCarCache&&!W1.insideCache;
-  if(!ok) return false; W1.breathT=4; return true; },
+  if(!ok) return false; W1.breathT=3.2+Math.random()*1.6; /* SWEEP 2026-12-29 #9: visible cold breath comes every 3.2-4.8 s, not on an exact 4 s clock */ return true; },
  sprayF:function(){ return w1WetV(); },
  /* S10.2 lightning: strikes every 8-40 s at peak, flash-to-bang timed by
     distance (the AudioDept 'thunder' event already delays km x 2.9 s);
@@ -46152,7 +46152,7 @@ window.__W1={
   /* returns the lightning flash intensity for the caller (the flash
      variable lives in the main closure); 0 = no strike this frame */
   try{
-   if(!W1.live.thunder){ if(W1.strikeT<2)W1.strikeT=2+Math.random()*4; return 0; }
+   if(!W1.live.thunder){ if(W1.strikeT<2)W1.strikeT=2+Math.random()*6; /* SWEEP 2026-12-29 #25: the idle lightning timer resets over 2-8 s instead of 2-6 s -- distant storms feel less metronomic between strikes */ return 0; }
    W1.strikeT-=dt;
    if(W1.strikeT>0) return 0;
    var km=0.25+Math.pow(Math.random(),1.6)*5.5;
