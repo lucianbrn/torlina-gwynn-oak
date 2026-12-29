@@ -29622,6 +29622,75 @@ try{
 })();
 /* ===================== end OAKCRACK ===================== */
 
+/* ===================== FWFOREST — G1 FOREST WALL (2026-12-29 climb loop) =====================
+   Board pair 6 (Freeway, 3.5/10) named gap remainder, verbatim: forest tier
+   "still specks, not a wall". FWVIS2 planted ONE 67-tree flank line on G1
+   (s 268..1390, offsets 12-28 m) — roughly one tree per 17 m per side, which
+   reads as specks at chase/board distance. This block builds the WALL behind
+   that line, in the FWAPRON idiom (G1POINT / G1TERRAIN, merged geometry,
+   visual only): three staggered rows per side at offsets 16.5 / 20.0 / 23.2 m
+   (inside the G1TERRAIN corridor strip, which ends at d 36 and falls to sea
+   past 24), spacing ~7.5 m with deterministic jitter, s 250..1450. Two canopy
+   tiers: front/mid rows mid-height, back row taller so its crowns stack over
+   the front rows — from the road the three rows merge into one continuous
+   forest wall. Trunks merged 1 draw; canopies merged per tint (3 draws).
+   No colliders, lanes, density, grades or doors touched.
+   Census: window.__FWFOREST. */
+(function(){
+'use strict';
+var S={version:'2026-12-29-fwforest-1',trees:0,rows:0,draws:0,err:[]};
+window.__FWFOREST=S;
+try{
+  function h2(n){ var x=Math.sin(n*149.3+53.7)*43758.5453; return x-Math.floor(x); }
+  function gyAt(x,z,s){ var t=null; try{ t=G1TERRAIN(x,z); }catch(e){} if(t===null||t===undefined||!isFinite(t)){ try{ t=G1PROFH(s); }catch(e){ t=0; } } return t; }
+  function mergeGeos(list){
+    var pos=[],nor=[],uv=[];
+    list.forEach(function(g0){ var g=g0.index?g0.toNonIndexed():g0; var pa=g.getAttribute('position'),na=g.getAttribute('normal'),ua=g.getAttribute('uv');
+      for(var i=0;i<pa.count;i++){ pos.push(pa.getX(i),pa.getY(i),pa.getZ(i)); nor.push(na.getX(i),na.getY(i),na.getZ(i)); uv.push(ua?ua.getX(i):0,ua?ua.getY(i):0); } });
+    var out=new THREE.BufferGeometry();
+    out.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    out.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+    out.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    return out;
+  }
+  function addMerged(list,mat,name){
+    if(!list.length)return;
+    var m=new THREE.Mesh(mergeGeos(list),mat); m.name=name; m.userData.noStaticBatch=true; m.frustumCulled=false; m.castShadow=false; m.receiveShadow=true;
+    world.add(m); S.draws++;
+  }
+  var trunks=[], canA=[], canB=[], canC=[];
+  var ROWS=[{off:16.5,h:5.2},{off:20.0,h:6.4},{off:23.2,h:8.2}];
+  var S1=Math.min(1450,G1LEN-20);
+  ROWS.forEach(function(row,ri){
+    S.rows++;
+    [1,-1].forEach(function(side){
+      for(var ss=250+ri*2.6; ss<=S1; ss+=7.5){
+        var j=(h2(ss*1.93+ri*31+side*7)-0.5)*3.6;
+        var s2=ss+j;
+        var off=side*(row.off+(h2(ss*2.71+ri*13+side)-0.5)*1.6);
+        var tp=G1POINT(s2);
+        var x=tp.x-tp.tz*off, z=tp.z+tp.tx*off;
+        var gy=gyAt(x,z,s2);
+        var sc=0.85+h2(ss*3.37+ri*17+side)*0.5;
+        var H=row.h*sc, R=(1.55+h2(ss*4.13+ri+side)*0.55)*sc;
+        var tg=new THREE.CylinderGeometry(0.14*sc,0.20*sc,H*0.42,5); tg.translate(x,gy+H*0.21,z); trunks.push(tg);
+        var cg=new THREE.IcosahedronGeometry(R,1); cg.scale(1,H*0.62/R,1); cg.rotateY(h2(ss*5.3+ri)*6.28); cg.translate(x,gy+H*0.40+H*0.31,z);
+        var pick=h2(ss*6.77+ri*23+side);
+        (pick<0.38?canA:(pick<0.72?canB:canC)).push(cg);
+        S.trees++;
+      }
+    });
+  });
+  addMerged(trunks,new THREE.MeshStandardMaterial({color:0x4a3a28,roughness:1,metalness:0}),'FWFOREST trunks (merged)');
+  addMerged(canA,new THREE.MeshStandardMaterial({color:0x2f4d24,roughness:1,metalness:0,flatShading:true}),'FWFOREST canopies A (merged)');
+  addMerged(canB,new THREE.MeshStandardMaterial({color:0x3a5c2a,roughness:1,metalness:0,flatShading:true}),'FWFOREST canopies B (merged)');
+  addMerged(canC,new THREE.MeshStandardMaterial({color:0x27401e,roughness:1,metalness:0,flatShading:true}),'FWFOREST canopies C (merged)');
+  console.log('FWFOREST: G1 forest wall - trees '+S.trees+' in '+S.rows+' rows/side, +'+S.draws+' draws');
+}catch(e){ S.err.push('fwforest: '+((e&&e.message)||e)); }
+})();
+/* ===================== end FWFOREST ===================== */
+
+
 
 
 
