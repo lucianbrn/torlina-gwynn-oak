@@ -29555,6 +29555,73 @@ try{
 })();
 /* ===================== end FWAPRON ===================== */
 
+/* ===================== OAKCRACK — TORLINA CT PHYSICAL ROAD WEAR (2026-12-29 climb loop) =====================
+   Board pair 1 (Apartment street, 4.0/10) named gap 3 remainder, verbatim:
+   "No fire escapes, AC units or cracked-road detail in shot" — OAKFIRE closed
+   fire escapes + AC; the cracked-road part remains. Existing crack work is
+   flat decals only (46 site-wide + FID2 zones), which vanish at board
+   distance. This block adds PHYSICAL wear on the Torlina Ct ribbon and the
+   court bulb (the board shot's road): dark patch plates slightly raised off
+   surfY, tar-seam strips crossing them, and pothole discs with raised rims —
+   geometry that catches light/shadow and reads at range, not a decal.
+   Merged: patches 1 draw + tar 1 draw + potholes/rims 2 draws. Visual only:
+   no colliders, lanes, doors or physics touched. Census: window.__OAKCRACK. */
+(function(){
+'use strict';
+var S={version:'2026-12-29-oakcrack-1',patches:0,tar:0,potholes:0,draws:0,err:[]};
+window.__OAKCRACK=S;
+try{
+  function h2(n){ var x=Math.sin(n*113.7+29.1)*43758.5453; return x-Math.floor(x); }
+  function mergeGeos(list){
+    var pos=[],nor=[],uv=[];
+    list.forEach(function(g0){ var g=g0.index?g0.toNonIndexed():g0; var pa=g.getAttribute('position'),na=g.getAttribute('normal'),ua=g.getAttribute('uv');
+      for(var i=0;i<pa.count;i++){ pos.push(pa.getX(i),pa.getY(i),pa.getZ(i)); nor.push(na.getX(i),na.getY(i),na.getZ(i)); uv.push(ua?ua.getX(i):0,ua?ua.getY(i):0); } });
+    var out=new THREE.BufferGeometry();
+    out.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    out.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+    out.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    return out;
+  }
+  function addMerged(list,mat,name){
+    if(!list.length)return;
+    var m=new THREE.Mesh(mergeGeos(list),mat); m.name=name; m.userData.noStaticBatch=true; m.frustumCulled=false; m.receiveShadow=true; m.castShadow=false;
+    world.add(m); S.draws++;
+  }
+  var patches=[], tar=[], holes=[], rims=[];
+  function wear(x,z,seed,scale){
+    var y=(typeof surfY==='function'?surfY(x,z):0);
+    var ry=h2(seed*3.1)*3.14159, w=(2.2+h2(seed*4.7)*1.8)*scale, d=(1.6+h2(seed*5.3)*1.4)*scale;
+    var g=new THREE.BoxGeometry(w,0.035,d); g.rotateY(ry); g.translate(x,y+0.028,z); patches.push(g); S.patches++;
+    var tg=new THREE.BoxGeometry(w*0.92,0.045,0.14); tg.rotateY(ry+(h2(seed*6.1)-0.5)*0.5); tg.translate(x,y+0.038,z); tar.push(tg); S.tar++;
+    if(h2(seed*7.7)>0.45){ var tg2=new THREE.BoxGeometry(0.14,0.045,d*0.9); tg2.rotateY(ry+(h2(seed*8.3)-0.5)*0.5); tg2.translate(x+(h2(seed*9.1)-0.5)*w*0.4,y+0.038,z); tar.push(tg2); S.tar++; }
+    if(h2(seed*10.9)>0.55){ var hx=x+(h2(seed*11.3)-0.5)*w*0.5, hz=z+(h2(seed*12.7)-0.5)*d*0.5, hr=0.32+h2(seed*13.9)*0.3;
+      var hg=new THREE.CylinderGeometry(hr,hr,0.03,14); hg.translate(hx,y+0.022,hz); holes.push(hg);
+      var rg=new THREE.TorusGeometry(hr+0.05,0.045,6,18); rg.rotateX(Math.PI/2); rg.translate(hx,y+0.03,hz); rims.push(rg); S.potholes++; }
+  }
+  var pts=(typeof RIBBON_PTS!=='undefined'&&RIBBON_PTS)?RIBBON_PTS:[];
+  for(var i=6;i<pts.length-4;i+=20){
+    var px=pts[i][0], pz=pts[i][1];
+    var nx=pts[Math.min(pts.length-1,i+2)][0]-pts[Math.max(0,i-2)][0], nz=pts[Math.min(pts.length-1,i+2)][1]-pts[Math.max(0,i-2)][1];
+    var L=Math.hypot(nx,nz)||1; nx/=L; nz/=L;
+    var off=(h2(i*1.7)-0.5)*3.4;
+    wear(px-nz*off, pz+nx*off, i+11, 1.0);
+  }
+  if(typeof BULB!=='undefined'&&BULB){
+    for(var bIdx=0;bIdx<10;bIdx++){
+      var ba=bIdx/10*6.283+h2(bIdx*3.3)*0.4, br=5.5+h2(bIdx*4.9)*9.0;
+      wear(BULB.x+Math.cos(ba)*br, BULB.z+Math.sin(ba)*br, 500+bIdx*17, 0.9);
+    }
+    wear(BULB.x+1.5, BULB.z-1.0, 991, 1.15);
+  }
+  addMerged(patches,new THREE.MeshStandardMaterial({color:0x232426,roughness:1,metalness:0}),'OAKCRACK patch plates (merged)');
+  addMerged(tar,new THREE.MeshStandardMaterial({color:0x0e0e10,roughness:0.65,metalness:0}),'OAKCRACK tar seams (merged)');
+  addMerged(holes,new THREE.MeshStandardMaterial({color:0x17181a,roughness:1,metalness:0}),'OAKCRACK pothole discs (merged)');
+  addMerged(rims,new THREE.MeshStandardMaterial({color:0x3a3b3d,roughness:1,metalness:0}),'OAKCRACK pothole rims (merged)');
+  console.log('OAKCRACK: Torlina road wear - patches '+S.patches+' / tar '+S.tar+' / potholes '+S.potholes+', +'+S.draws+' draws');
+}catch(e){ S.err.push('oakcrack: '+((e&&e.message)||e)); }
+})();
+/* ===================== end OAKCRACK ===================== */
+
 
 
 
